@@ -1,0 +1,187 @@
+# Design Tokens — `market_viewer`
+
+Canonical visual token specification for `info.zhuoyin.marketviewer` (Kotlin + Jetpack Compose + Android App Widgets). Machine-readable counterpart: [tokens.json](tokens.json).
+
+All dimensions are expressed in Android **`dp`** (density-independent pixels) and **`sp`** (scale-independent pixels). Numeric stock prices, percentages, and timestamps **must** use tabular numerals (`fontFeatureSettings = "tnum"`) so decimal points and columns remain vertically aligned across rows and during live updates.
+
+---
+
+## 1. Color System
+
+### 1.1 Surfaces & Chrome
+
+| Token | Dark Theme | Light Theme | Usage |
+|---|---|---|---|
+| `color.bg.canvas` | `#000000` | `#FFFFFF` | Primary Stock List canvas, Search canvas (pure OLED black in dark) |
+| `color.bg.groupedCanvas` | `#000000` | `#F2F2F7` | Settings & Edit grouped screen canvas |
+| `color.bg.surface` | `#1C1C1E` | `#FFFFFF` | Grouped option cards, modal dialogs, news cards on grouped bg |
+| `color.bg.surfaceElevated` | `#2C2C2E` | `#E5E5EA` | Top-right `•••` / Search pill, search input field, pressed chips |
+| `color.bg.surfacePressed` | `#3A3A3C` | `#D1D1D6` | Ripple/pressed state for interactive rows and pills |
+| `color.bg.sheetFrosted` | `#C71C1C1E` (`rgba(28,28,30,0.78)`) | `#D6F9F9FB` (`rgba(249,249,251,0.84)`) | Business News frosted bottom sheet (API 31+ blur) |
+| `color.bg.sheetFallback` | `#F21E1E20` (`rgba(30,30,32,0.95)`) | `#F5F8F8FA` (`rgba(248,248,250,0.96)`) | Business News sheet fallback on API 26–30 (no RenderEffect blur) |
+| `color.bg.scrim` | `#80000000` (`rgba(0,0,0,0.50)`) | `#4D000000` (`rgba(0,0,0,0.30)`) | Modal sheet / dialog backdrop scrim |
+| `color.widget.bg` | `#1C1C1E` | `#FFFFFF` | Home-screen widget rounded container background |
+| `color.widget.border` | `#14FFFFFF` (`rgba(255,255,255,0.08)`) | `#0F000000` (`rgba(0,0,0,0.06)`) | Subtle `0.5dp` inner hairline border on widget container |
+| `color.divider.hairline` | `#262628` | `#E5E5EA` | Row inset hairline dividers (`0.5dp`), grouped option dividers |
+| `color.sheet.topHighlight` | `#24FFFFFF` (`rgba(255,255,255,0.14)`) | `#14000000` (`rgba(0,0,0,0.08)`) | `0.5dp` specular top border on frosted Business News sheet |
+| `color.sheet.grabber` | `#47FFFFFF` (`rgba(255,255,255,0.28)`) | `#38000000` (`rgba(0,0,0,0.22)`) | Top drag handle pill (`36dp × 5dp`) |
+
+### 1.2 Typography & Icon Colors
+
+| Token | Dark Theme | Light Theme | Contrast Check & Usage |
+|---|---|---|---|
+| `color.text.primary` | `#FFFFFF` | `#000000` | 21:1 on canvas; Title ("Stocks"), Ticker, Price, News headline |
+| `color.text.secondary` | `#8E8E93` | `#6C6C70` | 6.3:1 on `#000000`, 5.2:1 on `#1C1C1E`, 5.25:1 on `#FFFFFF` (passes WCAG AA even at `13sp`); Date ("December 6"), Company name, Subtitle, News publisher & timestamp |
+| `color.text.tertiary` | `#636366` | `#8E8E93` | Non-critical icons, chevrons, drag handles, disabled hints |
+| `color.text.onCapsule` | `#FFFFFF` | `#FFFFFF` | Percent text inside filled gain/loss capsules |
+| `color.icon.primary` | `#FFFFFF` | `#1C1C1E` | Icons inside top-right `•••` / Search pill, back/close actions |
+| `color.accent.interactive` | `#0A84FF` | `#007AFF` | Radio/selection checkmarks, active switches, "Done" / "Cancel" text buttons |
+| `color.accent.destructive` | `#FF453A` | `#D70015` | Swipe-to-delete background, minus-circle delete icon in Edit mode |
+| `color.brand.yahoo` | `#A277FF` | `#6001D2` | Subtle `yahoo!` wordmark inside Business News sheet attribution |
+
+> **Accessibility note (Light Theme `text.secondary`)**: Pure iOS `#8E8E93` on `#FFFFFF` achieves only `3.3:1` contrast, which fails WCAG AA for `13sp` company names. Using `#6C6C70` preserves the exact cool Apple neutral gray hue while reaching `5.25:1` contrast on `#FFFFFF`.
+
+### 1.3 Market Semantic Colors (Normal vs. Inverted)
+
+`market_viewer` supports a global **Invert gain/loss colors** setting (used in East Asian markets where red = up and green = down). Color palettes are decoupled into raw **Green** and **Red** ramps, and mapped dynamically by `invertGainLoss`.
+
+#### Raw Color Ramps
+
+| Ramp Token | Dark Theme | Light Theme | Usage |
+|---|---|---|---|
+| `color.market.green.capsuleBg` | `#249A42` | `#22943F` | Filled % change capsule background (calibrated for crisp `#FFFFFF` semibold numerals) |
+| `color.market.green.stroke` | `#30D158` | `#248A3D` | Sparkline stroke and unboxed widget % text |
+| `color.market.green.gradientTop` | `#4230D158` (`rgba(48,209,88,0.26)`) | `#3328A745` (`rgba(40,167,69,0.20)`) | Sparkline area gradient top stop |
+| `color.market.green.gradientBottom` | `#0030D158` (`rgba(48,209,88,0.00)`) | `#0028A745` (`rgba(40,167,69,0.00)`) | Sparkline area gradient bottom stop |
+| `color.market.red.capsuleBg` | `#E53830` | `#DC312A` | Filled % change capsule background (vivid iOS red with high white-text legibility) |
+| `color.market.red.stroke` | `#FF453A` | `#D70015` | Sparkline stroke and unboxed widget % text |
+| `color.market.red.gradientTop` | `#42FF453A` (`rgba(255,69,58,0.26)`) | `#2EFF3B30` (`rgba(255,59,48,0.18)`) | Sparkline area gradient top stop |
+| `color.market.red.gradientBottom` | `#00FF453A` (`rgba(255,69,58,0.00)`) | `#00FF3B30` (`rgba(255,59,48,0.00)`) | Sparkline area gradient bottom stop |
+| `color.market.neutral.capsuleBg` | `#3A3A3C` | `#E5E5EA` | Flat `0.00%` or unavailable (`SPCX` `N/A`) capsule |
+| `color.market.neutral.capsuleText` | `#AEAEB2` | `#6C6C70` | Text inside neutral/unavailable capsule |
+| `color.market.neutral.stroke` | `#636366` | `#AEAEB2` | Flat/unavailable sparkline stroke |
+
+#### Semantic Resolution Table
+
+| Market State | `invertGainLoss = false` (Default) | `invertGainLoss = true` (Inverted) | Sign Prefix |
+|---|---|---|---|
+| **Gain** (`changePercent > 0`) | `color.market.green.*` | `color.market.red.*` | `+` (e.g. `+2.76%`) |
+| **Loss** (`changePercent < 0`) | `color.market.red.*` | `color.market.green.*` | `-` (e.g. `-1.49%`) |
+| **Flat** (`changePercent == 0`) | `color.market.neutral.*` | `color.market.neutral.*` | `0.00%` |
+| **Unavailable** (`quote == null`, e.g. `SPCX`) | `color.market.neutral.*` | `color.market.neutral.*` | `N/A` (or `—` in 2×2 widget) |
+
+> **Rule**: Inversion changes **color mapping only**—never the `+`/`-` arithmetic sign. The setting applies synchronously to the main app, search previews, and all home-screen widgets (`2×2`, `2×4`, `4×4`).
+
+### 1.4 Shimmer & Status Feedback
+
+| Token | Dark Theme | Light Theme | Usage |
+|---|---|---|---|
+| `color.shimmer.base` | `#1C1C1E` | `#EBEBF0` | Loading skeleton base |
+| `color.shimmer.highlight` | `#2C2C2E` | `#F7F7FA` | Loading skeleton sweep highlight |
+| `color.status.warningBg` | `#2C2210` | `#FFF7E6` | Offline / stale-data notice pill background |
+| `color.status.warningText` | `#FFD60A` | `#9A6700` | Offline / stale-data notice text & icon |
+| `color.status.errorBg` | `#2C1616` | `#FEECEB` | Inline fetch error banner background |
+| `color.status.errorText` | `#FF6961` | `#C62828` | Inline fetch error banner text |
+
+---
+
+## 2. Typography Scale (`sp`)
+
+Font family: **Android system sans-serif (`FontFamily.SansSerif`, Roboto / Samsung One UI Sans)** with `fontFeatureSettings = "tnum"` on all numeric tokens. Do not bundle proprietary commercial fonts (such as SF Pro); matching exact weight, size, negative display tracking, and tabular numerals achieves the clean iOS Stocks typographic cadence natively on Android.
+
+| Token | Size (`sp`) | Weight | Line Height (`sp`) | Letter Spacing (`sp`) | Features | Usage |
+|---|---|---|---|---|---|---|
+| `type.displayTitle` | `34` | Bold (`700`) | `38` | `-0.4` | default | Main header `"Stocks"` |
+| `type.displayDate` | `34` | SemiBold (`600`) | `38` | `-0.4` | default | Main header date `"December 6"` (same large size as title) |
+| `type.screenTitle` | `20` | Bold (`700`) | `24` | `-0.2` | default | Sub-screen top bars (`Settings`, `Edit Watchlist`) |
+| `type.sheetTitle` | `22` | Bold (`700`) | `26` | `-0.3` | default | `"Business News"` sheet header |
+| `type.sheetSubtitle` | `13` | Medium (`500`) | `16` | `0.0` | default | `"From Yahoo Finance"` |
+| `type.rowTicker` | `17` | Bold (`700`) | `21` | `-0.2` | default | Watchlist row symbol (`VOO`, `NVDA`, `SPCX`) |
+| `type.rowCompany` | `13` | Regular (`400`) | `16` | `0.0` | default | Watchlist company name (single-line ellipsis) |
+| `type.rowPrice` | `16` | SemiBold (`600`) | `20` | `-0.1` | `tnum` | Watchlist last price (`669.37`) |
+| `type.rowPercent` | `13` | SemiBold (`600`) | `16` | `-0.1` | `tnum` | Watchlist % capsule text (`-1.49%`, `N/A`) |
+| `type.body` | `16` | Regular (`400`) | `22` | `0.0` | default | Settings row labels, search input text |
+| `type.bodySecondary` | `14` | Regular (`400`) | `19` | `0.0` | default | Settings current value, option subtext, error descriptions |
+| `type.sectionHeader` | `12` | SemiBold (`600`) | `16` | `+0.4` | default | Settings uppercase section headers (`DATA & REFRESH`, `APPEARANCE`) |
+| `type.newsHeadline` | `16` | SemiBold (`600`) | `21` | `-0.1` | default | News article title (max 3 lines, ellipsis) |
+| `type.newsMeta` | `12` | Medium (`500`) | `16` | `0.0` | `tnum` | Publisher name + relative timestamp (`Reuters · 18m ago`) |
+| `type.widgetTicker` | `14` | Bold (`700`) | `17` | `-0.2` | default | Widget row ticker (`2×4` and `4×4`; `13sp` in `2×2`) |
+| `type.widgetTickerCompact` | `13` | Bold (`700`) | `16` | `-0.2` | default | Compact `2×2` widget ticker |
+| `type.widgetCompany` | `11` | Regular (`400`) | `14` | `0.0` | default | Widget row company name (`2×4` wide and `4×4`) |
+| `type.widgetPrice` | `13` | SemiBold (`600`) | `16` | `-0.1` | `tnum` | Widget row price (`12sp` in `2×2`) |
+| `type.widgetPriceCompact` | `12` | SemiBold (`600`) | `15` | `-0.1` | `tnum` | Compact `2×2` widget price |
+| `type.widgetPercent` | `11` | SemiBold (`600`) | `14` | `-0.1` | `tnum` | Widget % badge text |
+
+---
+
+## 3. Spacing, Layout & Corner Radii (`dp`)
+
+### 3.1 Spacing Scale
+
+| Token | Value (`dp`) | Usage |
+|---|---|---|
+| `space.2xs` | `2` | Tight vertical pair spacing (ticker-to-company, title-to-date overlap margin `-2dp`) |
+| `space.xs` | `4` | Price-to-capsule gap, badge inner padding |
+| `space.sm` | `8` | Tight inner gaps, widget horizontal item gaps, grabber top margin |
+| `space.md` | `12` | Column gap between ticker, sparkline, and price; card inner padding |
+| `space.lg` | `16` | Screen horizontal page margins, inset divider start offset, sheet padding |
+| `space.xl` | `20` | Section spacing in Settings and News |
+| `space.2xl` | `24` | Empty-state vertical rhythm |
+
+### 3.2 Component Dimensions
+
+| Token | Value (`dp`) | Usage |
+|---|---|---|
+| `size.headerPillHeight` | `36` | Visual height of top-right `•••` + Search pill (touch target expanded to `48dp` vertically) |
+| `size.headerPillWidth` | `84` | Two `40dp` icon slots + `4dp` horizontal inset |
+| `size.stockRowHeight` | `68` | Standard Stock List row height (`>= 48dp` touch target) |
+| `size.sparklineWidth` | `76` | Main list intraday sparkline width (`64dp` on narrow `<360dp` Fold cover screen) |
+| `size.sparklineHeight` | `34` | Main list intraday sparkline height |
+| `size.percentCapsuleWidth` | `74` | Fixed right-aligned capsule width (`-12.34%` fits without wrapping) |
+| `size.percentCapsuleHeight` | `24` | Fixed capsule height |
+| `size.settingsRowHeight` | `56` | Minimum height for each single-option Settings row |
+| `size.newsSheetCollapsedHeight` | `96` | Collapsed Business News dock height above navigation bar inset |
+| `size.hairlineThickness` | `0.5` | Row divider and specular border thickness |
+| `size.touchTargetMin` | `48` | Minimum accessible tap target across all interactive controls |
+
+### 3.3 Corner Radii
+
+| Token | Value (`dp`) | Usage |
+|---|---|---|
+| `radius.capsule` | `6` | Percent change capsule (`-1.49%`), ticker tag chips in news |
+| `radius.widgetCapsule` | `5` | Compact percent badge inside home-screen widgets |
+| `radius.input` | `10` | Search bar input field, news thumbnail image |
+| `radius.card` | `14` | Grouped Settings containers, modal cards |
+| `radius.pill` | `18` | Top-right `•••` + Search action pill (full stadium `height / 2`) |
+| `radius.widget` | `22` | Home-screen widget container (harmonizes with Android 12+ system widget radius and One UI `22–24dp` rounding) |
+| `radius.sheet` | `24` | Top corners of Business News frosted bottom sheet |
+
+---
+
+## 4. Sparkline & Chart Styling
+
+| Token | Value | Specification |
+|---|---|---|
+| `sparkline.strokeWidth` | `1.5dp` (App) / `1.3dp` (Widget) | Smooth anti-aliased `Path`, `StrokeCap.Round`, `StrokeJoin.Round` |
+| `sparkline.gradientAlphaTop` | `0.26` (Dark) / `0.20` (Light) | Vertical linear gradient starting directly at the series top bound |
+| `sparkline.gradientAlphaBottom` | `0.00` | Fully transparent at the bottom of the sparkline canvas |
+| `sparkline.baseline.strokeWidth` | `1.0dp` | Previous close horizontal reference line |
+| `sparkline.baseline.dashLength` | `1.5dp` | Dotted segment length (`PathEffect.dashPathEffect(floatArrayOf(1.5dp, 2.5dp))`) |
+| `sparkline.baseline.gapLength` | `2.5dp` | Gap between dots |
+| `sparkline.baseline.colorDark` | `#59FFFFFF` (`rgba(255,255,255,0.35)`) | Subtle dotted line over pure black |
+| `sparkline.baseline.colorLight` | `#40000000` (`rgba(0,0,0,0.25)`) | Subtle dotted line over pure white |
+| `sparkline.baseline.visibilityRule` | Conditional | Render only when `previousClose` is non-null and lies inside `[minSeriesPrice, maxSeriesPrice]` (with `4%` padding). When intraday range is completely above or below `previousClose` without crossing, omit or clamp—matching iOS Stocks where some rows show the dotted baseline and others do not. |
+| `sparkline.unavailable.dashLength` | `3.0dp` | Centered horizontal dashed placeholder when quote/series is missing (`SPCX`) |
+| `sparkline.unavailable.gapLength` | `3.0dp` | Gap for unavailable placeholder line |
+| `sparkline.paddingVertical` | `3dp` | Prevents `1.5dp` stroke peaks/troughs from clipping at canvas bounds |
+
+---
+
+## 5. Frosted Material & Elevation
+
+| Token | Dark Theme | Light Theme | Implementation Notes |
+|---|---|---|---|
+| `material.frostedSheet.blurRadius` | `24dp` | `24dp` | Android 12+ (API 31+): Compose `Modifier.blur` / `RenderEffect` on backdrop capture or Haze library; API 26–30: fall back gracefully to `color.bg.sheetFallback` without runtime crashes |
+| `material.frostedSheet.shadow` | `0dp` (top specular `0.5dp` border `#24FFFFFF`) | `elevation = 12dp`, ambient `rgba(0,0,0,0.10)` + top hairline `#14000000` | Keeps dark OLED edges crisp while separating white-on-white light sheets |
+| `motion.sheetExpandMs` | `280ms` | `280ms` | Spring (`dampingRatio = 0.85f, stiffness = 380f`), fully interruptible via drag gesture |
+| `motion.rowSwipeSnapMs` | `220ms` | `220ms` | Fast ease-out; respects system `AnimatorDurationScale == 0` (reduced motion disables springs/shimmer sweep) |

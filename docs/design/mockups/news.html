@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<title>market_viewer — Business News</title>
+<style>
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 393px;
+      height: 852px;
+      overflow: hidden;
+      background: #000000;
+      color: #FFFFFF;
+      font-family: -apple-system, BlinkMacSystemFont, "Roboto", "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      text-rendering: optimizeLegibility;
+    }
+    .screen {
+      position: relative;
+      width: 393px;
+      height: 852px;
+      background: #000000;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+    .status-bar {
+      height: 36px;
+      padding: 10px 22px 0 22px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-shrink: 0;
+      z-index: 20;
+    }
+    .sb-time {
+      font-size: 14px;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -0.2px;
+    }
+    .sb-icons {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .gesture-bar {
+      position: absolute;
+      bottom: 8px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 134px;
+      height: 4px;
+      border-radius: 2px;
+      background: rgba(255,255,255,0.38);
+      z-index: 40;
+    }
+    .tnum {
+      font-variant-numeric: tabular-nums;
+    }
+    
+.bg-peek {
+  padding: 2px 16px 8px 16px;
+  opacity: 0.36;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  flex-shrink: 0;
+}
+.peek-title {
+  font-size: 30px;
+  font-weight: 700;
+  line-height: 32px;
+  letter-spacing: -0.4px;
+}
+.peek-date {
+  font-size: 28px;
+  font-weight: 600;
+  line-height: 30px;
+  color: #8E8E93;
+}
+.sheet-expanded {
+  flex: 1;
+  background: #1C1C1E;
+  border-radius: 24px 24px 0 0;
+  border-top: 0.5px solid rgba(255,255,255,0.14);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  box-shadow: 0 -10px 30px rgba(0,0,0,0.65);
+}
+.grabber {
+  width: 36px;
+  height: 5px;
+  border-radius: 2.5px;
+  background: rgba(255,255,255,0.28);
+  margin: 8px auto 8px auto;
+  flex-shrink: 0;
+}
+.sheet-head {
+  padding: 0 16px 10px 16px;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+}
+.s-title {
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 26px;
+  letter-spacing: -0.3px;
+}
+.s-sub-row {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin-top: 2px;
+}
+.s-sub {
+  font-size: 13px;
+  font-weight: 500;
+  color: #8E8E93;
+}
+.y-mark {
+  font-size: 13px;
+  letter-spacing: -0.3px;
+}
+.close-btn {
+  width: 30px;
+  height: 30px;
+  border-radius: 15px;
+  background: #2C2C2E;
+  color: #8E8E93;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 17px;
+  font-weight: 600;
+}
+.chips {
+  padding: 0 16px 12px 16px;
+  display: flex;
+  gap: 7px;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+.f-chip {
+  height: 28px;
+  padding: 0 12px;
+  border-radius: 14px;
+  background: #2C2C2E;
+  color: #8E8E93;
+  font-size: 12.5px;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+.f-chip.active {
+  background: #FFFFFF;
+  color: #000000;
+}
+.full-divider {
+  height: 0.5px;
+  background: #262628;
+  flex-shrink: 0;
+}
+.articles {
+  flex: 1;
+  overflow: hidden;
+}
+.n-row {
+  padding: 13px 16px;
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+.n-left {
+  flex: 1;
+  min-width: 0;
+}
+.n-meta {
+  font-size: 12px;
+  font-weight: 600;
+  color: #8E8E93;
+}
+.n-title {
+  font-size: 15.5px;
+  font-weight: 600;
+  line-height: 20px;
+  letter-spacing: -0.15px;
+  color: #FFFFFF;
+  margin-top: 4px;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.n-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+.ntag {
+  height: 20px;
+  padding: 0 7px;
+  border-radius: 5px;
+  font-size: 11px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+.n-thumb {
+  width: 72px;
+  height: 72px;
+  border-radius: 10px;
+  overflow: hidden;
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+.row-divider {
+  height: 0.5px;
+  background: #262628;
+  margin-left: 16px;
+}
+.sheet-foot {
+  padding: 8px 16px 20px 16px;
+  text-align: center;
+  font-size: 11.5px;
+  color: #8E8E93;
+  border-top: 0.5px solid #262628;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+</style>
+</head>
+<body>
+  <div class="screen">
+    
+    <div class="status-bar" style="color:#FFFFFF;">
+      <span class="sb-time">6:44</span>
+      <div class="sb-icons">
+        <svg width="16" height="11" viewBox="0 0 16 11" fill="#FFFFFF">
+          <rect x="0" y="7" width="2.6" height="4" rx="0.8"/>
+          <rect x="4" y="5" width="2.6" height="6" rx="0.8"/>
+          <rect x="8" y="2.5" width="2.6" height="8.5" rx="0.8"/>
+          <rect x="12" y="0" width="2.6" height="11" rx="0.8"/>
+        </svg>
+        <svg width="15" height="11" viewBox="0 0 15 11" fill="none" stroke="#FFFFFF" stroke-width="1.4" stroke-linecap="round">
+          <path d="M1.2 3.6C4.7 0.6 10.3 0.6 13.8 3.6"/>
+          <path d="M3.6 6.2C5.8 4.4 9.2 4.4 11.4 6.2"/>
+          <circle cx="7.5" cy="9.2" r="1.1" fill="#FFFFFF" stroke="none"/>
+        </svg>
+        <svg width="24" height="12" viewBox="0 0 24 12" fill="none">
+          <rect x="0.8" y="1.2" width="19.5" height="9.6" rx="2.5" stroke="#FFFFFF" stroke-opacity="0.45" stroke-width="1.1"/>
+          <rect x="2.4" y="2.8" width="15" height="6.4" rx="1.2" fill="#FFFFFF"/>
+          <path d="M21.8 4.2V7.8C22.6 7.4 23 6.8 23 6C23 5.2 22.6 4.6 21.8 4.2Z" fill="#FFFFFF" fill-opacity="0.5"/>
+        </svg>
+      </div>
+    </div>
+    
+    <div class="bg-peek">
+      <div>
+        <div class="peek-title">Stocks</div>
+        <div class="peek-date">December 6</div>
+      </div>
+    </div>
+    <div class="sheet-expanded">
+      <div class="grabber"></div>
+      <div class="sheet-head">
+        <div>
+          <div class="s-title">Business News</div>
+          <div class="s-sub-row">
+            <span class="s-sub">From Yahoo Finance</span>
+            <span class="y-mark"><strong style="color:#A277FF;">yahoo!</strong><span style="color:#8E8E93;">finance</span></span>
+          </div>
+        </div>
+        <div class="close-btn">×</div>
+      </div>
+      <div class="chips"><div class="f-chip active">All</div><div class="f-chip ">VOO</div><div class="f-chip ">NVDA</div><div class="f-chip ">AAPL</div><div class="f-chip ">TSLA</div><div class="f-chip ">AMD</div></div>
+      <div class="full-divider"></div>
+      <div class="articles">
+        
+        <div class="n-row">
+          <div class="n-left">
+            <div class="n-meta">Reuters · 14m ago</div>
+            <div class="n-title">Chipmakers rally as AI server demand lifts fourth-quarter guidance across data center suppliers</div>
+            <div class="n-tags"><span class="ntag tnum" style="background:rgba(48,209,88,0.14);color:#30D158;"><strong>NVDA</strong> +2.76%</span><span class="ntag tnum" style="background:rgba(255,69,58,0.14);color:#FF453A;"><strong>AMD</strong> -0.94%</span></div>
+          </div>
+          <div class="n-thumb"><svg width="72" height="72" viewBox="0 0 72 72" xmlns="http://www.w3.org/2000/svg">
+      <defs><linearGradient id="nt1" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#173828"/><stop offset="100%" stop-color="#0E1C17"/></linearGradient></defs>
+      <rect width="72" height="72" rx="10" fill="url(#nt1)"/>
+      <path d="M8 52 L22 44 L34 48 L48 26 L64 18" fill="none" stroke="#30D158" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+      <circle cx="48" cy="26" r="3" fill="#30D158"/>
+      <circle cx="64" cy="18" r="3" fill="#30D158"/>
+      <rect x="10" y="12" width="22" height="5" rx="2.5" fill="rgba(255,255,255,0.18)"/>
+      <rect x="10" y="21" width="14" height="4" rx="2" fill="rgba(255,255,255,0.10)"/>
+    </svg></div>
+        </div>
+        <div class="row-divider"></div>
+        
+        <div class="n-row">
+          <div class="n-left">
+            <div class="n-meta">Bloomberg · 42m ago</div>
+            <div class="n-title">S&P 500 ETFs edge lower from record territory as Treasury yields climb ahead of Fed commentary</div>
+            <div class="n-tags"><span class="ntag tnum" style="background:rgba(255,69,58,0.14);color:#FF453A;"><strong>VOO</strong> -1.49%</span><span class="ntag tnum" style="background:rgba(255,69,58,0.14);color:#FF453A;"><strong>QQQ</strong> -1.82%</span></div>
+          </div>
+          
+        </div>
+        <div class="row-divider"></div>
+        
+        <div class="n-row">
+          <div class="n-left">
+            <div class="n-meta">Yahoo Finance · 1h ago</div>
+            <div class="n-title">Apple expands on-device intelligence rollout as analysts track holiday hardware upgrade cycle</div>
+            <div class="n-tags"><span class="ntag tnum" style="background:rgba(48,209,88,0.14);color:#30D158;"><strong>AAPL</strong> +0.68%</span></div>
+          </div>
+          <div class="n-thumb"><svg width="72" height="72" viewBox="0 0 72 72" xmlns="http://www.w3.org/2000/svg">
+      <defs><linearGradient id="nt2" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#22273A"/><stop offset="100%" stop-color="#141620"/></linearGradient></defs>
+      <rect width="72" height="72" rx="10" fill="url(#nt2)"/>
+      <rect x="14" y="16" width="44" height="40" rx="8" fill="none" stroke="rgba(255,255,255,0.22)" stroke-width="1.5"/>
+      <circle cx="36" cy="36" r="10" fill="rgba(10,132,255,0.28)" stroke="#0A84FF" stroke-width="1.8"/>
+      <circle cx="36" cy="36" r="3.5" fill="#FFFFFF"/>
+    </svg></div>
+        </div>
+        <div class="row-divider"></div>
+        
+        <div class="n-row">
+          <div class="n-left">
+            <div class="n-meta">CNBC · 2h ago</div>
+            <div class="n-title">Tesla jumps over 3% after autonomous fleet test milestone and energy storage backlog update</div>
+            <div class="n-tags"><span class="ntag tnum" style="background:rgba(48,209,88,0.14);color:#30D158;"><strong>TSLA</strong> +3.41%</span></div>
+          </div>
+          <div class="n-thumb"><svg width="72" height="72" viewBox="0 0 72 72" xmlns="http://www.w3.org/2000/svg">
+      <defs><linearGradient id="nt3" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#341B1E"/><stop offset="100%" stop-color="#191318"/></linearGradient></defs>
+      <rect width="72" height="72" rx="10" fill="url(#nt3)"/>
+      <path d="M12 48 C22 46 28 24 40 28 C50 32 54 18 62 16" fill="none" stroke="#30D158" stroke-width="2.4" stroke-linecap="round"/>
+      <line x1="12" y1="56" x2="60" y2="56" stroke="rgba(255,255,255,0.16)" stroke-width="1.5" stroke-linecap="round"/>
+      <rect x="16" y="42" width="7" height="14" rx="2" fill="rgba(255,255,255,0.12)"/>
+      <rect x="28" y="34" width="7" height="22" rx="2" fill="rgba(255,255,255,0.18)"/>
+      <rect x="40" y="28" width="7" height="28" rx="2" fill="rgba(48,209,88,0.35)"/>
+      <rect x="52" y="20" width="7" height="36" rx="2" fill="rgba(48,209,88,0.55)"/>
+    </svg></div>
+        </div>
+        <div class="row-divider"></div>
+        
+        <div class="n-row">
+          <div class="n-left">
+            <div class="n-meta">MarketWatch · 3h ago</div>
+            <div class="n-title">Interactive Brokers reports November daily average revenue trades up double digits year over year</div>
+            <div class="n-tags"><span class="ntag tnum" style="background:rgba(48,209,88,0.14);color:#30D158;"><strong>IBKR</strong> +1.24%</span></div>
+          </div>
+          
+        </div>
+        
+        
+      </div>
+      <div class="sheet-foot">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>
+          <polyline points="15 3 21 3 21 9"/>
+          <line x1="10" y1="14" x2="21" y2="3"/>
+        </svg>
+        <span>Tap any headline to read in Chrome Custom Tabs</span>
+      </div>
+    </div>
+    <div class="gesture-bar"></div>
+  </div>
+</body>
+</html>
