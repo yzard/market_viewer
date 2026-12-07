@@ -24,7 +24,7 @@ data class Cell(val width: Int, val height: Int) {
     val tier get() = when { width < 155 -> 0; width < 240 -> 1; width < 290 -> 2; else -> 3 }
     val header get() = height >= 240
     val compact get() = tier < 2
-    val rowHeight get() = when {
+    private val nominalRowHeight get() = when {
         header -> if (height >= 400) 50 else if (height >= 340) 49 else 48
         height < 156 -> if (compact) 40 else 42
         compact -> 46
@@ -32,11 +32,10 @@ data class Cell(val width: Int, val height: Int) {
     }
     val horizontal get() = listOf(10, 12, 12, 14)[tier]
     val vertical get() = if (height < 156) 7 else 9
-    val bottomPadding: Int get() {
-        val listHeight = height - 2 * vertical - if (header) 32 else 0
-        val remainder = listHeight.coerceAtLeast(0) % rowHeight
-        return vertical + if (remainder <= 12) remainder else 0
-    }
+    val headerHeight get() = if (header) 32 else 0
+    private val listHeight get() = (height - 2 * vertical - headerHeight).coerceAtLeast(0)
+    val visibleRows get() = (listHeight / nominalRowHeight).coerceAtLeast(1)
+    val rowHeight get() = if (listHeight % nominalRowHeight <= 12) nominalRowHeight else listHeight / visibleRows
     val chartWidth get() = listOf(0, 34, 52, 64)[tier]
     val chartHeight get() = listOf(0, 20, 24, 26)[tier]
 }
@@ -91,7 +90,11 @@ open class StockWidget : AppWidgetProvider() {
             val p = Palette(dark)
             return RemoteViews(context.packageName, R.layout.widget).apply {
                 setInt(R.id.card, "setBackgroundResource", if (dark) R.drawable.widget_dark else R.drawable.widget_light)
-                setViewPadding(R.id.card, context.px(cell.horizontal), context.px(cell.vertical), context.px(cell.horizontal), context.px(cell.bottomPadding))
+                // Round once per rendered row, just as ListView does at fractional densities.
+                val top = context.px(cell.vertical)
+                val rowsHeight = cell.visibleRows * context.px(cell.rowHeight)
+                val bottom = (context.px(cell.height) - top - context.px(cell.headerHeight) - rowsHeight).coerceAtLeast(0)
+                setViewPadding(R.id.card, context.px(cell.horizontal), top, context.px(cell.horizontal), bottom)
                 setViewVisibility(R.id.header, if (cell.header) View.VISIBLE else View.GONE)
                 setTextViewText(R.id.date, SimpleDateFormat("MMM d", Locale.getDefault()).format(Date()))
                 setTextViewText(R.id.timestamp, if (cell.compact) "" else updated(state))
@@ -113,6 +116,7 @@ open class StockWidget : AppWidgetProvider() {
             val p = Palette(dark)
             val ticker = state.tickers.getOrNull(position)
             if (ticker == null) return RemoteViews(context.packageName, R.layout.widget_footer).apply {
+                setInt(R.id.footer, "setMinimumHeight", context.px(cell.rowHeight))
                 setTextColor(R.id.footer, p.secondary)
                 setTextViewText(R.id.footer, listOf(updated(state), "Refresh ↻").filter(String::isNotBlank).joinToString(" · "))
                 setOnClickFillInIntent(R.id.footer, Intent().putExtra("refresh", true))
@@ -125,7 +129,7 @@ open class StockWidget : AppWidgetProvider() {
                 else -> if (dark) R.drawable.cap_dark_neutral else R.drawable.cap_light_neutral
             }
             return RemoteViews(context.packageName, R.layout.widget_row).apply {
-                setInt(R.id.columns, "setMinimumHeight", context.px(cell.rowHeight) - context.px(1).coerceAtLeast(1))
+                setInt(R.id.columns, "setMinimumHeight", context.px(cell.rowHeight) - (context.resources.displayMetrics.density * .5f).roundToInt().coerceAtLeast(1))
                 setInt(R.id.rule, "setBackgroundColor", p.divider)
                 setTextViewText(R.id.symbol, ticker.symbol)
                 setTextViewText(R.id.company, ticker.name)

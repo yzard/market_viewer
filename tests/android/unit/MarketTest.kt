@@ -91,6 +91,13 @@ class MarketTest {
             assertTrue(it.state.first().tickers.isEmpty())
         }
     }
+    @Test fun pixelLauncherAllocatesWholeWatchlistRows() {
+        for (cell in listOf(Cell(172,224), Cell(360,224), Cell(360,464))) {
+            val free = cell.height - 2 * cell.vertical - cell.headerHeight - cell.rowHeight * cell.visibleRows
+            assertTrue(free in 0..12)
+        }
+    }
+
     @Test fun foldSizesAdaptHeaderRowsAndSparklines() {
         assertEquals(0, Cell(132,140).chartWidth)
         assertEquals(40, Cell(132,140).rowHeight)
