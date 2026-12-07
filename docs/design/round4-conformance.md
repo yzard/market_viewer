@@ -15,6 +15,7 @@ Cross-references:
   - Dense widgets: `widget-2x2-{dark,light,overnight-dark,overnight-light}`, `widget-2x4-{dark,light,overnight-dark,overnight-light}`, `widget-4x4-{dark,light,overnight-dark,overnight-light}`
   - Edit Watchlist & Reorder: `list-edit-dark`, `list-edit-light`, `list-edit-menu`
   - Unfolded Two-Pane & Fold Cover: `two-pane-inner-portrait-{dark,light}`, `two-pane-inner-landscape-{dark,light}`, `two-pane-edit-dark`, `cover-single-pane-dark`
+  - Round 4b Landscape & Chart Skeleton: `detail-landscape-single-pane-dark`, `detail-chart-skeleton-dark`
 
 ---
 
@@ -106,7 +107,7 @@ Full specification: [two-pane.md](two-pane.md)
 | **Sidebar Sparkline** | `60dp` (`< 360dp`) / `76dp` | Hidden (`< 700dp`) / `54×30dp` | **`60 × 30 dp`** | **`72 × 32 dp`** |
 | **Sidebar Capsule** | `68dp` (`< 360dp`) / `74dp` | `68×23dp` / `70×23dp` | **`70 × 24 dp`** | **`74 × 24 dp`** |
 | **Sidebar Row Height** | `68dp` (`74dp` ext) | `66dp` (`74dp` ext) | **`66 dp`** (`74dp` ext) | **`66 dp`** (`74dp` ext) |
-| **Detail Chart Height** | `256dp` | `256dp` | **`296 dp`** | **`252 dp`** (fits stats above fold) |
+| **Detail Chart Height** | `clamp(160, 0.30×paneH, 296)` (`238dp` phone / `160dp` land) | `clamp(160, 0.30×paneH, 296)` | **`296 dp`** (`840×1100`) | **`236 dp`** (`1100×840`) / **`194–176 dp`** (Fold 8 `420–460dpi`) |
 | **Business News Dock** | `96dp` full-width bottom sheet | `72dp` compact left-sidebar dock | **`72 dp`** compact left-sidebar dock | **`72 dp`** compact left-sidebar dock |
 
 ### 3.2 Two-Pane Implementation Conformance Checklist
@@ -135,3 +136,29 @@ Full specification: [two-pane.md](two-pane.md)
   - Hoist `selectedSymbol`, `lastOpenedSymbol`, `hasExplicitDetailSelection`, active chart range, Edit mode, overlay state, and independent pane scroll states in `ViewModel` / `rememberSaveable`.
   - Unfolding from Cover Detail preserves that exact ticker & chart range in the right pane; folding from Two-Pane preserves active Detail when explicitly selected (restoring `< Stocks` Back) or shows Cover Watchlist if only auto-defaulted; system Back never pops the right pane to blank.
 - [ ] **Round 3c & `en-US` Locale Preserved**: Sidebar header date (`"December 6"`), Detail session strips, Key Statistics headers (`Regular session · Fri Dec 4`), and timestamps remain strictly `en-US` (`Locale.US`) and `America/New_York` in both panes.
+
+---
+
+## 4. Round 4b — Responsive Chart Height, Single-Pane Landscape & Chart Loading Skeleton
+
+Addresses physical Galaxy Z Fold 8 unfolded landscape testing (`2448 × 1848 px`) where Key Statistics were clipped below the fold and the chart displayed a lingering blank grey rectangle while data had already loaded. Authoritative specs: [detail.md](detail.md) §2.4.1–§2.4.2 & [two-pane.md](two-pane.md) §3.4.
+
+### 4.1 Responsive Chart Height Formula & Posture Targets
+
+- **Universal Rule (Zero Device-Model Hardcodes)**:
+  - `chartTotalHeightDp = clamp(160dp, round(0.30 × paneHeightDp), 296dp)` where `paneHeightDp = BoxWithConstraints.maxHeight` inside `WindowInsets.systemBars`.
+  - `xAxisHeightDp = 20dp`; `volumePaneHeightDp = clamp(28dp, round(0.15 × chartTotalHeightDp), 44dp)` (`0dp` if no volume); `candlePaneHeightDp = chartTotalHeightDp - volumePaneHeightDp - 20dp`.
+- **Verified Targets**:
+  - Two-Pane Inner Landscape Ref (`1100 × 840 dp`, `paneH = 788dp`): **`236 dp`** (`181 + 35 + 20`) → `KEY STATISTICS` + **all 4 rows + footer** visible (`0` scroll).
+  - Physical Z Fold 8 Landscape (`2448 × 1848 px @ 420–460 dpi` → `933×704` to `852×643 dp`, `paneH = 648–587dp`): **`194–176 dp`** (`145+29+20` to `128+28+20`) → `KEY STATISTICS` + **3–4 full rows** visible (`0` scroll, even under worst-case 23/5 header + 3-button nav bar: header + `>= 2` rows).
+  - Two-Pane Inner Portrait (`840 × 1100 dp`, `paneH = 1048dp`): **`296 dp`** (`232 + 44 + 20`).
+  - Single-Pane Portrait Phone (`393 × 852 dp`, `paneH = 792dp`): **`238 dp`** (`182 + 36 + 20`).
+  - Single-Pane Fold Cover (`345 × 844 dp`, `paneH = 784dp`): **`235 dp`** (`180 + 35 + 20`).
+  - Single-Pane Landscape Phone (`852 × 393 dp`, `paneH = 349dp`): **`160 dp`** (`112 + 28 + 20`) in **2-column landscape arrangement**.
+
+### 4.2 Round 4b Conformance Checklist
+
+- [ ] **No Blank Viewport Clip on Unfolded Landscape**: In Two-Pane landscape (`1100 × 840 dp` ref AND physical Z Fold 8 `2448 × 1848 px @ 420–460 dpi`), `KEY STATISTICS` header + at least Row 1 (target: 3–4 full rows) are cleanly visible above the bottom inset with **zero scrolling** even with full 23/5 extended-hours header + `1D` under-chart caption.
+- [ ] **Single-Pane Landscape 2-Column Layout (`paneHeightDp < 440dp && paneWidthDp >= 600dp`)**: Landscape phones (`852 × 393 dp`) and wide-but-short single-pane windows switch to a compact `44dp` top bar + `64%` left chart column (`160dp` chart + inline price/session + chips + caption) + `36%` right `KEY STATISTICS` column showing all 8 rows side-by-side (`0` scroll). Narrow-short (`paneWidthDp < 600dp`) falls back cleanly to single-column scroll with `160dp` chart floor.
+- [ ] **No Opaque Blank Grey Chart Box**: Cold-cache loading renders the weightless structural skeleton directly on transparent `color.bg.canvas` (4 faint gridlines, neutral ghost-candle wave `color.chart.skeletonBar`, volume stubs, axis pill stubs, `1200ms` clipped sweep; static if reduced motion) while keeping known header/price visible.
+- [ ] **Strict Skeleton Visibility & `160ms` Fast Fade-In**: Show skeleton **only** while `Loading && candles.isEmpty()` (with optional `100ms` cache-hit debounce). Tear down on frame 1 when data is ready and fade live chart in over **`160ms`** (`FastOutSlowInEasing`, skeleton out in `100ms`, `0ms` reduced motion). **Never** display the skeleton after data-ready, during range switches (dim old candles to `0.45` + `2dp` top bar), or during pull/background refresh.

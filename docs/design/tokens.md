@@ -92,6 +92,8 @@ All dimensions are expressed in Android **`dp`** (density-independent pixels) an
 | `color.chart.extendedText` | `#BF94FF` | `#6001D2` | `"After Hours"` / `"Pre-Market"` badge text (5.8:1+ on canvas) |
 | `color.chart.staleText` | `#FFB340` | `#8A5A00` | Under-chart stale overnight feed caption (`> 10 min` behind header quote; `9.9:1` D / `5.2:1` L; non-polarity amber) |
 | `color.chart.staleDot` | `#FFB340` | `#8A5A00` | `5dp` leading indicator dot on stale overnight chart feed caption |
+| `color.chart.skeletonBar` | `#14FFFFFF` (`rgba(255,255,255,0.08)`) | `#12000000` (`rgba(0,0,0,0.07)`) | Neutral translucent ghost-candle bodies, volume stubs, and axis pill stubs on transparent canvas while cold-cache chart data loads |
+| `color.chart.skeletonHighlight` | `#24FFFFFF` (`rgba(255,255,255,0.14)`) | `#1F000000` (`rgba(0,0,0,0.12)`) | Soft shimmer sweep band clipped strictly to chart skeleton bars (`1200ms`; static when reduced motion is on) |
 | `color.chip.selectedBg` | `#2C2C2E` | `#E5E5EA` | Selected timeframe chip (`1D`..`5Y`) background fill |
 | `color.chip.selectedBorder` | `#14FFFFFF` (`rgba(255,255,255,0.08)`) | `#0F000000` (`rgba(0,0,0,0.06)`) | `0.5dp` crisp border on selected range chip |
 | `color.chip.selectedText` | `#FFFFFF` | `#000000` | Selected range chip label (`13sp Bold`) |
@@ -264,12 +266,12 @@ Every date, month name, weekday, AM/PM marker, and timezone abbreviation across 
 | `size.watchlistPillHeight` | `32` | Stock Detail top-right `+ Watchlist` / `✓ In Watchlist` pill visual height (`48dp` touch target) |
 | `size.rangeChipHeight` | `30` | Stock Detail range chip visual height (`48dp` vertical touch target) |
 | `size.rangeChipMinWidth` | `44` | Minimum range chip width so `3M` / `5Y` stay balanced across phone widths |
-| `size.detailChartTotalHeight` | `256` | Full candlestick module height (candles + volume + X-axis + vertical margins) |
-| `size.detailChartCandlePaneHeight` | `188` | Primary candlestick plot height (expands to `224dp` when volume is absent) |
-| `size.detailChartVolumePaneHeight` | `36` | Optional integrated volume sub-bar pane below candlesticks |
+| `size.detailChartTotalHeight` | `clamp(160, 0.30 × paneH, 296)` (`238` phone ref) | Responsive chart height driven by usable Detail `paneHeightDp` (inside system bars); `238dp` on `393×852`, `235dp` on `345×844`, `236dp` on `1100×840`, `194–176dp` on physical Fold 8 `2448×1848px @ 420–460dpi`, `296dp` on `840×1100`, `160dp` on `852×393` |
+| `size.detailChartCandlePaneHeight` | `total - volume - 20` (`182` phone ref) | Primary candlestick plot height (reclaims volume height `total - 20` when volume is absent) |
+| `size.detailChartVolumePaneHeight` | `clamp(28, 0.15 × total, 44)` (`36` phone ref) | Optional integrated volume sub-bar pane below candlesticks |
 | `size.detailChartXAxisHeight` | `20` | Bottom time/date tick label row |
 | `size.detailChartYAxisWidth` | `48` | Right-aligned price axis label gutter |
-| `size.detailStatRowHeight` | `36` | Key Statistics 2-column row height |
+| `size.detailStatRowHeight` | `34` | Key Statistics 2-column row height (`33–36dp`, `31dp` in compact 2-col landscape phone) |
 | `size.sessionChipHeight` | `20` | Inline session chip height in Stock Detail header and Watchlist status strip |
 | `size.widgetSessionChipHeight` | `17` | Compact session chip height in `4×4` widget header (`W4 >= 290dp`) |
 | `size.rowSessionGlyph` | `11` | Subtle extended-session vector glyph beside ticker in Watchlist rows |
@@ -302,8 +304,8 @@ Every date, month name, weekday, AM/PM marker, and timezone abbreviation across 
 | `size.sidebarNewsDockHeight` | `72` | Compact frosted `"Business News"` dock anchored at bottom of left sidebar in Two-Pane mode |
 | `size.sidebarSelectedAccentWidth` | `3` | Width of leading interactive-accent bar on selected sidebar row (`height = 28dp`, `radius = 1.5dp`) |
 | `size.detailContentMaxWidth` | `760` | Maximum centered content width inside right Detail pane on ultra-wide (`> 1200dp`) displays |
-| `size.detailChartTotalHeightPortraitTwoPane` | `296` | Taller candlestick chart module height in unfolded inner portrait (`840 × 1100 dp`) |
-| `size.detailChartTotalHeightLandscapeTwoPane` | `252` | Balanced candlestick chart module height in unfolded inner landscape (`1100 × 840 dp`) so stats fit above fold |
+| `size.detailChartTotalHeightPortraitTwoPane` | `296` | Responsive rule output (`clamp(160, 0.30 × 1048, 296)`) in unfolded inner portrait (`840 × 1100 dp`) |
+| `size.detailChartTotalHeightLandscapeTwoPane` | `236` | Responsive rule output (`clamp(160, 0.30 × 788, 296)`) in reference unfolded inner landscape (`1100 × 840 dp`; `194–176dp` on physical Z Fold 8 `2448×1848px @ 420–460dpi`) so `KEY STATISTICS` + rows fit above fold |
 | `size.modalSearchMaxWidth` | `560` | Maximum width of centered Search & Add Ticker modal overlay in Two-Pane mode |
 | `size.modalSettingsMaxWidth` | `540` | Maximum width of centered Settings modal overlay in Two-Pane mode |
 | `size.modalNewsMaxWidth` | `600` | Maximum width of expanded Business News modal sheet overlay in Two-Pane mode |
@@ -372,3 +374,5 @@ Every date, month name, weekday, AM/PM marker, and timezone abbreviation across 
 | `motion.sheetExpandMs` | `280ms` | `280ms` | Spring (`dampingRatio = 0.85f, stiffness = 380f`), fully interruptible via drag gesture |
 | `motion.rowSwipeSnapMs` | `220ms` | `220ms` | Fast ease-out; respects system `AnimatorDurationScale == 0` (reduced motion disables springs/shimmer sweep) |
 | `motion.rangeSwitchCrossfadeMs` | `150ms` | `150ms` | Crisp crossfade when switching `1D`..`5Y` candlestick ranges; instant when reduced motion is on |
+| `motion.chartDataFadeInMs` | `160ms` | `160ms` | Fast `FastOutSlowInEasing` fade-in (`0 → 1`) when live chart replaces loading skeleton (`skeleton` exits in `100ms`; `0ms` on reduced motion; zero staggered bar draw) |
+| `motion.chartSkeletonSweepMs` | `1200ms` | `1200ms` | Soft horizontal sheen clipped to ghost-candle skeleton bars during cold-cache loading only (static when reduced motion is on) |

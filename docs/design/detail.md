@@ -7,6 +7,8 @@ Mockups:
 - 1D 23/5 Overnight (Dark / Light): [detail-overnight-dark.html](mockups/detail-overnight-dark.html) · [detail-overnight-light.html](mockups/detail-overnight-light.html)
 - 1D Daily Pause & Holiday: [detail-paused-dark.html](mockups/detail-paused-dark.html) · [detail-holiday-light.html](mockups/detail-holiday-light.html)
 - 1Y Long Range (Dark / Light): [detail-dark-1y.html](mockups/detail-dark-1y.html) · [detail-light-1y.html](mockups/detail-light-1y.html)
+- Single-Pane Landscape Phone (`852 × 393 dp`, 2-Col): [detail-landscape-single-pane-dark.html](mockups/detail-landscape-single-pane-dark.html)
+- Cold-Cache Loading Skeleton (`393 × 852 dp`): [detail-chart-skeleton-dark.html](mockups/detail-chart-skeleton-dark.html)
 - Unavailable / Closed State: [detail-unavailable.html](mockups/detail-unavailable.html)
 
 For complete US 23/5 trading schedule, holiday/early-close calendar, exact session strings, chip tokens, and refresh scheduling rules, see [sessions.md](sessions.md).
@@ -33,12 +35,12 @@ The Stock Detail screen continues the exact **iOS Stocks** aesthetic established
 |  [1D]    1W     1M     3M     1Y     5Y               |  Range Chips (30dp visual / 48dp touch)
 |                                                       |
 | O —  H —  L —  C —                       No candles · 1D|  Selected/Latest Candle OHLC Readout (20dp)
-| +-------------------------------------------+ 140.50  |  <- Candlestick Pane (188dp) + Y-Axis (48dp)
+| +-------------------------------------------+ 140.50  |  <- Candlestick Pane (182dp on 393x852) + Y-Axis (48dp)
 | | OVERNIGHT  |  PRE   |  REGULAR  |  POST   | 138.81  |     Left-to-right resolved schedule (9 PM D-1 -> 8 PM D),
 | |  • (9:02)  |        | 9:30  4PM |         | 136.83  |     Nasdaq last-sale line/dots, dotted Prev Close baseline,
 | |            |        |           |         | 135.00  |     zero floating center overlay box
 | +-------------------------------------------+         |  <- 0.5dp divider
-| | VOL                                       |         |  <- Volume Sub-Pane (36dp, optional)
+| | VOL                                       |         |  <- Volume Sub-Pane (36dp on 393x852, optional)
 | +-------------------------------------------+         |
 | 9 PM        4 AM     9:30       4 PM     8 PM    ET   |  <- Schedule-aligned X-Axis (20dp)
 | ● Nasdaq last sale · through 9:02 PM   ■ Night ■Pre ■Post| <- Under-chart Caption & Legend (18dp)
@@ -140,7 +142,7 @@ The Stock Detail screen continues the exact **iOS Stocks** aesthetic established
   - **Disabled (unavailable ticker)**: Transparent fill, text `color.chip.disabledText` (`#636366` dark / `#AEAEB2` light), `alpha = 0.55`.
 - **Transition**: Switching range crossfades the chart plot (`150ms`, instant if reduced motion is active). Keep previously rendered candles dimmed (`alpha = 0.45`) with a subtle `2dp` indeterminate top progress bar (`color.accent.interactive`) while fetching the newly selected range—never flash a blank box.
 
-### 2.4 Candlestick (K-Line) Chart Module (`total height = 276dp` incl. OHLC strip)
+### 2.4 Candlestick (K-Line) Chart Module (Responsive Height: `160–296 dp` + `20dp` OHLC strip)
 - **Selected-Candle OHLC Readout Strip (`height = 20dp`, `paddingHorizontal = 16dp`, `marginBottom = 4dp`)**:
   - **Scope & Distinction**: This strip displays the **selected (or latest) individual candle's O/H/L/C** — it is explicitly **distinct from the full-day regular-session Key Statistics panel below the chart**. Never copy full-day regular-session `Open / Day High / Day Low / Close` into this strip.
   - **Left**: `O 141.32  H 141.58  L 141.18  C 141.40` — `type.chartOhlc` (`11.5sp` Medium `tnum`), letters `O/H/L/C` in `color.text.tertiary`, numbers in `color.text.secondary` at rest (or `color.text.primary` while actively scrubbing). When **0 OHLC candles exist** (e.g., active Overnight showing only Nasdaq last-sale points or empty plot), render **`O —  H —  L —  C —`**. When scrubbing a Nasdaq overnight last-sale point, replace O/H/L/C with **`Last 138.28`** (do not fabricate OHLC from a single sale).
@@ -149,12 +151,101 @@ The Stock Detail screen continues the exact **iOS Stocks** aesthetic established
     - Scrubbing an overnight last-sale point: **`Sale · <h:mm a> ET`** (e.g., `Sale · 9:02 PM ET`).
     - At rest (latest candle shown): **`Candle · <lastCandleTime>`** (e.g., `Candle · 7:45 PM` during Pause, `Candle · Fri 7:45 PM` on Holiday/Weekend, `Candle · 1W` on `1Y`).
     - At rest with 0 candles (active Overnight): **`No candles · 1D`**.
-- **Chart Canvas Container (`paddingHorizontal = 16dp`, total height `256dp`)**:
-  - **Plot Area Width**: `screenWidth - 32dp (outer H-padding) - 48dp (Y-axis right gutter) = 313dp` on a `393dp` phone.
-  - **Candlestick Pane**: `height = 188dp` (`topPadding = 8dp`, `bottomPadding = 8dp` inside plot so wicks never clip). Expands to `224dp` when volume data is absent.
-  - **Volume Sub-Pane (Optional)**: `height = 36dp` (`topPadding = 6dp`, `bottomPadding = 2dp`), separated from candlesticks by a `0.5dp` `color.chart.grid` hairline. Includes micro `"VOL"` label (`10sp` SemiBold, `color.text.tertiary`) at top-left (`x = 2dp, y = 4dp`). Omit completely if all candle `volume` values are `null` or `<= 0`.
+- **Chart Canvas Container (`paddingHorizontal = 16dp`, total height `chartTotalHeightDp = clamp(160dp, round(0.30 × paneHeightDp), 296dp)` — `238dp` on `393 × 852 dp` phone)**:
+  - **Plot Area Width**: `paneWidth - 2 × outerHPadding - 48dp (Y-axis right gutter)` (`313dp` on a `393dp` phone).
+  - **Candlestick Pane**: `candlePaneHeightDp = chartTotalHeightDp - volumePaneHeightDp - 20dp` (`182dp` on `393 × 852 dp`; `topPadding = 8dp`, `bottomPadding = 8dp` inside plot so wicks never clip). Expands to `chartTotalHeightDp - 20dp` (`218dp` on `393 × 852 dp`) when volume data is absent.
+  - **Volume Sub-Pane (Optional)**: `volumePaneHeightDp = clamp(28dp, round(0.15 × chartTotalHeightDp), 44dp)` (`36dp` on `393 × 852 dp`; `topPadding = 6dp`, `bottomPadding = 2dp`), separated from candlesticks by a `0.5dp` `color.chart.grid` hairline drawn on the boundary. Includes micro `"VOL"` label (`10sp` SemiBold, `color.text.tertiary`) at top-left (`x = 2dp, y = 4dp`). Omit completely if all candle `volume` values are `null` or `<= 0`.
   - **Y-Axis Price Gutter (Right)**: `width = 48dp`, right-aligned `type.chartAxis` (`11sp` Medium `tnum`, `color.chart.axisText`), 4 evenly spaced price ticks aligned to the 4 horizontal gridlines.
-  - **X-Axis Time Row (Bottom)**: `height = 20dp`, `paddingTop = 4dp`, 4–5 evenly spaced ticks aligned to vertical gridlines (`type.chartAxis`, `11sp` Medium `tnum`, `color.chart.axisText`).
+  - **X-Axis Time Row (Bottom)**: fixed `height = 20dp`, `paddingTop = 4dp`, 4–5 evenly spaced ticks aligned to vertical gridlines (`type.chartAxis`, `11sp` Medium `tnum`, `color.chart.axisText`).
+  - **Exact identity**: `candlePaneHeightDp + volumePaneHeightDp + xAxisHeightDp (20dp) == chartTotalHeightDp` for every window size.
+
+#### 2.4.1 Responsive Chart Height Rule & Vertical Budget Arithmetic (Round 4b)
+
+Chart height is computed strictly from the Detail pane's usable height **`paneHeightDp`** (`BoxWithConstraints.maxHeight` inside `WindowInsets.systemBars` = `windowHeightDp - statusBarDp - navBarDp`) — **never hardcoded to device models** (`Build.MODEL`) or static fixed heights:
+
+```kotlin
+val chartTotalHeightDp = (paneHeightDp * 0.30f).roundToInt().dp.coerceIn(160.dp, 296.dp)
+val xAxisHeightDp = 20.dp
+val volumePaneHeightDp = if (hasVolume) {
+    (chartTotalHeightDp.value * 0.15f).roundToInt().dp.coerceIn(28.dp, 44.dp)
+} else 0.dp
+val candlePaneHeightDp = chartTotalHeightDp - volumePaneHeightDp - xAxisHeightDp
+```
+
+##### Posture-by-Posture Chart Dimensions & Above-the-Fold Arithmetic
+
+All vertical budgets below use the **worst-case tallest US 23/5 Overnight/Extended header** (Identity + `Schedule` line + divider + Hero price + delta + extended session chip + trade-date/wall-clock meta + range chips + OHLC strip) plus the `22dp` `1D` under-chart caption row (`4dp` top margin + `18dp` row). Regular-hours sessions omit the schedule/meta lines and gain an additional `34–36dp` of headroom. Below the caption, **`KEY STATISTICS`** requires **`32.5 dp`** (`12.5dp` divider + `20dp` header row) + **`34.5 dp` per row** (`34dp` row + `0.5dp` hairline; `138dp` for all 4 rows) + `24dp` footer.
+
+| Posture / Window (`W × H dp`) | System Bars | Usable `paneHeightDp` | `chartTotalHeightDp` (`Candle + Vol + X`) | Header Budget (Worst 23/5 / Typ.) | Caption (`1D`) | Remaining Below Caption (Worst 23/5) | Visible Stats Above Fold (0 Scroll) |
+|---|---|---|---|---|---|---|---|
+| **Two-Pane Inner Landscape — Ref (`1100 × 840`)** *(inline price+delta)* | `52 dp` | **`788 dp`** | **`236 dp`** (`181 + 35 + 20`) | `246 dp` / `212 dp` | `22 dp` | **`284 dp`** (`788 - 504`) | **`KEY STATISTICS` + ALL 4 rows + footer** (`194.5 dp` used, `+89.5 dp` spare) |
+| **Two-Pane Inner Landscape — Physical Z Fold 8 `2448×1848px @ 420 dpi` (`933 × 704`)** | `56 dp` | **`648 dp`** | **`194 dp`** (`145 + 29 + 20`) | `246 dp` / `212 dp` | `22 dp` | **`186 dp`** (`648 - 462`) | **`KEY STATISTICS` + ALL 4 rows** (`170.5 dp` used, `+15.5 dp` spare) |
+| **Two-Pane Inner Landscape — Physical Z Fold 8 `2448×1848px @ 440 dpi` (`890 × 672`)** | `56 dp` | **`616 dp`** | **`185 dp`** (`137 + 28 + 20`) | `246 dp` / `212 dp` | `22 dp` | **`163 dp`** (`616 - 453`) | **`KEY STATISTICS` + 3 full rows** (`136 dp` used, Row 4 peeks `+27 dp`) |
+| **Two-Pane Inner Landscape — Physical Z Fold 8 `2448×1848px @ 460 dpi` (`852 × 643`)** | `56 dp` | **`587 dp`** | **`176 dp`** (`128 + 28 + 20`) | `246 dp` / `212 dp` | `22 dp` | **`143 dp`** (`587 - 444`) | **`KEY STATISTICS` + 3 full rows** (`136 dp` used; even w/ `48dp` 3-button nav + stacked price: `paneH = 563`, `chart = 169`, `102 dp` left → **Header + 2 full rows**) |
+| **Two-Pane Inner Portrait (`840 × 1100`)** | `52 dp` | **`1048 dp`** | **`296 dp`** (`232 + 44 + 20`) | `284 dp` / `260 dp` | `22 dp` | **`446 dp`** (`1048 - 602`) | **`KEY STATISTICS` + ALL 4 rows + footer** |
+| **Single-Pane Portrait Phone (`393 × 852`)** *(incl. `52dp` Top Bar)* | `60 dp` | **`792 dp`** | **`238 dp`** (`182 + 36 + 20`) | `326 dp` / `304 dp` | `22 dp` | **`206 dp`** (`792 - 586`) | **`KEY STATISTICS` + ALL 4 rows + footer** (`194.5 dp` used) |
+| **Single-Pane Fold Cover (`345 × 844`)** *(incl. `52dp` Top Bar)* | `60 dp` | **`784 dp`** | **`235 dp`** (`180 + 35 + 20`) | `326 dp` / `304 dp` | `22 dp` | **`201 dp`** (`784 - 583`) | **`KEY STATISTICS` + ALL 4 rows + footer** (`>= 3` rows if ext-line wraps) |
+| **Single-Pane Landscape Phone (`852 × 393`)** *(2-Col Arrangement)* | `44 dp` | **`349 dp`** | **`160 dp`** (`112 + 28 + 20`) | `44.5 dp` top bar + `118 dp` left header | `19 dp` | **Dedicated Right Column (`304.5 dp` tall)** | **ALL 8 Key Statistics rows beside chart (0 scroll)** |
+
+> **Physical Z Fold 8 `2448 × 1848 px` DPI note**: At One UI low display zoom (`~360 dpi`, `2.25×`), `2448 × 1848 px` maps to `1088 × 821 dp` (matching the `1100 × 840 dp` reference, `chart = 231–236 dp`). At higher One UI default/medium zoom (`420–460 dpi`, `2.625–2.875×`), the exact window shrinks to `933 × 704 dp` down to `852 × 643 dp` (`paneHeightDp = 648–587 dp`). Because `0.30 × paneHeightDp` scales continuously down to `194–176 dp`, **`KEY STATISTICS` + at least Rows 1–3 (and all 4 rows at `<= 420 dpi` and `1100 × 840 dp`) stay visible above the fold across every One UI screen zoom level**.
+
+##### Vertical Budget Breakdown (Two-Pane Landscape vs. Single-Pane Portrait)
+- **Two-Pane Landscape Header (`246 dp` worst-case 23/5 / `212 dp` typical)**:
+  - Identity (`paddingTop 10dp` + Ticker `32dp` + Company `20dp` + Schedule `17dp` = `79dp`; `62dp` without Schedule)
+  - Hairline (`8dp + 0.5dp + 8dp` = `16.5dp`)
+  - Price & Session (`40dp` inline hero price + delta on `detailWidth >= 560dp`, `+ 26dp` extended chip/price/delta, `+ 19dp` trade-date/wall-clock meta = `85dp`; `66dp` typical)
+  - Range chips (`8dp + 30dp visual + 4dp` = `42dp`; vertical `48dp` touch bounds overlap adjacent margin)
+  - OHLC strip (`20dp + 4dp` = `24dp`)
+  - Total = `79 + 16.5 + 85 + 42 + 24 = 246.5 dp` (`~246 dp`).
+- **Single-Pane Portrait Phone Header (`326 dp` worst-case 23/5 / `304 dp` typical)**:
+  - Top Nav Bar (`52dp`) + Identity (`4 + 32 + 20 + 17 = 73dp`) + Divider (`10 + 0.5 + 12 = 22.5dp`) + Stacked Price/Session (`40 + 24 + 26 + 19 = 109dp`) + Range chips (`10 + 30 + 6 = 46dp`) + OHLC strip (`20 + 4 = 24dp`) = `326.5 dp` (`~326 dp`).
+- **Chart + Caption**:
+  - Chart (`chartTotalHeightDp = 160–296 dp`: candle pane + optional volume pane + `20dp` X-axis) + `1D` Caption (`4dp` top margin + `18dp` height = `22dp`).
+
+##### Very Short Wide Windows (`paneHeightDp < 440 dp && paneWidthDp >= 600 dp`) — **2-Column Landscape Single-Pane Arrangement**
+Mockup: [detail-landscape-single-pane-dark.html](mockups/detail-landscape-single-pane-dark.html)
+
+When in Single-Pane mode on a landscape phone (`852 × 393 dp`, `paneHeightDp = 349 dp`), rotated Fold cover (`844 × 345 dp`, `paneHeightDp = 301 dp`), or wide-but-short freeform window (`windowHeightDp < 480 dp && windowWidthDp >= 600 dp`, i.e., `paneHeightDp < 440 dp && paneWidthDp >= 600 dp`), **Key Statistics moves beside the chart in a 2-column landscape arrangement**:
+- **Decision & Justification (vs. single-column scrolling stack)**:
+  1. *Protects candlestick aspect ratio*: Stretching a `160dp`-tall chart across `820dp` produces a distorted `5.1:1` flat ribbon. Constraining the chart to the left `64%` (`~516dp` on `852dp`) yields a natural `~3.2:1` plot ratio with crisp candles and readable slope.
+  2. *Zero-scroll stats visibility*: On a `349dp`-tall landscape phone, a single vertical column leaves `< 15dp` below a `160dp` chart — cutting off every stat row. Placing `KEY STATISTICS` in a dedicated right `36%` (`~286dp`) column surfaces the header plus **all 8 statistics rows immediately with zero scroll** (`6–8` rows on `345dp`-tall rotated covers).
+  3. *Preserves the single chart-height formula*: Uses the exact same `clamp(160.dp, 0.30f * paneHeightDp, 296.dp)` floor (`160dp`) with zero device-model conditionals.
+- **Exact `852 × 393 dp` (`paneHeightDp = 349 dp`) Arithmetic**:
+  - **Compact Unified Top Bar (`44dp` + `0.5dp` hairline = `44.5dp`, leaving `304.5dp` body height)**: Left = `< Stocks` (`48dp` target) + `NVDA` (`18sp Bold`) + `NASDAQ · USD` (`11.5sp`) + `NVIDIA Corporation` (`12.5sp`, ellipsized); Right = subtle `Schedule` tag (on `>= 720dp`) + `[✓ Watchlist]` pill (`30dp` visual inside `44dp` bar).
+  - **Left Column (`weight(0.64f)`, `~516dp`, independently scrollable only on `< 345dp` height or `fontScale > 1.15×`)**:
+    - Compact inline Price + Session (`paddingTop 6dp` + `30dp` hero `26sp` price/delta/close context + `4dp` gap + `20dp` extended chip/price/trade-date inline = `60dp`)
+    - Range chips (`6dp + 28dp visual + 4dp` = `38dp`)
+    - OHLC strip (`18dp + 2dp` = `20dp`)
+    - Chart canvas (**`160dp`** = `112dp` candle + `28dp` volume + `20dp` X-axis)
+    - Under-chart caption (`3dp + 16dp` = `19dp`)
+    - **Left total = `297 dp <= 304.5 dp`** (`+7.5dp` clean breathing room, zero clipping).
+  - **Vertical Hairline**: `0.5dp` `color.divider.hairline` (`8dp` gutter each side).
+  - **Right Column (`weight(0.36f)`, `~286dp`, independently scrollable when `fontScale > 1.15×` or height `< 345dp`)**:
+    - `paddingTop = 8dp` + `KEY STATISTICS` & `Regular · Fri Dec 4` header (`18dp`) + **8 single-column stat rows** (`8 × 31dp = 248dp`) + compact footer (`20dp`) = **`294 dp <= 304.5 dp`** (**all 8 metrics visible without scrolling**).
+- **Short & Narrow Multi-Window Fallback (`paneHeightDp < 440 dp && paneWidthDp < 600 dp`)**: Too narrow for 2 columns; keeps standard single-column vertical layout with `chartTotalHeightDp = 160dp` and smooth vertical scrolling to Key Statistics.
+
+#### 2.4.2 Light Chart Loading Skeleton & Fast Fade-In (Round 4b)
+Mockup: [detail-chart-skeleton-dark.html](mockups/detail-chart-skeleton-dark.html)
+
+Never render an opaque solid grey placeholder rectangle inside the chart plot. While cold-cache chart data is loading, render a weightless structural skeleton directly on pure `color.bg.canvas` (`#000000` dark / `#FFFFFF` light) sized to the exact computed `chartTotalHeightDp` (zero layout shift on arrival):
+
+- **Visual Anatomy (Zero Grey Box)**:
+  - **Canvas**: Pure transparent over `color.bg.canvas` (no `#1C1C1E` / `#2C2C2E` slab container).
+  - **Structural Grid**: 4 faint horizontal `0.5dp` gridlines (`color.chart.grid` at `alpha = 0.70`) + `0.5dp` candle/volume divider.
+  - **Ghost Candlestick Wave**: `14` bars (`< 360dp`), `18` bars (`360–599dp`), or `24–28` bars (`>= 600dp`) spaced evenly across the plot width along a gentle organic curve (`22%–78%` vertical band): thin centered `1.2dp` wicks (`alpha = 0.55` of bar) + rounded bodies (`6–8dp` wide, `r = 1.5dp`, heights `14–40dp`) filled with neutral translucent **`color.chart.skeletonBar`** (`#14FFFFFF` dark / `#12000000` light) — strictly neutral (never green or red).
+  - **Ghost Volume Stubs**: Matching faint bars (`6–20dp` tall, `alpha = 0.65` of `skeletonBar`) inside the volume sub-pane.
+  - **Axis & OHLC Stubs**: 4 right-aligned Y-axis stubs (`34 × 8 dp`, `r = 4dp`) in the `48dp` gutter, 4–5 bottom X-axis stubs (`28 × 8 dp`, `r = 4dp`), and quiet `O —  H —  L —  C —` + a single `64 × 9 dp` right pill stub in the OHLC strip.
+  - **Subtle Shimmer Sweep**: A soft `120dp`-wide sheen (`color.chart.skeletonHighlight`: `#24FFFFFF` dark / `#1F000000` light) sweeps left-to-right over **`1200 ms`** (`LinearEasing`), **strictly clipped to the ghost bars and axis stubs** (never washing across the empty background). Disabled completely (`static` silhouette) when `AnimatorDurationScale == 0`.
+  - **Header & Stats Preservation**: Known Watchlist metadata (ticker, company, schedule, hero price, delta, extended quote) stays visible immediately at full opacity. Uncached stat values show compact `44 × 11 dp` (`r = 4dp`) neutral stubs beside visible stat labels.
+- **Strict Visibility Contract (When It Shows vs. Must Never Show)**:
+  - **SHOW ONLY when**: `chartState is Loading && candles.isEmpty()` (true cold-cache network request actively in flight). Apply an optional **`100 ms` grace delay** so memory/disk cache hits skip the skeleton entirely without a 1-frame flash.
+  - **NEVER show after data-ready**: The moment `candles.isNotEmpty()` (or a terminal empty/unavailable/error state arrives), tear down the skeleton immediately and paint the real chart on the very first frame (bind `Canvas` / `drawWithCache` synchronously to state emission; never hold a stale placeholder boolean after data arrives).
+  - **NEVER show on Range Switch (`1D` → `1Y`) when prior candles exist**: Dim existing candles to `alpha = 0.45` with the `2dp` top `color.accent.interactive` linear progress bar (`§2.3`) until the new range resolves, then crossfade (`150ms`).
+  - **NEVER show during Pull-to-Refresh, background updates, or Unavailable (`SPCX`) / Error / Closed-Empty states**.
+- **Fast Fade-In Transition (Skeleton → Real Chart)**:
+  - Live chart fades in `0f → 1f` over **`160 ms`** (`motion.chartDataFadeInMs`, `FastOutSlowInEasing`) while the skeleton fades out `1f → 0f` over the first **`100 ms`** (zero blank dip between them).
+  - Under reduced motion (`AnimatorDurationScale == 0`): **`0 ms`** instant swap on frame 1.
+  - Never animate candles one-by-one left-to-right over multiple seconds; all candles, wicks, session zones, and volume bars appear together in `160 ms`.
 - **Chart Chrome & Gridlines**:
   - **Horizontal gridlines**: 4 solid lines (`0.5dp`, `color.chart.grid`: `#1F1F22` dark / `#EBEBF0` light) spanning full plot width at `0%`, `33.3%`, `66.7%`, `100%` of the padded candlestick Y-range.
   - **Vertical gridlines**: 3–4 dashed lines (`0.5dp`, dash `2dp` / gap `3dp`, `color.chart.grid`) spanning both candlestick and volume panes.
@@ -260,9 +351,9 @@ https://query1.finance.yahoo.com/v8/finance/chart/{symbol}?range={range}&interva
 | **Pre-Market / After Hours (`1D`)** | Active US extended hours (`4:00–9:30 AM` or `4:00–8:00 PM`) | Hero price displays official regular close (`At close · <EEE MMM d>`) + official delta; Line 3 displays `[☀ Pre-Market]` or `[◐ After Hours]` chip + extended price + delta; Line 4 displays **`<EEE MMM d> trading day · <EEE h:mm a z>`** (e.g. `Fri Dec 4 trading day · Fri 7:59 PM EST`) | Plot spans `9 PM D-1 → 8 PM D`: left-most `OVERNIGHT` (real trace if present, else subtle bottom-left `"No overnight prints"`), `PRE` (cyan), unshaded `REGULAR`, `POST` (violet). OHLC strip shows latest candle (`Candle · <time>`); Key Statistics carries `Regular session · <EEE MMM d>`. |
 | **Daily Pause (`8:00 – 9:00 PM ET`, Mon–Thu)** | Inter-day settlement boundary between trade dates `D` and `D+1` | Hero price displays official regular close (`At close · Mon Dec 7`); Line 3 displays `[Market closed]` + **`Mon 8:30 PM EST`**; Line 4 shows **`Paused · Tue Dec 8 trading day starts 9:00 PM tonight`** | Displays completed trading day `D` (`9 PM D-1 → 8 PM D`) with **`8dp` right-edge `45°` hatched termination strip** flush along `8:00 PM` (pause is never embedded inside `1D`). OHLC strip shows latest candle (`Candle · 7:45 PM`); under-chart caption shows `[hatch] 8–9 PM pause` + legend; Key Statistics carries `Regular session · Mon Dec 7`. |
 | **Holiday / Weekend — Prior Session Data** | US holiday daytime (e.g., MLK Day Mon Jan 18, 2027) or weekend when `1D` returns the most recent completed trading day's candles | Header shows official closing price + delta + `"At close · Fri Jan 15"`; Line 3 displays `[Market closed]` chip + **`MLK Day · Mon 2:00 PM EST`** (or `Weekend · Sat 2:00 PM EST`); Line 4 uses exact §4.2 reopen string (e.g. **`Holiday · Tue Jan 19 trading day starts 9:00 PM tonight`**, **`Mon Dec 7 trading day starts Sun 9:00 PM`**) | Renders the last completed trading day `D` (`9 PM D-1 → 8 PM D`) with no pause edge strip, subtle bottom-left `"No overnight prints"` if empty, OHLC strip showing latest candle (`Candle · Fri 7:45 PM`), under-chart caption `MLK Day · US markets closed` + legend, and Key Statistics header `Regular session · Fri Jan 15`. |
-| **Market Closed — Empty `1D` Candles** | Pre-open reset or holiday where quote exists (`regularMarketPrice != null`) but `1D` OHLC array has `0` valid candles | Header displays valid last price & change + `"Market closed"` sub-line; all 6 range chips stay enabled | Centered chart notice inside `256dp` plot frame: **`"Market closed"`** (`15sp` SemiBold) + **`"No intraday candles yet. Switch to 1W or 1M to view recent sessions."`** (`13sp` Regular, `color.text.secondary`) + quick-action **`[View 1W]`** pill (`48dp` target, switches directly to `1W`). |
+| **Market Closed — Empty `1D` Candles** | Pre-open reset or holiday where quote exists (`regularMarketPrice != null`) but `1D` OHLC array has `0` valid candles | Header displays valid last price & change + `"Market closed"` sub-line; all 6 range chips stay enabled | Centered chart notice inside responsive `chartTotalHeightDp` plot frame: **`"Market closed"`** (`15sp` SemiBold) + **`"No intraday candles yet. Switch to 1W or 1M to view recent sessions."`** (`13sp` Regular, `color.text.secondary`) + quick-action **`[View 1W]`** pill (`48dp` target, switches directly to `1W`). |
 | **Specific Range Unavailable** | Selected range (e.g., `5Y` on a recent IPO or thin symbol) returns `0` valid OHLC candles | Header & other range chips stay interactive; active chip remains highlighted | Centered chart notice: **`"No candlestick data for <RANGE>"`** + **`[Switch to 1M]`** pill. |
-| **Initial Loading (Cold Cache)** | Opening Detail for a ticker with no cached candles for the active range | Show ticker, company name, and cached Watchlist price immediately if available | Shimmer skeleton bars (`color.shimmer.base` → `highlight`; static if `AnimatorDurationScale == 0`) inside the `256dp` chart box and stat value slots. Never show a blank screen or replace known header text with shimmer. |
+| **Initial Loading (Cold Cache)** | Opening Detail for a ticker with `Loading && candles.isEmpty()` (optional `100ms` cache-hit debounce) | Show ticker, company name, schedule, and cached Watchlist price/delta immediately at full opacity | **Light structural skeleton (§2.4.2)** directly on transparent `color.bg.canvas` (never an opaque blank grey box): faint gridlines + neutral ghost-candle wave (`color.chart.skeletonBar`) + volume/axis pill stubs + soft clipped `1200ms` sweep (static if reduced motion) + stat value stubs. Tear down on frame 1 when data is ready and fade live chart in over **`160ms`** (`0ms` reduced motion). **Never show after data-ready.** |
 | **Range Switch Loading** | Tapping a different chip (`1D` → `1Y`) | Active chip updates immediately; header keeps current quote until new range resolves | Existing candles dim to `alpha = 0.45` with `2dp` `color.accent.interactive` linear progress indicator along top edge of plot. |
 | **Network Error / Offline** | Request fails with IOException | If cached range data exists, keep candles visible + compact warning strip (`color.status.warningBg` / `warningText`): `"Offline · Showing cached chart"` + `"Retry"`. If no cached candles exist, show centered `"Couldn't load chart data"` + `[Retry]` pill (`48dp` target). | Never display raw HTTP codes, exceptions, or JSON stack traces. |
 
@@ -301,8 +392,12 @@ The global **Invert Gain / Loss Colors** setting applies synchronously to every 
   - Outer horizontal padding tightens from `16dp` to `12dp`; Y-axis gutter tightens from `48dp` to `44dp` (`plotWidth >= 252dp`).
   - Range chips tighten `minWidth` to `40dp` (`paddingHorizontal = 6dp`) so all 6 chips (`1D`–`5Y`) stay visible in one row without clipping.
   - Hero price scales cleanly (`32sp` on `< 340dp` if price has `>= 7` digits).
-- **Fold Inner Screen / Tablet (`>= 600dp` width)**:
-  - Constrain content column to `maxWidth = 600dp` centered horizontally so candlesticks maintain crisp proportions rather than stretching awkwardly across `740dp`.
+- **Single-Pane Landscape Phone & Wide-but-Short Windows (`paneHeightDp < 440dp && paneWidthDp >= 600dp`, e.g., `852 × 393 dp`)**:
+  - Automatically switches to the **2-Column Landscape Single-Pane** layout (§2.4.1): compact `44dp` top bar, left `64%` column with inline price/session + range chips + `160dp` chart + caption, right `36%` column with `KEY STATISTICS` + all 8 rows visible without scrolling.
+- **Short & Narrow Multi-Window (`paneHeightDp < 440dp && paneWidthDp < 600dp`)**:
+  - Stays single-column vertical with clamped `160dp` chart floor and smooth vertical scrolling to Key Statistics.
+- **Fold Inner Screen / Tablet (`>= 600dp` width & `>= 480dp` height)**:
+  - Runs inside the Two-Pane right detail pane ([two-pane.md](two-pane.md)) with `chartTotalHeightDp = clamp(160dp, round(0.30 × paneHeightDp), 296dp)` and content constrained to `maxWidth = 760dp` centered on ultra-wide `> 1200dp` displays.
 - **Accessibility**:
   - Every interactive control (`< Back`, Watchlist pill, `1D`..`5Y` chips, `[Retry]`, `[View 1W]`) enforces minimum `48dp × 48dp` touch targets.
   - Contrast: Primary text `21:1`, secondary text `>= 5.25:1`, extended-hours text `>= 5.8:1`, light candle green (`#248A3D`) `4.4:1` and red (`#D70015`) `5.6:1` on `#FFFFFF`.
