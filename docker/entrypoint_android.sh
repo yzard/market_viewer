@@ -39,6 +39,17 @@ case "$1" in
             # Gradle removes its installed APKs after connected tests.
             adb install -r /build/app/outputs/apk/debug/app-debug.apk >/dev/null
             adb install -r /build/app/outputs/apk/androidTest/debug/app-debug-androidTest.apk >/dev/null
+            test_pkg=info.zhuoyin.marketviewer
+            adb shell settings put global animator_duration_scale 1
+            result=$(adb shell am instrument -w -e class "$test_pkg.IdleRedrawTest#idleFrames" "$test_pkg.test/$test_pkg.MarketTestRunner")
+            if [[ $result != *'OK (1 test)'* ]]; then
+                sed -nE '/AssertionError|^FAILURES/p' <<< "$result"
+                exit 1
+            fi
+            mkdir -p /build/v018
+            adb exec-out run-as "$test_pkg" cat files/v018/idle.tsv > /build/v018/instrumented-idle.tsv
+            echo 'Idle redraw: 1 instrumentation test passed.'
+            adb shell settings put global animator_duration_scale 0
             # The Google APIs image allows root inside this disposable guest.
             adb root >/dev/null
             adb wait-for-device
@@ -51,7 +62,6 @@ case "$1" in
             timeout 90 sh -c 'until adb shell cmd activity get-config 2>/dev/null | grep -q zh; do sleep 2; done'
             adb shell input keyevent KEYCODE_WAKEUP
             adb shell wm dismiss-keyguard
-            test_pkg=info.zhuoyin.marketviewer
             result=$(adb shell am instrument -w -e class "$test_pkg.SystemLanguageTest" "$test_pkg.test/$test_pkg.MarketTestRunner")
             if [[ $result != *'OK (1 test)'* ]]; then
                 sed -nE '/AssertionError|^at info.zhuoyin.marketviewer|^FAILURES/p' <<< "$result"

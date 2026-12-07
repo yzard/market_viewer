@@ -4,6 +4,7 @@ import android.animation.ValueAnimator
 import android.os.SystemClock
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.uiautomator.By
 import androidx.test.uiautomator.UiDevice
 import java.io.File
 import java.time.Clock
@@ -40,17 +41,25 @@ class IdleRedrawTest {
             while (app.pollStatus.value.success != now.toEpochMilli() && SystemClock.elapsedRealtime() < deadline)
                 SystemClock.sleep(100)
             assertEquals(now.toEpochMilli(), app.pollStatus.value.success)
-            SystemClock.sleep(2000)
-            val gfx = "dumpsys gfxinfo ${app.packageName}"
-            device.executeShellCommand("$gfx reset")
-            val start = SystemClock.elapsedRealtime()
-            SystemClock.sleep(8000)
-            val elapsed = SystemClock.elapsedRealtime() - start
-            val info = device.executeShellCommand(gfx)
-            val frames = Regex("""Total frames rendered:\s*(\d+)""").find(info)!!.groupValues[1].toInt()
             val output = File(app.filesDir, "v018").apply { mkdirs() }
-            File(output, "idle.tsv").writeText("frames\telapsed_ms\n$frames\t$elapsed\n")
-            assertTrue("Idle list rendered $frames frames in $elapsed ms", frames <= 2)
+            val samples = File(output, "idle.tsv")
+            samples.writeText("screen\tframes\telapsed_ms\n")
+            fun measure(screen: String) {
+                SystemClock.sleep(2000)
+                val gfx = "dumpsys gfxinfo ${app.packageName}"
+                device.executeShellCommand("$gfx reset")
+                val start = SystemClock.elapsedRealtime()
+                SystemClock.sleep(8000)
+                val elapsed = SystemClock.elapsedRealtime() - start
+                val info = device.executeShellCommand(gfx)
+                val frames = Regex("""Total frames rendered:\s*(\d+)""").find(info)!!.groupValues[1].toInt()
+                samples.appendText("$screen\t$frames\t$elapsed\n")
+                assertTrue("Idle $screen rendered $frames frames in $elapsed ms", frames <= 2)
+            }
+            measure("list")
+            device.findObject(By.descStartsWith("NVDA,")).click()
+            assertTrue(device.wait(androidx.test.uiautomator.Until.hasObject(By.desc("Back to Stocks")), 8000))
+            measure("detail")
         }
     }
 }
