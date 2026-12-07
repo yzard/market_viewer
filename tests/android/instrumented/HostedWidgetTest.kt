@@ -54,7 +54,7 @@ class HostedWidgetTest {
             ui.waitUntil(15000) { firstSymbol() == "VOO" }
             runBlocking {
                 app.store.changeSettings { it.copy(theme = Theme.Dark, interval = Interval.Manual, invert = true) }
-                app.store.editList { it.filterNot { ticker -> ticker.symbol == "VOO" } }
+                app.store.move("QQQ", "VOO")
             }
             ui.waitUntil(15000) {
                 ui.runOnUiThread {

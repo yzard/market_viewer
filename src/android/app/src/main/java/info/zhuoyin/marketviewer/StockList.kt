@@ -30,7 +30,7 @@ import kotlinx.coroutines.launch
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun StockList(state: MarketState, list: LazyListState, openDetail: (Ticker) -> Unit, busy: Boolean, edit: Boolean, snack: SnackbarHostState, refresh: () -> Unit,
-              open: (String) -> Unit, toggleEdit: () -> Unit, restore: () -> Unit, remove: (Ticker) -> Unit) {
+              open: (String) -> Unit, toggleEdit: () -> Unit, restore: () -> Unit, move: (Ticker, Ticker) -> Unit, remove: (Ticker) -> Unit) {
     val p = LocalPalette.current
     val clock = displayClock()
     val schedule = state.headerSchedule(clock)
@@ -38,6 +38,15 @@ fun StockList(state: MarketState, list: LazyListState, openDetail: (Ticker) -> U
     val compact by remember { derivedStateOf { list.firstVisibleItemIndex > 0 || list.firstVisibleItemScrollOffset > with(density) { 68.dp.toPx() } } }
     var points by rememberSaveable { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
+    if (edit) {
+        val first = (list.firstVisibleItemIndex - 1).coerceIn(0, state.tickers.lastIndex.coerceAtLeast(0))
+        val editor = rememberLazyListState(first)
+        Box {
+            EditWatchlist(state.tickers, editor, toggleEdit, move, remove, restore)
+            SnackbarHost(snack, Modifier.align(Alignment.BottomCenter).navigationBarsPadding())
+        }
+        return
+    }
     val layer = rememberGraphicsLayer()
     BoxWithConstraints(Modifier.fillMaxSize().background(Color(p.canvas))) {
         val availableHeight = constraints.maxHeight.toFloat()
@@ -74,21 +83,20 @@ fun StockList(state: MarketState, list: LazyListState, openDetail: (Ticker) -> U
                         TextButton(onClick = refresh) { Text("Retry") }
                     }
                 }
-                if (edit) item { TextButton(onClick = restore) { Text("Restore Default List") } }
                 itemsIndexed(state.tickers, key = { _, ticker -> ticker.symbol }) { index, ticker ->
                     val quote = state.snapshot.availableQuote(ticker.symbol)
                     val row: @Composable () -> Unit = {
-                        StockRow(ticker, quote, quote.activePrint(marketSchedule(ticker,quote?.venue ?: VenueInfo(),clock)), narrow, points, edit, state.settings.invert,
+                        StockRow(ticker, quote, quote.activePrint(marketSchedule(ticker,quote?.venue ?: VenueInfo(),clock)), narrow, points, state.settings.invert,
                             busy && quote == null && state.snapshot.attempted == 0L, index < state.tickers.lastIndex, {
                                 if (quote != null) points = !points else scope.launch {
                                     snack.currentSnackbarData?.dismiss()
                                     snack.showSnackbar("${ticker.symbol}: Quote currently unavailable from Yahoo Finance")
                                 }
                             }) {
-                            if (edit) remove(ticker) else openDetail(ticker)
+                            openDetail(ticker)
                         }
                     }
-                    if (edit) row() else {
+                    run {
                         val onRemove by rememberUpdatedState(remove)
                         val swipe = rememberSwipeToDismissBoxState(confirmValueChange = { target ->
                             if (target == SwipeToDismissBoxValue.EndToStart) onRemove(ticker)
@@ -128,8 +136,7 @@ fun StockList(state: MarketState, list: LazyListState, openDetail: (Ticker) -> U
                 drawRoundRect(Color(p.elevated), origin, bounds, radius)
                 drawRoundRect(Color(p.border), origin, bounds, radius, style = Stroke(.5.dp.toPx()))
             }, verticalAlignment = Alignment.CenterVertically) {
-                if (edit) TextButton(onClick = toggleEdit) { Text("Done") }
-                else {
+                run {
                     IconButton(onClick = { menu = true }, modifier = Modifier.width(42.dp)) {
                         Icon(Icons.Default.MoreVert, "More", Modifier.size(20.dp).rotate(90f), tint = Color(p.text))
                     }
@@ -138,7 +145,7 @@ fun StockList(state: MarketState, list: LazyListState, openDetail: (Ticker) -> U
                     }
                 }
             }
-            DropdownMenu(menu, { menu = false }, shape = RoundedCornerShape(14.dp), containerColor = Color(p.surface)) {
+            DropdownMenu(menu, { menu = false }, modifier = Modifier.width(216.dp), shape = RoundedCornerShape(14.dp), containerColor = Color(p.surface)) {
                 for (option in listOf("Edit Watchlist", "Refresh Now", "Settings")) DropdownMenuItem(text = { Column {
                     Text(option)
                     if (option == "Refresh Now" && state.snapshot.attempted > 0)
@@ -172,24 +179,23 @@ fun age(time: Long): String {
 }
 
 @Composable
-private fun StockRow(ticker: Ticker, quote: Quote?, print: SessionPrint?, narrow: Boolean, points: Boolean, edit: Boolean, invert: Boolean,
+private fun StockRow(ticker: Ticker, quote: Quote?, print: SessionPrint?, narrow: Boolean, points: Boolean, invert: Boolean,
                      loading: Boolean, divider: Boolean, changeClick: () -> Unit, click: () -> Unit) {
     val p = LocalPalette.current
     val market = p.market(quote?.percent, invert)
-    val extended = print?.takeUnless { edit }
-    Box(Modifier.fillMaxWidth().height(if (edit) 60.dp else if (extended != null) 74.dp else 68.dp).clickable(onClick = click)
-        .semantics { contentDescription = if (edit) "Remove ${ticker.symbol}" else "${ticker.symbol}, ${ticker.name}, " +
+    val extended = print
+    Box(Modifier.fillMaxWidth().height(if (extended != null) 74.dp else 68.dp).clickable(onClick = click)
+        .semantics { contentDescription = "${ticker.symbol}, ${ticker.name}, " +
             (quote?.let { formatPrice(it.price) + ", " + formatChange(it.percent, true) } ?: "quote unavailable") }) {
         Row(Modifier.fillMaxSize().padding(bottom = if (extended == null) 0.dp else 16.dp).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(if (narrow) 8.dp else 12.dp)) {
-            if (edit) Box(Modifier.size(22.dp).background(Color(0xffe53830), CircleShape), contentAlignment = Alignment.Center) { Label("−", 18, -1) }
             Column(Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically,horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                     Label(ticker.symbol, 17, p.text, weight = FontWeight.Bold, lineHeight = 21.sp, letterSpacing = (-.2).sp)
                 }
                 Label(ticker.name, 13, p.secondary, Modifier.padding(top = 2.dp), lineHeight = 16.sp)
             }
-            if (!edit) {
+            run {
                 val width = if (narrow) 60.dp else 76.dp
                 if (loading) LoadingBar(Modifier.size(width, 34.dp)) else Canvas(Modifier.size(width, 34.dp)) {
                     Sparkline.draw(drawContext.canvas.nativeCanvas, size.width, size.height, density, quote, p, invert, false, true)

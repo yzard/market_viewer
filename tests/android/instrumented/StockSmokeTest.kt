@@ -26,6 +26,32 @@ class StockSmokeTest {
         ui.onNodeWithText("VOO", useUnmergedTree = true).assertIsDisplayed()
     }
 
+    @Test fun dragRemoveUndoAndDoneUpdateTheOrderedWatchlist() {
+        val app = ui.activity.application as MarketApplication
+        val before = runBlocking { app.store.state.first() }
+        fun order() = runBlocking { app.store.state.first().tickers }
+        try {
+            ui.onNodeWithContentDescription("More").performClick()
+            ui.onNodeWithText("Edit Watchlist").performClick()
+            ui.onNodeWithContentDescription("Reorder NVDA").performTouchInput {
+                down(center)
+                repeat(18) { moveBy(androidx.compose.ui.geometry.Offset(0f, -height * .2f), 25) }
+                up()
+            }
+            ui.waitUntil(5000) { order().first().symbol == "NVDA" }
+            ui.onNodeWithContentDescription("Remove VOO").performClick()
+            ui.onNodeWithText("Undo").performClick()
+            ui.waitUntil(5000) { order().take(2).map(Ticker::symbol) == listOf("NVDA", "VOO") }
+            ui.onNodeWithText("Done").performClick()
+            ui.activityRule.scenario.recreate()
+            ui.onNodeWithContentDescription("More").assertIsDisplayed()
+            org.junit.Assert.assertEquals(listOf("NVDA", "VOO", "QQQ", "IBKR"), order().take(4).map(Ticker::symbol))
+            ui.onNodeWithContentDescription("Search").performClick()
+            ui.onNodeWithContentDescription("Add MSFT to watchlist").performClick()
+            ui.waitUntil(5000) { order().last().symbol == "MSFT" }
+        } finally { runBlocking { app.store.editList { before.tickers } } }
+    }
+
     @Test fun closedSessionKeepsPriceAndOffersWeeklyCandles() {
         val app = ui.activity.application as MarketApplication
         val original = runBlocking { app.store.state.first() }

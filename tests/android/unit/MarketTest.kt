@@ -123,6 +123,17 @@ class MarketTest {
         openStore {
             assertEquals(defaults, it.state.first().tickers)
             it.changeSettings { wanted }
+            it.move("QQQ", "VOO")
+        }
+        openStore {
+            val reordered = listOf(defaults[1], defaults[0]) + defaults.drop(2)
+            assertEquals(reordered, it.state.first().tickers)
+            it.editList { list -> list - defaults[0] }
+            it.restore(defaults[0], 1)
+            assertEquals(reordered, it.state.first().tickers)
+            val added = Ticker("TEST", "Test")
+            it.editList { list -> list + added }
+            assertEquals(reordered + added, it.state.first().tickers)
             it.editList { emptyList() }
         }
         openStore {

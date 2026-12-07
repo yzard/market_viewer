@@ -121,7 +121,7 @@ fun StockDetail(app: MarketApplication, state: MarketState, ticker: Ticker, orig
                             snack.currentSnackbarData?.dismiss()
                             if (removing) {
                                 if (snack.showSnackbar("Removed $symbol from watchlist", "Undo", duration = SnackbarDuration.Short) == SnackbarResult.ActionPerformed)
-                                    app.store.editList { list -> list.toMutableList().apply { add(member.coerceIn(0,size), ticker) } }
+                                    app.store.restore(ticker, member)
                             } else {
                                 app.scope.launch { app.refresh(symbol) }
                                 kotlinx.coroutines.withTimeoutOrNull(3000) { snack.showSnackbar("Added $symbol to watchlist", duration = SnackbarDuration.Indefinite) }

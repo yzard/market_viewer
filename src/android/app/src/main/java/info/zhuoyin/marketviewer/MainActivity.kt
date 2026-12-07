@@ -92,13 +92,14 @@ private fun MarketScreen(app: MarketApplication, state: MarketState) {
         .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)), contentAlignment = Alignment.TopCenter) {
         Box(Modifier.widthIn(max = 600.dp).fillMaxSize()) {
             Box(if (page == "Stocks" && detail == null) Modifier else Modifier.clearAndSetSemantics {}) {
-                StockList(state, list, openDetail, busy, edit, snack, refresh, { page = it }, { edit = !edit }, { restore = true }) { ticker ->
+                StockList(state, list, openDetail, busy, edit, snack, refresh, { page = it }, { edit = !edit }, { restore = true },
+                    { ticker, target -> scope.launch { app.store.move(ticker.symbol, target.symbol) } }) { ticker ->
                     val index = state.tickers.indexOf(ticker)
                     scope.launch {
                         app.store.editList { list -> list.filterNot { it.symbol == ticker.symbol } }
                         snack.currentSnackbarData?.dismiss()
                         if (snack.showSnackbar("Removed ${ticker.symbol}", "Undo", duration = SnackbarDuration.Short) == SnackbarResult.ActionPerformed)
-                            app.store.editList { list -> list.toMutableList().apply { add(index.coerceIn(0, size), ticker) } }
+                            app.store.restore(ticker, index)
                     }
                 }
             }
