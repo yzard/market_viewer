@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"/>
+<title>market_viewer — Detail Position (zh dark)</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 393px;
+    height: 852px;
+    overflow: hidden;
+    background: #000000;
+    color: #FFFFFF;
+    font-family: -apple-system, BlinkMacSystemFont, "Roboto", "Segoe UI", "Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", "Helvetica Neue", Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+  .screen {
+    position: relative;
+    width: 393px;
+    height: 852px;
+    background: #000000;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+  .status-bar {
+    height: 36px;
+    padding: 10px 22px 0 22px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-shrink: 0;
+    z-index: 20;
+  }
+  .sb-time {
+    font-size: 14px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.2px;
+  }
+  .sb-icons {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .gesture-bar {
+    position: absolute;
+    bottom: 8px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 134px;
+    height: 4px;
+    border-radius: 2px;
+    background: rgba(255,255,255,0.38);
+    z-index: 60;
+  }
+  .tnum { font-variant-numeric: tabular-nums; }
+  
+    .topbar { height: 44px; padding: 0 16px 0 8px; display: flex; align-items: center; justify-content: space-between; flex-shrink: 0; }
+    .back-btn { height: 40px; padding: 0 6px 0 2px; display: flex; align-items: center; gap: 1px; color: #0A84FF; font-size: 15.5px; }
+    .wl-pill { height: 30px; padding: 0 11px; border-radius: 15px; display: flex; align-items: center; gap: 5px; font-size: 12.5px; font-weight: 600; background: #2C2C2E; border: 0.5px solid rgba(255,255,255,0.08); color: #FFFFFF; }
+    .header-block { padding: 0 16px; }
+    .ticker-row { display: flex; align-items: baseline; justify-content: space-between; }
+    .detail-ticker { font-size: 25px; font-weight: 700; line-height: 28px; letter-spacing: -0.4px; }
+    .detail-ex { font-size: 11.5px; font-weight: 600; color: #8E8E93; margin-left: 7px; }
+    .detail-co { font-size: 13px; color: #8E8E93; margin-top: 1px; }
+    .sched-row { margin-top: 2px; display: flex; align-items: center; justify-content: space-between; font-size: 11px; color: #636366; }
+    .jump-pill { padding: 1.5px 6px; border-radius: 5px; background: #2C2C2E; color: #30D158; font-size: 10.5px; font-weight: 600; }
+    .hairline { height: 0.5px; background: #262628; margin: 7px 16px; }
+    .price-block { padding: 0 16px; display: flex; align-items: baseline; gap: 9px; flex-wrap: wrap; }
+    .hero-price { font-size: 32px; font-weight: 700; line-height: 36px; letter-spacing: -0.6px; }
+    .change-delta { font-size: 14.5px; font-weight: 600; color: #30D158; }
+    .change-ctx { font-size: 12.5px; color: #8E8E93; }
+    .range-strip { padding: 6px 16px 3px 16px; display: flex; align-items: center; justify-content: space-between; }
+    .range-chip { height: 26px; min-width: 46px; border-radius: 7px; display: flex; align-items: center; justify-content: center; font-size: 12.5px; font-weight: 600; color: #8E8E93; }
+    .range-chip.sel { background: #2C2C2E; border: 0.5px solid rgba(255,255,255,0.08); color: #FFFFFF; font-weight: 700; }
+    .chart-wrap { padding: 2px 16px 0 16px; }
+    .stats-section { margin-top: 6px; padding: 0 16px; }
+    .stats-top-rule { height: 0.5px; background: #262628; margin-bottom: 5px; }
+    .stats-header { height: 16px; margin-bottom: 2px; display: flex; align-items: baseline; justify-content: space-between; }
+    .stats-title { font-size: 10.5px; font-weight: 600; letter-spacing: 0px; color: #636366; }
+    .stats-session { font-size: 11px; font-weight: 500; color: #8E8E93; }
+    .stat-row { height: 27px; display: flex; align-items: center; gap: 20px; }
+    .stat-cell { flex: 1; display: flex; align-items: center; justify-content: space-between; }
+    .stat-lbl { font-size: 12.5px; color: #8E8E93; }
+    .stat-val { font-size: 12.5px; font-weight: 600; color: #FFFFFF; }
+    .stat-divider { height: 0.5px; background: #262628; }
+    .pos-card { margin: 10px 16px 0 16px; padding: 13px 14px; border-radius: 14px; background: #1C1C1E; border: 0.5px solid rgba(255,255,255,0.08);  }
+    .pos-hdr { display: flex; align-items: center; justify-content: space-between; }
+    .pos-eyebrow { font-size: 11px; font-weight: 600; letter-spacing: 0px; color: #8E8E93; }
+    .pos-edit { font-size: 13px; font-weight: 600; color: #0A84FF; }
+    .pos-mv-row { margin-top: 6px; display: flex; align-items: flex-end; justify-content: space-between; }
+    .pos-mv-lbl { font-size: 11.5px; color: #8E8E93; }
+    .pos-mv-val { font-size: 22px; font-weight: 700; line-height: 26px; letter-spacing: -0.4px; color: #FFFFFF; margin-top: 1px; }
+    .pos-qty-col { text-align: right; }
+    .pos-qty { font-size: 13.5px; font-weight: 600; color: #FFFFFF; }
+    .pos-avg { font-size: 12px; font-weight: 500; color: #8E8E93; margin-top: 1px; }
+    .pos-div { height: 0.5px; background: #262628; margin: 9px 0; }
+    .pnl-grid { display: flex; gap: 14px; }
+    .pnl-col { flex: 1; }
+    .pnl-lbl { font-size: 11.5px; color: #8E8E93; }
+    .pnl-val { margin-top: 2px; font-size: 14.5px; font-weight: 700; color: #30D158; line-height: 18px; }
+    .pnl-pct { font-size: 12px; font-weight: 600; color: #30D158; }
+    .pos-meta { margin-top: 8px; font-size: 11.5px; color: #8E8E93; }
+    .split-banner { margin-top: 9px; padding: 9px 10px; border-radius: 9px; background: rgba(10,132,255,0.12); border: 0.5px solid rgba(10,132,255,0.28); }
+    .split-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .split-left { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: #FFFFFF; }
+    .split-dismiss { font-size: 11.5px; font-weight: 600; color: #0A84FF; flex-shrink: 0; }
+    .split-hist { margin-top: 5px; padding-top: 5px; border-top: 0.5px solid rgba(10,132,255,0.28); font-size: 11px; line-height: 15px; color: #8E8E93; }
+    .footer-attr { margin-top: 9px; text-align: center; font-size: 11px; color: #8E8E93; display: flex; align-items: center; justify-content: center; gap: 5px; }
+    .live-dot { width: 5px; height: 5px; border-radius: 2.5px; background: #30D158; }
+    
+</style>
+</head>
+<body>
+  <div class="screen">
+    
+    
+    <div class="status-bar" style="color:#FFFFFF;">
+      <span class="sb-time">14:14</span>
+      <div class="sb-icons">
+        <svg width="16" height="11" viewBox="0 0 16 11" fill="#FFFFFF">
+          <rect x="0" y="7" width="2.6" height="4" rx="0.8"/>
+          <rect x="4" y="5" width="2.6" height="6" rx="0.8"/>
+          <rect x="8" y="2.5" width="2.6" height="8.5" rx="0.8"/>
+          <rect x="12" y="0" width="2.6" height="11" rx="0.8"/>
+        </svg>
+        <svg width="15" height="11" viewBox="0 0 15 11" fill="none" stroke="#FFFFFF" stroke-width="1.4" stroke-linecap="round">
+          <path d="M1.2 3.6C4.7 0.6 10.3 0.6 13.8 3.6"/>
+          <path d="M3.6 6.2C5.8 4.4 9.2 4.4 11.4 6.2"/>
+          <circle cx="7.5" cy="9.2" r="1.1" fill="#FFFFFF" stroke="none"/>
+        </svg>
+        <svg width="24" height="12" viewBox="0 0 24 12" fill="none">
+          <rect x="0.8" y="1.2" width="19.5" height="9.6" rx="2.5" stroke="#FFFFFF" stroke-opacity="0.45" stroke-width="1.1"/>
+          <rect x="2.4" y="2.8" width="15" height="6.4" rx="1.2" fill="#FFFFFF"/>
+          <path d="M21.8 4.2V7.8C22.6 7.4 23 6.8 23 6C23 5.2 22.6 4.6 21.8 4.2Z" fill="#FFFFFF" fill-opacity="0.5"/>
+        </svg>
+      </div>
+    </div>
+    <div class="topbar">
+      <div class="back-btn"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#0A84FF" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg><span>股市</span></div>
+      <div class="wl-pill"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#30D158" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="4.5 12.5 9.5 17.5 19.5 6.5"/></svg><span>自选股</span></div>
+    </div>
+    <div class="header-block">
+      <div class="ticker-row">
+        <div><span class="detail-ticker">NVDA</span><span class="detail-ex">NASDAQ · USD</span></div>
+      </div>
+      <div class="detail-co">NVIDIA Corporation</div>
+      <div class="sched-row">
+        <span>交易时段：美股 23/5 · Nasdaq</span>
+        <span class="jump-pill tnum">100股 · +17.2% ↓</span>
+      </div>
+    </div>
+    <div class="hairline"></div>
+    <div class="price-block">
+      <span class="hero-price tnum">138.81</span>
+      <span class="change-delta tnum">+3.84 (+2.85%)</span>
+      <span class="change-ctx">今日</span>
+    </div>
+    <div class="range-strip"><div class="range-chip sel">1日</div><div class="range-chip">1周</div><div class="range-chip">1月</div><div class="range-chip">3月</div><div class="range-chip">1年</div><div class="range-chip">5年</div></div>
+    <div class="chart-wrap"><svg width="361" height="166" viewBox="0 0 361 166"><rect x="0" y="0" width="52" height="146" fill="rgba(50,173,230,0.07)"/><line x1="52" y1="0" x2="52" y2="146" stroke="rgba(100,210,255,0.30)" stroke-width="0.75" stroke-dasharray="2.5 2.5"/><text x="4" y="11" fill="#64D2FF" font-size="9" font-weight="600">盘前</text><line x1="0" y1="22.2" x2="313" y2="22.2" stroke="#1F1F22" stroke-width="0.5"/><text x="360" y="25.2" text-anchor="end" fill="#8E8E93" font-size="10" class="tnum">139.00</text><line x1="0" y1="52.8" x2="313" y2="52.8" stroke="#1F1F22" stroke-width="0.5"/><text x="360" y="55.8" text-anchor="end" fill="#8E8E93" font-size="10" class="tnum">137.50</text><line x1="0" y1="83.4" x2="313" y2="83.4" stroke="#1F1F22" stroke-width="0.5"/><text x="360" y="86.4" text-anchor="end" fill="#8E8E93" font-size="10" class="tnum">136.00</text><line x1="0" y1="104.4" x2="313" y2="104.4" stroke="rgba(255,255,255,0.35)" stroke-width="0.9" stroke-dasharray="2 3"/><rect x="315" y="96.4" width="46" height="16" rx="4" fill="#2C2C2E"/><text x="358" y="107.9" text-anchor="end" fill="#FFFFFF" font-size="10" font-weight="600" class="tnum">134.97</text><line x1="0" y1="122" x2="313" y2="122" stroke="#262628" stroke-width="0.5"/><text x="2" y="132" fill="#636366" font-size="8.5">成交量</text><line x1="64.0" y1="83.4" x2="64.0" y2="107.9" stroke="#30D158" stroke-width="1.2" stroke-linecap="round"/><rect x="60.2" y="87.5" width="7.6" height="12.2" rx="1" fill="#30D158"/><rect x="60.2" y="125.9" width="7.6" height="20.1" fill="#30D158" fill-opacity="0.28"/><line x1="77.0" y1="77.3" x2="77.0" y2="95.6" stroke="#FF453A" stroke-width="1.2" stroke-linecap="round"/><rect x="73.2" y="87.5" width="7.6" height="4.1" rx="1" fill="#FF453A"/><rect x="73.2" y="130.9" width="7.6" height="15.1" fill="#FF453A" fill-opacity="0.28"/><line x1="90.0" y1="73.2" x2="90.0" y2="93.6" stroke="#30D158" stroke-width="1.2" stroke-linecap="round"/><rect x="86.2" y="75.2" width="7.6" height="16.3" rx="1" fill="#30D158"/><rect x="86.2" y="128.4" width="7.6" height="17.6" fill="#30D158" fill-opacity="0.28"/><line x1="103.0" y1="65.0" x2="103.0" y2="83.4" stroke="#FF453A" stroke-width="1.2" stroke-linecap="round"/><rect x="99.2" y="75.2" width="7.6" height="4.1" rx="1" fill="#FF453A"/><rect x="99.2" y="133.4" width="7.6" height="12.6" fill="#FF453A" fill-opacity="0.28"/><line x1="116.0" y1="67.1" x2="116.0" y2="85.4" stroke="#30D158" stroke-width="1.2" stroke-linecap="round"/><rect x="112.2" y="69.1" width="7.6" height="10.2" rx="1" fill="#30D158"/><rect x="112.2" y="130.3" width="7.6" height="15.7" fill="#30D158" fill-opacity="0.28"/><line x1="129.0" y1="54.8" x2="129.0" y2="73.2" stroke="#30D158" stroke-width="1.2" stroke-linecap="round"/><rect x="125.2" y="58.9" width="7.6" height="10.2" rx="1" fill="#30D158"/><rect x="125.2" y="124.6" width="7.6" height="21.4" fill="#30D158" fill-opacity="0.28"/><line x1="142.0" y1="52.8" x2="142.0" y2="71.2" stroke="#FF453A" stroke-width="1.2" stroke-linecap="round"/><rect x="138.2" y="58.9" width="7.6" height="8.2" rx="1" fill="#FF453A"/><rect x="138.2" y="132.2" width="7.6" height="13.8" fill="#FF453A" fill-opacity="0.28"/><line x1="155.0" y1="56.9" x2="155.0" y2="75.2" stroke="#30D158" stroke-width="1.2" stroke-linecap="round"/><rect x="151.2" y="61.0" width="7.6" height="6.1" rx="1" fill="#30D158"/><rect x="151.2" y="134.1" width="7.6" height="11.9" fill="#30D158" fill-opacity="0.28"/><line x1="168.0" y1="46.7" x2="168.0" y2="63.0" stroke="#30D158" stroke-width="1.2" stroke-linecap="round"/><rect x="164.2" y="50.8" width="7.6" height="10.2" rx="1" fill="#30D158"/><rect x="164.2" y="127.1" width="7.6" height="18.9" fill="#30D158" fill-opacity="0.28"/><line x1="181.0" y1="40.6" x2="181.0" y2="56.9" stroke="#30D158" stroke-width="1.2" stroke-linecap="round"/><rect x="177.2" y="44.6" width="7.6" height="6.1" rx="1" fill="#30D158"/><rect x="177.2" y="129.0" width="7.6" height="17.0" fill="#30D158" fill-opacity="0.28"/><line x1="194.0" y1="36.5" x2="194.0" y2="52.8" stroke="#FF453A" stroke-width="1.2" stroke-linecap="round"/><rect x="190.2" y="44.6" width="7.6" height="4.1" rx="1" fill="#FF453A"/><rect x="190.2" y="134.7" width="7.6" height="11.3" fill="#FF453A" fill-opacity="0.28"/><line x1="207.0" y1="34.4" x2="207.0" y2="50.8" stroke="#30D158" stroke-width="1.2" stroke-linecap="round"/><rect x="203.2" y="38.5" width="7.6" height="10.2" rx="1" fill="#30D158"/><rect x="203.2" y="129.7" width="7.6" height="16.3" fill="#30D158" fill-opacity="0.28"/><line x1="220.0" y1="28.3" x2="220.0" y2="42.6" stroke="#30D158" stroke-width="1.2" stroke-linecap="round"/><rect x="216.2" y="32.4" width="7.6" height="6.1" rx="1" fill="#30D158"/><rect x="216.2" y="126.5" width="7.6" height="19.5" fill="#30D158" fill-opacity="0.28"/><line x1="233.0" y1="22.2" x2="233.0" y2="38.5" stroke="#30D158" stroke-width="1.2" stroke-linecap="round"/><rect x="229.2" y="30.4" width="7.6" height="2.0" rx="1" fill="#30D158"/><rect x="229.2" y="127.8" width="7.6" height="18.2" fill="#30D158" fill-opacity="0.28"/><line x1="246.0" y1="20.2" x2="246.0" y2="34.4" stroke="#30D158" stroke-width="1.2" stroke-linecap="round"/><rect x="242.2" y="26.1" width="7.6" height="4.3" rx="1" fill="#30D158"/><rect x="242.2" y="124.0" width="7.6" height="22.0" fill="#30D158" fill-opacity="0.28"/><circle cx="246.0" cy="26.1" r="3" fill="#30D158" fill-opacity="0.35"/><circle cx="246.0" cy="26.1" r="1.8" fill="#30D158"/><text x="0" y="162" text-anchor="start" fill="#8E8E93" font-size="10" class="tnum">04:00</text><text x="52" y="162" text-anchor="middle" fill="#8E8E93" font-size="10" class="tnum">09:30</text><text x="156" y="162" text-anchor="middle" fill="#8E8E93" font-size="10" class="tnum">12:00</text><text x="248" y="162" text-anchor="middle" fill="#8E8E93" font-size="10" class="tnum">14:00</text><text x="313" y="162" text-anchor="end" fill="#8E8E93" font-size="10" class="tnum">16:00</text><text x="360" y="162" text-anchor="end" fill="#636366" font-size="10">美东</text></svg></div>
+    <div class="stats-section">
+      <div class="stats-top-rule"></div>
+      <div class="stats-header">
+        <span class="stats-title">核心指标</span>
+        <span class="stats-session tnum">常规时段 · 12月7日 周一</span>
+      </div>
+      <div class="stat-divider"></div>
+      <div class="stat-row"><div class="stat-cell"><span class="stat-lbl">今开</span><span class="stat-val tnum">135.20</span></div><div class="stat-cell"><span class="stat-lbl">昨收</span><span class="stat-val tnum">134.97</span></div></div><div class="stat-divider"></div><div class="stat-row"><div class="stat-cell"><span class="stat-lbl">最高</span><span class="stat-val tnum">139.10</span></div><div class="stat-cell"><span class="stat-lbl">最低</span><span class="stat-val tnum">134.80</span></div></div><div class="stat-divider"></div><div class="stat-row"><div class="stat-cell"><span class="stat-lbl">52周最高</span><span class="stat-val tnum">153.13</span></div><div class="stat-cell"><span class="stat-lbl">52周最低</span><span class="stat-val tnum">75.61</span></div></div><div class="stat-divider"></div><div class="stat-row"><div class="stat-cell"><span class="stat-lbl">成交量</span><span class="stat-val tnum">5420万</span></div><div class="stat-cell"><span class="stat-lbl">交易所</span><span class="stat-val tnum">NASDAQ</span></div></div>
+    </div>
+    <div class="pos-card">
+      <div class="pos-hdr">
+        <span class="pos-eyebrow">我的持仓</span>
+        <span class="pos-edit">编辑</span>
+      </div>
+      <div class="pos-mv-row">
+        <div>
+          <div class="pos-mv-lbl">持仓市值</div>
+          <div class="pos-mv-val tnum">$13,881.00</div>
+        </div>
+        <div class="pos-qty-col tnum">
+          <div class="pos-qty">100 股</div>
+          <div class="pos-avg">均价 $118.40</div>
+        </div>
+      </div>
+      <div class="pos-div"></div>
+      <div class="pnl-grid">
+        <div class="pnl-col">
+          <div class="pnl-lbl">当日盈亏</div>
+          <div class="pnl-val tnum">+$384.00 <span class="pnl-pct">(+2.85%)</span></div>
+        </div>
+        <div class="pnl-col">
+          <div class="pnl-lbl">浮动盈亏</div>
+          <div class="pnl-val tnum">+$2,041.00 <span class="pnl-pct">(+17.24%)</span></div>
+        </div>
+      </div>
+      <div class="pos-meta tnum">成本 $11,840.00 · 2024年6月3日 购入</div>
+      
+    </div>
+    <div class="footer-attr tnum">
+      <span class="live-dot"></span>
+      <span>实时 · 更新于 14:14:05 · Yahoo Finance</span>
+    </div>
+    
+    <div class="gesture-bar"></div>
+  </div>
+</body>
+</html>

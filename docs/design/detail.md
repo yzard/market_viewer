@@ -79,7 +79,7 @@ The Stock Detail screen continues the exact **iOS Stocks** aesthetic established
     - Fill: `color.bg.surfaceElevated` (`#2C2C2E` dark / `#E5E5EA` light), `0.5dp` border (`#14FFFFFF` dark / `#0F000000` light).
     - Content: `14dp` checkmark vector icon (`2.4dp` stroke, semantic green `#30D158` dark / `#248A3D` light) + `5dp` gap + `"Watchlist"` (`13sp` SemiBold `600`, `color.text.primary`).
     - TalkBack `contentDescription`: `"Remove <SYMBOL> from watchlist"`.
-    - On tap: removes ticker from local watchlist immediately, flips pill to State A (`+ Watchlist`), triggers widget broadcast refresh, and displays Undo snackbar `"Removed <SYMBOL> from watchlist"` with `[Undo]` action (`4000ms`, positioned `16dp + navigationBars` from bottom).
+    - On tap: removes ticker from local watchlist immediately, flips pill to State A (`+ Watchlist`), triggers widget broadcast refresh, and displays Undo snackbar `"Removed <SYMBOL> from watchlist"` with `[Undo]` action (**`7000ms`** in v0.1.6 Fold-8 polish, up from `4000ms`, positioned `16dp + navigationBars` from bottom).
 
 ### 2.2 Header & Price Block (`paddingHorizontal = 16dp`)
 - **Ticker Row (`paddingTop = 4dp`)**:
@@ -220,8 +220,9 @@ When in Single-Pane mode on a landscape phone (`852 × 393 dp`, `paneHeightDp = 
     - Under-chart caption (`3dp + 16dp` = `19dp`)
     - **Left total = `297 dp <= 304.5 dp`** (`+7.5dp` clean breathing room, zero clipping).
   - **Vertical Hairline**: `0.5dp` `color.divider.hairline` (`8dp` gutter each side).
-  - **Right Column (`weight(0.36f)`, `~286dp`, independently scrollable when `fontScale > 1.15×` or height `< 345dp`)**:
-    - `paddingTop = 8dp` + `KEY STATISTICS` & `Regular · Fri Dec 4` header (`18dp`) + **8 single-column stat rows** (`8 × 31dp = 248dp`) + compact footer (`20dp`) = **`294 dp <= 304.5 dp`** (**all 8 metrics visible without scrolling**).
+  - **Right Column (`weight(0.36f)`, `~286dp`, independently `verticalScroll`-able)**:
+    - `paddingTop = 8dp` + `KEY STATISTICS` & `Regular · Fri Dec 4` header (`18dp`) + **8 single-column stat rows** (`8 × 31dp = 248dp`) + compact footer (`paddingTop = 6dp`, **`paddingBottom = 16dp`** minimum clearance, `11sp` / `LH 14.5sp`, `maxLines = 2`).
+    - **v0.1.6 Fold-8 Landscape Footer Rule**: The Yahoo Finance source attribution footer **MUST never clip** in either Single-Pane Landscape (2-column right pane) or Two-Pane Landscape. If the 8 rows + footer fit within viewport height, the footer renders 100% visible with `>= 16dp` bottom clearance; on shorter windows (e.g., `345dp` Fold cover landscape, `fontScale > 1.0×`, or Two-Pane landscape `587–648dp`), the containing `Column(Modifier.verticalScroll(...))` MUST scroll smoothly all the way past the footer with full `paddingBottom` (`16dp` compact 2-column / `24dp` single-column & Two-Pane, inside `safeDrawingPadding()`) so the last line never sits cut off against the bottom screen edge or gesture bar. Left chart column (`weight(0.64f)`) likewise keeps `paddingBottom = 12dp` below the under-chart caption.
 - **Short & Narrow Multi-Window Fallback (`paneHeightDp < 440 dp && paneWidthDp < 600 dp`)**: Too narrow for 2 columns; keeps standard single-column vertical layout with `chartTotalHeightDp = 160dp` and smooth vertical scrolling to Key Statistics.
 
 #### 2.4.2 Light Chart Loading Skeleton & Fast Fade-In (Round 4b)
@@ -297,8 +298,8 @@ Never render an opaque solid grey placeholder rectangle inside the chart plot. W
   2. `Day High` (`meta.regularMarketDayHigh` or series `max(high)`) | `Day Low` (`meta.regularMarketDayLow` or series `min(low)`)
   3. `52W High` (`meta.fiftyTwoWeekHigh`) | `52W Low` (`meta.fiftyTwoWeekLow`)
   4. `Volume` (`meta.regularMarketVolume`, compact SI `48.2M` / `1.4B` / `842K`) | `Exchange` (`meta.exchangeName` / `meta.fullExchangeName`, e.g. `NASDAQ`)
-- **Footer Attribution (`marginTop = 10dp`, `paddingBottom = 24dp + navigationBars`)**:
-  - `"Data via Yahoo Finance · Delayed up to 15 min · Pull to refresh"` (`11.5sp` Regular, `color.text.tertiary`, centered).
+- **Footer Attribution (`marginTop = 10dp`, `paddingBottom = 24dp` inside `safeDrawingPadding()`, or `24dp + navigationBars`)**:
+  - `"Data via Yahoo Finance · Delayed up to 15 min · Pull to refresh"` (or `"Yahoo Finance · Pull to refresh"` / localized equivalent in [language.md](language.md) §4.6), `11.5sp` Regular (`LH 15.5sp`, `maxLines = 2`), `color.text.tertiary` / `secondary`, centered. **Never clip** at the bottom of any portrait or landscape viewport: must be either fully visible above the fold or cleanly scrollable with the full `24dp` bottom clearance (`16dp` in compact 2-column landscape right pane).
 
 ---
 

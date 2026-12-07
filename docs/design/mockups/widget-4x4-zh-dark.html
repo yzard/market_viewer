@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"/>
+<title>market_viewer — Widget 4x4 Overnight (zh-CN Dark)</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 368px; height: 378px; overflow: hidden;
+    background: radial-gradient(circle at 20% 15%, #232B3E 0%, #10131C 58%, #090B10 100%);
+    font-family: -apple-system, BlinkMacSystemFont, "Roboto", "Segoe UI", "Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", "Helvetica Neue", Arial, sans-serif; -webkit-font-smoothing: antialiased;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .tnum { font-variant-numeric: tabular-nums; }
+  .widget {
+    position: relative; width: 336px; height: 346px; border-radius: 22px;
+    background: #1C1C1E; border: 0.5px solid rgba(255,255,255,0.08);
+    box-shadow: 0 8px 22px rgba(0,0,0,0.45); padding: 7px 12px 6px 12px;
+    display: flex; flex-direction: column; overflow: hidden; color: #FFFFFF;
+  }
+  .w-header { height: 25px; display: flex; align-items: center; justify-content: space-between; flex-shrink: 0; }
+  .w-h-left { display: flex; align-items: baseline; gap: 5px; }
+  .w-h-title { font-size: 14.5px; font-weight: 700; }
+  .w-h-date { font-size: 14px; font-weight: 600; color: #8E8E93; }
+  .w-h-right { display: flex; align-items: center; gap: 5px; font-size: 10px; font-weight: 500; color: #8E8E93; }
+  .w-session-pill { height: 16px; padding: 0 5.5px; border-radius: 5px; background: rgba(94,92,230,0.18); border: 0.5px solid rgba(125,122,255,0.28); color: #9E9BFF; font-size: 9.5px; font-weight: 600; display: inline-flex; align-items: center; gap: 2.5px; }
+  .w-head-div { height: 0.5px; background: #262628; margin-bottom: 2px; flex-shrink: 0; }
+  .w-list-wrap { position: relative; flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+  .w-peek-fade { position: absolute; left: 0; right: 0; bottom: 0; height: 14px; background: linear-gradient(to bottom, rgba(28,28,30,0), rgba(28,28,30,0.92)); pointer-events: none; }
+  .w-row { height: 37px; flex-shrink: 0; display: flex; align-items: center; gap: 8px; }
+  .w-left { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: center; }
+  .w-sym { font-size: 13.5px; font-weight: 700; line-height: 15px; letter-spacing: -0.2px; }
+  .w-name { font-size: 10.5px; color: #8E8E93; line-height: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 1px; }
+  .w-ext-line { margin-top: 1px; display: flex; align-items: center; gap: 3.5px; font-size: 9.5px; font-weight: 600; line-height: 12px; white-space: nowrap; }
+  .w-ext-lbl { display: inline-flex; align-items: center; gap: 2px; color: #9E9BFF; }
+  .w-chart { width: 58px; height: 21px; flex-shrink: 0; }
+  .w-right { width: 66px; flex-shrink: 0; display: flex; flex-direction: column; align-items: flex-end; justify-content: center; }
+  .w-price { font-size: 12.5px; font-weight: 600; line-height: 14px; }
+  .w-cap { margin-top: 1.5px; width: 60px; height: 16px; border-radius: 4.5px; padding: 0 5px; display: flex; align-items: center; justify-content: flex-end; font-size: 10px; font-weight: 600; }
+  .w-div { height: 0.5px; background: #262628; flex-shrink: 0; }
+  .w-foot-div { height: 0.5px; background: #262628; margin-top: 1px; flex-shrink: 0; }
+  .w-footer { height: 15.5px; display: flex; align-items: center; justify-content: space-between; font-size: 9.5px; font-weight: 500; flex-shrink: 0; }
+  .w-thumb { position: absolute; right: 3.5px; top: 44px; width: 3px; height: 48px; border-radius: 1.5px; background: rgba(255,255,255,0.22); }
+</style>
+</head>
+<body>
+  <div class="widget">
+    <div class="w-header">
+      <div class="w-h-left"><span class="w-h-title">股市</span><span class="w-h-date tnum">12月7日</span></div>
+      <div class="w-h-right tnum">
+        <span class="w-session-pill"><svg width="8" height="8" viewBox="0 0 16 16" fill="#9E9BFF"><path d="M13.3 10.6A6 6 0 0 1 5.4 2.7a6.3 6.3 0 1 0 7.9 7.9Z"/></svg> 夜盘</span>
+        <span>周日 22:48</span>
+        <span style="font-size:11px;">↻</span>
+      </div>
+    </div>
+    <div class="w-head-div"></div>
+    <div class="w-list-wrap">
+      <div class="w-row"><div class="w-left"><div class="w-sym">VOO</div><div class="w-ext-line tnum"><span class="w-ext-lbl"><svg width="8" height="8" viewBox="0 0 16 16" fill="#9E9BFF"><path d="M13.3 10.6A6 6 0 0 1 5.4 2.7a6.3 6.3 0 1 0 7.9 7.9Z"/></svg> 夜盘</span><span style="color:#FFFFFF;">668.42</span><span style="color:#FF453A;">-0.14%</span></div></div><div class="w-chart"><svg width="58" height="21" viewBox="0 0 58 21"><defs><linearGradient id="wsp_0" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#FF453A" stop-opacity="0.26"/><stop offset="100%" stop-color="#FF453A" stop-opacity="0"/></linearGradient></defs><line x1="2" y1="3.0" x2="56" y2="3.0" stroke="rgba(255,255,255,0.35)" stroke-width="1" stroke-dasharray="1.5 2.5" stroke-linecap="round"/><path d="M 1.5 3.0 L 12.5 6.1 L 23.5 9.2 L 34.5 12.3 L 45.5 15.5 L 56.5 18.0 L 56.5 21 L 1.5 21 Z" fill="url(#wsp_0)"/><path d="M 1.5 3.0 L 12.5 6.1 L 23.5 9.2 L 34.5 12.3 L 45.5 15.5 L 56.5 18.0" fill="none" stroke="#FF453A" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div class="w-right"><div class="w-price tnum" style="color:#FFFFFF;">669.37</div><div class="w-cap tnum" style="background:#E53830;color:#FFFFFF;">-1.49%</div></div></div><div class="w-div"></div><div class="w-row"><div class="w-left"><div class="w-sym">QQQ</div><div class="w-ext-line tnum"><span class="w-ext-lbl"><svg width="8" height="8" viewBox="0 0 16 16" fill="#9E9BFF"><path d="M13.3 10.6A6 6 0 0 1 5.4 2.7a6.3 6.3 0 1 0 7.9 7.9Z"/></svg> 夜盘</span><span style="color:#FFFFFF;">517.85</span><span style="color:#FF453A;">-0.08%</span></div></div><div class="w-chart"><svg width="58" height="21" viewBox="0 0 58 21"><defs><linearGradient id="wsp_1" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#FF453A" stop-opacity="0.26"/><stop offset="100%" stop-color="#FF453A" stop-opacity="0"/></linearGradient></defs><line x1="2" y1="3.0" x2="56" y2="3.0" stroke="rgba(255,255,255,0.35)" stroke-width="1" stroke-dasharray="1.5 2.5" stroke-linecap="round"/><path d="M 1.5 3.0 L 12.5 6.1 L 23.5 10.7 L 34.5 13.8 L 45.5 16.8 L 56.5 18.0 L 56.5 21 L 1.5 21 Z" fill="url(#wsp_1)"/><path d="M 1.5 3.0 L 12.5 6.1 L 23.5 10.7 L 34.5 13.8 L 45.5 16.8 L 56.5 18.0" fill="none" stroke="#FF453A" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div class="w-right"><div class="w-price tnum" style="color:#FFFFFF;">518.24</div><div class="w-cap tnum" style="background:#E53830;color:#FFFFFF;">-1.92%</div></div></div><div class="w-div"></div><div class="w-row"><div class="w-left"><div class="w-sym">IBKR</div><div class="w-name">Interactive Brokers Group, Inc.</div></div><div class="w-chart"><svg width="58" height="21" viewBox="0 0 58 21"><defs><linearGradient id="wsp_2" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#30D158" stop-opacity="0.26"/><stop offset="100%" stop-color="#30D158" stop-opacity="0"/></linearGradient></defs><line x1="2" y1="18.0" x2="56" y2="18.0" stroke="rgba(255,255,255,0.35)" stroke-width="1" stroke-dasharray="1.5 2.5" stroke-linecap="round"/><path d="M 1.5 18.0 L 15.2 13.4 L 29.0 11.1 L 42.8 6.5 L 56.5 3.0 L 56.5 21 L 1.5 21 Z" fill="url(#wsp_2)"/><path d="M 1.5 18.0 L 15.2 13.4 L 29.0 11.1 L 42.8 6.5 L 56.5 3.0" fill="none" stroke="#30D158" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div class="w-right"><div class="w-price tnum" style="color:#FFFFFF;">178.60</div><div class="w-cap tnum" style="background:#249A42;color:#FFFFFF;">+1.24%</div></div></div><div class="w-div"></div><div class="w-row"><div class="w-left"><div class="w-sym">NVDA</div><div class="w-ext-line tnum"><span class="w-ext-lbl"><svg width="8" height="8" viewBox="0 0 16 16" fill="#9E9BFF"><path d="M13.3 10.6A6 6 0 0 1 5.4 2.7a6.3 6.3 0 1 0 7.9 7.9Z"/></svg> 夜盘</span><span style="color:#FFFFFF;">138.07</span><span style="color:#FF453A;">-0.53%</span></div></div><div class="w-chart"><svg width="58" height="21" viewBox="0 0 58 21"><defs><linearGradient id="wsp_3" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#FF453A" stop-opacity="0.26"/><stop offset="100%" stop-color="#FF453A" stop-opacity="0"/></linearGradient></defs><line x1="2" y1="3.0" x2="56" y2="3.0" stroke="rgba(255,255,255,0.35)" stroke-width="1" stroke-dasharray="1.5 2.5" stroke-linecap="round"/><path d="M 1.5 3.0 L 12.5 7.4 L 23.5 11.8 L 34.5 14.8 L 45.5 17.0 L 56.5 18.0 L 56.5 21 L 1.5 21 Z" fill="url(#wsp_3)"/><path d="M 1.5 3.0 L 12.5 7.4 L 23.5 11.8 L 34.5 14.8 L 45.5 17.0 L 56.5 18.0" fill="none" stroke="#FF453A" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div class="w-right"><div class="w-price tnum" style="color:#FFFFFF;">138.81</div><div class="w-cap tnum" style="background:#E53830;color:#FFFFFF;">-7.81%</div></div></div><div class="w-div"></div><div class="w-row"><div class="w-left"><div class="w-sym">SPCX</div><div class="w-name">Space Exploration Technologies</div></div><div class="w-chart"><svg width="58" height="21" viewBox="0 0 58 21"><line x1="2" y1="10.5" x2="56" y2="10.5" stroke="#636366" stroke-width="1.1" stroke-dasharray="3 3" stroke-linecap="round"/></svg></div><div class="w-right"><div class="w-price tnum" style="color:#8E8E93;">—</div><div class="w-cap tnum" style="background:#3A3A3C;color:#AEAEB2;">N/A</div></div></div><div class="w-div"></div><div class="w-row"><div class="w-left"><div class="w-sym">AMD</div><div class="w-ext-line tnum"><span class="w-ext-lbl"><svg width="8" height="8" viewBox="0 0 16 16" fill="#9E9BFF"><path d="M13.3 10.6A6 6 0 0 1 5.4 2.7a6.3 6.3 0 1 0 7.9 7.9Z"/></svg> 夜盘</span><span style="color:#FFFFFF;">136.55</span><span style="color:#30D158;">+0.23%</span></div></div><div class="w-chart"><svg width="58" height="21" viewBox="0 0 58 21"><defs><linearGradient id="wsp_5" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#FF453A" stop-opacity="0.26"/><stop offset="100%" stop-color="#FF453A" stop-opacity="0"/></linearGradient></defs><line x1="2" y1="3.0" x2="56" y2="3.0" stroke="rgba(255,255,255,0.35)" stroke-width="1" stroke-dasharray="1.5 2.5" stroke-linecap="round"/><path d="M 1.5 3.0 L 15.2 7.3 L 29.0 11.7 L 42.8 14.4 L 56.5 18.0 L 56.5 21 L 1.5 21 Z" fill="url(#wsp_5)"/><path d="M 1.5 3.0 L 15.2 7.3 L 29.0 11.7 L 42.8 14.4 L 56.5 18.0" fill="none" stroke="#FF453A" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div class="w-right"><div class="w-price tnum" style="color:#FFFFFF;">136.24</div><div class="w-cap tnum" style="background:#E53830;color:#FFFFFF;">-2.11%</div></div></div><div class="w-div"></div><div class="w-row"><div class="w-left"><div class="w-sym">AAPL</div><div class="w-ext-line tnum"><span class="w-ext-lbl"><svg width="8" height="8" viewBox="0 0 16 16" fill="#9E9BFF"><path d="M13.3 10.6A6 6 0 0 1 5.4 2.7a6.3 6.3 0 1 0 7.9 7.9Z"/></svg> 夜盘</span><span style="color:#FFFFFF;">243.10</span><span style="color:#30D158;">+0.11%</span></div></div><div class="w-chart"><svg width="58" height="21" viewBox="0 0 58 21"><defs><linearGradient id="wsp_6" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#30D158" stop-opacity="0.26"/><stop offset="100%" stop-color="#30D158" stop-opacity="0"/></linearGradient></defs><line x1="2" y1="18.0" x2="56" y2="18.0" stroke="rgba(255,255,255,0.35)" stroke-width="1" stroke-dasharray="1.5 2.5" stroke-linecap="round"/><path d="M 1.5 18.0 L 15.2 14.1 L 29.0 10.2 L 42.8 6.3 L 56.5 3.0 L 56.5 21 L 1.5 21 Z" fill="url(#wsp_6)"/><path d="M 1.5 18.0 L 15.2 14.1 L 29.0 10.2 L 42.8 6.3 L 56.5 3.0" fill="none" stroke="#30D158" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div class="w-right"><div class="w-price tnum" style="color:#FFFFFF;">242.84</div><div class="w-cap tnum" style="background:#249A42;color:#FFFFFF;">+0.62%</div></div></div><div class="w-div"></div><div class="w-row"><div class="w-left"><div class="w-sym">GOOG</div><div class="w-name">Alphabet Inc.</div></div><div class="w-chart"><svg width="58" height="21" viewBox="0 0 58 21"><defs><linearGradient id="wsp_7" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#30D158" stop-opacity="0.26"/><stop offset="100%" stop-color="#30D158" stop-opacity="0"/></linearGradient></defs><line x1="2" y1="18.0" x2="56" y2="18.0" stroke="rgba(255,255,255,0.35)" stroke-width="1" stroke-dasharray="1.5 2.5" stroke-linecap="round"/><path d="M 1.5 18.0 L 15.2 13.0 L 29.0 8.9 L 42.8 5.9 L 56.5 3.0 L 56.5 21 L 1.5 21 Z" fill="url(#wsp_7)"/><path d="M 1.5 18.0 L 15.2 13.0 L 29.0 8.9 L 42.8 5.9 L 56.5 3.0" fill="none" stroke="#30D158" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div class="w-right"><div class="w-price tnum" style="color:#FFFFFF;">176.49</div><div class="w-cap tnum" style="background:#249A42;color:#FFFFFF;">+0.84%</div></div></div>
+      <div class="w-peek-fade"></div>
+    </div>
+    <div class="w-foot-div"></div>
+    <div class="w-footer tnum">
+      <span style="color:#8E8E93;">收盘 · 12月4日 周五</span>
+      <span style="color:#9E9BFF;font-weight:600;display:inline-flex;align-items:center;gap:2.5px;"><svg width="8" height="8" viewBox="0 0 16 16" fill="#9E9BFF"><path d="M13.3 10.6A6 6 0 0 1 5.4 2.7a6.3 6.3 0 1 0 7.9 7.9Z"/></svg> 12月7日 周一交易日</span>
+    </div>
+    <div class="w-thumb"></div>
+  </div>
+</body>
+</html>

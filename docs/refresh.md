@@ -44,3 +44,31 @@ The 2×2 and 2×4 providers show three complete ticker rows on Pixel Launcher. T
 Android sizes its native scroll thumb from the visible fraction of the list. RemoteViews cannot set a fixed thumb length and position for each provider. A noninteractive image in the card’s FrameLayout supplies the design cue. The pill is 28 dp tall on small and medium cards and 48 dp on large cards. It appears when the list contains more tickers than the card can show. The native list handles the scroll gesture.
 
 Each widget accepts horizontal and vertical resizing. The provider XML sets target cells and minimum and maximum resize bounds from the design. The debug preview and emulator tests cover three widget sizes on both Fold screen budgets in both themes. A framework-host test exercises real service binding and watchlist updates. Physical Samsung launcher placement and overnight refresh cadence need device testing.
+
+## Incremental updates
+
+In v0.1.6, foreground ticks fetch only the live quote batch (`v7/finance/quote`) and merge the new price, change, and last-sale fields into the loaded snapshot. A routine tick does not refetch full chart history, Key Statistics, 52-week bounds, or other static fields. Full history reconciliation stays on the slower 60–120 second cadence in [Refresh v0.1.6](design/refresh-v016.md).
+
+UI updates stay scoped to the affected elements. A routine tick updates only changed row values (price, change, sparkline tail), Detail header quote, latest `1D` candle or point, and position P&L. The app never rebuilds the watchlist, remounts Stock Detail, or redraws the whole chart on an in-scale tick.
+
+If every displayed quote field and timestamp matches the cached snapshot, the ticker is a no-op and emits no UI state.
+
+The app never skips a redraw when a sharp spike or drop would clip or mislead. A new high or low triggers a rescale when it falls outside the Y-axis labels or breaches the padded visible range by at least 1%. A session or X-axis boundary crossing also triggers a rescale and visible-path redraw without refetching full history.
+
+| Tick result | Condition | Action |
+| --- | --- | --- |
+| Unchanged | Displayed quote fields and timestamps match cache | No-op (no state emit) |
+| Small in-scale move | Price stays inside the safe padded Y-axis range and current X-axis domain | Merge quote and update only the last point or candle |
+| Out-of-scale move | New high or low is outside axis labels or breaches the padded range by at least 1% | Rescale axes and redraw the visible path |
+
+### Fetch vs reuse
+
+| Data | Foreground tick (10–30 s) | Slower refresh or trigger |
+| --- | --- | --- |
+| Live quote batch (price, change, extended print, active day high/low/volume) | Fetch and merge into cached snapshot | Same batch with backoff on errors or HTTP 429 |
+| Active Detail `1D` chart | Reuse history and merge last candle or point (rescale if out-of-scale) | Full chart refetch every 60 s (regular/crypto/overnight trace) or 120 s (pre/post) |
+| Multi-day charts (`1W`–`5Y`) | Reuse cached series | Initial load, range switch, trade-date change, or manual refresh |
+| Watchlist sparklines | Reuse series and append live price in regular/crypto | Full sync every 5 minutes in regular/crypto, reused in extended/overnight |
+| Static metadata and Key Statistics (52W high/low, prev close, exchange, schedule) | Reuse from loaded snapshot | Initial load, trade-date change, or manual refresh |
+| Position P&L and splits | Recompute P&L locally from merged quote | Split check at most once per trade date |
+| Business News | Reuse cached articles | App start or News open when over 15 minutes old, or manual refresh |

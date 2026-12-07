@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<title>market_viewer — Stock List with Positions (Dark)</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 393px;
+    height: 852px;
+    overflow: hidden;
+    background: #000000;
+    color: #FFFFFF;
+    font-family: -apple-system, BlinkMacSystemFont, "Roboto", "Segoe UI", "Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", "Helvetica Neue", Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+  .screen {
+    position: relative;
+    width: 393px;
+    height: 852px;
+    background: #000000;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+  .status-bar {
+    height: 36px;
+    padding: 10px 22px 0 22px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-shrink: 0;
+    z-index: 20;
+  }
+  .sb-time {
+    font-size: 14px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.2px;
+  }
+  .sb-icons {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .gesture-bar {
+    position: absolute;
+    bottom: 8px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 134px;
+    height: 4px;
+    border-radius: 2px;
+    background: rgba(255,255,255,0.38);
+    z-index: 60;
+  }
+  .tnum { font-variant-numeric: tabular-nums; }
+  
+    .header { padding: 6px 16px 8px 16px; display: flex; align-items: flex-start; justify-content: space-between; flex-shrink: 0; }
+    .title-main { font-size: 34px; font-weight: 700; line-height: 38px; letter-spacing: -0.5px; color: #FFFFFF; }
+    .title-date { font-size: 32px; font-weight: 600; line-height: 36px; letter-spacing: -0.4px; color: #8E8E93; margin-top: -1px; }
+    .live-row { margin-top: 4px; display: flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 500; color: #8E8E93; }
+    .live-dot { width: 5px; height: 5px; border-radius: 2.5px; background: #30D158; flex-shrink: 0; }
+    .session-strip { padding: 0 16px 8px 16px; display: flex; flex-direction: column; gap: 4px; flex-shrink: 0; }
+    .sess-l1 { display: flex; align-items: center; gap: 6px; font-size: 11px; color: #8E8E93; }
+    .sess-chip { height: 20px; padding: 0 7px; border-radius: 6px; background: rgba(94,92,230,0.16); border: 0.5px solid rgba(125,122,255,0.26); color: #9E9BFF; font-size: 11px; font-weight: 600; display: inline-flex; align-items: center; gap: 3px; flex-shrink: 0; }
+    .sess-l2 { display: flex; align-items: center; justify-content: space-between; font-size: 10.5px; color: #8E8E93; }
+    .action-pill { margin-top: 4px; height: 36px; width: 84px; border-radius: 18px; background: #2C2C2E; border: 0.5px solid rgba(255,255,255,0.08); display: flex; align-items: center; justify-content: space-evenly; padding: 0 4px; flex-shrink: 0; }
+    .pill-btn { width: 36px; height: 32px; display: flex; align-items: center; justify-content: center; color: #FFFFFF; }
+    .header-divider { height: 0.5px; background: #262628; margin-left: 16px; flex-shrink: 0; }
+    .list-body { flex: 1; overflow: hidden; }
+    .stock-row-wrap { padding: 0 16px; display: flex; flex-direction: column; justify-content: center; }
+    .stock-main { display: flex; align-items: center; gap: 10px; }
+    .col-left { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: center; }
+    .ticker { font-size: 17px; font-weight: 700; line-height: 20px; letter-spacing: -0.2px; color: #FFFFFF; }
+    .company { font-size: 12.5px; font-weight: 400; line-height: 15.5px; color: #8E8E93; margin-top: 1.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .col-chart { width: 72px; height: 32px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; }
+    .col-right { width: 82px; flex-shrink: 0; display: flex; flex-direction: column; align-items: flex-end; justify-content: center; }
+    .price { font-size: 15.5px; font-weight: 600; line-height: 19px; letter-spacing: -0.15px; }
+    .capsule { margin-top: 3px; width: 72px; height: 23px; border-radius: 6px; padding: 0 6px; display: flex; align-items: center; justify-content: flex-end; font-size: 12.5px; font-weight: 600; letter-spacing: -0.1px; }
+    .sub-strip { height: 17px; margin-top: 2px; display: flex; align-items: center; justify-content: space-between; font-size: 11px; }
+    .ext-left { display: inline-flex; align-items: center; gap: 4px; color: #9E9BFF; font-weight: 600; }
+    .ext-right { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; }
+    .pos-left { display: inline-flex; align-items: center; gap: 5px; color: #8E8E93; font-weight: 500; }
+    .pos-right { font-weight: 600; }
+    .row-divider { height: 0.5px; background: #262628; margin-left: 16px; }
+    .news-sheet { position: absolute; left: 0; right: 0; bottom: 0; height: 96px; border-radius: 24px 24px 0 0; background: rgba(28,28,30,0.82); backdrop-filter: blur(24px); -webkit-backdrop-filter: blur(24px); border-top: 0.5px solid rgba(255,255,255,0.14); padding: 8px 18px 18px 18px; z-index: 30; display: flex; flex-direction: column; }
+    .grabber { width: 36px; height: 5px; border-radius: 2.5px; background: rgba(255,255,255,0.28); margin: 0 auto 8px auto; }
+    .news-header-row { display: flex; align-items: flex-end; justify-content: space-between; }
+    .news-title { font-size: 21px; font-weight: 700; line-height: 24px; letter-spacing: -0.3px; color: #FFFFFF; }
+    .news-sub { font-size: 12.5px; font-weight: 500; color: #8E8E93; margin-top: 2px; }
+    .yahoo-logo { font-size: 14.5px; letter-spacing: -0.4px; display: flex; align-items: baseline; gap: 1px; }
+    
+</style>
+</head>
+<body>
+  <div class="screen">
+    
+    
+    <div class="status-bar" style="color:#FFFFFF;">
+      <span class="sb-time">2:14</span>
+      <div class="sb-icons">
+        <svg width="16" height="11" viewBox="0 0 16 11" fill="#FFFFFF">
+          <rect x="0" y="7" width="2.6" height="4" rx="0.8"/>
+          <rect x="4" y="5" width="2.6" height="6" rx="0.8"/>
+          <rect x="8" y="2.5" width="2.6" height="8.5" rx="0.8"/>
+          <rect x="12" y="0" width="2.6" height="11" rx="0.8"/>
+        </svg>
+        <svg width="15" height="11" viewBox="0 0 15 11" fill="none" stroke="#FFFFFF" stroke-width="1.4" stroke-linecap="round">
+          <path d="M1.2 3.6C4.7 0.6 10.3 0.6 13.8 3.6"/>
+          <path d="M3.6 6.2C5.8 4.4 9.2 4.4 11.4 6.2"/>
+          <circle cx="7.5" cy="9.2" r="1.1" fill="#FFFFFF" stroke="none"/>
+        </svg>
+        <svg width="24" height="12" viewBox="0 0 24 12" fill="none">
+          <rect x="0.8" y="1.2" width="19.5" height="9.6" rx="2.5" stroke="#FFFFFF" stroke-opacity="0.45" stroke-width="1.1"/>
+          <rect x="2.4" y="2.8" width="15" height="6.4" rx="1.2" fill="#FFFFFF"/>
+          <path d="M21.8 4.2V7.8C22.6 7.4 23 6.8 23 6C23 5.2 22.6 4.6 21.8 4.2Z" fill="#FFFFFF" fill-opacity="0.5"/>
+        </svg>
+      </div>
+    </div>
+    <div class="header">
+      <div>
+        <div class="title-main">Stocks</div>
+        <div class="title-date">December 7</div>
+        <div class="live-row tnum"><span class="live-dot"></span>Live · Updated 2:14:05 PM</div>
+      </div>
+      <div class="action-pill">
+        <div class="pill-btn">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
+            <circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/>
+          </svg>
+        </div>
+        <div class="pill-btn">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+            <circle cx="11" cy="11" r="7"/><line x1="20" y1="20" x2="16.2" y2="16.2"/>
+          </svg>
+        </div>
+      </div>
+    </div>
+    
+    <div class="header-divider"></div>
+    <div class="list-body"><div class="stock-row-wrap" style="height:74px;"><div class="stock-main"><div class="col-left"><div class="ticker">VOO</div><div class="company">Vanguard S&P 500 ETF</div></div><div class="col-chart"><svg width="72" height="30" viewBox="0 0 72 30"><defs><linearGradient id="sp_0" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#30D158" stop-opacity="0.26"/><stop offset="100%" stop-color="#30D158" stop-opacity="0"/></linearGradient></defs><line x1="2" y1="27.0" x2="70" y2="27.0" stroke="rgba(255,255,255,0.35)" stroke-width="1" stroke-dasharray="1.5 2.5" stroke-linecap="round"/><path d="M 1.5 27.0 L 11.4 23.1 L 21.2 17.5 L 31.1 15.3 L 40.9 11.9 L 50.8 8.4 L 60.6 6.2 L 70.5 3.0 L 70.5 30 L 1.5 30 Z" fill="url(#sp_0)"/><path d="M 1.5 27.0 L 11.4 23.1 L 21.2 17.5 L 31.1 15.3 L 40.9 11.9 L 50.8 8.4 L 60.6 6.2 L 70.5 3.0" fill="none" stroke="#30D158" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div class="col-right"><div class="price tnum" style="color:#FFFFFF;">674.85</div><div class="capsule tnum" style="background:#249A42;color:#FFFFFF;">+0.82%</div></div></div><div class="sub-strip"><span class="pos-left tnum"><svg width="10" height="10" viewBox="0 0 16 16" fill="none" stroke="#636366" stroke-width="1.5"><rect x="2" y="5" width="12" height="8.5" rx="1.8"/><path d="M5.5 5V3.5A1.5 1.5 0 0 1 7 2h2a1.5 1.5 0 0 1 1.5 1.5V5"/></svg> 25 sh · $16,871</span><span class="pos-right tnum" style="color:#30D158;">+$1,621.25 (+10.63%)</span></div></div><div class="row-divider"></div><div class="stock-row-wrap" style="height:66px;"><div class="stock-main"><div class="col-left"><div class="ticker">QQQ</div><div class="company">Invesco QQQ Trust</div></div><div class="col-chart"><svg width="72" height="30" viewBox="0 0 72 30"><defs><linearGradient id="sp_1" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#30D158" stop-opacity="0.26"/><stop offset="100%" stop-color="#30D158" stop-opacity="0"/></linearGradient></defs><line x1="2" y1="27.0" x2="70" y2="27.0" stroke="rgba(255,255,255,0.35)" stroke-width="1" stroke-dasharray="1.5 2.5" stroke-linecap="round"/><path d="M 1.5 27.0 L 11.4 22.8 L 21.2 18.7 L 31.1 15.0 L 40.9 11.8 L 50.8 8.5 L 60.6 5.3 L 70.5 3.0 L 70.5 30 L 1.5 30 Z" fill="url(#sp_1)"/><path d="M 1.5 27.0 L 11.4 22.8 L 21.2 18.7 L 31.1 15.0 L 40.9 11.8 L 50.8 8.5 L 60.6 5.3 L 70.5 3.0" fill="none" stroke="#30D158" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div class="col-right"><div class="price tnum" style="color:#FFFFFF;">523.40</div><div class="capsule tnum" style="background:#249A42;color:#FFFFFF;">+1.00%</div></div></div></div><div class="row-divider"></div><div class="stock-row-wrap" style="height:66px;"><div class="stock-main"><div class="col-left"><div class="ticker">IBKR</div><div class="company">Interactive Brokers Group, Inc.</div></div><div class="col-chart"><svg width="72" height="30" viewBox="0 0 72 30"><defs><linearGradient id="sp_2" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#30D158" stop-opacity="0.26"/><stop offset="100%" stop-color="#30D158" stop-opacity="0"/></linearGradient></defs><line x1="2" y1="27.0" x2="70" y2="27.0" stroke="rgba(255,255,255,0.35)" stroke-width="1" stroke-dasharray="1.5 2.5" stroke-linecap="round"/><path d="M 1.5 27.0 L 11.4 23.4 L 21.2 17.9 L 31.1 19.7 L 40.9 12.5 L 50.8 8.8 L 60.6 5.2 L 70.5 3.0 L 70.5 30 L 1.5 30 Z" fill="url(#sp_2)"/><path d="M 1.5 27.0 L 11.4 23.4 L 21.2 17.9 L 31.1 19.7 L 40.9 12.5 L 50.8 8.8 L 60.6 5.2 L 70.5 3.0" fill="none" stroke="#30D158" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div class="col-right"><div class="price tnum" style="color:#FFFFFF;">179.92</div><div class="capsule tnum" style="background:#249A42;color:#FFFFFF;">+0.74%</div></div></div></div><div class="row-divider"></div><div class="stock-row-wrap" style="height:74px;"><div class="stock-main"><div class="col-left"><div class="ticker">NVDA</div><div class="company">NVIDIA Corporation</div></div><div class="col-chart"><svg width="72" height="30" viewBox="0 0 72 30"><defs><linearGradient id="sp_3" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#30D158" stop-opacity="0.26"/><stop offset="100%" stop-color="#30D158" stop-opacity="0"/></linearGradient></defs><line x1="2" y1="27.0" x2="70" y2="27.0" stroke="rgba(255,255,255,0.35)" stroke-width="1" stroke-dasharray="1.5 2.5" stroke-linecap="round"/><path d="M 1.5 27.0 L 11.4 22.0 L 21.2 18.2 L 31.1 20.1 L 40.9 13.1 L 50.8 9.4 L 60.6 5.6 L 70.5 3.0 L 70.5 30 L 1.5 30 Z" fill="url(#sp_3)"/><path d="M 1.5 27.0 L 11.4 22.0 L 21.2 18.2 L 31.1 20.1 L 40.9 13.1 L 50.8 9.4 L 60.6 5.6 L 70.5 3.0" fill="none" stroke="#30D158" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div class="col-right"><div class="price tnum" style="color:#FFFFFF;">138.81</div><div class="capsule tnum" style="background:#249A42;color:#FFFFFF;">+2.85%</div></div></div><div class="sub-strip"><span class="pos-left tnum"><svg width="10" height="10" viewBox="0 0 16 16" fill="none" stroke="#636366" stroke-width="1.5"><rect x="2" y="5" width="12" height="8.5" rx="1.8"/><path d="M5.5 5V3.5A1.5 1.5 0 0 1 7 2h2a1.5 1.5 0 0 1 1.5 1.5V5"/></svg> 100 sh · $13,881</span><span class="pos-right tnum" style="color:#30D158;">+$2,041.00 (+17.24%)</span></div></div><div class="row-divider"></div><div class="stock-row-wrap" style="height:66px;"><div class="stock-main"><div class="col-left"><div class="ticker">SPCX</div><div class="company">Space Exploration Technologies</div></div><div class="col-chart"><svg width="72" height="30" viewBox="0 0 72 30"><line x1="2" y1="15.0" x2="70" y2="15.0" stroke="#636366" stroke-width="1.1" stroke-dasharray="3 3" stroke-linecap="round"/></svg></div><div class="col-right"><div class="price tnum" style="color:#8E8E93;">—</div><div class="capsule tnum" style="background:#3A3A3C;color:#AEAEB2;">N/A</div></div></div></div><div class="row-divider"></div><div class="stock-row-wrap" style="height:74px;"><div class="stock-main"><div class="col-left"><div class="ticker">AMD</div><div class="company">Advanced Micro Devices, Inc.</div></div><div class="col-chart"><svg width="72" height="30" viewBox="0 0 72 30"><defs><linearGradient id="sp_5" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#FF453A" stop-opacity="0.26"/><stop offset="100%" stop-color="#FF453A" stop-opacity="0"/></linearGradient></defs><line x1="2" y1="3.0" x2="70" y2="3.0" stroke="rgba(255,255,255,0.35)" stroke-width="1" stroke-dasharray="1.5 2.5" stroke-linecap="round"/><path d="M 1.5 3.0 L 11.4 6.7 L 21.2 12.2 L 31.1 15.9 L 40.9 14.1 L 50.8 21.5 L 60.6 23.3 L 70.5 27.0 L 70.5 30 L 1.5 30 Z" fill="url(#sp_5)"/><path d="M 1.5 3.0 L 11.4 6.7 L 21.2 12.2 L 31.1 15.9 L 40.9 14.1 L 50.8 21.5 L 60.6 23.3 L 70.5 27.0" fill="none" stroke="#FF453A" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div class="col-right"><div class="price tnum" style="color:#FFFFFF;">134.90</div><div class="capsule tnum" style="background:#E53830;color:#FFFFFF;">-0.98%</div></div></div><div class="sub-strip"><span class="pos-left tnum"><svg width="10" height="10" viewBox="0 0 16 16" fill="none" stroke="#636366" stroke-width="1.5"><rect x="2" y="5" width="12" height="8.5" rx="1.8"/><path d="M5.5 5V3.5A1.5 1.5 0 0 1 7 2h2a1.5 1.5 0 0 1 1.5 1.5V5"/></svg> 40 sh · $5,396</span><span class="pos-right tnum" style="color:#FF453A;">-$324.00 (-5.66%)</span></div></div><div class="row-divider"></div><div class="stock-row-wrap" style="height:74px;"><div class="stock-main"><div class="col-left"><div class="ticker">AAPL</div><div class="company">Apple Inc.</div></div><div class="col-chart"><svg width="72" height="30" viewBox="0 0 72 30"><defs><linearGradient id="sp_6" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#30D158" stop-opacity="0.26"/><stop offset="100%" stop-color="#30D158" stop-opacity="0"/></linearGradient></defs><line x1="2" y1="27.0" x2="70" y2="27.0" stroke="rgba(255,255,255,0.35)" stroke-width="1" stroke-dasharray="1.5 2.5" stroke-linecap="round"/><path d="M 1.5 27.0 L 11.4 23.4 L 21.2 19.9 L 31.1 14.6 L 40.9 16.3 L 50.8 9.2 L 60.6 5.7 L 70.5 3.0 L 70.5 30 L 1.5 30 Z" fill="url(#sp_6)"/><path d="M 1.5 27.0 L 11.4 23.4 L 21.2 19.9 L 31.1 14.6 L 40.9 16.3 L 50.8 9.2 L 60.6 5.7 L 70.5 3.0" fill="none" stroke="#30D158" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div class="col-right"><div class="price tnum" style="color:#FFFFFF;">244.15</div><div class="capsule tnum" style="background:#249A42;color:#FFFFFF;">+0.54%</div></div></div><div class="sub-strip"><span class="pos-left tnum"><svg width="10" height="10" viewBox="0 0 16 16" fill="none" stroke="#636366" stroke-width="1.5"><rect x="2" y="5" width="12" height="8.5" rx="1.8"/><path d="M5.5 5V3.5A1.5 1.5 0 0 1 7 2h2a1.5 1.5 0 0 1 1.5 1.5V5"/></svg> 30 sh · $7,325</span><span class="pos-right tnum" style="color:#30D158;">+$844.50 (+13.03%)</span></div></div><div class="row-divider"></div><div class="stock-row-wrap" style="height:66px;"><div class="stock-main"><div class="col-left"><div class="ticker">GOOG</div><div class="company">Alphabet Inc.</div></div><div class="col-chart"><svg width="72" height="30" viewBox="0 0 72 30"><defs><linearGradient id="sp_7" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#30D158" stop-opacity="0.26"/><stop offset="100%" stop-color="#30D158" stop-opacity="0"/></linearGradient></defs><line x1="2" y1="27.0" x2="70" y2="27.0" stroke="rgba(255,255,255,0.35)" stroke-width="1" stroke-dasharray="1.5 2.5" stroke-linecap="round"/><path d="M 1.5 27.0 L 11.4 23.6 L 21.2 16.7 L 31.1 20.1 L 40.9 13.3 L 50.8 9.9 L 60.6 6.4 L 70.5 3.0 L 70.5 30 L 1.5 30 Z" fill="url(#sp_7)"/><path d="M 1.5 27.0 L 11.4 23.6 L 21.2 16.7 L 31.1 20.1 L 40.9 13.3 L 50.8 9.9 L 60.6 6.4 L 70.5 3.0" fill="none" stroke="#30D158" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div class="col-right"><div class="price tnum" style="color:#FFFFFF;">177.20</div><div class="capsule tnum" style="background:#249A42;color:#FFFFFF;">+0.40%</div></div></div></div></div>
+    <div class="news-sheet">
+      <div class="grabber"></div>
+      <div class="news-header-row">
+        <div>
+          <div class="news-title">Business News</div>
+          <div class="news-sub">From Yahoo Finance</div>
+        </div>
+        <div class="yahoo-logo">
+          <span style="font-weight:800;color:#A277FF;">yahoo!</span>
+          <span style="font-weight:500;color:#8E8E93;">finance</span>
+        </div>
+      </div>
+    </div>
+    
+    <div class="gesture-bar"></div>
+  </div>
+</body>
+</html>
