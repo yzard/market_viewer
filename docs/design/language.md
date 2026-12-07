@@ -5,30 +5,35 @@ Authoritative UI, locale resolution, date/time formatting, widget sync, and comp
 > **Supersedes Round 3c `en-US` Hard Rule**: In v0.1.3–v0.1.5, [sessions.md](sessions.md) §7 mandated `Locale.US` everywhere to prevent mixed Chinese/English headers (such as `"十二月 6"` next to `"Overnight"`). Starting in **v0.1.6**, `market_viewer` adds first-class **English** and **简体中文** localization controlled by an explicit **Language / 语言** setting (`Follow System / 跟随系统` default). Every string and every date/time format now resolves deterministically from a single resolved `AppLocale` (`EN` or `ZH_CN`)—never mixing languages on the same surface.
 
 Reference mockups (`1 CSS px = 1 dp`, `@2x` PNGs under `mockups/png/`):
-- Settings with Language section (English Dark / Light): [settings-language-dark.html](mockups/settings-language-dark.html) · [settings-language-light.html](mockups/settings-language-light.html)
-- Settings in 简体中文 (Dark): [settings-language-zh-dark.html](mockups/settings-language-zh-dark.html)
+- **v0.1.7 Unified Settings dropdown rows** (English Dark / Light & Theme menu open): [settings-dropdowns-dark.html](mockups/settings-dropdowns-dark.html) · [settings-dropdowns-light.html](mockups/settings-dropdowns-light.html) · [settings-theme-menu-dark.html](mockups/settings-theme-menu-dark.html)
+- v0.1.6 Settings reference (English Dark / Light & 简体中文 Dark): [settings-language-dark.html](mockups/settings-language-dark.html) · [settings-language-light.html](mockups/settings-language-light.html) · [settings-language-zh-dark.html](mockups/settings-language-zh-dark.html)
 - Stock List in 简体中文 (Dark): [list-zh-dark.html](mockups/list-zh-dark.html)
 - Stock Detail `1D` Overnight in 简体中文 (Dark): [detail-zh-dark.html](mockups/detail-zh-dark.html)
 - `4×4` Home-Screen Widget in 简体中文 (Dark): [widget-4x4-zh-dark.html](mockups/widget-4x4-zh-dark.html)
 
 ---
 
-## 1. Settings UI: `LANGUAGE / 语言` Section
+## 1. Settings UI: `Language / 语言` Dropdown Row (Updated in v0.1.7)
+
+> **v0.1.7 Update**: Supersedes the v0.1.6 3-row radio card. Starting in **v0.1.7** ([round6-v017.md](round6-v017.md) §7), **`Theme`** and **`Language`** share a single 2-row iOS-style grouped inset card under **`DISPLAY & LANGUAGE` / `显示与语言`** and reuse the exact same single-row dropdown control (`SettingsDropdownRow`) introduced for `Widget refresh interval` in v0.1.6.
 
 ### 1.1 Placement & Pattern
-Place the **`LANGUAGE`** (`语言`) section in `SettingsScreen` (`Overlays.kt`) immediately below **`THEME`** (`外观主题`), mirroring the exact iOS-style grouped inset card pattern used by Theme:
+Place the **`Language` (`语言`)** row inside the **`DISPLAY & LANGUAGE` (`显示与语言`)** grouped inset card in `SettingsScreen` (`Overlays.kt`) immediately below **`Theme` (`外观主题`)**, separated by a `0.5dp` hairline divider inset `16dp` from the start edge:
 
-- **Section Header**: `"LANGUAGE"` (`en`) / `"语言"` (`zh-CN`), `12sp` SemiBold (`600`), LH `16sp`, LS `+0.4sp` (`0sp` for CJK), `color.text.secondary`, `paddingStart = 12dp`, `paddingTop = 20dp`, `paddingBottom = 8dp`.
+- **Section Header**: `"DISPLAY & LANGUAGE"` (`en`) / `"显示与语言"` (`zh-CN`), `12sp` SemiBold (`600`), LH `16sp`, LS `+0.4sp` (`0sp` for CJK), `color.text.secondary`, `paddingStart = 12dp`, `paddingTop = 20dp`, `paddingBottom = 8dp`.
 - **Card Container**: `color.bg.surface` (`#1C1C1E` Dark / `#FFFFFF` Light), `14dp` corner radius (`radius.card`), `0.5dp` border (`#0FFFFFFF` Dark / `#0A000000` Light).
-- **One Option Per Row** (`minHeight = 56dp` touch target in Compose, `paddingHorizontal = 16dp`), separated by `0.5dp` hairline dividers (`color.divider.hairline`) inset `16dp` from start edge:
+- **Closed Trigger Row** (`minHeight = 56dp`, `paddingHorizontal = 16dp`, full-row clickable, `Role.DropdownList`, `stateDescription = selectedLabel`):
+  - Left label: **`Language`** (`en`) / **`语言`** (`zh-CN`), `16sp` Regular, `color.text.primary`, `weight(1f)`.
+  - Right value + chevron: current selection (`Follow System` / `跟随系统`, `English`, or `简体中文`), `15sp` Regular, `color.text.secondary` (shifts to `color.accent.interactive` while open), `6dp` gap, `12 × 14 dp` up/down double chevron (`1.6dp` stroke).
+- **Dropdown Menu** (`220dp` width, `minWidth = 200dp`, `14dp` radius, anchored `BottomEnd` `4dp` below row, `minHeight = 46dp` per item, `0.5dp` `14dp`-inset dividers, selected item shows `10%` `color.accent.interactive` tint + trailing `18dp` checkmark):
 
-| Order | Enum Value | Display Label (EN UI) | Display Label (ZH UI) | Trailing Hint | Checkmark |
-|---|---|---|---|---|---|
-| 1 | `Language.System` *(Default)* | `Follow System` | `跟随系统` | Resolved hint when active, optional: none (clean parity with Theme) or subtle active tag | `20dp` `Icons.Default.Check`, `color.accent.interactive` (`#0A84FF` D / `#007AFF` L) |
-| 2 | `Language.English` | `English` | `English` | *(none)* | Same |
-| 3 | `Language.Chinese` | `简体中文` | `简体中文` | *(none)* | Same |
+| Order | Enum Value | Display Label (EN UI) | Display Label (ZH UI) | Checkmark (in Menu) |
+|---|---|---|---|---|
+| 1 | `Language.System` *(Default)* | `Follow System` | `跟随系统` | `18dp` `Icons.Default.Check`, `color.accent.interactive` (`#0A84FF` D / `#007AFF` L) |
+| 2 | `Language.English` | `English` | `English` | Same |
+| 3 | `Language.Chinese` | `简体中文` | `简体中文` | Same |
 
-> **Autonym rule**: Always display `English` as **`English`** (even when UI is in Chinese) and Simplified Chinese as **`简体中文`** (even when UI is in English) so a user who switches languages accidentally can always recognize and switch back without reading the foreign language. Only **`Follow System` / `跟随系统`** translates with the active UI language.
+> **Autonym rule**: Always display `English` as **`English`** (even when UI is in Chinese) and Simplified Chinese as **`简体中文`** (even when UI is in English) — both in the closed row's right-hand value and inside the dropdown menu — so a user who switches languages accidentally can always recognize and switch back without reading the foreign language. Only **`Follow System` / `跟随系统`** translates with the active UI language.
 
 ### 1.2 Immediate Application Contract
 - Persist `language: Language = Language.System` inside the `Settings` DataStore JSON payload (`ignoreUnknownKeys = true` preserves backwards compatibility with v0.1.5 installs, defaulting seamlessly to `Language.System`).
@@ -211,14 +216,17 @@ Every user-visible string across the entire application—audited from all 24 Ko
 | `settings_section_colors` | `COLORS` | `颜色` | Section header |
 | `settings_invert_title` | `Invert Gain / Loss Colors` | `涨跌颜色反转` | Toggle row title |
 | `settings_invert_subtitle` | `Show gains in red and losses in green` | `红涨绿跌显示` | Toggle row subtitle |
-| `settings_section_theme` | `THEME` | `外观主题` | Section header |
-| `theme_light` | `Light` | `浅色` | Theme option |
-| `theme_dark` | `Dark` | `深色` | Theme option |
-| `theme_system` | `Follow System` | `跟随系统` | Theme option |
-| `settings_section_language` | `LANGUAGE` | `语言` | Section header |
-| `lang_system` | `Follow System` | `跟随系统` | Language option (Default) |
-| `lang_en` | `English` | `English` | Language option (autonym) |
-| `lang_zh` | `简体中文` | `简体中文` | Language option (autonym) |
+| `settings_section_display` | `DISPLAY & LANGUAGE` | `显示与语言` | Section header (v0.1.7 grouped card) |
+| `settings_theme_row` | `Theme` | `外观主题` | Theme dropdown trigger row label (v0.1.7) |
+| `settings_language_row` | `Language` | `语言` | Language dropdown trigger row label (v0.1.7) |
+| `settings_section_theme` | `THEME` | `外观主题` | Legacy v0.1.6 section header (superseded by `settings_section_display`) |
+| `theme_light` | `Light` | `浅色` | Theme dropdown option |
+| `theme_dark` | `Dark` | `深色` | Theme dropdown option |
+| `theme_system` | `Follow System` | `跟随系统` | Theme dropdown option |
+| `settings_section_language` | `LANGUAGE` | `语言` | Legacy v0.1.6 section header (superseded by `settings_section_display`) |
+| `lang_system` | `Follow System` | `跟随系统` | Language dropdown option (Default) |
+| `lang_en` | `English` | `English` | Language dropdown option (autonym) |
+| `lang_zh` | `简体中文` | `简体中文` | Language dropdown option (autonym) |
 | `settings_global_footer` | `All settings apply immediately to both the app and your home-screen widgets.` | `所有设置将立即同步生效于应用与桌面小组件。` | Bottom centered footer |
 
 ### 4.6 Stock Detail, Charts, Live Indicator & Key Statistics (`StockDetail.kt`, `DayChart.kt`, `CandleChart.kt`, `ChartHistory.kt`)

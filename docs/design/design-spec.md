@@ -213,36 +213,27 @@ Two complementary management paths modeled directly on **iOS Stocks**: fast swip
 
 ## 5. Screen 4: Settings
 
-Mockups: [settings-dark.html](mockups/settings-dark.html) · [settings-light.html](mockups/settings-light.html)
+Mockups (v0.1.7 unified dropdowns): [settings-dropdowns-dark.html](mockups/settings-dropdowns-dark.html) · [settings-dropdowns-light.html](mockups/settings-dropdowns-light.html) · [settings-theme-menu-dark.html](mockups/settings-theme-menu-dark.html) · [settings-theme-menu-light.html](mockups/settings-theme-menu-light.html) *(widget-refresh menu: [settings-widget-interval-menu-dark.html](mockups/settings-widget-interval-menu-dark.html); legacy v0.1.1–v0.1.6 archive: [settings-dark.html](mockups/settings-dark.html) · [settings-light.html](mockups/settings-light.html))*
 
-### 5.1 Strict "One Option Per Row" Layout
-Every selectable option and toggle occupies its own full-width row (`minHeight = 52–56dp`) inside rounded grouped cards (`radius = 14dp`, `color.bg.surface`) over `color.bg.groupedCanvas` (`#000000` dark / `#F2F2F7` light). No cramped multi-segment horizontal strips that could wrap or clip on narrow Fold cover screens.
+### 5.1 Unified Dropdown Rows & Grouped Inset Cards (Updated in v0.1.7)
+Every setting occupies a full-width row (`minHeight = 56dp` for dropdown rows, `minHeight = 64dp` for toggles) inside iOS-style rounded grouped inset cards (`radius = 14dp`, `color.bg.surface`, `0.5dp` subtle card border) over `color.bg.groupedCanvas` (`#000000` dark / `#F2F2F7` light). Starting in **v0.1.7** ([round6-v017.md](round6-v017.md) §7), **every pick-one setting** (`Widget refresh interval`, `Theme`, and `Language`) uses the **same single-row dropdown control** (`SettingsDropdownRow`: left `16sp` label, right `15sp` current value + `12×14dp` up/down chevron in `color.text.secondary`, shifting to `color.accent.interactive` while its `DropdownMenu` is open; selecting any item applies immediately and dismisses). Toggles stay toggles.
 
-- **Top App Bar (`56dp`)**: Leading back chevron (`48dp` touch target), title `"Settings"` (`20sp Bold`, `color.text.primary`).
-- **Section 1: `REFRESH INTERVAL`** (`type.sectionHeader`, `marginBottom = 8dp`):
-  - One full-width selectable radio row per interval, separated by `0.5dp` inset dividers (`start = 16dp`):
-    1. `1 minute` *(trailing tag: `Live + scheduled`)*
-    2. `5 minutes` *(trailing tag: `Live + scheduled`)*
-    3. `15 minutes` *(default)*
-    4. `30 minutes`
-    5. `1 hour`
-    6. `Manual only`
-  - Selected row shows trailing `color.accent.interactive` checkmark (`20dp`).
-  - **Section Footer Copy** (`12sp Regular`, `color.text.secondary`, `paddingHorizontal = 16dp`, `marginTop = 8dp`):
-    `"Android limits standard periodic background jobs to 15 minutes. Selecting 1 or 5 minutes refreshes live while the app is open and uses scheduled alarms for widgets, which increases battery usage and may be deferred by Doze mode."`
-- **Section 2: `COLORS`** (`marginTop = 20dp`):
+- **Top App Bar (`56dp`)**: Leading back chevron (`48dp` touch target), title `"Settings"` / `"设置"` (`20sp Bold`, `color.text.primary`).
+- **Section 1: `WIDGET REFRESH` / `小组件刷新`** (`type.sectionHeader`, `paddingTop = 4dp`, `paddingBottom = 8dp`; see [refresh-v016.md](refresh-v016.md) §1):
+  - Single-row dropdown card: **`Widget refresh interval`** (`小组件刷新频率`) with current value + chevron on the right (default `15 minutes` / `15 分钟`).
+  - Opens a `248dp`-wide right-aligned `DropdownMenu` with 6 options (`1 minute`, `5 minutes`, `15 minutes` *(default)*, `30 minutes`, `1 hour`, `Manual only`) and compact secondary scheduling hints; selected item shows `10%` accent tint + trailing `18dp` checkmark.
+  - **Section Footer Copy** (`12sp Regular`, LH `16sp`, `color.text.secondary`, `paddingHorizontal = 12dp`, `paddingTop = 8dp`):
+    `"In-app quotes update live while open. This interval controls home-screen widgets only. 1- and 5-minute alarms follow trading hours (5 min overnight) and may be deferred by Android Doze."`
+- **Section 2: `COLORS` / `颜色`** (`paddingTop = 20dp`):
   - Single full-width toggle row (`minHeight = 64dp`):
-    - Left: `"Invert Gain / Loss Colors"` (`16sp Regular`, `color.text.primary`) + subtitle `"Show gains in red and losses in green"` (`13sp Regular`, `color.text.secondary`) + tiny live inline swatch preview (`+1.2%` pill and `-1.2%` pill that flip immediately when toggled!).
+    - Left: `"Invert Gain / Loss Colors"` (`16sp Regular`, `color.text.primary`) + subtitle `"Show gains in red and losses in green"` (`13sp Regular`, `color.text.secondary`) + live inline swatch preview (`+2.76%` pill and `-1.49%` pill that flip immediately when toggled).
     - Right: Material 3 / iOS-style `Switch` (`48dp` touch target).
-- **Section 3: `THEME`** (`marginTop = 20dp`):
-  - One full-width selectable radio row per theme option:
-    1. `Light`
-    2. `Dark`
-    3. `Follow System` *(default)*
-  - Selected row shows trailing `color.accent.interactive` checkmark.
-- **Global Footer Note** (`paddingHorizontal = 16dp`, `marginTop = 16dp`):
+- **Section 3: `DISPLAY & LANGUAGE` / `显示与语言`** (`paddingTop = 20dp`; see [round6-v017.md](round6-v017.md) §7 & [language.md](language.md) §1):
+  - 2-row grouped inset card separated by a `0.5dp` hairline divider inset `16dp` from start edge, reusing the exact `SettingsDropdownRow` control (`220dp` right-aligned `DropdownMenu`, `minHeight = 46dp` items, `10%` accent tint + trailing `18dp` checkmark on selected item):
+    1. **`Theme` / `外观主题`**: options `Light` (`浅色`), `Dark` (`深色`), `Follow System` (`跟随系统`, *default*).
+    2. **`Language` / `语言`**: options `Follow System` (`跟随系统`, *default*), `English`, `简体中文` (autonyms preserved across all UI languages).
+- **Global Footer Note** (`paddingHorizontal = 12dp`, `marginTop = 16dp`, centered):
   - `"All settings apply immediately to both the app and your home-screen widgets."`
-  - Optional subtle build/data attribution line below: `"Market data & news via Yahoo Finance · Pull down on Stocks to refresh anytime."`
 
 ### 5.2 Refresh Cadence Technical Trade-Off (Design-to-Engineering Contract)
 Because Android `WorkManager` enforces `PeriodicWorkRequest.MIN_PERIODIC_INTERVAL_MILLIS = 15 minutes`, the UI clearly distinguishes the three refresh tiers:

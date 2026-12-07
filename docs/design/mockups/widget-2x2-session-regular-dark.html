@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<title>market_viewer — Widget 2x2 Session Regular (Dark)</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body {
+  width: 200px; height: 194px; overflow: hidden;
+  background: radial-gradient(circle at 20% 15%, #232B3E 0%, #10131C 58%, #090B10 100%);
+  font-family: -apple-system, BlinkMacSystemFont, "Roboto", "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  display: flex; align-items: center; justify-content: center;
+}
+.tnum { font-variant-numeric: tabular-nums; }
+.widget {
+  position: relative;
+  width: 168px; height: 162px;
+  border-radius: 28px;
+  background: #1C1C1E;
+  box-shadow: inset 0 0 0 0.5px rgba(255,255,255,0.08), 0 8px 22px rgba(0,0,0,0.45);
+  padding: 8px 13px 8.5px 13px;
+  display: flex; flex-direction: column; overflow: hidden;
+  color: #FFFFFF;
+}
+.w-list {
+  height: 145.5px;
+  display: flex; flex-direction: column; overflow: hidden; flex-shrink: 0;
+}
+.w-row {
+  height: 36px; flex-shrink: 0;
+  display: flex; align-items: center; 
+}
+.w-left {
+  flex: 1; min-width: 0;
+  display: flex; flex-direction: column; justify-content: center;
+  padding-right: 4px;
+}
+.w-sym {
+  font-size: 12.5px; font-weight: 700; line-height: 14px; letter-spacing: -0.2px;
+  color: #FFFFFF; white-space: nowrap;
+}
+.w-sub {
+  margin-top: 1px;
+  display: flex; align-items: center; gap: 2px;
+  font-size: 9.5px; font-weight: 600; line-height: 11.5px; letter-spacing: -0.1px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.w-sub-mark {
+  display: inline-flex; align-items: center; gap: 2.5px; flex-shrink: 0;
+}
+.w-sub-px { color: #8E8E93; }
+.w-chart {
+  width: 28px; height: 16px; flex-shrink: 0;
+  display: flex; align-items: center; justify-content: center;
+}
+.w-right {
+  width: 48px; margin-left: 6px; flex-shrink: 0;
+  display: flex; flex-direction: column; align-items: flex-end; justify-content: center;
+}
+.w-price {
+  font-size: 11.5px; font-weight: 600; line-height: 13px; letter-spacing: -0.15px;
+}
+.w-cap {
+  margin-top: 1.5px; width: 46px; height: 15px; border-radius: 4px; padding: 0 3.5px;
+  display: flex; align-items: center; justify-content: flex-end;
+  font-size: 9.5px; font-weight: 600; letter-spacing: -0.1px;
+}
+.w-div { height: 0.5px; background: #262628; flex-shrink: 0; }
+.w-footer {
+  height: 16.5px; border-top: 0.5px solid #262628;
+  padding-top: 2px;
+  display: flex; align-items: center; justify-content: space-between;
+  font-size: 8.5px; font-weight: 500; color: #8E8E93;
+  flex-shrink: 0; white-space: nowrap;
+}
+.w-footer-left { display: inline-flex; align-items: center; gap: 3.5px; }
+.w-footer-sess { display: inline-flex; align-items: center; gap: 2.5px; font-weight: 600; }
+.w-footer-right { display: inline-flex; align-items: center; gap: 3.5px; color: #8E8E93; }
+.scroll-indicator {
+  position: absolute; right: 4px; top: 28px;
+  width: 2.5px; height: 24px; border-radius: 1.25px;
+  background: rgba(255,255,255,0.28);
+}
+.overlay { position: absolute; left: 0; top: 0; pointer-events: none; }
+</style>
+</head>
+<body>
+  <div class="widget">
+    <div class="w-list">
+        <div class="w-row">
+          <div class="w-left"><div class="w-sym">VOO</div></div>
+          <div class="w-chart"><svg width="28" height="16" viewBox="0 0 28 16" xmlns="http://www.w3.org/2000/svg" style="display:block;"><defs><linearGradient id="g_widget_2x2_session_regular_dark_0" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#FF453A" stop-opacity="0.26"/><stop offset="100%" stop-color="#FF453A" stop-opacity="0"/></linearGradient></defs><path d="M1.00,4.64 L2.13,4.16 L3.26,5.36 L4.39,5.72 L5.52,6.44 L6.65,6.08 L7.78,7.52 L8.91,8.24 L10.04,7.88 L11.17,9.32 L12.30,10.04 L13.43,10.64 L14.57,9.68 L15.70,10.76 L16.83,11.84 L17.96,12.32 L19.09,11.60 L20.22,13.04 L21.35,13.40 L22.48,13.76 L23.61,14.00 L24.74,13.28 L25.87,13.88 L27.00,14.00 L27.00,16.00 L1.00,16.00 Z" fill="url(#g_widget_2x2_session_regular_dark_0)"/><path d="M1.00,4.64 L2.13,4.16 L3.26,5.36 L4.39,5.72 L5.52,6.44 L6.65,6.08 L7.78,7.52 L8.91,8.24 L10.04,7.88 L11.17,9.32 L12.30,10.04 L13.43,10.64 L14.57,9.68 L15.70,10.76 L16.83,11.84 L17.96,12.32 L19.09,11.60 L20.22,13.04 L21.35,13.40 L22.48,13.76 L23.61,14.00 L24.74,13.28 L25.87,13.88 L27.00,14.00" fill="none" stroke="#FF453A" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+          <div class="w-right">
+            <div class="w-price tnum" style="color:#FFFFFF;">669.37</div>
+            <div class="w-cap tnum" style="background:#E53830;color:#FFFFFF;">-1.49%</div>
+          </div>
+        </div>
+        <div class="w-div"></div>
+        <div class="w-row">
+          <div class="w-left"><div class="w-sym">QQQ</div></div>
+          <div class="w-chart"><svg width="28" height="16" viewBox="0 0 28 16" xmlns="http://www.w3.org/2000/svg" style="display:block;"><defs><linearGradient id="g_widget_2x2_session_regular_dark_1" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#FF453A" stop-opacity="0.26"/><stop offset="100%" stop-color="#FF453A" stop-opacity="0"/></linearGradient></defs><path d="M1.00,3.44 L2.13,4.16 L3.26,4.88 L4.39,5.96 L5.52,6.68 L6.65,6.32 L7.78,7.64 L8.91,8.72 L10.04,9.68 L11.17,9.32 L12.30,10.40 L13.43,11.12 L14.57,11.84 L15.70,11.48 L16.83,12.56 L17.96,13.28 L19.09,12.92 L20.22,13.76 L21.35,14.00 L22.48,13.64 L23.61,14.00 L24.74,14.00 L25.87,14.00 L27.00,14.00 L27.00,16.00 L1.00,16.00 Z" fill="url(#g_widget_2x2_session_regular_dark_1)"/><path d="M1.00,3.44 L2.13,4.16 L3.26,4.88 L4.39,5.96 L5.52,6.68 L6.65,6.32 L7.78,7.64 L8.91,8.72 L10.04,9.68 L11.17,9.32 L12.30,10.40 L13.43,11.12 L14.57,11.84 L15.70,11.48 L16.83,12.56 L17.96,13.28 L19.09,12.92 L20.22,13.76 L21.35,14.00 L22.48,13.64 L23.61,14.00 L24.74,14.00 L25.87,14.00 L27.00,14.00" fill="none" stroke="#FF453A" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+          <div class="w-right">
+            <div class="w-price tnum" style="color:#FFFFFF;">518.42</div>
+            <div class="w-cap tnum" style="background:#E53830;color:#FFFFFF;">-1.82%</div>
+          </div>
+        </div>
+        <div class="w-div"></div>
+        <div class="w-row">
+          <div class="w-left"><div class="w-sym">IBKR</div></div>
+          <div class="w-chart"><svg width="28" height="16" viewBox="0 0 28 16" xmlns="http://www.w3.org/2000/svg" style="display:block;"><defs><linearGradient id="g_widget_2x2_session_regular_dark_2" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#30D158" stop-opacity="0.26"/><stop offset="100%" stop-color="#30D158" stop-opacity="0"/></linearGradient></defs><path d="M1.00,12.32 L2.13,11.60 L3.26,12.80 L4.39,11.12 L5.52,9.92 L6.65,10.52 L7.78,9.08 L8.91,8.24 L10.04,8.84 L11.17,7.64 L12.30,6.68 L13.43,7.28 L14.57,6.08 L15.70,5.48 L16.83,6.32 L17.96,5.12 L19.09,4.28 L20.22,4.64 L21.35,3.68 L22.48,3.08 L23.61,3.92 L24.74,2.72 L25.87,2.36 L27.00,2.00 L27.00,16.00 L1.00,16.00 Z" fill="url(#g_widget_2x2_session_regular_dark_2)"/><path d="M1.00,12.32 L2.13,11.60 L3.26,12.80 L4.39,11.12 L5.52,9.92 L6.65,10.52 L7.78,9.08 L8.91,8.24 L10.04,8.84 L11.17,7.64 L12.30,6.68 L13.43,7.28 L14.57,6.08 L15.70,5.48 L16.83,6.32 L17.96,5.12 L19.09,4.28 L20.22,4.64 L21.35,3.68 L22.48,3.08 L23.61,3.92 L24.74,2.72 L25.87,2.36 L27.00,2.00" fill="none" stroke="#30D158" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+          <div class="w-right">
+            <div class="w-price tnum" style="color:#FFFFFF;">184.65</div>
+            <div class="w-cap tnum" style="background:#249A42;color:#FFFFFF;">+1.24%</div>
+          </div>
+        </div>
+        <div class="w-div"></div>
+        <div class="w-row">
+          <div class="w-left"><div class="w-sym">NVDA</div></div>
+          <div class="w-chart"><svg width="28" height="16" viewBox="0 0 28 16" xmlns="http://www.w3.org/2000/svg" style="display:block;"><defs><linearGradient id="g_widget_2x2_session_regular_dark_3" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#30D158" stop-opacity="0.26"/><stop offset="100%" stop-color="#30D158" stop-opacity="0"/></linearGradient></defs><path d="M1.00,12.80 L2.13,11.84 L3.26,12.20 L4.39,10.76 L5.52,9.92 L6.65,10.28 L7.78,8.72 L8.91,7.64 L10.04,8.24 L11.17,6.80 L12.30,5.72 L13.43,5.12 L14.57,5.84 L15.70,4.64 L16.83,3.44 L17.96,3.80 L19.09,2.96 L20.22,2.48 L21.35,3.08 L22.48,2.36 L23.61,2.00 L24.74,2.48 L25.87,2.12 L27.00,2.00 L27.00,16.00 L1.00,16.00 Z" fill="url(#g_widget_2x2_session_regular_dark_3)"/><path d="M1.00,12.80 L2.13,11.84 L3.26,12.20 L4.39,10.76 L5.52,9.92 L6.65,10.28 L7.78,8.72 L8.91,7.64 L10.04,8.24 L11.17,6.80 L12.30,5.72 L13.43,5.12 L14.57,5.84 L15.70,4.64 L16.83,3.44 L17.96,3.80 L19.09,2.96 L20.22,2.48 L21.35,3.08 L22.48,2.36 L23.61,2.00 L24.74,2.48 L25.87,2.12 L27.00,2.00" fill="none" stroke="#30D158" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+          <div class="w-right">
+            <div class="w-price tnum" style="color:#FFFFFF;">142.88</div>
+            <div class="w-cap tnum" style="background:#249A42;color:#FFFFFF;">+2.76%</div>
+          </div>
+        </div>
+    </div>
+    <div class="scroll-indicator"></div>
+  </div>
+</body>
+</html>
