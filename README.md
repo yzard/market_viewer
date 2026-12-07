@@ -1,6 +1,6 @@
 # Market Viewer
 
-Market Viewer is an Android watchlist for Yahoo Finance quotes and business news. Version 0.1.0 supports Android 8.0 and later and targets Android 15. The package name is `info.zhuoyin.marketviewer`.
+Market Viewer is an Android watchlist with Yahoo Finance quotes, ticker search, and business news. Google Finance supplies fallback quotes for supported listings. Version 0.1.0 supports Android 8.0 and later and targets Android 15. The package name is `info.zhuoyin.marketviewer`.
 
 ## Build on Linux
 
@@ -16,6 +16,7 @@ Run these commands from the repository root. Docker supplies JDK 17, the Android
 | --- | --- |
 | `verify` | Compiles the app and instrumentation APKs, runs JVM unit tests, and runs Android lint. |
 | `assemble-debug` | Writes `dist/android/debug/market-viewer-0.1.0-debug.apk`. |
+| `screenshots` | Captures the app and pinned Pixel Launcher widgets on a disposable API 35 emulator. See the [screenshot manifest](docs/screenshots/MANIFEST.md). |
 | `instrumented-test` | Boots a disposable headless Android 15 emulator, runs the device tests, and stops the container. This command needs x86-64 Linux and an accessible `/dev/kvm`. |
 
 The script uses the known local Momento toolchain images when present. On a fresh host it builds the matching SDK 36 or API 35 emulator image from this repository. Each build runs the Market Viewer entrypoint. Gradle checks the source and dependency inputs on every invocation. The build lock serializes commands that share the output directory.
