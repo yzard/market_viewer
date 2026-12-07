@@ -15,7 +15,7 @@ val defaults = listOf(
 )
 
 @Serializable
-data class Quote(val price: Double, val previous: Double?, val closes: List<Double?>, val fetched: Long) {
+data class Quote(val price: Double, val previous: Double?, val closes: List<Double?>, val fetched: Long, val source: String = "Yahoo Finance") {
     val change get() = previous?.let { price - it }
     val percent get() = previous?.takeIf { it > 0 }?.let { (price - it) / it * 100 }
 }

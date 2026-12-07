@@ -47,7 +47,7 @@ class MarketApplication : Application() {
                 val headlines = if (only == null) async { try { yahoo.news() } catch (_: IOException) { null } } else null
                 val updates = tickers.map { ticker -> async {
                     slots.withPermit {
-                        try { ticker.symbol to Result.success(yahoo.quote(ticker.symbol)) }
+                        try { ticker.symbol to Result.success(yahoo.quote(ticker)) }
                         catch (error: IOException) { ticker.symbol to Result.failure(error) }
                     }
                 } }.awaitAll()

@@ -1,25 +1,22 @@
 package info.zhuoyin.marketviewer
 
 import java.io.IOException
-import java.net.HttpURLConnection
 import java.net.URI
-import java.net.URL
-import java.net.URLEncoder
 import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.*
+import okhttp3.HttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrl
 
 private fun JsonElement?.obj() = this as? JsonObject
 private fun JsonElement?.array() = this as? JsonArray
 private fun JsonElement?.string() = (this as? JsonPrimitive)?.contentOrNull.orEmpty()
 private fun JsonElement?.number() = (this as? JsonPrimitive)?.doubleOrNull?.takeIf { it.isFinite() && it > 0 }
-private fun webLink(value: String): String? = try {
+internal fun webLink(value: String): String? = try {
     value.takeIf { URI(it).let { uri -> uri.scheme in setOf("https", "http") && !uri.host.isNullOrBlank() } }
 } catch (_: java.net.URISyntaxException) { null }
-
-private class MissingQuote : IOException("Quote unavailable")
 
 object YahooParser {
     fun chart(body: String, fetched: Long): Quote? {
@@ -58,32 +55,50 @@ object YahooParser {
     }
 }
 
-class Yahoo {
-    private fun encode(value: String) = URLEncoder.encode(value, "UTF-8").replace("+", "%20")
+private class MissingChart : IOException("Chart unavailable")
 
-    private suspend fun <T> fetch(path: String, parse: (String) -> T): T = withContext(Dispatchers.IO) {
-        var failure = IOException("Yahoo Finance unavailable")
-        for (host in listOf("query1", "query2")) {
-            val connection = URL("https://$host.finance.yahoo.com$path").openConnection() as HttpURLConnection
-            try {
-                connection.connectTimeout = 5000
-                connection.readTimeout = 7500
-                connection.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36")
-                if (connection.responseCode == 404 && path.startsWith("/v8/finance/chart/")) throw MissingQuote()
-                if (connection.responseCode != 200) throw IOException("Yahoo HTTP ${connection.responseCode}")
-                return@withContext parse(connection.inputStream.bufferedReader().use { it.readText() })
-            } catch (error: IOException) { failure = error }
-            catch (error: SerializationException) { failure = IOException("Invalid Yahoo response", error) }
-            finally { connection.disconnect() }
+class Yahoo internal constructor(
+    private val session: YahooSession,
+    private val fallbackGet: (HttpUrl) -> String,
+) {
+    constructor() : this(yahooSession(), marketHttp::get)
+
+    private val search = "https://query1.finance.yahoo.com/v1/finance/search".toHttpUrl()
+
+    private suspend fun <T> fetch(url: HttpUrl, parse: (String) -> T): T = withContext(Dispatchers.IO) {
+        suspend fun read(host: HttpUrl): T = try {
+            parse(session.fetch(host))
+        } catch (_: SerializationException) { throw IOException("Invalid Yahoo response") }
+
+        try { read(url) }
+        catch (error: IOException) {
+            if (error is YahooSessionUnavailable) throw error
+            read(url.newBuilder().host("query2.finance.yahoo.com").build())
         }
-        throw failure
     }
 
-    suspend fun quote(symbol: String): Quote? = try {
-        fetch("/v8/finance/chart/${encode(symbol)}?range=1d&interval=5m") {
-            YahooParser.chart(it, System.currentTimeMillis()) ?: throw MissingQuote()
+    suspend fun quote(ticker: Ticker): Quote? = withContext(Dispatchers.IO) {
+        val chart = "https://query1.finance.yahoo.com/v8/finance/chart/".toHttpUrl().newBuilder()
+            .addPathSegment(ticker.symbol).addQueryParameter("range", "1d").addQueryParameter("interval", "5m").build()
+        try {
+            fetch(chart) { YahooParser.chart(it, System.currentTimeMillis()) ?: throw MissingChart() }
+        } catch (error: IOException) {
+            if (error is MissingChart || (error is HttpFailure && error.status == 404)) return@withContext null
+            val listing = GoogleFinance.listing(ticker) ?: throw error
+            val url = "https://www.google.com/finance/quote/".toHttpUrl().newBuilder()
+                .addPathSegment(listing).addQueryParameter("hl", "en").build()
+            GoogleFinance.quote(fallbackGet(url), listing, System.currentTimeMillis())
         }
-    } catch (_: MissingQuote) { null }
-    suspend fun search(query: String) = fetch("/v1/finance/search?q=${encode(query)}&quotesCount=12&newsCount=0", YahooParser::search)
-    suspend fun news() = fetch("/v1/finance/search?q=market&quotesCount=0&newsCount=15", YahooParser::news)
+    }
+
+    suspend fun search(query: String) = fetch(search.newBuilder().addQueryParameter("q", query)
+        .addQueryParameter("quotesCount", "12").addQueryParameter("newsCount", "0").build(), YahooParser::search)
+
+    suspend fun news(): List<Article> = withContext(Dispatchers.IO) {
+        try { fetch(search.newBuilder().addQueryParameter("q","market").addQueryParameter("quotesCount","0")
+            .addQueryParameter("newsCount","15").build(), YahooParser::news) }
+        catch (_: IOException) {
+            YahooRss.articles(fallbackGet("https://feeds.finance.yahoo.com/rss/2.0/headline?s=SPY&region=US&lang=en-US".toHttpUrl()))
+        }
+    }
 }

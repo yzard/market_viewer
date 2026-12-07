@@ -70,7 +70,7 @@ fun StockList(state: MarketState, busy: Boolean, edit: Boolean, snack: SnackbarH
                             if (edit) remove(ticker) else if (quote != null) points = !points
                             else scope.launch {
                                 snack.currentSnackbarData?.dismiss()
-                                snack.showSnackbar("${ticker.symbol}: Quote currently unavailable from Yahoo Finance")
+                                snack.showSnackbar("${ticker.symbol}: Quote currently unavailable")
                             }
                         }
                     }

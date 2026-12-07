@@ -1,31 +1,52 @@
-# Yahoo Finance data
+# Market data sources
 
-The app sends HTTPS GET requests directly to Yahoo. All requests use URL-encoded symbols or search terms and a browser-style user agent. The app uses the chart response for both prices and intraday history. It runs without API keys, cookies, or a crumb token.
+Market Viewer requests quotes, ticker matches, and news directly from Yahoo Finance. It also supports Google Finance quotes and Yahoo RSS headlines.
 
-| Purpose | Primary endpoint |
+## Yahoo session
+
+The app uses OkHttp with a browser user agent. One application process shares one cookie jar and one crumb, a token that Yahoo ties to its cookies.
+
+1. Request `https://fc.yahoo.com/`. OkHttp saves applicable cookies even when the response is HTTP 404.
+2. If the jar contains no cookie for the query host, request `https://finance.yahoo.com/`.
+3. Request `https://query1.finance.yahoo.com/v1/test/getcrumb` with the cookies. Accept a successful, nonempty token response. Reject HTML and error text.
+4. Append the token as the URL-encoded `crumb` parameter to each chart or search request. OkHttp attaches cookies that match the host and path.
+
+The jar respects cookie expiration. The session ends when the process exits. DataStore saves prices and articles across app restarts. Session credentials stay in memory.
+
+A mutex serializes Yahoo requests. On HTTP 401 or 429, the app discards the session and retries once after at least 1.5 seconds. A longer server delay of up to five seconds takes precedence. If the server requests more time, the app defers the retry. Repeated rejection or failed setup starts a shared cooldown of at least five minutes. Watchlist rows can use their fallback during that time.
+
+## Endpoints and fields
+
+Each Yahoo URL below uses HTTPS and the session described above. For an ordinary request failure or an unreadable response, the app tries the same path on `query2.finance.yahoo.com` once. Session rejection uses the shared retry and cooldown.
+
+| Purpose | Endpoint | Response |
+| --- | --- | --- |
+| Quote and chart | `https://query1.finance.yahoo.com/v8/finance/chart/{symbol}?range=1d&interval=5m&crumb={crumb}` | Price from `chart.result[0].meta.regularMarketPrice`. Baseline from `meta.chartPreviousClose` or `meta.previousClose`. |
+| Ticker search | `https://query1.finance.yahoo.com/v1/finance/search?q={query}&quotesCount=12&newsCount=0&crumb={crumb}` | `quotes[].symbol`, `longname` or `shortname`, `exchDisp`, and `quoteType`. |
+| Business News | `https://query1.finance.yahoo.com/v1/finance/search?q=market&quotesCount=0&newsCount=15&crumb={crumb}` | `news[].title`, `link`, `publisher`, and `providerPublishTime` in epoch seconds. Optional `thumbnail.resolutions[].url` and `relatedTickers`. |
+| Fallback quote | `https://www.google.com/finance/quote/{SYMBOL}:{EXCHANGE}?hl=en` | The listing page includes a price, previous close, and optional regular-session history. |
+| Fallback news | `https://feeds.finance.yahoo.com/rss/2.0/headline?s=SPY&region=US&lang=en-US` | RSS item title, link, publication date, and optional source. The feed covers SPY and the broader market. |
+
+The Yahoo chart supplies intraday observations in `indicators.quote[0].close`. A missing price uses the last valid close. Null bars keep their positions on the time axis. The percentage change equals 100 × (price − previous close) / previous close. A missing or nonpositive baseline gives an unavailable change.
+
+## Fallbacks and cache
+
+Google Finance embeds JSON in its listing page. The parser checks the symbol and exchange before it accepts a price. In the `ds:2` quote record, field 5 contains the price vector and field 7 contains the previous close. In `ds:9`, field 3 contains trading sessions. The parser takes prices from session type 1 and excludes extended hours. A page with a price and no history shows a dashed sparkline. A changed page format can prevent parsing.
+
+The Google fallback uses a recognized NASDAQ, NYSE, or NYSE Arca listing from the ticker record. The app also knows the exchanges of its built-in US stock and ETF choices. An unknown exchange leaves the fallback unavailable. Yahoo handles other listings through its chart endpoint.
+
+Ticker search waits 300 milliseconds after typing stops. Built-in suggestions and manual entry remain available if Yahoo search fails. News parsing requires a title and an HTTP or HTTPS link. RSS items without a named source display the feed name. The RSS fallback supplies no ticker tags or thumbnails.
+
+A refresh saves quote and news results together. A failed request preserves the last saved value and enables retry. A missing Yahoo chart on both query hosts clears the old quote. The watchlist keeps its row. The displayed update time records when the app fetched the data.
+
+## Live observations on December 6, 2026
+
+| Client | Observed result |
 | --- | --- |
-| Quote and intraday bars | `https://query1.finance.yahoo.com/v8/finance/chart/{symbol}?range=1d&interval=5m` |
-| Ticker search | `https://query1.finance.yahoo.com/v1/finance/search?q={query}&quotesCount=12&newsCount=0` |
-| Business News | `https://query1.finance.yahoo.com/v1/finance/search?q=market&quotesCount=0&newsCount=15` |
+| Host curl, Yahoo | The cookie endpoint returned HTTP 404 and set a cookie. The crumb request with that cookie returned HTTP 429, including with the app's user agent. The landing page returned HTTP 200. Host curl obtained no usable crumb. |
+| API 35 emulator, app OkHttp client | The cookie endpoint returned HTTP 404. The crumb endpoint returned HTTP 200. Authenticated query1 chart requests returned HTTP 200 for all 11 default tickers, each with 79 five-minute observations. VOO returned 669.37 against 679.48. SPCX returned 132.01 against 138.74. |
+| API 35 emulator, Business News and ticker search | Authenticated query1 search returned HTTP 200 and 15 market articles. Entering NVDA on the app's search screen returned NVIDIA Corporation. |
+| Host curl, Google Finance | The VOO listing on NYSE Arca returned HTTP 200. Its quote record contained 669.37 and 679.48. Its regular session contained 386 observations. |
+| Host curl, Yahoo RSS | The SPY headline feed returned HTTP 200 with 20 items. The older news/rssindex URL returned HTTP 404. |
 
-Each request first tries `query1.finance.yahoo.com`. A connection failure, HTTP error, invalid JSON, or missing chart triggers one attempt with the same path on `query2.finance.yahoo.com`. Each attempt allows five seconds to connect and 7.5 seconds to read. The client requests at most four ticker charts at a time. One news request can run alongside them.
-
-## Prices and sparklines
-
-The parser reads `chart.result[0].meta.regularMarketPrice` for the price. If the price is missing, it uses the last valid close from `indicators.quote[0].close`. The array supplies the sparkline in time order. Null bars keep their positions on the time axis. The renderer connects the available observations.
-
-The baseline uses `meta.chartPreviousClose`, with `meta.previousClose` as its fallback. Percentage change equals `100 × (price − previousClose) / previousClose`. A missing or nonpositive baseline gives an unavailable change. The renderer draws a dotted baseline when the previous close falls within the plotted range and there is enough horizontal space.
-
-A missing quote keeps the watchlist row and company name. The price shows a dash, and the change shows `N/A`. Small widgets use a dash for both fields. The app never assigns a sample price to a real watchlist entry.
-
-## Search and news
-
-Search starts after 300 milliseconds without a query change. Results use `quotes[].symbol`, `longname` or `shortname`, `exchDisp`, and `quoteType`. Duplicate symbols appear once. The app offers a manual add for a symbol-shaped query if Yahoo returns no results or search fails.
-
-Articles use `news[].title`, `link`, `publisher`, and `providerPublishTime` in epoch seconds. Optional `thumbnail.resolutions[].url` supplies an image. Optional `relatedTickers` supplies watchlist filters and ticker labels. The app drops articles that lack a headline or a valid HTTP or HTTPS link. A failed thumbnail frees its space for the headline.
-
-## Cache and failures
-
-DataStore saves the ordered watchlist, settings, and last quote and news snapshot on the device. A refresh commits its results together. A connection, parsing, or rate-limit failure preserves the affected ticker's last quote. The list shows a retry action and the age of saved data. A definitive missing chart clears that ticker's cached quote. News has its own retry state and retains previously loaded articles on failure.
-
-The 2026-12-06 host probes returned HTTP 429 for the VOO chart, the SPCX chart on query2, ticker search, and the v7 quote endpoint. The app omits v7 and derives quotes from v8. Those probes establish the rate limit seen on this host. Fixture tests cover successful responses, partial data, and missing charts.
+The emulator used Yahoo for the captured watchlist and news. The fallback page and feed received host probes and parser tests. The emulator session did not need query2 or either fallback. The app uses v8 for quotes and omits v7.
