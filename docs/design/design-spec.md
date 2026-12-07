@@ -1,6 +1,6 @@
 # Screen & Interaction Specification — `market_viewer`
 
-Complete UI, layout, interaction, and state specification for `info.zhuoyin.marketviewer` (Android, Kotlin + Jetpack Compose). All visual tokens are defined in [tokens.md](tokens.md) and [tokens.json](tokens.json). Home-screen widgets and Samsung One UI specs are covered separately in [widgets.md](widgets.md).
+Complete UI, layout, interaction, and state specification for `info.zhuoyin.marketviewer` (Android, Kotlin + Jetpack Compose). All visual tokens are defined in [tokens.md](tokens.md) and [tokens.json](tokens.json). The full Stock Detail & Candlestick (K-line) geometry and Yahoo v8 range/interval mapping are detailed in [detail.md](detail.md). Home-screen widgets and Samsung One UI specs are covered separately in [widgets.md](widgets.md).
 
 ---
 
@@ -17,6 +17,8 @@ The Stock List is the single root view. Secondary flows open as **overlays or mo
 
 | Entry Point | Destination | Presentation | Return Behavior |
 |---|---|---|---|
+| Tap any Stock List row | **Stock Detail (Candlestick)** | Full-screen overlay (slide-in / fade); Back label `"Stocks"` | Restores exact Stock List scroll position without reloading; reflects any Add/Remove Watchlist toggle made inside Detail |
+| Tap any Search result / Suggested row body | **Stock Detail (Candlestick)** | Full-screen overlay (same Detail screen); Back label `"Search"` | Returns to Search overlay preserving current query text and result list; syncs `+` / `Added` badge if Watchlist membership changed |
 | Top-right Search icon | **Search & Add Ticker** | Full-screen modal overlay (fade + subtle slide-up) | Restores exact Stock List scroll position; newly added tickers append smoothly |
 | Top-right `•••` -> `Edit Watchlist` | **Edit Watchlist** | In-place mode transition on the Stock List (no route reload) | Tapping `Done` returns immediately to viewing mode at same scroll offset |
 | Top-right `•••` -> `Settings` | **Settings** | Full-screen overlay sheet (slide-in / back-gesture dismiss) | Applies theme, color inversion, and refresh interval live across app and widgets |
@@ -80,7 +82,7 @@ Mockups: [list-dark.html](mockups/list-dark.html) · [list-light.html](mockups/l
   - **Last Price**: `type.rowPrice` (`16sp SemiBold`, `tnum`), `color.text.primary`, formatted to 2 decimal places (`669.37`; 4 decimals if price `< 1.00`).
   - **Percent Capsule**: `marginTop = 4dp`, fixed `width = 74dp`, `height = 24dp`, `cornerRadius = 6dp`, fill `capsuleBg`. Text right-aligned with `6dp` horizontal inner padding, `type.rowPercent` (`13sp SemiBold`, `tnum`, `color.text.onCapsule`), always showing explicit sign (`+2.76%`, `-1.49%`, `0.00%`).
 - **Hairline Divider**: `0.5dp` height, `color.divider.hairline`, inset `16dp` from start (`start = 16dp, end = 0dp`). Omitted after the final row.
-- **Row Tap Interaction**: Tapping a valid ticker row toggles the right capsule between **% Change** (`-1.49%`) and **Point Change** (`-10.12`) across all rows simultaneously (classic iOS Stocks gesture; optional secondary affordance). Tapping an unavailable row (`SPCX`) shows a non-blocking snackbar: `"SPCX: Quote currently unavailable from Yahoo Finance"`.
+- **Row Tap Interaction**: Tapping any watchlist row (including unavailable tickers like `SPCX`) opens the **Stock Detail** candlestick screen for that symbol (Back label `"Stocks"`). Tapping directly on the right `74×24dp` percent capsule may optionally toggle between **% Change** (`-1.49%`) and **Point Change** (`-10.12`) across all rows without navigating; tapping anywhere else on the row always navigates to Stock Detail. Unavailable rows (`SPCX`) open Stock Detail in its clean unavailable-chart state (see [detail.md](detail.md) §4).
 
 ### 2.3 Default Watchlist Order
 Initial seed order on first launch (must match the brief verbatim):
@@ -124,10 +126,10 @@ Mockup: [search.html](mockups/search.html)
       - If **already** in watchlist: subtle checkmark badge `"Added"` (`color.text.secondary` + green/accent check icon; tapping does not duplicate, optional tap to confirm or ignore).
 - **Custom / Unlisted Symbol Fallback**:
   - If Yahoo search returns 0 results for a valid-looking uppercase symbol (e.g. `SPCX` or `MYCO`, `1–10` alphanumeric/dot/dash chars), display a fallback row: `"Add \"SPCX\" anyway"` with subtitle `"No Yahoo Finance quote found — will display placeholder state"` and a trailing `+` button.
-- **Feedback on Add**:
-  - Button animates immediately from `+` to checkmark `"Added"`.
-  - Brief bottom toast: `"Added MSFT to watchlist"`.
-  - User may add multiple tickers before tapping `"Cancel"` / `"Done"` or swiping Back.
+- **Row Navigation & Feedback on Add**:
+  - **Tapping the row body** (ticker/company area on any Search result or Suggested row) opens the **Stock Detail** screen for that ticker (with Back label `"Search"` and `+ Watchlist` / `✓ Watchlist` toggle). Navigating back restores the Search overlay with the query and results intact.
+  - **Tapping the trailing `+` button** (`48dp` target) adds the ticker directly without leaving Search: the button animates immediately from `+` to the green `"Added"` pill, and shows the `"Added <SYMBOL> to your watchlist"` snackbar with `[View]` action (per [round2-conformance.md](round2-conformance.md) §3).
+  - User may add multiple tickers or inspect details before tapping `"Cancel"` / `"Done"` or swiping Back.
 
 ---
 
@@ -225,7 +227,39 @@ Mockup: [news.html](mockups/news.html)
 
 ---
 
-## 7. Loading, Error, Empty & Unavailable-Quote States
+## 7. Screen 6: Stock Detail (Candlestick / K-Line View)
+
+Full specification: [detail.md](detail.md)  
+Mockups: [detail-dark-1d.html](mockups/detail-dark-1d.html) · [detail-light-1d.html](mockups/detail-light-1d.html) · [detail-dark-1y.html](mockups/detail-dark-1y.html) · [detail-light-1y.html](mockups/detail-light-1y.html) · [detail-unavailable.html](mockups/detail-unavailable.html)
+
+### 7.1 Overview & Visual Cadence
+Opened from either the **Stock List** (tap any row) or **Search** (tap any result or suggested row body). Shares the exact iOS Stocks dark (`#000000`) and light (`#FFFFFF`) surface language:
+1. **Top Navigation Bar (`52dp`)**:
+   - Left: Back chevron (`22dp`, `color.accent.interactive`, `48×48dp` target) + contextual back label (`"Stocks"` or `"Search"`).
+   - Right: **Watchlist Pill** (`32dp` visual height inside `48dp` target, `radius = 16dp`):
+     - Not in watchlist: filled accent pill **`+ Watchlist`** (`#0A84FF` dark / `#007AFF` light, white text).
+     - In watchlist: elevated pill **`✓ Watchlist`** (`color.bg.surfaceElevated`, semantic green checkmark). Tapping removes from watchlist immediately and shows an Undo snackbar (`"Removed <SYMBOL> from watchlist [Undo]"`).
+2. **Header & Price Lockup (`paddingHorizontal = 16dp`)**:
+   - Bold ticker (`28sp Bold`, `-0.4sp` LS) + inline exchange/currency (`NASDAQ · USD`, `12sp SemiBold`), company name (`14sp Regular`), `0.5dp` divider.
+   - Hero price (`36sp Bold tnum`, `-0.6sp` LS), colored absolute + percent delta (`+3.84 (+2.76%)`, `15sp SemiBold tnum`) + range context (`Today`, `Past Year`, etc.).
+   - Optional extended-hours sub-line (`[After Hours]` / `[Pre-Market]` badge + extended price & delta) or `"Market closed"` status line.
+3. **Range Selector Chips (`1D`, `1W`, `1M`, `3M`, `1Y`, `5Y`)**:
+   - 6 evenly distributed chips (`30dp` visual height / `48dp` touch height, `r = 8dp`). Active chip uses neutral elevated fill (`color.chip.selectedBg`), never neon chrome that fights with green/red candles.
+   - Mapped to Yahoo Finance `/v8/finance/chart/{symbol}` (`1D`=`1d/5m` w/ `includePrePost=true` & rollup >80 bars; `1W`=`5d/30m`; `1M`=`1mo/1d`; `3M`=`3mo/1d`; `1Y`=`1y/1wk`; `5Y`=`5y/1mo`).
+4. **Candlestick (K-Line) Chart Module (`256dp` plot + `20dp` OHLC strip)**:
+   - Solid filled green/red bodies (`clamp(slotW × 0.64, 2.0dp, 10.0dp)`, `>= 1.0dp` gap, `1.5dp` min doji height) + `1.2dp` centered high/low wicks.
+   - 4 horizontal `0.5dp` gridlines + right-aligned `48dp` Y-axis price gutter + 4–5 X-axis time ticks + dotted previous-close baseline (`1D`) + subtle purple-tinted after-hours/pre-market zone (`1D`).
+   - Integrated `36dp` semantic-colored volume sub-bars below candles (automatically omitted when Yahoo omits volume).
+   - Fully honors global **`invertGainLoss`** across header delta, extended-hours delta, candlesticks, and volume bars (colors swap, `+`/`-` signs never swap).
+5. **Key Statistics 2-Column Grid**:
+   - Clean hairline-separated 2-column table (`36dp` rows): `Open`, `Prev Close`, `Day High`, `Day Low`, `52W High`, `52W Low`, `Volume`, `Exchange` — all parsed directly from Yahoo v8 chart metadata with zero extra API calls.
+6. **Unavailable / Closed / Error States**:
+   - Unlisted tickers (`SPCX`) render `"—"` hero price, `"Quote unavailable"`, disabled range chips, centered `"Chart Data Unavailable"` panel with `[Retry]`, and `"—"` stats while keeping Back and Watchlist toggle functional.
+   - Empty `1D` intraday bars on closed markets show `"Market closed"` with a quick `[View 1W]` pill. See [detail.md](detail.md) §4 for complete state matrix.
+
+---
+
+## 8. Loading, Error, Empty & Unavailable-Quote States
 
 | State | Trigger | Visual Treatment | Never Allowed |
 |---|---|---|---|
@@ -239,7 +273,7 @@ Mockup: [news.html](mockups/news.html)
 
 ---
 
-## 8. Accessibility & Quality Checklist
+## 9. Accessibility & Quality Checklist
 
 - **Contrast**: All primary text `>= 21:1`, secondary text `>= 5.2:1` (both dark `#8E8E93` on `#000000`/`#1C1C1E` and light `#6C6C70` on `#FFFFFF`), capsule numerals bold/semibold high-contrast `#FFFFFF`.
 - **Color-blind friendliness**: Every percent change explicitly carries `+` or `-` signs in addition to green/red color coding, and sparklines show directional slope + previous-close dotted baseline.

@@ -1,0 +1,538 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<title>market_viewer — Stock Detail (Unavailable / Market Closed)</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 393px;
+    height: 852px;
+    overflow: hidden;
+    background: #000000;
+    color: #FFFFFF;
+    font-family: -apple-system, BlinkMacSystemFont, "Roboto", "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+  .screen {
+    position: relative;
+    width: 393px;
+    height: 852px;
+    background: #000000;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+  .status-bar {
+    height: 36px;
+    padding: 10px 22px 0 22px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-shrink: 0;
+    z-index: 20;
+  }
+  .sb-time {
+    font-size: 14px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.2px;
+  }
+  .sb-icons {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .gesture-bar {
+    position: absolute;
+    bottom: 8px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 134px;
+    height: 4px;
+    border-radius: 2px;
+    background: rgba(255,255,255,0.38);
+    z-index: 40;
+  }
+  .tnum {
+    font-variant-numeric: tabular-nums;
+  }
+  .topbar {
+    height: 52px;
+    padding: 0 16px 0 8px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-shrink: 0;
+  }
+  .back-btn {
+    height: 44px;
+    padding: 0 6px 0 2px;
+    display: flex;
+    align-items: center;
+    gap: 1px;
+    color: #0A84FF;
+    font-size: 16px;
+    font-weight: 400;
+    letter-spacing: -0.2px;
+  }
+  .wl-pill {
+    height: 32px;
+    padding: 0 12px;
+    border-radius: 16px;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: -0.1px;
+  }
+  .wl-add {
+    background: #0A84FF;
+    color: #FFFFFF;
+  }
+  .wl-saved {
+    background: #2C2C2E;
+    border: 0.5px solid rgba(255,255,255,0.08);
+    color: #FFFFFF;
+  }
+  .header-block {
+    padding: 4px 16px 0 16px;
+    flex-shrink: 0;
+  }
+  .ticker-line {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+  }
+  .detail-ticker {
+    font-size: 28px;
+    font-weight: 700;
+    line-height: 32px;
+    letter-spacing: -0.4px;
+    color: #FFFFFF;
+  }
+  .detail-exchange {
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 16px;
+    letter-spacing: 0.2px;
+    color: #8E8E93;
+  }
+  .detail-company {
+    font-size: 14px;
+    font-weight: 400;
+    line-height: 18px;
+    color: #8E8E93;
+    margin-top: 2px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .hairline {
+    height: 0.5px;
+    background: #262628;
+    margin: 10px 16px 12px 16px;
+    flex-shrink: 0;
+  }
+  .price-block {
+    padding: 0 16px;
+    flex-shrink: 0;
+  }
+  .hero-price {
+    font-size: 36px;
+    font-weight: 700;
+    line-height: 40px;
+    letter-spacing: -0.6px;
+    color: #8E8E93;
+  }
+  .change-row {
+    margin-top: 4px;
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+  }
+  .change-delta {
+    font-size: 15px;
+    font-weight: 600;
+    line-height: 20px;
+    letter-spacing: -0.1px;
+    color: #8E8E93;
+  }
+  .change-ctx {
+    font-size: 13px;
+    font-weight: 400;
+    line-height: 18px;
+    color: #8E8E93;
+  }
+  .ext-row {
+    margin-top: 7px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: nowrap;
+  }
+  .ext-badge {
+    height: 20px;
+    padding: 0 7px;
+    border-radius: 6px;
+    background: rgba(162,119,255,0.08);
+    color: #BF94FF;
+    font-size: 11px;
+    font-weight: 600;
+    display: inline-flex;
+    align-items: center;
+    flex-shrink: 0;
+  }
+  .ext-price {
+    font-size: 13px;
+    font-weight: 600;
+    color: #FFFFFF;
+  }
+  .ext-delta {
+    font-size: 13px;
+    font-weight: 600;
+    color: #30D158;
+  }
+  .ext-time {
+    font-size: 12px;
+    font-weight: 400;
+    color: #8E8E93;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .closed-status {
+    margin-top: 7px;
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 16px;
+    color: #8E8E93;
+  }
+  .range-strip {
+    padding: 12px 16px 6px 16px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px;
+    flex-shrink: 0;
+  }
+  .range-chip {
+    height: 30px;
+    min-width: 48px;
+    padding: 0 10px;
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 13px;
+    font-weight: 600;
+    color: #8E8E93;
+  }
+  .range-chip.selected {
+    background: #2C2C2E;
+    border: 0.5px solid rgba(255,255,255,0.08);
+    color: #FFFFFF;
+    font-weight: 700;
+  }
+  .range-chip.disabled {
+    color: #636366;
+    opacity: 0.55;
+  }
+  .ohlc-strip {
+    height: 20px;
+    padding: 0 16px;
+    margin-top: 4px;
+    margin-bottom: 4px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 11.5px;
+    font-weight: 500;
+    color: #8E8E93;
+    flex-shrink: 0;
+  }
+  .ohlc-left {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .ohlc-k {
+    color: #636366;
+    font-weight: 600;
+    margin-right: 2px;
+  }
+  .ohlc-right {
+    font-size: 11px;
+    color: #636366;
+    font-weight: 500;
+  }
+  .chart-wrap {
+    padding: 0 16px;
+    flex-shrink: 0;
+  }
+  .unavail-card {
+    height: 244px;
+    border-radius: 14px;
+    background: #1C1C1E;
+    border: 0.5px solid #262628;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 20px 24px;
+    text-align: center;
+    overflow: hidden;
+  }
+  .unavail-line {
+    position: absolute;
+    left: 20px;
+    right: 20px;
+    top: 66px;
+    height: 1px;
+    border-top: 1px dashed #636366;
+    opacity: 0.35;
+  }
+  .unavail-icon {
+    width: 44px;
+    height: 44px;
+    border-radius: 22px;
+    background: #2C2C2E;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 12px;
+    position: relative;
+    z-index: 2;
+  }
+  .unavail-title {
+    font-size: 15px;
+    font-weight: 600;
+    line-height: 20px;
+    color: #FFFFFF;
+    position: relative;
+    z-index: 2;
+  }
+  .unavail-sub {
+    font-size: 13px;
+    font-weight: 400;
+    line-height: 18px;
+    color: #8E8E93;
+    max-width: 260px;
+    margin-top: 4px;
+    position: relative;
+    z-index: 2;
+  }
+  .retry-pill {
+    margin-top: 14px;
+    height: 32px;
+    padding: 0 16px;
+    border-radius: 16px;
+    background: #2C2C2E;
+    border: 0.5px solid rgba(255,255,255,0.08);
+    color: #0A84FF;
+    font-size: 13px;
+    font-weight: 600;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    position: relative;
+    z-index: 2;
+  }
+  .stats-section {
+    margin-top: 12px;
+    padding: 0 16px;
+    flex-shrink: 0;
+  }
+  .stats-top-rule {
+    height: 0.5px;
+    background: #262628;
+    margin-bottom: 2px;
+  }
+  .stat-row {
+    height: 36px;
+    display: flex;
+    align-items: center;
+    gap: 20px;
+  }
+  .stat-cell {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-width: 0;
+  }
+  .stat-lbl {
+    font-size: 13px;
+    font-weight: 400;
+    color: #8E8E93;
+  }
+  .stat-val {
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: -0.1px;
+    color: #FFFFFF;
+  }
+  .stat-val.muted {
+    color: #8E8E93;
+  }
+  .stat-divider {
+    height: 0.5px;
+    background: #262628;
+  }
+  .footer-attr {
+    margin-top: 14px;
+    padding: 0 16px;
+    text-align: center;
+    font-size: 11.5px;
+    line-height: 16px;
+    color: #636366;
+  }
+</style>
+</head>
+<body>
+  <div class="screen">
+    
+    <div class="status-bar" style="color:#FFFFFF;">
+      <span class="sb-time">6:44</span>
+      <div class="sb-icons">
+        <svg width="16" height="11" viewBox="0 0 16 11" fill="#FFFFFF">
+          <rect x="0" y="7" width="2.6" height="4" rx="0.8"/>
+          <rect x="4" y="5" width="2.6" height="6" rx="0.8"/>
+          <rect x="8" y="2.5" width="2.6" height="8.5" rx="0.8"/>
+          <rect x="12" y="0" width="2.6" height="11" rx="0.8"/>
+        </svg>
+        <svg width="15" height="11" viewBox="0 0 15 11" fill="none" stroke="#FFFFFF" stroke-width="1.4" stroke-linecap="round">
+          <path d="M1.2 3.6C4.7 0.6 10.3 0.6 13.8 3.6"/>
+          <path d="M3.6 6.2C5.8 4.4 9.2 4.4 11.4 6.2"/>
+          <circle cx="7.5" cy="9.2" r="1.1" fill="#FFFFFF" stroke="none"/>
+        </svg>
+        <svg width="24" height="12" viewBox="0 0 24 12" fill="none">
+          <rect x="0.8" y="1.2" width="19.5" height="9.6" rx="2.5" stroke="#FFFFFF" stroke-opacity="0.45" stroke-width="1.1"/>
+          <rect x="2.4" y="2.8" width="15" height="6.4" rx="1.2" fill="#FFFFFF"/>
+          <path d="M21.8 4.2V7.8C22.6 7.4 23 6.8 23 6C23 5.2 22.6 4.6 21.8 4.2Z" fill="#FFFFFF" fill-opacity="0.5"/>
+        </svg>
+      </div>
+    </div>
+    <div class="topbar">
+      <div class="back-btn">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="15 18 9 12 15 6"/>
+        </svg>
+        <span>Stocks</span>
+      </div>
+      
+        <div class="wl-pill wl-saved">
+          <svg width="13" height="13" viewBox="0 0 20 20" fill="none" stroke="#30D158" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 10.5 8.2 14.5 16 6"/></svg>
+          <span>Watchlist</span>
+        </div>
+    </div>
+
+    <div class="header-block">
+      <div class="ticker-line">
+        <div class="detail-ticker">SPCX</div>
+        <div class="detail-exchange">UNLISTED</div>
+      </div>
+      <div class="detail-company">Space Exploration Technologies</div>
+    </div>
+    <div class="hairline"></div>
+
+    <div class="price-block">
+      <div class="hero-price tnum">—</div>
+      <div class="change-row">
+        <span class="change-delta tnum">Quote unavailable</span>
+        
+      </div>
+      <div class="closed-status">Market closed · No live quote available</div>
+    </div>
+
+    <div class="range-strip">
+      <div class="range-chip disabled tnum">1D</div><div class="range-chip disabled tnum">1W</div><div class="range-chip disabled tnum">1M</div><div class="range-chip disabled tnum">3M</div><div class="range-chip disabled tnum">1Y</div><div class="range-chip disabled tnum">5Y</div>
+    </div>
+
+    <div class="ohlc-strip tnum">
+      <div class="ohlc-left"><span><span class="ohlc-k">O</span>—</span><span><span class="ohlc-k">H</span>—</span><span><span class="ohlc-k">L</span>—</span><span><span class="ohlc-k">C</span>—</span></div>
+      <div class="ohlc-right">No candles</div>
+    </div>
+
+    <div class="chart-wrap">
+      
+    <div class="unavail-card">
+      <div class="unavail-line"></div>
+      <div class="unavail-icon">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#8E8E93" stroke-width="1.8" stroke-linecap="round">
+          <line x1="6" y1="4" x2="6" y2="20"/>
+          <rect x="4" y="8" width="4" height="7" rx="1" fill="#8E8E93" fill-opacity="0.35"/>
+          <line x1="12" y1="6" x2="12" y2="18"/>
+          <rect x="10" y="9" width="4" height="5" rx="1" fill="#8E8E93" fill-opacity="0.35"/>
+          <line x1="18" y1="5" x2="18" y2="19"/>
+          <rect x="16" y="7" width="4" height="8" rx="1" fill="#8E8E93" fill-opacity="0.35"/>
+        </svg>
+      </div>
+      <div class="unavail-title">Chart Data Unavailable</div>
+      <div class="unavail-sub">Yahoo Finance does not provide market quotes or candlestick history for SPCX.</div>
+      <div class="retry-pill">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 12a9 9 0 1 1-2.64-6.36"/>
+          <polyline points="21 3 21 9 15 9"/>
+        </svg>
+        <span>Retry</span>
+      </div>
+    </div>
+    </div>
+
+    <div class="stats-section">
+      <div class="stats-top-rule"></div>
+      
+        <div class="stat-row">
+          <div class="stat-cell">
+            <span class="stat-lbl">Open</span>
+            <span class="stat-val tnum muted">—</span>
+          </div>
+          <div class="stat-cell">
+            <span class="stat-lbl">Prev Close</span>
+            <span class="stat-val tnum muted">—</span>
+          </div>
+        </div><div class="stat-divider"></div>
+        <div class="stat-row">
+          <div class="stat-cell">
+            <span class="stat-lbl">Day High</span>
+            <span class="stat-val tnum muted">—</span>
+          </div>
+          <div class="stat-cell">
+            <span class="stat-lbl">Day Low</span>
+            <span class="stat-val tnum muted">—</span>
+          </div>
+        </div><div class="stat-divider"></div>
+        <div class="stat-row">
+          <div class="stat-cell">
+            <span class="stat-lbl">52W High</span>
+            <span class="stat-val tnum muted">—</span>
+          </div>
+          <div class="stat-cell">
+            <span class="stat-lbl">52W Low</span>
+            <span class="stat-val tnum muted">—</span>
+          </div>
+        </div><div class="stat-divider"></div>
+        <div class="stat-row">
+          <div class="stat-cell">
+            <span class="stat-lbl">Volume</span>
+            <span class="stat-val tnum muted">—</span>
+          </div>
+          <div class="stat-cell">
+            <span class="stat-lbl">Exchange</span>
+            <span class="stat-val tnum muted">—</span>
+          </div>
+        </div>
+    </div>
+
+    <div class="footer-attr">
+      Data via Yahoo Finance · Delayed up to 15 min · Pull to refresh
+    </div>
+
+    <div class="gesture-bar"></div>
+  </div>
+</body>
+</html>

@@ -70,7 +70,32 @@ All dimensions are expressed in Android **`dp`** (density-independent pixels) an
 | **Flat** (`changePercent == 0`) | `color.market.neutral.*` | `color.market.neutral.*` | `0.00%` |
 | **Unavailable** (`quote == null`, e.g. `SPCX`) | `color.market.neutral.*` | `color.market.neutral.*` | `N/A` (or `—` in 2×2 widget) |
 
-> **Rule**: Inversion changes **color mapping only**—never the `+`/`-` arithmetic sign. The setting applies synchronously to the main app, search previews, and all home-screen widgets (`2×2`, `2×4`, `4×4`).
+> **Rule**: Inversion changes **color mapping only**—never the `+`/`-` arithmetic sign. The setting applies synchronously to the main app, Stock Detail (header change, candlesticks, volume bars, and extended-hours change), search previews, and all home-screen widgets (`2×2`, `2×4`, `4×4`).
+
+### 1.3.1 Stock Detail Chart, Candlesticks & Range Chips
+
+| Token | Dark Theme | Light Theme | Usage |
+|---|---|---|---|
+| `color.candle.green.body` | `#30D158` | `#248A3D` | Up candle body fill (or down candle when `invertGainLoss = true`) |
+| `color.candle.green.wick` | `#30D158` | `#248A3D` | Up candle high/low wick stroke |
+| `color.candle.green.volume` | `#4730D158` (`rgba(48,209,88,0.28)`) | `#3D248A3D` (`rgba(36,138,61,0.24)`) | Volume bar fill paired with green candle |
+| `color.candle.red.body` | `#FF453A` | `#D70015` | Down candle body fill (or up candle when `invertGainLoss = true`) |
+| `color.candle.red.wick` | `#FF453A` | `#D70015` | Down candle high/low wick stroke |
+| `color.candle.red.volume` | `#47FF453A` (`rgba(255,69,58,0.28)`) | `#3DD70015` (`rgba(215,0,21,0.24)`) | Volume bar fill paired with red candle |
+| `color.candle.doji` | `#8E8E93` | `#6C6C70` | Neutral doji (`open == close`) when direction cannot be inferred |
+| `color.chart.grid` | `#1F1F22` | `#EBEBF0` | `0.5dp` horizontal & dashed vertical chart gridlines |
+| `color.chart.axisText` | `#8E8E93` | `#6C6C70` | Y-axis price labels and X-axis time/date labels (`11sp tnum`) |
+| `color.chart.baseline` | `#59FFFFFF` (`rgba(255,255,255,0.35)`) | `#40000000` (`rgba(0,0,0,0.25)`) | `1.0dp` dotted previous-close reference line on `1D` chart |
+| `color.chart.crosshair` | `#73FFFFFF` (`rgba(255,255,255,0.45)`) | `#59000000` (`rgba(0,0,0,0.35)`) | Interactive press-and-drag scrub vertical hairline |
+| `color.chart.extendedBg` | `#14A277FF` (`rgba(162,119,255,0.08)`) | `#0F6001D2` (`rgba(96,1,210,0.06)`) | Subtle pre-market / after-hours shaded chart zone & badge fill |
+| `color.chart.extendedDivider` | `#4DA277FF` (`rgba(162,119,255,0.30)`) | `#406001D2` (`rgba(96,1,210,0.25)`) | `0.5dp` dashed vertical boundary between regular & extended hours |
+| `color.chart.extendedText` | `#BF94FF` | `#6001D2` | `"After Hours"` / `"Pre-Market"` badge text (5.8:1+ on canvas) |
+| `color.chip.selectedBg` | `#2C2C2E` | `#E5E5EA` | Selected timeframe chip (`1D`..`5Y`) background fill |
+| `color.chip.selectedBorder` | `#14FFFFFF` (`rgba(255,255,255,0.08)`) | `#0F000000` (`rgba(0,0,0,0.06)`) | `0.5dp` crisp border on selected range chip |
+| `color.chip.selectedText` | `#FFFFFF` | `#000000` | Selected range chip label (`13sp Bold`) |
+| `color.chip.unselectedBg` | `#00000000` (`transparent`) | `#00000000` (`transparent`) | Unselected range chip background |
+| `color.chip.unselectedText` | `#8E8E93` | `#6C6C70` | Unselected range chip label (`13sp SemiBold`) |
+| `color.chip.disabledText` | `#636366` | `#AEAEB2` | Disabled range chip label when quote/range is unavailable |
 
 ### 1.4 Shimmer & Status Feedback
 
@@ -111,6 +136,16 @@ Font family: **Android system sans-serif (`FontFamily.SansSerif`, Roboto / Samsu
 | `type.widgetPrice` | `13` | SemiBold (`600`) | `16` | `-0.1` | `tnum` | Widget row price (`12sp` in `2×2`) |
 | `type.widgetPriceCompact` | `12` | SemiBold (`600`) | `15` | `-0.1` | `tnum` | Compact `2×2` widget price |
 | `type.widgetPercent` | `11` | SemiBold (`600`) | `14` | `-0.1` | `tnum` | Widget % badge text |
+| `type.detailTicker` | `28` | Bold (`700`) | `32` | `-0.4` | default | Stock Detail header ticker (`NVDA`, `SPCX`) |
+| `type.detailCompany` | `14` | Regular (`400`) | `18` | `0.0` | default | Stock Detail company name below ticker |
+| `type.detailPrice` | `36` | Bold (`700`) | `40` | `-0.6` | `tnum` | Stock Detail large bold hero price (`142.88`, `—`) |
+| `type.detailChange` | `15` | SemiBold (`600`) | `20` | `-0.1` | `tnum` | Stock Detail colored delta (`+3.84 (+2.76%)`) |
+| `type.detailExtended` | `13` | Medium (`500`) | `17` | `-0.1` | `tnum` | Stock Detail after-hours / pre-market price & delta |
+| `type.rangeChip` | `13` | SemiBold (`600`) / Bold (`700` active) | `16` | `0.0` | `tnum` | Stock Detail range selector chips (`1D`..`5Y`) |
+| `type.chartAxis` | `11` | Medium (`500`) | `14` | `0.0` | `tnum` | Candlestick chart Y-axis prices and X-axis timestamps |
+| `type.chartOhlc` | `11.5` | Medium (`500`) | `15` | `0.0` | `tnum` | OHLC readout strip above candlestick plot |
+| `type.statLabel` | `13` | Regular (`400`) | `17` | `0.0` | default | Key Statistics metric label (`Open`, `52W High`, `Volume`) |
+| `type.statValue` | `13` | SemiBold (`600`) | `17` | `-0.1` | `tnum` | Key Statistics metric value (`141.90`, `48.2M`, `—`) |
 
 ---
 
@@ -143,15 +178,28 @@ Font family: **Android system sans-serif (`FontFamily.SansSerif`, Roboto / Samsu
 | `size.newsSheetCollapsedHeight` | `96` | Collapsed Business News dock height above navigation bar inset |
 | `size.hairlineThickness` | `0.5` | Row divider and specular border thickness |
 | `size.touchTargetMin` | `48` | Minimum accessible tap target across all interactive controls |
+| `size.detailTopBarHeight` | `52` | Stock Detail top navigation bar height |
+| `size.watchlistPillHeight` | `32` | Stock Detail top-right `+ Watchlist` / `✓ In Watchlist` pill visual height (`48dp` touch target) |
+| `size.rangeChipHeight` | `30` | Stock Detail range chip visual height (`48dp` vertical touch target) |
+| `size.rangeChipMinWidth` | `44` | Minimum range chip width so `3M` / `5Y` stay balanced across phone widths |
+| `size.detailChartTotalHeight` | `256` | Full candlestick module height (candles + volume + X-axis + vertical margins) |
+| `size.detailChartCandlePaneHeight` | `188` | Primary candlestick plot height (expands to `224dp` when volume is absent) |
+| `size.detailChartVolumePaneHeight` | `36` | Optional integrated volume sub-bar pane below candlesticks |
+| `size.detailChartXAxisHeight` | `20` | Bottom time/date tick label row |
+| `size.detailChartYAxisWidth` | `48` | Right-aligned price axis label gutter |
+| `size.detailStatRowHeight` | `36` | Key Statistics 2-column row height |
 
 ### 3.3 Corner Radii
 
 | Token | Value (`dp`) | Usage |
 |---|---|---|
-| `radius.capsule` | `6` | Percent change capsule (`-1.49%`), ticker tag chips in news |
+| `radius.candleBody` | `1` | Candlestick body subtle corner rounding (`0.5dp` when body width `< 4dp`) |
 | `radius.widgetCapsule` | `5` | Compact percent badge inside home-screen widgets |
+| `radius.capsule` | `6` | Percent change capsule (`-1.49%`), ticker tag chips in news |
+| `radius.chip` | `8` | Stock Detail range selector chip (`1D`..`5Y`), extended-hours tag |
 | `radius.input` | `10` | Search bar input field, news thumbnail image |
-| `radius.card` | `14` | Grouped Settings containers, modal cards |
+| `radius.card` | `14` | Grouped Settings containers, modal cards, unavailable-chart panel |
+| `radius.watchlistPill` | `16` | Stock Detail top-right watchlist pill (`height / 2`) |
 | `radius.pill` | `18` | Top-right `•••` + Search action pill (full stadium `height / 2`) |
 | `radius.widget` | `22` | Home-screen widget container (harmonizes with Android 12+ system widget radius and One UI `22–24dp` rounding) |
 | `radius.sheet` | `24` | Top corners of Business News frosted bottom sheet |
@@ -174,6 +222,13 @@ Font family: **Android system sans-serif (`FontFamily.SansSerif`, Roboto / Samsu
 | `sparkline.unavailable.dashLength` | `3.0dp` | Centered horizontal dashed placeholder when quote/series is missing (`SPCX`) |
 | `sparkline.unavailable.gapLength` | `3.0dp` | Gap for unavailable placeholder line |
 | `sparkline.paddingVertical` | `3dp` | Prevents `1.5dp` stroke peaks/troughs from clipping at canvas bounds |
+| `candlestick.bodyWidth` | `clamp(slotW × 0.64, 2.0dp, 10.0dp)` | Solid body width scaled to candle count; guarantees `>= 1.0dp` gap between bodies |
+| `candlestick.dojiMinBodyHeight` | `1.5dp` | Minimum body height when `open == close` so flat candles never disappear |
+| `candlestick.wickStrokeWidth` | `1.2dp` (`1.0dp` if body `< 3dp`) | Centered high-to-low wick with `StrokeCap.Round` |
+| `candlestick.gridStrokeWidth` | `0.5dp` | 4 horizontal solid lines + 3–4 vertical dashed lines (`2dp` dash / `3dp` gap) |
+| `candlestick.baseline` | `1.0dp` (`2dp` dash / `3dp` gap) | Previous-close dotted reference line on `1D` when within Y bounds |
+| `candlestick.volumeAlpha` | `0.28` (Dark) / `0.24` (Light) | Subtle semantic-colored volume bars aligned with candle bodies |
+| `candlestick.maxCandlesBeforeRollup` | `80` | Client-side OHLC roll-up threshold (e.g., 3-bar `15m` merge on extended `1D`) |
 
 ---
 
@@ -185,3 +240,4 @@ Font family: **Android system sans-serif (`FontFamily.SansSerif`, Roboto / Samsu
 | `material.frostedSheet.shadow` | `0dp` (top specular `0.5dp` border `#24FFFFFF`) | `elevation = 12dp`, ambient `rgba(0,0,0,0.10)` + top hairline `#14000000` | Keeps dark OLED edges crisp while separating white-on-white light sheets |
 | `motion.sheetExpandMs` | `280ms` | `280ms` | Spring (`dampingRatio = 0.85f, stiffness = 380f`), fully interruptible via drag gesture |
 | `motion.rowSwipeSnapMs` | `220ms` | `220ms` | Fast ease-out; respects system `AnimatorDurationScale == 0` (reduced motion disables springs/shimmer sweep) |
+| `motion.rangeSwitchCrossfadeMs` | `150ms` | `150ms` | Crisp crossfade when switching `1D`..`5Y` candlestick ranges; instant when reduced motion is on |
