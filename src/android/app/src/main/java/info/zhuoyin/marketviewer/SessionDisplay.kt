@@ -14,9 +14,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.*
 import java.time.Clock
-import java.time.Instant
-import java.time.format.DateTimeFormatter
-import java.util.Locale
 import kotlinx.coroutines.delay
 
 internal val LocalMarketClock = staticCompositionLocalOf { Clock.systemUTC() }
@@ -73,9 +70,6 @@ internal val Session.icon: Int? get() = when (this) {
     session.icon?.let { Icon(painterResource(it),null,Modifier.size(size),tint = Color(session.tint(LocalPalette.current))) }
 }
 
-internal fun MarketSchedule.timeLabel(time: Long = now.toEpochSecond(), pattern: String = "h:mm a z") =
-    Instant.ofEpochSecond(time).atZone(venue.zone).format(DateTimeFormatter.ofPattern(pattern,Locale.US))
-
 internal fun Quote?.activePrint(schedule: MarketSchedule?) = this?.print?.takeIf {
     schedule != null && it.session == schedule.session && schedule.accepts(it.time,it.session)
 }
@@ -101,11 +95,15 @@ internal fun MarketState.headerSchedule(clock: Clock): MarketSchedule? {
 @Composable internal fun SessionHeader(schedule: MarketSchedule, print: SessionPrint?, price: Double?, invert: Boolean) {
     val p = LocalPalette.current
     val session = schedule.session
+    val configuration = androidx.compose.ui.platform.LocalConfiguration.current
+    val compact = configuration.screenWidthDp < 360 || configuration.fontScale >= 1.2f
     if (session != Session.REGULAR) FlowRow(Modifier.padding(top = 7.dp),
         horizontalArrangement = Arrangement.spacedBy(5.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
         SessionChip(session,if (session.active) session.label else "Market closed")
         if (!session.active) {
-            Label("${schedule.closedReason} · ${schedule.timeLabel()}",12,p.secondary)
+            val reason = if (session == Session.PAUSED) "" else "${schedule.closedReason} · "
+            val wall = if (compact) schedule.now.format(widgetTimeFormat) else schedule.timeLabel()
+            Label(reason + wall,12,p.secondary)
         }
         else if (print != null) {
             Label(formatPrice(print.price),13,p.text,weight = FontWeight.SemiBold)
@@ -113,8 +111,7 @@ internal fun MarketState.headerSchedule(clock: Clock): MarketSchedule? {
             val percent = price?.takeIf { it > 0 }?.let { 100*(print.price-it)/it } ?: print.percent
             if (delta != null && percent != null) Label("${formatChange(delta,false)} (${formatChange(percent,true)})",
                 13,p.market(delta,invert).stroke,weight = FontWeight.SemiBold)
-            Label("· ${schedule.timeLabel(print.time)}",12,p.secondary)
-        } else Label(if (session == Session.OVERNIGHT) "No overnight trades yet · ${schedule.timeLabel()}" else "Awaiting quote",12,p.secondary)
+        } else Label(if (session == Session.OVERNIGHT) "No overnight trades yet" else "Awaiting quote",12,p.secondary)
     }
     if (schedule.window.early && session in setOf(Session.PRE_MARKET,Session.REGULAR)) {
         val chip = RoundedCornerShape(6.dp)
@@ -123,9 +120,9 @@ internal fun MarketState.headerSchedule(clock: Clock): MarketSchedule? {
             Modifier.padding(top = 4.dp).background(Color(if (p.dark) 0xff2c2210 else 0xfffff7e6),chip)
                 .border(.5.dp,Color(gold).copy(alpha = .25f),chip).padding(horizontal = 7.dp,vertical = 3.dp))
     }
-    if (schedule.window.early && session == Session.REGULAR)
+    if (schedule.window.early && session in setOf(Session.PRE_MARKET,Session.REGULAR))
         Label("Closes ${schedule.timeLabel(schedule.window.close,"h:mm a")} · Post ends ${schedule.timeLabel(schedule.window.end,"h:mm a")}",12,p.secondary)
-    schedule.detailDayLine?.let { text ->
+    schedule.detailDayLine(compact, print?.time)?.let { text ->
         Row(Modifier.padding(top = 5.dp),verticalAlignment = Alignment.CenterVertically,horizontalArrangement = Arrangement.spacedBy(5.dp)) {
             Spacer(Modifier.size(5.dp).background(Color(session.tint(p)),CircleShape))
             Label(text,12,p.secondary,lines = 2)

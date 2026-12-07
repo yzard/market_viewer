@@ -53,7 +53,7 @@ data class Cell(val width: Int, val height: Int, val size: WidgetSize) {
 private fun Context.px(dp: Int) = (dp * resources.displayMetrics.density).roundToInt()
 fun Context.systemDark() = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
 private fun updated(state: MarketState): String = state.snapshot.quotes.filterKeys { key -> state.tickers.any { it.symbol == key } }
-    .values.maxOfOrNull(Quote::fetched)?.let { Instant.ofEpochMilli(it).atZone(eastern).format(DateTimeFormatter.ofPattern("h:mm a",Locale.US)) }.orEmpty()
+    .values.maxOfOrNull(Quote::fetched)?.let { Instant.ofEpochMilli(it).atZone(eastern).format(widgetTimeFormat) }.orEmpty()
 
 private val monthDay = DateTimeFormatter.ofPattern("MMM d",Locale.US)
 internal val MarketSchedule.widgetDate get() =
@@ -82,36 +82,55 @@ private fun extendedWidgetLine(print: SessionPrint, quote: Quote?, cell: Cell, p
     }
 }
 
-internal fun widgetCaption(cell: Cell, market: MarketSchedule?, closeTime: Long?, updated: String): Pair<String,String> {
-    if (market == null) return "Close" to updated
+internal fun widgetCaption(cell: Cell, market: MarketSchedule?, close: String, updated: String): Pair<String,String> {
+    if (market == null) return close to updated
     val session = market.session
-    val close = closeTime?.let { market.timeLabel(it,"MMM d") }
-    val fullClose = closeTime?.let { market.timeLabel(it,"EEE MMM d") }
-    val closeDay = closeTime?.let { market.timeLabel(it,"EEE") }
-    val tag = session.widgetLabel(if (cell.size == WidgetSize.Small) cell.tier == 0 else cell.tier < 3)
+    val small = cell.size == WidgetSize.Small
+    val large = cell.size == WidgetSize.Large
+    val baseline = if (small && cell.tier == 0) close.removePrefix("Close · ") else close
+    val clock = "$updated ↻".trim()
     if (!session.active) {
-        val status = if (session == Session.PAUSED) "Paused" else "Closed"
-        val next = market.shortReopen.removePrefix("Holiday · ").replace(":00","")
-        val holiday = session == Session.CLOSED_HOLIDAY && market.now.dayOfWeek.value < 5 &&
-            (market.nextOpen?.let { market.timeLabel(it,"EEE") } != "Sun")
-        val mediumStatus = if (holiday) "Holiday" else status
+        val next = market.compactStart
+        val status = when {
+            session == Session.PAUSED -> "Paused"
+            market.holidayWeekend && small -> "Closed"
+            market.holidayClosure && !(market.window.early && market.now.dayOfWeek == java.time.DayOfWeek.THURSDAY && !large) -> "Holiday"
+            else -> "Closed"
+        }
+        val short = "$status · Starts $next"
         return when (cell.size) {
-            WidgetSize.Small -> "$status · ${next.removePrefix("Starts ").removeSuffix(" tonight").replace(" 9 PM"," 9p")}" to ""
-            WidgetSize.Medium -> "$mediumStatus · $next" to ""
-            WidgetSize.Large -> listOfNotNull("Close",fullClose).joinToString(": ") to status
+            WidgetSize.Small -> "$status · ${next.removeSuffix(" tonight").replace(" 9 PM"," 9p")}" to baseline
+            WidgetSize.Medium -> short to clock
+            WidgetSize.Large -> baseline to if (market.holidayClosure) short else market.reopenLine(true).removePrefix("Paused · ")
         }
     }
     if (market.window.early && session in setOf(Session.REGULAR,Session.PRE_MARKET)) {
         val end = market.timeLabel(market.window.close,"h:mm a")
-        return if (cell.size == WidgetSize.Small) "Close ${end.replace(":00","")}" to "" else "Early close $end ET" to updated
+        return when (cell.size) {
+            WidgetSize.Small -> "Early close" to "$end ET"
+            WidgetSize.Medium -> "Early close $end ET" to clock
+            WidgetSize.Large -> "Early close · Regular ends $end" to ""
+        }
     }
-    if (market.window.early && session == Session.AFTER_HOURS && cell.size != WidgetSize.Large)
-        return (if (cell.size == WidgetSize.Medium) "◐ Post · Ends 5 PM" else "◐ Post · 5 PM") to ""
+    val day = market.tradeDate.format(tradeDayFormat)
+    val post = session == Session.AFTER_HOURS
+    val earlyPost = post && market.window.early
+    val end = market.timeLabel(market.window.end,"h:mm a")
     return when (cell.size) {
-        WidgetSize.Small -> tag to if (cell.tier == 0 || close == null) "Close" else "Close · $close"
-        WidgetSize.Medium -> listOfNotNull(tag,market.widgetDate,closeDay?.let { "$it close" }).joinToString(" · ") to "$updated ↻"
-        WidgetSize.Large -> listOfNotNull("Close",fullClose).joinToString(": ") to
-            listOf(session.glyph,"Live",session.label.lowercase(Locale.US)).filter(String::isNotBlank).joinToString(" ")
+        WidgetSize.Small -> {
+            val tag = when {
+                earlyPost -> "◐ Post · ${end.replace(":00","")}"
+                cell.tier == 0 || (session == Session.OVERNIGHT && baseline.length >= "Close · Wed Sep 30".length) -> session.widgetLabel(true)
+                else -> "${session.glyph} ${session.label}"
+            }
+            tag to baseline
+        }
+        WidgetSize.Medium -> {
+            val tag = if (post) "◐ Post" else "${session.glyph} ${if (cell.tier < 3) market.widgetDate else day} day"
+            "$tag · $baseline" to clock
+        }
+        WidgetSize.Large -> baseline to if (earlyPost) "◐ Ends $end ET"
+            else "${session.glyph} $day ${if (cell.tier < 3) "day" else "trading day"}"
     }
 }
 
@@ -182,8 +201,7 @@ open class StockWidget : AppWidgetProvider() {
                     setImageViewResource(indicator, if (dark) R.drawable.thumb_dark else R.drawable.thumb_light)
                 }
                 setTextViewText(R.id.date,market?.widgetDate ?: clock.instant().atZone(eastern).format(monthDay))
-                val close = state.tickers.mapNotNull { state.snapshot.quotes[it.symbol]?.marketTime }.maxOrNull()
-                val (left,right) = widgetCaption(cell,market,close,updated(state))
+                val (left,right) = widgetCaption(cell,market,market?.let(state::closeLabel) ?: "Close",updated(state))
                 setTextViewText(R.id.caption_left,left)
                 setTextViewText(R.id.caption_right,right)
                 setTextColor(R.id.caption_left,if (cell.header || market == null) p.secondary else market.session.tint(p))

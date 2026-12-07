@@ -56,6 +56,14 @@ fun Snapshot.availableQuote(symbol: String) = quotes[symbol]?.takeIf { it.percen
 
 data class MarketState(val tickers: List<Ticker> = defaults, val settings: Settings = Settings(), val snapshot: Snapshot = Snapshot())
 
+internal fun MarketState.closeLabel(market: MarketSchedule): String {
+    val stamp = tickers.mapNotNull { ticker ->
+        val quote = snapshot.quotes[ticker.symbol] ?: return@mapNotNull null
+        quote.marketTime?.takeIf { resolveVenue(ticker, quote.venue).kind == market.venue.kind }
+    }.maxOrNull()
+    return stamp?.let { "Close · ${market.timeLabel(it,"EEE MMM d")}" } ?: "Close"
+}
+
 fun formatPrice(price: Double?) = price?.let { String.format(Locale.US, if (it < 1) "%.4f" else "%.2f", it) } ?: "—"
 fun formatChange(value: Double?, percent: Boolean): String {
     if (value == null || !value.isFinite()) return "N/A"

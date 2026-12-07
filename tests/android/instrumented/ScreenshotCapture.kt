@@ -318,7 +318,7 @@ class ScreenshotCapture {
             val plot = node(By.descStartsWith("Candlestick chart for $symbol, 1D"))
             val schedule = requireNotNull(marketSchedule(Ticker(symbol,""),data.snapshot.quotes.getValue(symbol).venue,app.clock))
             assertEquals(Session.OVERNIGHT,schedule.session)
-            node(By.text("${schedule.tradeDate.format(tradeDayFormat)} trading day"))
+            node(By.textStartsWith("${schedule.tradeDate.format(tradeDayFormat)} trading day · "))
             assertNotNull(data.snapshot.quotes[symbol].activePrint(marketSchedule(Ticker(symbol,""),data.snapshot.quotes.getValue(symbol).venue,app.clock)))
             for (mode in listOf(Theme.Dark,Theme.Light)) {
                 theme(mode)
@@ -341,7 +341,7 @@ class ScreenshotCapture {
             theme(mode)
             startApp()
             node(By.descStartsWith("NVDA,")).click()
-            node(By.text(if (mode == Theme.Dark) "Paused · 8:30 PM EST" else "MLK Day · 2:00 PM EST"))
+            node(By.text(if (mode == Theme.Dark) "Mon 8:30 PM EST" else "MLK Day · Mon 2:00 PM EST"))
             node(By.descStartsWith("Candlestick chart for NVDA, 1D"))
             screenshot("detail-$name")
         }

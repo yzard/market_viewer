@@ -24,8 +24,7 @@ import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.*
 import java.time.LocalDate
-import java.time.format.DateTimeFormatter
-import java.util.Locale
+import java.time.ZoneId
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -49,19 +48,19 @@ fun StockList(state: MarketState, list: LazyListState, openDetail: (Ticker) -> U
                 item(key = "header") {
                     Column(Modifier.padding(start = 16.dp, top = 8.dp, bottom = 12.dp)) {
                         Label("Stocks", 34, p.text, weight = FontWeight.Bold, lineHeight = 38.sp, letterSpacing = (-.4).sp)
-                        Label(LocalDate.now(clock.withZone(schedule?.venue?.zone ?: eastern)).format(DateTimeFormatter.ofPattern("MMMM d", Locale.getDefault())), 34, p.secondary, Modifier.offset(y = (-2).dp), FontWeight.SemiBold, lineHeight = 38.sp, letterSpacing = (-.4).sp)
-                        if (schedule != null && (schedule.session != Session.REGULAR || schedule.window.early)) Row(Modifier.fillMaxWidth().height(26.dp).padding(end = 16.dp),
-                            verticalAlignment = Alignment.CenterVertically,horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Label(LocalDate.now(clock.withZone(ZoneId.systemDefault())).format(editorialDateFormat), 34, p.secondary, Modifier.offset(y = (-2).dp), FontWeight.SemiBold, lineHeight = 38.sp, letterSpacing = (-.4).sp)
+                        if (schedule != null && (schedule.session != Session.REGULAR || schedule.window.early)) {
+                            val tight = narrow || density.fontScale >= 1.2f
                             val early = schedule.window.early && schedule.session in setOf(Session.PRE_MARKET,Session.REGULAR)
-                            SessionChip(schedule.session,if (early) "Early close ${schedule.timeLabel(schedule.window.close,"h:mm a")}" else schedule.session.label)
-                            val status = when {
-                                early -> "Closes ${schedule.timeLabel(schedule.window.close,"h:mm a")} ET"
-                                schedule.window.early && schedule.session == Session.AFTER_HOURS -> "Ends ${schedule.timeLabel(schedule.window.end,"h:mm a")} ET"
-                                schedule.session.active -> "${schedule.tradeDate.format(tradeDayFormat)} · ${schedule.timeLabel()}"
-                                else -> schedule.shortReopen
+                            val chip = if (early) "Early close ${schedule.timeLabel(schedule.window.close,"h:mm a")}" else schedule.session.label
+                            Column(Modifier.fillMaxWidth().heightIn(min = 38.dp).padding(end = 16.dp)) {
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    SessionChip(schedule.session, chip)
+                                    Label(schedule.listStatus(tight),11,p.secondary, Modifier.weight(1f),lines = 3)
+                                }
+                                val close = state.closeLabel(schedule)
+                                Label(if (tight) close else "Capsules: $close",10,p.secondary)
                             }
-                            Label(status,11,p.secondary,Modifier.weight(1f))
-                            Label("Capsules: regular close",10,p.secondary)
                         }
                     }
                     Rule()

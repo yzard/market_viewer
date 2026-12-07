@@ -51,9 +51,9 @@ class WidgetPreviewTest {
                 ui.runOnUiThread {
                     val parent = android.widget.FrameLayout(ui.activity)
                     for ((size,left,right) in listOf(
-                        Triple(WidgetSize.Small,"☾ Overnight","Close · Dec 4"),
-                        Triple(WidgetSize.Medium,"☾ Overnight · Dec 7 · Fri close","9:00 PM ↻"),
-                        Triple(WidgetSize.Large,"Close: Fri Dec 4","☾ Live overnight"))) {
+                        Triple(WidgetSize.Small,"☾ Overnight","Close · Fri Dec 4"),
+                        Triple(WidgetSize.Medium,"☾ Mon Dec 7 day · Close · Fri Dec 4","Sun 9:00 PM ↻"),
+                        Triple(WidgetSize.Large,"Close · Fri Dec 4","☾ Mon Dec 7 trading day"))) {
                         val cell = Cell(if (size == WidgetSize.Small) 168 else 336,if (size == WidgetSize.Large) 346 else 162,size)
                         val card = StockWidget.frame(ui.activity,null,cell,data,true).apply(ui.activity,parent)
                         assertEquals("Dec 7",card.findViewById<TextView>(R.id.date).text.toString())

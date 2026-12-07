@@ -91,10 +91,10 @@ class Round3bTest {
 
     @Test fun holidayWeekendPauseAndEarlyCloseHeaderMatrix() {
         val rows = mapOf(
-            "2026-12-07T20:30" to "Tue Dec 8 trading day starts 9:00 PM tonight",
-            "2026-12-08T20:30" to "Wed Dec 9 trading day starts 9:00 PM tonight",
-            "2026-12-09T20:30" to "Thu Dec 10 trading day starts 9:00 PM tonight",
-            "2026-12-10T20:30" to "Fri Dec 11 trading day starts 9:00 PM tonight",
+            "2026-12-07T20:30" to "Paused · Tue Dec 8 trading day starts 9:00 PM tonight",
+            "2026-12-08T20:30" to "Paused · Wed Dec 9 trading day starts 9:00 PM tonight",
+            "2026-12-09T20:30" to "Paused · Thu Dec 10 trading day starts 9:00 PM tonight",
+            "2026-12-10T20:30" to "Paused · Fri Dec 11 trading day starts 9:00 PM tonight",
             "2026-12-04T20:30" to "Mon Dec 7 trading day starts Sun 9:00 PM",
             "2026-12-05T12:00" to "Mon Dec 7 trading day starts Sun 9:00 PM",
             "2026-12-06T12:00" to "Mon Dec 7 trading day starts 9:00 PM tonight",
@@ -105,10 +105,10 @@ class Round3bTest {
             "2027-01-01T14:00" to "Holiday · Mon Jan 4 trading day starts Sun 9:00 PM",
             "2026-11-25T20:30" to "Holiday · Fri Nov 27 trading day starts Thu Nov 26, 9:00 PM",
             "2026-11-26T14:00" to "Holiday · Fri Nov 27 trading day starts 9:00 PM tonight",
-            "2026-11-27T14:00" to "Early close · After hours ends 5:00 PM ET",
+            "2026-11-27T14:00" to "Fri Nov 27 trading day · Fri 2:00 PM EST · Ends 5:00 PM",
             "2026-11-27T17:00" to "Mon Nov 30 trading day starts Sun 9:00 PM",
         )
-        rows.forEach { (at,expected) -> assertEquals(at,expected,market(at).detailDayLine) }
+        rows.forEach { (at,expected) -> assertEquals(at,expected,market(at).detailDayLine(false, null)) }
     }
 
     @Test fun handoffHeaderAndLatestEligibleTradeForBothVenues() {
@@ -116,7 +116,7 @@ class Round3bTest {
             for (time in listOf("03:54:59","03:55:00","03:59:59","04:00:00")) {
                 val m = market("2026-12-07T$time",venue)
                 assertEquals(if (time == "04:00:00") "Pre-Market" else "Overnight",m.session.label)
-                assertEquals("Mon Dec 7 trading day",m.detailDayLine)
+                assertEquals("Mon Dec 7 trading day · Mon ${if (time == "04:00:00") "4:00" else time.take(5).trimStart('0')} AM EST",m.detailDayLine(false, null))
                 assertEquals(time < (if (venue == "NMS") "03:55:00" else "04:00:00"),m.accepts(m.now.toEpochSecond(),Session.OVERNIGHT))
                 assertEquals(time == "04:00:00",m.accepts(m.now.toEpochSecond(),Session.PRE_MARKET))
             }
@@ -124,15 +124,15 @@ class Round3bTest {
     }
 
     @Test fun widgetDateAndPerSizeOvernightCaptionsSurviveMidnight() {
-        val close = clock("2026-12-04T16:00").instant().epochSecond
+        val close = "Close · Fri Dec 4"
         for (at in listOf("2026-12-06T21:00","2026-12-06T23:59","2026-12-07T00:00")) {
             val m = market(at)
             assertEquals("Dec 7",m.widgetDate)
-            fun footer(width: Int,size: WidgetSize) = widgetCaption(Cell(width,162,size),m,close,"10:01 PM")
-            assertEquals("☾ Overnight" to "Close · Dec 4",footer(168,WidgetSize.Small))
-            assertEquals("☾ Night" to "Close",footer(132,WidgetSize.Small))
-            assertEquals("☾ Overnight · Dec 7 · Fri close" to "10:01 PM ↻",footer(336,WidgetSize.Medium))
-            assertEquals("Close: Fri Dec 4" to "☾ Live overnight",footer(336,WidgetSize.Large))
+            fun footer(width: Int,size: WidgetSize) = widgetCaption(Cell(width,162,size),m,close,"Sun 10:01 PM")
+            assertEquals("☾ Overnight" to "Close · Fri Dec 4",footer(168,WidgetSize.Small))
+            assertEquals("☾ Night" to "Fri Dec 4",footer(132,WidgetSize.Small))
+            assertEquals("☾ Mon Dec 7 day · Close · Fri Dec 4" to "Sun 10:01 PM ↻",footer(336,WidgetSize.Medium))
+            assertEquals("Close · Fri Dec 4" to "☾ Mon Dec 7 trading day",footer(336,WidgetSize.Large))
         }
         assertEquals("Jan 18",market("2027-01-18T14:00").widgetDate)
     }

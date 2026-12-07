@@ -40,7 +40,7 @@ class SessionHeaderTest {
     }
 
     @Test fun pausedReplayRestoresOfficialReadoutAfterCandleSelection() {
-        detail("2026-12-07T20:30","Paused · 8:30 PM EST") {
+        detail("2026-12-07T20:30","Mon 8:30 PM EST") {
             val expected = "O 140.05  H 141.18  L 136.51  C 138.81"
             val plot = ui.onNode(hasContentDescription("Candlestick chart for NVDA, 1D",substring = true))
             ui.onNodeWithText(expected).assertIsDisplayed()
@@ -55,10 +55,10 @@ class SessionHeaderTest {
         }
     }
 
-    @Test fun sundayNightBeginsMonday() = detail("2026-12-06T21:10","Overnight","Mon Dec 7 trading day","Schedule: US 23/5 · Nasdaq","At close · Fri Dec 4")
-    @Test fun mondayPauseShowsResume() = detail("2026-12-07T20:30","Market closed","Paused · 8:30 PM EST","Tue Dec 8 trading day starts 9:00 PM tonight")
-    @Test fun mlkHolidayShowsResume() = detail("2027-01-18T14:00","Market closed","MLK Day · 2:00 PM EST","Holiday · Tue Jan 19 trading day starts 9:00 PM tonight")
+    @Test fun sundayNightBeginsMonday() = detail("2026-12-06T21:10","Overnight","Mon Dec 7 trading day · Sun 9:10 PM EST","Schedule: US 23/5 · Nasdaq","At close · Fri Dec 4")
+    @Test fun mondayPauseShowsResume() = detail("2026-12-07T20:30","Market closed","Mon 8:30 PM EST","Paused · Tue Dec 8 trading day starts 9:00 PM tonight")
+    @Test fun mlkHolidayShowsResume() = detail("2027-01-18T14:00","Market closed","MLK Day · Mon 2:00 PM EST","Holiday · Tue Jan 19 trading day starts 9:00 PM tonight")
     @Test fun weekendShowsSundayResume() = detail("2026-12-12T12:00","Market closed","Mon Dec 14 trading day starts Sun 9:00 PM")
     @Test fun preMarketShowsEarlyClose() = detail("2026-12-24T08:00","Pre-Market","Early close 1:00 PM")
-    @Test fun shortenedPostMarketUsesEarlyBoundary() = detail("2026-12-24T14:00","After Hours","Early close · After hours ends 5:00 PM ET")
+    @Test fun shortenedPostMarketUsesEarlyBoundary() = detail("2026-12-24T14:00","After Hours","Thu Dec 24 trading day · Thu 2:00 PM EST · Ends 5:00 PM")
 }
