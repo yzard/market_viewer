@@ -7,6 +7,11 @@ import android.content.*
 import android.content.res.Configuration
 import android.net.Uri
 import android.os.*
+import android.graphics.Typeface
+import android.text.SpannableString
+import android.text.Spanned
+import android.text.style.ForegroundColorSpan
+import android.text.style.StyleSpan
 import android.util.SizeF
 import android.util.TypedValue
 import android.view.View
@@ -30,13 +35,14 @@ data class Cell(val width: Int, val height: Int, val size: WidgetSize) {
     val top get() = if (header) 10 else if (tier == 0 || tier == 2 || height < 156) 8 else 9
     val bottom get() = if (header) 8 else top
     val headerHeight get() = if (header) 33 else 0
+    val captionHeight get() = when (size) { WidgetSize.Small -> 18; WidgetSize.Medium -> 17; WidgetSize.Large -> 16 }
     val visibleRows get() = when (size) {
         WidgetSize.Small -> if (height >= 280) 6 else 3
         WidgetSize.Medium -> 3
         WidgetSize.Large -> if (height < 310) 5 else 6
     }
-    val rowHeight: Int get() {
-        val fit = ((height - top - bottom - headerHeight) / visibleRows).coerceAtLeast(1)
+    fun rowHeight(caption: Int): Int {
+        val fit = ((height - top - bottom - headerHeight - caption) / visibleRows).coerceAtLeast(1)
         if (size == WidgetSize.Small && height <= 162) return minOf(fit, if (height < 152) 40 else 46)
         return fit
     }
@@ -48,6 +54,66 @@ private fun Context.px(dp: Int) = (dp * resources.displayMetrics.density).roundT
 fun Context.systemDark() = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
 private fun updated(state: MarketState): String = state.snapshot.quotes.filterKeys { key -> state.tickers.any { it.symbol == key } }
     .values.maxOfOrNull(Quote::fetched)?.let { Instant.ofEpochMilli(it).atZone(eastern).format(DateTimeFormatter.ofPattern("h:mm a",Locale.US)) }.orEmpty()
+
+private val monthDay = DateTimeFormatter.ofPattern("MMM d",Locale.US)
+internal val MarketSchedule.widgetDate get() =
+    (if (session.active || session == Session.PAUSED) tradeDate else now.toLocalDate()).format(monthDay)
+
+private fun Session.widgetLabel(short: Boolean) = when (this) {
+    Session.OVERNIGHT -> if (short) "☾ Night" else "☾ Overnight"
+    Session.PRE_MARKET -> "☀ Pre"
+    Session.AFTER_HOURS -> "◐ Post"
+    else -> label
+}
+
+private val MarketSchedule?.showWidgetCaption get() =
+    this != null && (session != Session.REGULAR || window.early)
+
+private fun extendedWidgetLine(print: SessionPrint, quote: Quote?, cell: Cell, p: Palette, invert: Boolean): CharSequence {
+    val tag = print.session.widgetLabel(cell.tier < 3)
+    val price = formatPrice(print.price)
+    val percent = print.percentFrom(quote)
+    val change = formatChange(percent,true)
+    return SpannableString("$tag $price $change").apply {
+        val flags = Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
+        setSpan(ForegroundColorSpan(print.session.tint(p)),0,tag.length,flags)
+        setSpan(ForegroundColorSpan(p.market(percent,invert).stroke),length-change.length,length,flags)
+        setSpan(StyleSpan(Typeface.BOLD),0,length,flags)
+    }
+}
+
+internal fun widgetCaption(cell: Cell, market: MarketSchedule?, closeTime: Long?, updated: String): Pair<String,String> {
+    if (market == null) return "Close" to updated
+    val session = market.session
+    val close = closeTime?.let { market.timeLabel(it,"MMM d") }
+    val fullClose = closeTime?.let { market.timeLabel(it,"EEE MMM d") }
+    val closeDay = closeTime?.let { market.timeLabel(it,"EEE") }
+    val tag = session.widgetLabel(if (cell.size == WidgetSize.Small) cell.tier == 0 else cell.tier < 3)
+    if (!session.active) {
+        val status = if (session == Session.PAUSED) "Paused" else "Closed"
+        val next = market.shortReopen.removePrefix("Holiday · ").replace(":00","")
+        val holiday = session == Session.CLOSED_HOLIDAY && market.now.dayOfWeek.value < 5 &&
+            (market.nextOpen?.let { market.timeLabel(it,"EEE") } != "Sun")
+        val mediumStatus = if (holiday) "Holiday" else status
+        return when (cell.size) {
+            WidgetSize.Small -> "$status · ${next.removePrefix("Starts ").removeSuffix(" tonight").replace(" 9 PM"," 9p")}" to ""
+            WidgetSize.Medium -> "$mediumStatus · $next" to ""
+            WidgetSize.Large -> listOfNotNull("Close",fullClose).joinToString(": ") to status
+        }
+    }
+    if (market.window.early && session in setOf(Session.REGULAR,Session.PRE_MARKET)) {
+        val end = market.timeLabel(market.window.close,"h:mm a")
+        return if (cell.size == WidgetSize.Small) "Close ${end.replace(":00","")}" to "" else "Early close $end ET" to updated
+    }
+    if (market.window.early && session == Session.AFTER_HOURS && cell.size != WidgetSize.Large)
+        return (if (cell.size == WidgetSize.Medium) "◐ Post · Ends 5 PM" else "◐ Post · 5 PM") to ""
+    return when (cell.size) {
+        WidgetSize.Small -> tag to if (cell.tier == 0 || close == null) "Close" else "Close · $close"
+        WidgetSize.Medium -> listOfNotNull(tag,market.widgetDate,closeDay?.let { "$it close" }).joinToString(" · ") to "$updated ↻"
+        WidgetSize.Large -> listOfNotNull("Close",fullClose).joinToString(": ") to
+            listOf(session.glyph,"Live",session.label.lowercase(Locale.US)).filter(String::isNotBlank).joinToString(" ")
+    }
+}
 
 open class StockWidget : AppWidgetProvider() {
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) = redraw(context)
@@ -97,9 +163,15 @@ open class StockWidget : AppWidgetProvider() {
             return RemoteViews(context.packageName, R.layout.widget).apply {
                 setInt(R.id.card, "setBackgroundResource", if (dark) R.drawable.widget_dark else R.drawable.widget_light)
                 // Round once per rendered row, just as ListView does at fractional densities.
+                val clock = (context.applicationContext as MarketApplication).clock
+                val market = state.headerSchedule(clock)
+                val caption = if (market.showWidgetCaption) cell.captionHeight else 0
+                val visibility = if (caption > 0) View.VISIBLE else View.GONE
+                setViewVisibility(R.id.caption_bar,visibility)
+                setViewVisibility(R.id.caption_rule,visibility)
                 val top = context.px(cell.top)
-                val rowsHeight = cell.visibleRows * context.px(cell.rowHeight)
-                val bottom = (context.px(cell.height) - top - context.px(cell.headerHeight) - rowsHeight).coerceAtLeast(0)
+                val rowsHeight = cell.visibleRows * context.px(cell.rowHeight(caption))
+                val bottom = (context.px(cell.height) - top - context.px(cell.headerHeight) - context.px(caption) - (if (caption > 0) context.px(1) else 0) - rowsHeight).coerceAtLeast(0)
                 setViewPadding(R.id.content, context.px(cell.horizontal), top, context.px(cell.horizontal), bottom)
                 setViewVisibility(R.id.header, if (cell.header) View.VISIBLE else View.GONE)
                 setViewVisibility(R.id.header_rule, if (cell.header) View.VISIBLE else View.GONE)
@@ -109,16 +181,22 @@ open class StockWidget : AppWidgetProvider() {
                     setViewVisibility(indicator, if (show) View.VISIBLE else View.GONE)
                     setImageViewResource(indicator, if (dark) R.drawable.thumb_dark else R.drawable.thumb_light)
                 }
-                val clock = (context.applicationContext as MarketApplication).clock
-                val market = state.headerSchedule(clock)
-                setTextViewText(R.id.date,clock.instant().atZone(market?.venue?.zone ?: eastern)
-                    .format(DateTimeFormatter.ofPattern("MMM d",Locale.US)))
+                setTextViewText(R.id.date,market?.widgetDate ?: clock.instant().atZone(eastern).format(monthDay))
+                val close = state.tickers.mapNotNull { state.snapshot.quotes[it.symbol]?.marketTime }.maxOrNull()
+                val (left,right) = widgetCaption(cell,market,close,updated(state))
+                setTextViewText(R.id.caption_left,left)
+                setTextViewText(R.id.caption_right,right)
+                setTextColor(R.id.caption_left,if (cell.header || market == null) p.secondary else market.session.tint(p))
+                setTextColor(R.id.caption_right,if (cell.header && market != null) market.session.tint(p) else p.secondary)
+                setInt(R.id.caption_bar,"setMinimumHeight",context.px(cell.captionHeight))
+                setInt(R.id.caption_rule,"setBackgroundColor",p.divider)
                 setTextViewText(R.id.timestamp, if (cell.compact) "" else updated(state))
                 setTextColor(R.id.widget_title, p.text)
                 val session = market?.session
-                setViewVisibility(R.id.session_tag, if (session != null && session != Session.REGULAR) View.VISIBLE else View.GONE)
+                setViewVisibility(R.id.session_tag, if (market.showWidgetCaption) View.VISIBLE else View.GONE)
                 if (session != null) {
-                    val tag = if (!session.active) (if (session == Session.PAUSED) "Paused" else "Closed")
+                    val early = market.window.early && session in setOf(Session.REGULAR,Session.PRE_MARKET)
+                    val tag = if (early) market.timeLabel(market.window.close,"h:mm a") else if (!session.active) (if (session == Session.PAUSED) "Paused" else "Closed")
                         else if (cell.tier < 3) session.glyph else "${session.glyph} ${session.label}"
                     setTextViewText(R.id.session_tag,tag)
                     setTextColor(R.id.session_tag,session.tint(p))
@@ -127,6 +205,7 @@ open class StockWidget : AppWidgetProvider() {
                 listOf(R.id.date, R.id.timestamp).forEach { setTextColor(it, p.secondary) }
                 setInt(R.id.refresh, "setColorFilter", p.secondary)
                 if (id == null) return@apply
+                setOnClickPendingIntent(R.id.caption_bar, WidgetRefresh.action(context, WidgetRefresh.MANUAL))
                 setOnClickPendingIntent(R.id.refresh, WidgetRefresh.action(context, WidgetRefresh.MANUAL))
                 val adapter = Intent(context, TickerService::class.java).apply {
                     data = Uri.parse("marketviewer://widget/$id/${cell.width}/${cell.height}/$dark/${state.settings.invert}")
@@ -166,21 +245,26 @@ open class StockWidget : AppWidgetProvider() {
                 else -> if (dark) R.drawable.small_dark_neutral else R.drawable.small_light_neutral
             }
             return RemoteViews(context.packageName, R.layout.widget_row).apply {
-                setInt(R.id.columns, "setMinimumHeight", context.px(cell.rowHeight) - (context.resources.displayMetrics.density * .5f).roundToInt().coerceAtLeast(1))
+                val clock = (context.applicationContext as MarketApplication).clock
+                val caption = if (state.headerSchedule(clock).showWidgetCaption) cell.captionHeight else 0
+                setInt(R.id.columns, "setMinimumHeight", context.px(cell.rowHeight(caption)) - (context.resources.displayMetrics.density * .5f).roundToInt().coerceAtLeast(1))
                 setInt(R.id.rule, "setBackgroundColor", p.divider)
                 setViewVisibility(R.id.rule, if (cell.header && position == state.tickers.lastIndex) View.INVISIBLE else View.VISIBLE)
-                val schedule = marketSchedule(ticker,quote?.venue ?: VenueInfo(),(context.applicationContext as MarketApplication).clock)
-                val session = quote.activePrint(schedule)?.session
-                setViewVisibility(R.id.session_glyph,if (!cell.compact && session != null) View.VISIBLE else View.GONE)
+                val schedule = marketSchedule(ticker,quote?.venue ?: VenueInfo(),clock)
+                val print = quote.activePrint(schedule)
+                val session = print?.session
+                val extendedLine = print != null && cell.size != WidgetSize.Small
+                setViewVisibility(R.id.session_glyph,if (cell.size == WidgetSize.Small && session != null) View.VISIBLE else View.GONE)
                 session?.icon?.let { icon ->
                     setImageViewResource(R.id.session_glyph,icon)
                     setInt(R.id.session_glyph,"setColorFilter",session.tint(p))
                 }
                 setTextViewText(R.id.symbol, ticker.symbol)
-                setTextViewText(R.id.company, ticker.name)
+                setTextViewText(R.id.company, if (print != null && extendedLine)
+                    extendedWidgetLine(print,quote,cell,p,state.settings.invert) else ticker.name)
                 setTextViewText(R.id.price, formatPrice(quote?.price))
                 setTextViewText(R.id.change, if (cell.compact && quote?.percent == null) "—" else formatChange(quote?.percent, true))
-                setTextColor(R.id.symbol, p.text); setTextColor(R.id.company, p.secondary)
+                setTextColor(R.id.symbol, p.text); setTextColor(R.id.company, if (extendedLine) p.text else p.secondary)
                 setTextColor(R.id.price, if (quote == null) p.secondary else p.text)
                 setTextColor(R.id.change, color.text)
                 setInt(R.id.change, "setBackgroundResource", cap)
@@ -193,7 +277,7 @@ open class StockWidget : AppWidgetProvider() {
                 val gap = context.px(listOf(6, 6, 8, 10)[cell.tier])
                 setViewPadding(R.id.identity, 0, 0, if (cell.chartWidth > 0) gap else 0, 0)
                 setViewPadding(R.id.numbers, gap, 0, 0, 0)
-                listOf(R.id.symbol to if (cell.compact) 13f else 14f, R.id.company to if (cell.compact) 10f else 11f,
+                listOf(R.id.symbol to if (cell.compact) 13f else 14f, R.id.company to if (cell.compact || extendedLine) 10f else 11f,
                     R.id.price to if (cell.compact) 12f else 13f, R.id.change to if (cell.compact) 10.5f else 11f)
                     .forEach { (id, size) -> setTextViewTextSize(id, TypedValue.COMPLEX_UNIT_DIP, size) }
                 setViewVisibility(R.id.chart, if (cell.chartWidth > 0) View.VISIBLE else View.GONE)

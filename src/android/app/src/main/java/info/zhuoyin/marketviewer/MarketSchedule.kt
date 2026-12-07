@@ -60,7 +60,7 @@ fun resolveVenue(ticker: Ticker, info: VenueInfo): Venue {
 }
 
 data class TradeWindow(val date: LocalDate, val start: Long, val overnightEnd: Long, val pre: Long,
-    val regular: Long, val close: Long, val end: Long, val early: Boolean, val axisEnd: Long = end)
+    val regular: Long, val close: Long, val end: Long, val early: Boolean)
 
 data class MarketSchedule(val venue: Venue, val now: ZonedDateTime, val session: Session,
     val tradeDate: LocalDate, val window: TradeWindow, val nextOpen: Long?, val holiday: String?) {
@@ -69,11 +69,41 @@ data class MarketSchedule(val venue: Venue, val now: ZonedDateTime, val session:
         val day = if (next.toLocalDate() == now.toLocalDate()) "" else next.format(DateTimeFormatter.ofPattern("EEE ",Locale.US))
         return day + next.format(hourFormat)
     }
-    val status get() = when (session) {
-        Session.CLOSED_HOLIDAY -> "Holiday · resumes $resume"
-        Session.CLOSED_WEEKEND -> if (nextOpen == null) "Next open unavailable" else "Resumes $resume"
-        Session.PAUSED -> if (nextOpen == null) "Next open unavailable" else "Paused · resumes $resume"
-        else -> session.label
+    val closedReason get() = when (session) {
+        Session.PAUSED -> "Paused"
+        Session.CLOSED_HOLIDAY -> holiday ?: "Holiday"
+        else -> "Weekend"
+    }
+    private val nextEvening get() = nextOpen?.let { Instant.ofEpochSecond(it).atZone(venue.zone) }
+    private val holidayWeekend get() = venue.kind == CalendarKind.US && nextEvening?.dayOfWeek == DayOfWeek.MONDAY &&
+        nextEvening?.toLocalDate() != now.toLocalDate() && now.dayOfWeek in setOf(DayOfWeek.FRIDAY,DayOfWeek.SATURDAY,DayOfWeek.SUNDAY)
+    val shortReopen get(): String {
+        val open = nextEvening ?: return "Next open unavailable"
+        val tonight = open.toLocalDate() == now.toLocalDate() && open.hour >= 17
+        val prefix = if (session == Session.CLOSED_HOLIDAY || holidayWeekend) "Holiday · " else ""
+        return prefix + "Starts " + resume + if (tonight) " tonight" else ""
+    }
+    val detailDayLine get(): String? {
+        if (window.early && session == Session.AFTER_HOURS && venue.kind == CalendarKind.US)
+            return "Early close · After hours ends ${timeLabel(window.end,"h:mm a")} ET"
+        if (session == Session.REGULAR || session == Session.AFTER_HOURS) return null
+        if (session.active) return "${window.date.format(tradeDayFormat)} trading day"
+        val open = nextEvening ?: return "Next open unavailable"
+        val next = venue.tradeDate(open.toInstant()).format(tradeDayFormat)
+        if (venue.kind != CalendarKind.US) return "$next trading day starts $resume"
+        val same = open.toLocalDate() == now.toLocalDate()
+        val prefix = when {
+            holidayWeekend -> "Holiday weekend · "
+            session == Session.CLOSED_HOLIDAY -> "Holiday · "
+            window.early && session == Session.PAUSED -> "Paused · "
+            else -> ""
+        }
+        val time = when {
+            same -> "${open.format(hourFormat)} tonight"
+            open.dayOfWeek == DayOfWeek.SUNDAY && (session != Session.CLOSED_HOLIDAY || now.dayOfWeek == DayOfWeek.FRIDAY) -> resume
+            else -> "${open.format(tradeDayFormat)}, ${open.format(hourFormat)}"
+        }
+        return "$prefix$next trading day starts $time"
     }
     fun accepts(stamp: Long, kind: Session): Boolean = stamp <= now.toEpochSecond() && when (kind) {
         Session.OVERNIGHT -> stamp in window.start until window.overnightEnd
@@ -97,7 +127,7 @@ private fun Venue.window(date: LocalDate): TradeWindow {
         // NYSE calendar footnote 8 gives a shortened late session before Christmas 2027.
         val shortLate = early || (!nasdaq && date == LocalDate.of(2027,12,23))
         return TradeWindow(date,at(21,offset=-1),if (nasdaq) at(3,55) else at(4),
-            at(4),at(9,30),at(if (early) 13 else 16),at(if (shortLate) 17 else 20),early,at(20))
+            at(4),at(9,30),at(if (early) 13 else 16),at(if (shortLate) 17 else 20),early)
     }
     val (start,end) = when (kind) {
         CalendarKind.TORONTO -> at(9,30) to at(if (early) 13 else 16)

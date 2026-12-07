@@ -52,7 +52,7 @@ fun StockDetail(app: MarketApplication, state: MarketState, ticker: Ticker, orig
     val quoteUpdate = if (refreshChart) state.snapshot.attempted else 0L
     var directQuote by remember { mutableStateOf<Quote?>(null) }
     LaunchedEffect(symbol,request,date,if (saved == null) state.snapshot.attempted else 0L) {
-        if (saved?.print == null || request > 0 || symbol !in state.snapshot.quotes)
+        if (saved?.print == null || saved.regularOpen == null || request > 0)
             directQuote = app.yahoo.sessionQuotes(listOf(ticker),app.clock)[symbol]
     }
     LaunchedEffect(range, request, date, active?.session, quoteUpdate) {
@@ -71,8 +71,10 @@ fun StockDetail(app: MarketApplication, state: MarketState, ticker: Ticker, orig
                 regular?.takeIf { it.marketTime != null }?.dayWithoutCandles(ticker)
             } else null
             val schedule = raw?.let { marketSchedule(ticker,it.venue,app.clock) }
-            val chart = if (raw != null && range == ChartRange.Day && schedule?.venue?.kind == CalendarKind.US)
-                raw.copy(sales = app.yahoo.lastSales(ticker,raw.venue,schedule)) else raw
+            val chart = if (raw != null && range == ChartRange.Day && schedule?.venue?.kind == CalendarKind.US) {
+                val existing = cached?.sales.orEmpty().filter { schedule.accepts(it.time,Session.OVERNIGHT) }
+                raw.copy(sales = bestSeries(existing,app.yahoo.lastSales(ticker,raw.venue,schedule)))
+            } else raw
             missing = !failed && chart == null && range == ChartRange.Day
             if (chart != null) cache[range] = chart else cache.remove(range)
             displayed = chart
@@ -86,15 +88,15 @@ fun StockDetail(app: MarketApplication, state: MarketState, ticker: Ticker, orig
     val member = state.tickers.indexOfFirst { it.symbol == symbol }
     val current = cache[ChartRange.Day] ?: displayed
     val quote = listOfNotNull(directQuote,saved).maxByOrNull { it.fetched }
-    val latestRegular = quote?.takeUnless { (current?.marketTime ?: 0) > (it.marketTime ?: 0) }
-    val price = if (missing) null else latestRegular?.price ?: current?.price ?: quote?.price
-    val dayPrevious = latestRegular?.previous ?: cache[ChartRange.Day]?.previous ?: current?.previous
+    val regular = if (missing) null else regularSession(current,quote,resolveVenue(ticker,venueInfo).zone)
+    val price = regular?.close
+    val dayPrevious = regular?.previous
     val base = if (range == ChartRange.Day) dayPrevious else displayed?.takeIf { it.range == range }?.bars?.firstOrNull()?.open
     val end = if (range == ChartRange.Day) price else displayed?.takeIf { it.range == range }?.bars?.lastOrNull()?.close
     val change = if (base != null && end != null) end - base else null
     val schedule = marketSchedule(ticker,current?.venue ?: quote?.venue ?: VenueInfo(),clock)
-    val regularTime = latestRegular?.marketTime ?: current?.marketTime
-    val print = quote.activePrint(schedule) ?: current?.extended?.let {
+    val regularTime = regular?.time
+    val print = listOfNotNull(directQuote.activePrint(schedule),saved.activePrint(schedule)).maxByOrNull { it.time } ?: current?.extended?.let {
         val session = schedule?.session
         if (session != null && session.label == it.label && it.time != null && schedule.accepts(it.time,session))
             SessionPrint(session,it.price,it.time,"Yahoo Finance") else null
@@ -179,10 +181,10 @@ fun StockDetail(app: MarketApplication, state: MarketState, ticker: Ticker, orig
                     when {
                         chart?.range == ChartRange.Day && range == ChartRange.Day && schedule != null &&
                             (schedule.venue.kind != CalendarKind.PROVIDER || chart.bars.isNotEmpty()) ->
-                            DayChart(symbol,chart,schedule,print,price,state.settings.invert)
+                            DayChart(symbol,chart,schedule,print,regular,state.settings.invert)
                         chart != null && chart.bars.isNotEmpty() -> Box {
                             Crossfade(chart, Modifier.alpha(if (loading) .45f else 1f), animationSpec = tween(150), label = "Range") {
-                                CandleChart(symbol, it, state.settings.invert)
+                                CandleChart(symbol,it,regular,state.settings.invert)
                             }
                             if (loading) LinearProgressIndicator(Modifier.fillMaxWidth().height(2.dp))
                         }
@@ -194,10 +196,8 @@ fun StockDetail(app: MarketApplication, state: MarketState, ticker: Ticker, orig
                             range = if (range == ChartRange.Month) ChartRange.Week else ChartRange.Month
                         }
                     }
-                    Statistics(if (missing) null else current?.copy(open = latestRegular?.regularOpen ?: current.open,
-                        high = latestRegular?.regularHigh ?: current.high,low = latestRegular?.regularLow ?: current.low,
-                        volume = latestRegular?.regularVolume ?: current.volume,previous = dayPrevious))
-                    Text(listOfNotNull(quote?.source ?: "Yahoo Finance",print?.source).distinct().joinToString(" · ") + " · Pull to refresh", Modifier.fillMaxWidth().padding(top = 14.dp, bottom = 24.dp),
+                    Statistics(if (missing) null else current,regular)
+                    Text(listOfNotNull(quote?.source ?: "Yahoo Finance",print?.source).distinct().joinToString(" · ") + " · Pull to refresh", Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 14.dp),
                         fontSize = 12.sp, color = Color(p.secondary), textAlign = TextAlign.Center)
                 }
             }
@@ -230,19 +230,28 @@ fun StockDetail(app: MarketApplication, state: MarketState, ticker: Ticker, orig
     }
 }
 
-@Composable private fun Statistics(data: ChartHistory?) {
+@Composable private fun Statistics(data: ChartHistory?, regular: RegularSession?) {
     val p = LocalPalette.current
-    val volume = data?.volume?.let { n ->
+    val volume = regular?.volume?.let { n ->
         val unit = listOf(1_000_000_000 to "B", 1_000_000 to "M", 1_000 to "K").firstOrNull { n >= it.first }
         if (unit == null) n.toString() else String.format(Locale.US,"%.1f%s", n.toDouble()/unit.first, unit.second)
     } ?: "—"
-    val values = listOf("Open" to formatPrice(data?.open), "Prev Close" to formatPrice(data?.previous),
-        "Day High" to formatPrice(data?.high), "Day Low" to formatPrice(data?.low),
-        "52W High" to formatPrice(data?.yearHigh), "52W Low" to formatPrice(data?.yearLow), "Volume" to volume, "Exchange" to data?.exchange.orEmpty().ifBlank { "—" })
-    Spacer(Modifier.height(14.dp))
+    val values = listOf("Open" to formatPrice(regular?.open), "Prev Close" to formatPrice(regular?.previous),
+        "Day High" to formatPrice(regular?.high), "Day Low" to formatPrice(regular?.low),
+        "52W High" to formatPrice(data?.yearHigh), "52W Low" to formatPrice(data?.yearLow), "Volume" to volume, "Close" to formatPrice(regular?.close), "Exchange" to data?.exchange.orEmpty().ifBlank { "—" })
+    Spacer(Modifier.height(8.dp))
+    HorizontalDivider(thickness = .5.dp,color = Color(p.divider))
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        Row(Modifier.fillMaxWidth().heightIn(min = 20.dp),horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically) {
+            Label(if (this@BoxWithConstraints.maxWidth < 345.dp) "STATS" else "KEY STATISTICS",11,p.secondary,weight = FontWeight.SemiBold)
+            Label(regular?.label ?: "Session stats unavailable",12,p.secondary)
+        }
+    }
+    if (regular?.firstBarOpen == true) Label("Open from first regular bar",11,p.secondary)
     values.chunked(2).forEach { pair ->
         HorizontalDivider(thickness = .5.dp, color = Color(p.divider))
-        Row(Modifier.fillMaxWidth().height(36.dp), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+        Row(Modifier.fillMaxWidth().height(30.dp), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
             pair.forEach { (label,value) ->
                 Row(Modifier.weight(1f).fillMaxHeight(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     Label(label,13,p.secondary)

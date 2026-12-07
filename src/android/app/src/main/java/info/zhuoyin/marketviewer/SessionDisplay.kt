@@ -101,13 +101,11 @@ internal fun MarketState.headerSchedule(clock: Clock): MarketSchedule? {
 @Composable internal fun SessionHeader(schedule: MarketSchedule, print: SessionPrint?, price: Double?, invert: Boolean) {
     val p = LocalPalette.current
     val session = schedule.session
-    val date = schedule.window.date.format(tradeDayFormat)
     if (session != Session.REGULAR) FlowRow(Modifier.padding(top = 7.dp),
         horizontalArrangement = Arrangement.spacedBy(5.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
         SessionChip(session,if (session.active) session.label else "Market closed")
         if (!session.active) {
-            Label(schedule.status,12,p.secondary)
-            if (session == Session.PAUSED || session == Session.CLOSED_HOLIDAY) Label("· ${schedule.timeLabel()}",11,p.secondary)
+            Label("${schedule.closedReason} · ${schedule.timeLabel()}",12,p.secondary)
         }
         else if (print != null) {
             Label(formatPrice(print.price),13,p.text,weight = FontWeight.SemiBold)
@@ -116,7 +114,7 @@ internal fun MarketState.headerSchedule(clock: Clock): MarketSchedule? {
             if (delta != null && percent != null) Label("${formatChange(delta,false)} (${formatChange(percent,true)})",
                 13,p.market(delta,invert).stroke,weight = FontWeight.SemiBold)
             Label("· ${schedule.timeLabel(print.time)}",12,p.secondary)
-        } else Label("Awaiting quote",12,p.secondary)
+        } else Label(if (session == Session.OVERNIGHT) "No overnight trades yet · ${schedule.timeLabel()}" else "Awaiting quote",12,p.secondary)
     }
     if (schedule.window.early && session in setOf(Session.PRE_MARKET,Session.REGULAR)) {
         val chip = RoundedCornerShape(6.dp)
@@ -125,17 +123,12 @@ internal fun MarketState.headerSchedule(clock: Clock): MarketSchedule? {
             Modifier.padding(top = 4.dp).background(Color(if (p.dark) 0xff2c2210 else 0xfffff7e6),chip)
                 .border(.5.dp,Color(gold).copy(alpha = .25f),chip).padding(horizontal = 7.dp,vertical = 3.dp))
     }
-    Row(Modifier.padding(top = 5.dp),verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-        Spacer(Modifier.size(5.dp).background(Color(session.tint(p)),CircleShape))
-        val nextDate = schedule.nextOpen?.let { schedule.venue.tradeDate(Instant.ofEpochSecond(it)).format(tradeDayFormat) }
-        val text = when {
-            session.active -> "$date trading day"
-            schedule.holiday != null -> "${schedule.holiday} · $nextDate opens ${schedule.resume}"
-            nextDate == date && schedule.nextOpen != null -> "$date trading day · resumes ${schedule.resume}"
-            nextDate != null -> "$date completed · $nextDate opens ${schedule.resume}"
-            else -> "$date completed"
+    if (schedule.window.early && session == Session.REGULAR)
+        Label("Closes ${schedule.timeLabel(schedule.window.close,"h:mm a")} · Post ends ${schedule.timeLabel(schedule.window.end,"h:mm a")}",12,p.secondary)
+    schedule.detailDayLine?.let { text ->
+        Row(Modifier.padding(top = 5.dp),verticalAlignment = Alignment.CenterVertically,horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+            Spacer(Modifier.size(5.dp).background(Color(session.tint(p)),CircleShape))
+            Label(text,12,p.secondary,lines = 2)
         }
-        Label(text,12,p.secondary,lines = 2)
     }
 }

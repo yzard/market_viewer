@@ -12,7 +12,7 @@ android {
         applicationId = "info.zhuoyin.marketviewer"
         minSdk = 26
         targetSdk = 35
-        versionCode = 3
+        versionCode = 4
         versionName = rootProject.file("version.txt").readText().trim()
         testInstrumentationRunner = "info.zhuoyin.marketviewer.MarketTestRunner"
     }
@@ -24,6 +24,7 @@ android {
     sourceSets {
         getByName("test").java.srcDir("../../../tests/android/unit")
         getByName("test").resources.srcDir("../../../tests/android/fixtures")
+        getByName("test").resources.srcDir("../../../tests/android/instrumented/assets")
         getByName("androidTest").assets.srcDir("../../../tests/android/instrumented/assets")
         getByName("androidTest").java.srcDir("../../../tests/android/instrumented")
     }

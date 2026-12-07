@@ -29,7 +29,10 @@ object YahooParser {
         val closes = result["indicators"].obj()?.get("quote").array()?.firstOrNull().obj()
             ?.get("close").array()?.map { it.number() }.orEmpty()
         val price = meta["regularMarketPrice"].number() ?: return null
-        return Quote(price, meta["chartPreviousClose"].number() ?: meta["previousClose"].number(), closes, fetched, venue = venueInfo(meta), marketTime = meta.str("regularMarketTime").toLongOrNull())
+        return Quote(price, meta["chartPreviousClose"].number() ?: meta["previousClose"].number(), closes, fetched,
+            venue = venueInfo(meta), marketTime = meta.str("regularMarketTime").toLongOrNull(),
+            regularOpen = meta["regularMarketOpen"].number(), regularHigh = meta["regularMarketDayHigh"].number(),
+            regularLow = meta["regularMarketDayLow"].number(), regularVolume = meta.str("regularMarketVolume").toLongOrNull())
     }
 
     fun search(body: String): List<Ticker> {
@@ -105,8 +108,30 @@ class Yahoo internal constructor(
         "https://api.nasdaq.com/api/quote/".toHttpUrl().newBuilder().addPathSegment(ticker.symbol).addPathSegment(route)
             .addQueryParameter("assetclass", if (type == "ETF" || ticker.assetType == "ETF" || ticker.symbol in setOf("VOO","QQQ","SPY")) "etf" else "stocks").build()
 
+    private var chartRetryAfter = 0L
+
+    @Synchronized
+    private fun nasdaqChart(url: HttpUrl, symbol: String, schedule: MarketSchedule): List<LastSale> {
+        if (System.currentTimeMillis() < chartRetryAfter) return emptyList()
+        return try {
+            NasdaqSales.chart(fallbackGet(url),symbol,schedule)
+        } catch (error: HttpFailure) {
+            if (error.status == 429 || error.retryMillis > 0) {
+                chartRetryAfter = System.currentTimeMillis() + maxOf(60_000L,error.retryMillis)
+            }
+            emptyList()
+        } catch (_: IOException) {
+            emptyList()
+        } catch (_: SerializationException) {
+            emptyList()
+        }
+    }
+
     override suspend fun lastSales(ticker: Ticker, info: VenueInfo, schedule: MarketSchedule) = withContext(Dispatchers.IO) {
-        optional { NasdaqSales.chart(fallbackGet(nasdaqUrl(ticker,info.type,"chart")),ticker.symbol,schedule) }.orEmpty()
+        val url = nasdaqUrl(ticker,info.type,"chart")
+        val standard = nasdaqChart(url,ticker.symbol,schedule)
+        val real = nasdaqChart(url.newBuilder().addQueryParameter("charttype","real").build(),ticker.symbol,schedule)
+        bestSeries(standard,real)
     }
 
     private inline fun <T> optional(read: () -> T): T? = try { read() }

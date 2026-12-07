@@ -50,11 +50,18 @@ fun StockList(state: MarketState, list: LazyListState, openDetail: (Ticker) -> U
                     Column(Modifier.padding(start = 16.dp, top = 8.dp, bottom = 12.dp)) {
                         Label("Stocks", 34, p.text, weight = FontWeight.Bold, lineHeight = 38.sp, letterSpacing = (-.4).sp)
                         Label(LocalDate.now(clock.withZone(schedule?.venue?.zone ?: eastern)).format(DateTimeFormatter.ofPattern("MMMM d", Locale.getDefault())), 34, p.secondary, Modifier.offset(y = (-2).dp), FontWeight.SemiBold, lineHeight = 38.sp, letterSpacing = (-.4).sp)
-                        if (schedule != null && schedule.session != Session.REGULAR) Row(Modifier.fillMaxWidth().height(26.dp).padding(end = 16.dp),
+                        if (schedule != null && (schedule.session != Session.REGULAR || schedule.window.early)) Row(Modifier.fillMaxWidth().height(26.dp).padding(end = 16.dp),
                             verticalAlignment = Alignment.CenterVertically,horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            SessionChip(schedule.session)
-                            Label(if (schedule.session.active) schedule.timeLabel() else schedule.status,11,p.secondary,Modifier.weight(1f))
-                            if (schedule.session.active) Label("At close prices",11,p.secondary)
+                            val early = schedule.window.early && schedule.session in setOf(Session.PRE_MARKET,Session.REGULAR)
+                            SessionChip(schedule.session,if (early) "Early close ${schedule.timeLabel(schedule.window.close,"h:mm a")}" else schedule.session.label)
+                            val status = when {
+                                early -> "Closes ${schedule.timeLabel(schedule.window.close,"h:mm a")} ET"
+                                schedule.window.early && schedule.session == Session.AFTER_HOURS -> "Ends ${schedule.timeLabel(schedule.window.end,"h:mm a")} ET"
+                                schedule.session.active -> "${schedule.tradeDate.format(tradeDayFormat)} · ${schedule.timeLabel()}"
+                                else -> schedule.shortReopen
+                            }
+                            Label(status,11,p.secondary,Modifier.weight(1f))
+                            Label("Capsules: regular close",10,p.secondary)
                         }
                     }
                     Rule()
@@ -72,7 +79,7 @@ fun StockList(state: MarketState, list: LazyListState, openDetail: (Ticker) -> U
                 itemsIndexed(state.tickers, key = { _, ticker -> ticker.symbol }) { index, ticker ->
                     val quote = state.snapshot.availableQuote(ticker.symbol)
                     val row: @Composable () -> Unit = {
-                        StockRow(ticker, quote, quote.activePrint(marketSchedule(ticker,quote?.venue ?: VenueInfo(),clock))?.session, narrow, points, edit, state.settings.invert,
+                        StockRow(ticker, quote, quote.activePrint(marketSchedule(ticker,quote?.venue ?: VenueInfo(),clock)), narrow, points, edit, state.settings.invert,
                             busy && quote == null && state.snapshot.attempted == 0L, index < state.tickers.lastIndex, {
                                 if (quote != null) points = !points else scope.launch {
                                     snack.currentSnackbarData?.dismiss()
@@ -166,20 +173,20 @@ fun age(time: Long): String {
 }
 
 @Composable
-private fun StockRow(ticker: Ticker, quote: Quote?, session: Session?, narrow: Boolean, points: Boolean, edit: Boolean, invert: Boolean,
+private fun StockRow(ticker: Ticker, quote: Quote?, print: SessionPrint?, narrow: Boolean, points: Boolean, edit: Boolean, invert: Boolean,
                      loading: Boolean, divider: Boolean, changeClick: () -> Unit, click: () -> Unit) {
     val p = LocalPalette.current
     val market = p.market(quote?.percent, invert)
-    Box(Modifier.fillMaxWidth().height(if (edit) 60.dp else 68.dp).clickable(onClick = click)
+    val extended = print?.takeUnless { edit }
+    Box(Modifier.fillMaxWidth().height(if (edit) 60.dp else if (extended != null) 74.dp else 68.dp).clickable(onClick = click)
         .semantics { contentDescription = if (edit) "Remove ${ticker.symbol}" else "${ticker.symbol}, ${ticker.name}, " +
             (quote?.let { formatPrice(it.price) + ", " + formatChange(it.percent, true) } ?: "quote unavailable") }) {
-        Row(Modifier.fillMaxSize().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically,
+        Row(Modifier.fillMaxSize().padding(bottom = if (extended == null) 0.dp else 16.dp).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(if (narrow) 8.dp else 12.dp)) {
             if (edit) Box(Modifier.size(22.dp).background(Color(0xffe53830), CircleShape), contentAlignment = Alignment.Center) { Label("−", 18, -1) }
             Column(Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically,horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                     Label(ticker.symbol, 17, p.text, weight = FontWeight.Bold, lineHeight = 21.sp, letterSpacing = (-.2).sp)
-                    if (session != null) SessionIcon(session,11.dp)
                 }
                 Label(ticker.name, 13, p.secondary, Modifier.padding(top = 2.dp), lineHeight = 16.sp)
             }
@@ -198,6 +205,14 @@ private fun StockRow(ticker: Ticker, quote: Quote?, session: Session?, narrow: B
                     }
                 }
             }
+        }
+        if (extended != null) Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(18.dp).padding(horizontal = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            SessionIcon(extended.session,10.dp)
+            Label(extended.session.label,11,extended.session.tint(p),Modifier.weight(1f),FontWeight.SemiBold)
+            Label(formatPrice(extended.price),11,p.text,weight = FontWeight.SemiBold)
+            val percent = extended.percentFrom(quote)
+            Label(formatChange(percent,true),11,p.market(percent,invert).stroke,weight = FontWeight.SemiBold)
         }
         if (divider) HorizontalDivider(Modifier.align(Alignment.BottomCenter).padding(start = 16.dp), .5.dp, Color(p.divider))
     }

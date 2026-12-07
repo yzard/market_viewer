@@ -34,7 +34,7 @@ class StockSmokeTest {
             runBlocking { app.store.editList { listOf(ticker) + it } }
             ui.onNodeWithText(ticker.symbol, useUnmergedTree = true).performClick()
             ui.waitUntil(5000) { ui.onAllNodesWithText("View 1W").fetchSemanticsNodes().isNotEmpty() }
-            ui.onNodeWithText("104.00", useUnmergedTree = true).assertIsDisplayed()
+            ui.onNode(hasText("104.00") and hasAnyAncestor(hasTestTag("detailHeader")), useUnmergedTree = true).assertIsDisplayed()
             ui.onNodeWithText("View 1W").performClick()
             ui.waitUntil(5000) { ui.onAllNodes(hasContentDescription("Candlestick chart for TESTCLOSED, 1W", substring = true)).fetchSemanticsNodes().isNotEmpty() }
         } finally { runBlocking { app.store.editList { original.tickers } } }

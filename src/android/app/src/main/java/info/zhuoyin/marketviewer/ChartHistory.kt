@@ -23,7 +23,8 @@ data class ChartHistory(
     val price: Double, val previous: Double?, val exchange: String, val currency: String,
     val regular: LongRange?, val marketTime: Long?, val zone: ZoneId, val extended: ExtendedPrice?,
     val open: Double?, val high: Double?, val low: Double?, val yearHigh: Double?, val yearLow: Double?, val volume: Long?,
-    val venue: VenueInfo = VenueInfo(), val sales: List<LastSale> = emptyList()
+    val venue: VenueInfo = VenueInfo(), val sales: List<LastSale> = emptyList(),
+    val firstBarOpen: Boolean = false
 ) {
     fun barsIn(market: MarketSchedule): List<Candle> = bars.filter {
         it.time in market.window.start until market.window.end && it.time <= market.now.toEpochSecond()
@@ -55,7 +56,8 @@ fun parseHistory(body: String, range: ChartRange): ChartHistory? {
     val row = (chart["result"] as? JsonArray)?.firstOrNull() as? JsonObject ?: return null
     val meta = row["meta"] as? JsonObject ?: throw IOException("Missing chart metadata")
     val price = meta.num("regularMarketPrice") ?: return null
-    val previous = meta.num("chartPreviousClose") ?: meta.num("previousClose")
+    val previous = if (range == ChartRange.Day) meta.num("chartPreviousClose") ?: meta.num("previousClose")
+        else meta.num("previousClose")
     val periods = meta["currentTradingPeriod"] as? JsonObject
     val session = periods?.get("regular") as? JsonObject
     val regular = session?.long("start")?.let { start -> session.long("end")?.let { start until it } }
@@ -88,7 +90,9 @@ fun parseHistory(body: String, range: ChartRange): ChartHistory? {
         Candle(group.first().time, group.first().open, group.maxOf(Candle::high), group.minOf(Candle::low),
             group.last().close, group.sumOf(Candle::volume))
     }
-    val day = if (range == ChartRange.Day) bars.filter { regular != null && it.time in regular } else emptyList()
+    val officialDate = meta.long("regularMarketTime")?.let { Instant.ofEpochSecond(it).atZone(venue.zone).toLocalDate() }
+    val periodDate = regular?.let { Instant.ofEpochSecond(it.first).atZone(venue.zone).toLocalDate() }
+    val day = if (range == ChartRange.Day && (officialDate == null || officialDate == periodDate)) bars.filter { regular != null && it.time in regular } else emptyList()
     val last = bars.lastOrNull()
     val extended = when {
         range != ChartRange.Day -> null
@@ -103,5 +107,24 @@ fun parseHistory(body: String, range: ChartRange): ChartHistory? {
         price, previous, meta.text("fullExchangeName") ?: meta.text("exchangeName").orEmpty(), meta.text("currency").orEmpty(),
         regular, meta.long("regularMarketTime"), zone, extended, meta.num("regularMarketOpen") ?: day.firstOrNull()?.open,
         meta.num("regularMarketDayHigh") ?: day.maxOfOrNull(Candle::high), meta.num("regularMarketDayLow") ?: day.minOfOrNull(Candle::low),
-        meta.num("fiftyTwoWeekHigh"), meta.num("fiftyTwoWeekLow"), meta.long("regularMarketVolume"),info)
+        meta.num("fiftyTwoWeekHigh"), meta.num("fiftyTwoWeekLow"), meta.long("regularMarketVolume"),info,firstBarOpen = meta.num("regularMarketOpen") == null && day.isNotEmpty())
+}
+
+internal data class RegularSession(val time: Long?, val label: String, val open: Double?, val high: Double?,
+    val low: Double?, val close: Double, val previous: Double?, val volume: Long?, val firstBarOpen: Boolean)
+
+internal fun regularSession(history: ChartHistory?, quote: Quote?, zone: ZoneId): RegularSession? {
+    val time = listOfNotNull(history?.marketTime,quote?.marketTime).maxOrNull()
+    fun date(stamp: Long?) = stamp?.let { Instant.ofEpochSecond(it).atZone(zone).toLocalDate() }
+    val day = date(time)
+    val chart = history?.takeIf { date(it.marketTime) == day }
+    val sameDayQuote = quote?.takeIf { date(it.marketTime) == day }
+    val live = sameDayQuote?.takeIf { (it.marketTime ?: 0) >= (chart?.marketTime ?: 0) }
+    val close = live?.price ?: chart?.price ?: return null
+    val officialOpen = sameDayQuote?.regularOpen
+    val label = day?.let { "Regular session · ${it.format(tradeDayFormat)}" } ?: "Session stats unavailable"
+    return RegularSession(time,label,officialOpen ?: chart?.open,
+        live?.regularHigh ?: chart?.high, live?.regularLow ?: chart?.low, close,
+        sameDayQuote?.previous ?: chart?.previous,live?.regularVolume ?: chart?.volume,
+        officialOpen == null && chart?.firstBarOpen == true)
 }

@@ -133,14 +133,14 @@ class MarketTest {
     @Test fun pixelLauncherAllocatesWholeWatchlistRows() {
         for (cell in listOf(Cell(172, 224, WidgetSize.Small), Cell(360, 224, WidgetSize.Medium), Cell(360, 464, WidgetSize.Large))) {
             assertEquals(if (cell.header) 6 else 3, cell.visibleRows)
-            val free = cell.height - cell.top - cell.bottom - cell.headerHeight - cell.rowHeight * cell.visibleRows
+            val free = cell.height - cell.top - cell.bottom - cell.headerHeight - cell.captionHeight - cell.rowHeight(cell.captionHeight) * cell.visibleRows
             assertTrue(free in 0..12)
         }
     }
 
     @Test fun foldSizesAdaptHeaderRowsAndSparklines() {
         assertEquals(0, Cell(132, 140, WidgetSize.Small).chartWidth)
-        assertEquals(40, Cell(132, 140, WidgetSize.Small).rowHeight)
+        assertEquals(40, Cell(132, 140, WidgetSize.Small).rowHeight(0))
         assertEquals(34, Cell(168, 200, WidgetSize.Small).chartWidth)
         assertFalse(Cell(268, 140, WidgetSize.Medium).header)
         assertTrue(Cell(268, 292, WidgetSize.Large).header)

@@ -107,3 +107,12 @@ internal object NasdaqSales {
         }.distinctBy { it.time }.sortedBy { it.time }
     }
 }
+
+internal fun bestSeries(first: List<LastSale>, second: List<LastSale>): List<LastSale> =
+    listOf(first,second).maxWith(compareBy<List<LastSale>> { it.lastOrNull()?.time ?: Long.MIN_VALUE }.thenBy { it.size })
+
+internal fun staleSales(last: Long?, quote: Long?): Boolean =
+    last != null && quote != null && quote - last > 600
+
+internal fun SessionPrint.percentFrom(regular: Quote?) =
+    regular?.price?.takeIf { it > 0 }?.let { 100 * (price - it) / it } ?: percent

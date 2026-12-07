@@ -85,3 +85,11 @@ On December 6, 2026, the reference probe saw the default Yahoo batch report CLOS
 At 9:20:38 PM, Nasdaq’s first NVDA chart point showed 9 PM ET and 136.05. Treating its numeric time as Unix milliseconds placed it at 4 PM ET. The parser reads the encoded date and time as New York wall time. It requires the visible minute to agree and rejects points outside the session or after the response time. A single price supplies one point. Missing minutes stay empty across gaps longer than five minutes. [Chart observations](round3-live-findings.md)
 
 These services have different venue coverage and display rights. Blue Ocean ATS and Nasdaq Last Sale identify their own feeds. The probes did not establish consolidated tape coverage. Public access does not grant redistribution rights. Google requires prior consent for reprocessing or redistribution. [Yahoo data terms](https://help.yahoo.com/kb/account/SLN2310.html) · [Nasdaq terms](https://www.nasdaq.com/legal) · [Google Finance disclaimer](https://www.google.com/intl/en/googlefinance/disclaimer/) · [UTP data policy](https://www.nasdaqtrader.com/TraderNews.aspx?id=UTP2026-33)
+
+## Detail and watchlist values in 0.1.3
+
+The 1D chart compares the default Nasdaq series with the series from `charttype=real`. It uses the latest final sale time. If both times match, it uses the longer series. An amber caption marks a chart that ends more than ten minutes before the displayed overnight quote. The chart never extends a line to the quote time.
+
+The idle chart readout and Key Statistics use the same dated regular session. When Yahoo omits the official Open, the app uses the first regular bar open and labels that fallback. Holding a candle shows its own values and time. Holding an overnight sale shows its price.
+
+The list and widgets use the regular price, regular percent change and regular sparkline. Extended quotes have a separate label. The small widget pairs its moon with a fixed close-date caption. The other two sizes show the extended price and percent. During overnight trading, the large widget header shows the next trading date.

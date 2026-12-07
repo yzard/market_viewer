@@ -36,7 +36,7 @@ class ScheduleTest {
         for (at in listOf("2026-12-07T20:00","2026-12-07T20:30")) {
             val m = schedule(at)
             assertEquals(Session.PAUSED,m.session)
-            assertEquals("Paused · resumes 9:00 PM",m.status)
+            assertEquals("Tue Dec 8 trading day starts 9:00 PM tonight",m.detailDayLine)
             assertEquals(LocalDate.parse("2026-12-07"),m.tradeDate)
         }
         for (at in listOf("2026-12-11T20:00","2026-12-11T22:00","2026-12-13T20:59")) {
@@ -76,7 +76,7 @@ class ScheduleTest {
             assertResume(m,"2027-01-18T21:00")
             assertEquals(LocalDate.parse("2027-01-15"),m.window.date)
         }
-        assertEquals("Holiday · resumes 9:00 PM",schedule("2027-01-18T14:00").status)
+        assertEquals("Holiday · Tue Jan 19 trading day starts 9:00 PM tonight",schedule("2027-01-18T14:00").detailDayLine)
         val open = schedule("2027-01-18T21:00")
         assertEquals(Session.OVERNIGHT,open.session)
         assertEquals(LocalDate.parse("2027-01-19"),open.tradeDate)

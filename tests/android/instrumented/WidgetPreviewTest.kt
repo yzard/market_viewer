@@ -36,6 +36,39 @@ class WidgetPreviewTest {
         }
     }
 
+    @Test fun overnightFramesKeepTradeDateAndRegularCapsuleAcrossMidnight() {
+        val app = ui.activity.application as FixtureApplication
+        val before = app.clock
+        fun time(at: String) = java.time.LocalDateTime.parse(at).atZone(eastern).toInstant()
+        val tick = Ticker("NVDA","NVIDIA")
+        val quote = Quote(138.81,150.57,emptyList(),time("2026-12-06T21:00").toEpochMilli(),
+            venue = VenueInfo("NMS"),marketTime = time("2026-12-04T16:00").epochSecond,
+            print = SessionPrint(Session.OVERNIGHT,138.07,time("2026-12-06T21:00").epochSecond,"Fixture"))
+        val data = MarketState(tickers = listOf(tick),snapshot = Snapshot(quotes = mapOf("NVDA" to quote)))
+        try {
+            for (at in listOf("2026-12-06T21:00","2026-12-06T23:59","2026-12-07T00:00")) {
+                app.clock = java.time.Clock.fixed(time(at),eastern)
+                ui.runOnUiThread {
+                    val parent = android.widget.FrameLayout(ui.activity)
+                    for ((size,left,right) in listOf(
+                        Triple(WidgetSize.Small,"☾ Overnight","Close · Dec 4"),
+                        Triple(WidgetSize.Medium,"☾ Overnight · Dec 7 · Fri close","9:00 PM ↻"),
+                        Triple(WidgetSize.Large,"Close: Fri Dec 4","☾ Live overnight"))) {
+                        val cell = Cell(if (size == WidgetSize.Small) 168 else 336,if (size == WidgetSize.Large) 346 else 162,size)
+                        val card = StockWidget.frame(ui.activity,null,cell,data,true).apply(ui.activity,parent)
+                        assertEquals("Dec 7",card.findViewById<TextView>(R.id.date).text.toString())
+                        assertEquals(left,card.findViewById<TextView>(R.id.caption_left).text.toString())
+                        assertEquals(right,card.findViewById<TextView>(R.id.caption_right).text.toString())
+                        val row = StockWidget.row(ui.activity,cell,data,true,0).apply(ui.activity,parent)
+                        assertEquals("-7.81%",row.findViewById<TextView>(R.id.change).text.toString())
+                        assertEquals(if (size == WidgetSize.Small) "NVIDIA" else "☾ Overnight 138.07 -0.53%",
+                            row.findViewById<TextView>(R.id.company).text.toString())
+                    }
+                }
+            }
+        } finally { app.clock = before }
+    }
+
     @Test fun previewRendersAndScrollsEverySizeInBothThemes() {
         for (screen in listOf("Fold cover", "Fold inner")) {
             for (theme in listOf("Dark", "Light")) {

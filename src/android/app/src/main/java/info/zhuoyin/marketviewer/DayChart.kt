@@ -2,10 +2,16 @@ package info.zhuoyin.marketviewer
 
 import android.graphics.Paint
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.border
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -21,15 +27,18 @@ private data class Band(val session: Session, val start: Long, val end: Long, va
 
 @Composable
 internal fun DayChart(symbol: String, history: ChartHistory, market: MarketSchedule, print: SessionPrint?,
-    official: Double?, invert: Boolean) {
+    regular: RegularSession?, invert: Boolean) {
     val p = LocalPalette.current
     val day = market.window
     val us = market.venue.kind == CalendarKind.US
     val now = market.now.toEpochSecond()
     val bars = history.barsIn(market)
     val points = history.sales.filter { market.accepts(it.time,Session.OVERNIGHT) }
-    val last = bars.lastOrNull()
-    val reference = if (history.marketTime != null && history.marketTime < day.regular) official else history.previous
+    var selection by remember(history,day.date) { mutableStateOf<Long?>(null) }
+    val candle = bars.firstOrNull { it.time == selection }
+    val sale = points.firstOrNull { it.time == selection }
+    val stale = market.session == Session.OVERNIGHT && staleSales(points.lastOrNull()?.time,print?.time)
+    val reference = if (history.marketTime != null && history.marketTime < day.regular) regular?.close else regular?.previous
     val volume = bars.maxOfOrNull { it.volume } ?: 0
     val date = day.date.format(tradeDayFormat)
     val description = if (!market.session.active && market.session != Session.PAUSED) "Last session · $date" else "$date · 1D"
@@ -37,25 +46,41 @@ internal fun DayChart(symbol: String, history: ChartHistory, market: MarketSched
         Band(Session.PRE_MARKET,day.pre,day.regular,"PRE"),Band(Session.REGULAR,day.regular,day.close,"REGULAR"),
         Band(Session.AFTER_HOURS,day.close,day.end,"POST")).filter { it.end > it.start }
     Column {
-        Row(Modifier.fillMaxWidth().height(24.dp),verticalAlignment = Alignment.CenterVertically) {
-            Label("O ${formatPrice(last?.open)}  H ${formatPrice(last?.high)}  L ${formatPrice(last?.low)}  C ${formatPrice(last?.close)}",
-                11,p.secondary,Modifier.weight(1f),FontWeight.Medium)
-            Label(description,11,p.secondary)
-        }
+        ChartReadout(regular,candle,sale,history)
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             val compact = maxWidth < 345.dp
-            Canvas(Modifier.fillMaxWidth().height(244.dp).semantics {
+            Canvas(Modifier.fillMaxWidth().height(244.dp).pointerInput(bars,points,day) {
+                val stamps = (bars.map { it.time } + points.map { it.time }).sorted()
+                if (stamps.isEmpty()) return@pointerInput
+                val width = size.width - 44.dp.toPx()
+                fun select(x: Float) {
+                    val stamp = day.start + (x / width * (day.end - day.start)).toLong()
+                    selection = stamps.minByOrNull { abs(it-stamp) }?.takeIf {
+                        abs(it-stamp) <= (day.end-day.start)*12.dp.toPx()/width
+                    }
+                }
+                awaitEachGesture {
+                    val down = awaitFirstDown()
+                    select(down.position.x)
+                    do {
+                        val touch = awaitPointerEvent().changes.first()
+                        if (touch.pressed) select(touch.position.x)
+                    } while (touch.pressed && !touch.isConsumed)
+                    selection = null
+                }
+            }.semantics {
                 contentDescription = "Candlestick chart for $symbol, 1D range, $description, ${bars.size} candles, ${points.size} Nasdaq last sale points" +
+                    (points.lastOrNull()?.let { ", last ${market.timeLabel(it.time,"h:mm a")}, header ${print?.let { q -> market.timeLabel(q.time,"h:mm:ss a") }}, stale $stale" } ?: "") +
                     (points.firstOrNull()?.let { ", first ${market.timeLabel(it.time,"EEE h:mm a z")} at ${formatPrice(it.price)}" } ?: "")
             }) {
                 val width = size.width - 44.dp.toPx()
                 val bottom = 224.dp.toPx()
                 val pane = if (volume > 0) bottom - 34.dp.toPx() else bottom
-                fun x(t: Long) = width * ((t-day.start).toDouble()/(day.axisEnd-day.start)).toFloat()
+                fun x(t: Long) = width * ((t-day.start).toDouble()/(day.end-day.start)).toFloat()
                 val prices = bars.flatMap { listOf(it.low,it.high) } + points.map { it.price } + listOfNotNull(reference)
-                val low = prices.minOrNull() ?: return@Canvas
+                val low = prices.minOrNull() ?: 0.0
                 val high = prices.maxOrNull() ?: low
-                val span = (high-low).coerceAtLeast(high*.002)
+                val span = maxOf(high-low,high*.002,.0001)
                 val mid = (high+low)/2
                 fun y(price: Double) = pane/2 - ((price-mid)/span).toFloat()*(pane-48.dp.toPx())
                 val grid = Color(p.divider)
@@ -76,13 +101,20 @@ internal fun DayChart(symbol: String, history: ChartHistory, market: MarketSched
                         drawRect(fill.copy(alpha = fill.alpha * if (band.start > now) .65f else 1f),Offset(left,0f),Size(right-left,bottom))
                     }
                     drawLine(Color(colors.divider),Offset(left,0f),Offset(left,bottom),.75.dp.toPx(),pathEffect = dashed)
-                    label(band.name,left+3.dp.toPx(),11.sp.toPx(),band.session.tint(p),8)
+                    val activeNight = band.session == Session.OVERNIGHT && market.session == Session.OVERNIGHT
+                    val marker = x(print?.time ?: now)
+                    val name = if (band.session == Session.OVERNIGHT && right-left < 58.dp.toPx()) "NIGHT" else band.name
+                    paint.textSize = 9.sp.toPx()
+                    val labelWidth = paint.measureText(name)
+                    val labelX = if (activeNight && marker < left+labelWidth+5.dp.toPx() && marker+labelWidth+5.dp.toPx() < right)
+                        marker+4.dp.toPx() else left+3.dp.toPx()
+                    label(name,labelX,11.sp.toPx(),band.session.tint(p),9)
                 }
-                for (i in 0..3) {
+                if (prices.isNotEmpty()) for (i in 0..3) {
                     val value = mid + span*(.5-i/3.0)
                     val level = y(value)
                     drawLine(grid,Offset(0f,level),Offset(width,level),.5.dp.toPx())
-                    if (reference == null || abs(y(reference)-level) > 12.dp.toPx()) label(formatPrice(value),size.width,level,p.secondary,10,Paint.Align.RIGHT)
+                    if (reference == null || abs(y(reference)-level) > 19.sp.toPx()) label(formatPrice(value),size.width,level,p.secondary,10,Paint.Align.RIGHT)
                 }
                 if (reference != null) {
                     val level = y(reference)
@@ -104,19 +136,23 @@ internal fun DayChart(symbol: String, history: ChartHistory, market: MarketSched
                     }
                     val tint = Color(Session.OVERNIGHT.tint(p))
                     for ((a,b) in points.zipWithNext()) {
-                        if (b.time-a.time <= 300) drawLine(tint,Offset(x(a.time),y(a.price)),Offset(x(b.time),y(b.price)),1.25.dp.toPx())
+                        if (b.time-a.time <= 300) drawLine(tint,Offset(x(a.time),y(a.price)),Offset(x(b.time),y(b.price)),1.5.dp.toPx())
                     }
-                    for (point in points) drawCircle(tint,1.25.dp.toPx(),Offset(x(point.time),y(point.price)))
-                    if (us && market.session != Session.OVERNIGHT && points.isEmpty() &&
-                        bars.none { it.time in day.start until day.overnightEnd }) {
-                        val centerX = x(day.overnightEnd)/2
-                        label("No overnight",centerX,pane*.48f,p.secondary,10,Paint.Align.CENTER)
-                        label("chart data",centerX,pane*.48f+12.sp.toPx(),p.secondary,10,Paint.Align.CENTER)
+                    points.forEachIndexed { i,point ->
+                        if ((i == 0 || point.time-points[i-1].time > 300) &&
+                            (i == points.lastIndex || points[i+1].time-point.time > 300))
+                            drawCircle(tint,2.5.dp.toPx(),Offset(x(point.time),y(point.price)))
+                    }
+                    points.lastOrNull()?.let { drawCircle(tint,2.5.dp.toPx(),Offset(x(it.time),y(it.price))) }
+                    selection?.let { drawLine(Color(p.secondary),Offset(x(it),0f),Offset(x(it),bottom),.75.dp.toPx(),pathEffect = dashed) }
+                    if (us && points.isEmpty() && bars.none { it.time in day.start until day.overnightEnd }) {
+                        label(if (market.session == Session.OVERNIGHT) "No chart prints yet" else "No overnight prints",
+                            3.dp.toPx(),179.dp.toPx(),p.secondary,9)
                     }
                     if (market.session == Session.OVERNIGHT) {
-                        val edge = x(now)
+                        val edge = x(print?.time ?: now)
                         drawRect(tint.copy(alpha = .06f),size = Size(edge,bottom))
-                        drawLine(tint,Offset(edge,0f),Offset(edge,bottom),1.dp.toPx())
+                        drawLine(tint,Offset(edge,0f),Offset(edge,bottom),1.25.dp.toPx())
                         drawCircle(tint,2.dp.toPx(),Offset(edge,2.dp.toPx()))
                     }
                     if (market.session == Session.PAUSED && us) {
@@ -131,7 +167,7 @@ internal fun DayChart(symbol: String, history: ChartHistory, market: MarketSched
                         }
                     }
                 }
-                val ticks = (listOf(day.start,day.pre,day.regular,day.close,day.end,day.axisEnd)).distinct()
+                val ticks = (listOf(day.start,day.pre,day.regular,day.close,day.end)).distinct()
                 ticks.forEachIndexed { i,t ->
                     val full = market.timeLabel(t,if (market.timeLabel(t,"mm") == "00") "h a" else "h:mm")
                     val time = if (compact) full.replace(" AM","a").replace(" PM","p") else full
@@ -140,30 +176,41 @@ internal fun DayChart(symbol: String, history: ChartHistory, market: MarketSched
                 }
                 label(if (us) "ET" else market.timeLabel(now,"z"),size.width,size.height-3.dp.toPx(),p.secondary,10,Paint.Align.RIGHT)
             }
-            if (bars.isEmpty()) Column(Modifier.align(Alignment.Center).padding(end = 32.dp)
-                .background(Color(p.elevated).copy(alpha = .94f),RoundedCornerShape(8.dp)).padding(horizontal = 12.dp,vertical = 8.dp),
-                horizontalAlignment = Alignment.CenterHorizontally) {
-                Label(when { points.isNotEmpty() -> "Nasdaq last sale"
-                    market.session == Session.OVERNIGHT -> "No overnight chart data yet"
-                    else -> "No candles for $date" },13,p.text,weight = FontWeight.SemiBold)
-                val detail = if (points.isEmpty()) listOfNotNull(print?.let { "Live quote ${formatPrice(it.price)}" },
-                    if (market.session == Session.OVERNIGHT) "Regular opens 9:30 AM ET" else null).joinToString(" · ")
-                    else "${points.size} points · through ${market.timeLabel(points.last().time)}"
-                if (detail.isNotBlank()) Label(detail,11,p.secondary)
-            }
         }
-        Row(Modifier.fillMaxWidth().height(20.dp),verticalAlignment = Alignment.CenterVertically,horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            for (band in bands.filter { it.session != Session.REGULAR }) {
-                Spacer(Modifier.size(8.dp).background(Color(band.session.tint(p)).copy(alpha = .55f),RoundedCornerShape(2.dp)))
-                Label(band.name.lowercase().replaceFirstChar { it.uppercase() },10,p.secondary)
+        BoxWithConstraints(Modifier.fillMaxWidth().padding(top = 4.dp)) {
+            val compact = maxWidth < 360.dp
+            val caption = when {
+                market.session == Session.OVERNIGHT && points.isNotEmpty() -> "Nasdaq last sale · through ${market.timeLabel(points.last().time,"h:mm a")}"
+                market.session == Session.OVERNIGHT -> "No overnight chart data yet"
+                market.session == Session.PAUSED && us -> "8–9 PM pause"
+                market.session == Session.CLOSED_HOLIDAY && us -> "${market.holiday ?: "Holiday"} · US markets closed"
+                market.session == Session.CLOSED_WEEKEND && us -> "Weekend · US markets closed"
+                points.isNotEmpty() -> "Nasdaq overnight · Yahoo candles"
+                else -> "Yahoo intraday candles"
             }
-            Spacer(Modifier.weight(1f))
-            Label(when {
-                points.isNotEmpty() -> "Nasdaq last sale"
-                market.session == Session.PAUSED -> "Session pause"
-                market.holiday != null -> market.holiday
-                else -> market.timeLabel(day.start,"EEE h a")+" – "+market.timeLabel(day.end,"EEE h a")
-            },10,p.secondary)
+            val source: @Composable () -> Unit = {
+                Row(verticalAlignment = Alignment.CenterVertically,horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    if (stale) Spacer(Modifier.size(5.dp).background(Color(if (p.dark) 0xffffb340 else 0xff8a5a00),CircleShape))
+                    if (market.session == Session.PAUSED && us) Canvas(Modifier.size(8.dp)) {
+                        clipRect { for (i in -2..2) drawLine(Color(p.secondary),Offset(size.width*i/2,size.height),
+                            Offset(size.width*(i/2f+1),0f),1.dp.toPx()) }
+                    }
+                    Label(caption,11,if (stale) Session.PAUSED.tint(p) else p.secondary,
+                        weight = if (stale) FontWeight.SemiBold else FontWeight.Medium)
+                }
+            }
+            val legend: @Composable () -> Unit = {
+                Row(verticalAlignment = Alignment.CenterVertically,horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    for (band in bands.filter { it.session != Session.REGULAR }) {
+                        Spacer(Modifier.size(8.dp).background(Color(band.session.colors(p).background),RoundedCornerShape(2.dp))
+                            .border(.5.dp,Color(band.session.colors(p).border),RoundedCornerShape(2.dp)))
+                        Label(if (compact && band.session == Session.OVERNIGHT) "Night" else band.name.lowercase().replaceFirstChar { it.uppercase() },10,p.secondary)
+                    }
+                }
+            }
+            if (maxWidth < 345.dp || LocalDensity.current.fontScale >= 1.2f) Column { source(); legend() }
+            else Row(Modifier.fillMaxWidth().heightIn(min = 18.dp),verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween) { source(); legend() }
         }
     }
 }

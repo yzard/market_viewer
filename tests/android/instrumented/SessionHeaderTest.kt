@@ -13,7 +13,7 @@ import org.junit.Test
 class SessionHeaderTest {
     @get:Rule val ui = createEmptyComposeRule()
 
-    private fun detail(at: String, vararg labels: String) {
+    private fun detail(at: String, vararg labels: String, inspect: () -> Unit = {}) {
         val app = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as FixtureApplication
         val before = runBlocking { app.store.state.first() }
         try {
@@ -26,6 +26,7 @@ class SessionHeaderTest {
             ActivityScenario.launch(MainActivity::class.java).use {
                 ui.onNodeWithText("NVDA",useUnmergedTree = true).performClick()
                 for (label in labels) ui.onNode(hasText(label) and hasAnyAncestor(hasTestTag("detailHeader")),useUnmergedTree = true).assertIsDisplayed()
+                inspect()
             }
         } finally {
             app.replay = null
@@ -38,10 +39,26 @@ class SessionHeaderTest {
         }
     }
 
+    @Test fun pausedReplayRestoresOfficialReadoutAfterCandleSelection() {
+        detail("2026-12-07T20:30","Paused · 8:30 PM EST") {
+            val expected = "O 140.05  H 141.18  L 136.51  C 138.81"
+            val plot = ui.onNode(hasContentDescription("Candlestick chart for NVDA, 1D",substring = true))
+            ui.onNodeWithText(expected).assertIsDisplayed()
+            val density = InstrumentationRegistry.getInstrumentation().targetContext.resources.displayMetrics.density
+            plot.performTouchInput {
+                down(androidx.compose.ui.geometry.Offset(width-44*density-0.1f,centerY))
+            }
+            ui.onNodeWithText("O 133.63  H 133.63  L 133.63  C 133.63").assertIsDisplayed()
+            ui.onNodeWithText("Candle · 7:59 PM").assertIsDisplayed()
+            plot.performTouchInput { up() }
+            ui.onNodeWithText(expected).assertIsDisplayed()
+        }
+    }
+
     @Test fun sundayNightBeginsMonday() = detail("2026-12-06T21:10","Overnight","Mon Dec 7 trading day","Schedule: US 23/5 · Nasdaq")
-    @Test fun mondayPauseShowsResume() = detail("2026-12-07T20:30","Market closed","Paused · resumes 9:00 PM")
-    @Test fun mlkHolidayShowsResume() = detail("2027-01-18T14:00","Market closed","Holiday · resumes 9:00 PM")
-    @Test fun weekendShowsSundayResume() = detail("2026-12-12T12:00","Market closed","Resumes Sun 9:00 PM")
+    @Test fun mondayPauseShowsResume() = detail("2026-12-07T20:30","Market closed","Paused · 8:30 PM EST","Tue Dec 8 trading day starts 9:00 PM tonight")
+    @Test fun mlkHolidayShowsResume() = detail("2027-01-18T14:00","Market closed","MLK Day · 2:00 PM EST","Holiday · Tue Jan 19 trading day starts 9:00 PM tonight")
+    @Test fun weekendShowsSundayResume() = detail("2026-12-12T12:00","Market closed","Mon Dec 14 trading day starts Sun 9:00 PM")
     @Test fun preMarketShowsEarlyClose() = detail("2026-12-24T08:00","Pre-Market","Early close 1:00 PM")
-    @Test fun shortenedPostMarketUsesEarlyBoundary() = detail("2026-12-24T14:00","After Hours","Thu Dec 24 trading day")
+    @Test fun shortenedPostMarketUsesEarlyBoundary() = detail("2026-12-24T14:00","After Hours","Early close · After hours ends 5:00 PM ET")
 }

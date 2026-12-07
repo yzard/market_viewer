@@ -3,7 +3,12 @@ package info.zhuoyin.marketviewer
 import android.graphics.Paint
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.*
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.*
 import androidx.compose.ui.graphics.*
@@ -12,19 +17,57 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.*
 import kotlin.math.abs
 
+internal fun ohlcText(open: Double?, high: Double?, low: Double?, close: Double?) =
+    "O ${formatPrice(open)}  H ${formatPrice(high)}  L ${formatPrice(low)}  C ${formatPrice(close)}"
+
+internal fun readoutText(regular: RegularSession?, candle: Candle?, sale: LastSale?) = when {
+    candle != null -> ohlcText(candle.open,candle.high,candle.low,candle.close)
+    sale != null -> "Last ${formatPrice(sale.price)}"
+    else -> ohlcText(regular?.open,regular?.high,regular?.low,regular?.close)
+}
+
 @Composable
-fun CandleChart(symbol: String, history: ChartHistory, invert: Boolean) {
+internal fun ChartReadout(regular: RegularSession?, candle: Candle?, sale: LastSale?, history: ChartHistory) {
+    val p = LocalPalette.current
+    val ohlc = readoutText(regular,candle,sale)
+    val readoutLabel = when {
+        candle != null -> "Candle · ${history.timeLabel(candle.time,if (history.range == ChartRange.Day) "h:mm a" else "MMM d h:mm a")}"
+        sale != null -> "Sale · ${history.timeLabel(sale.time,"h:mm a")} ET"
+        else -> regular?.label ?: "Session stats unavailable"
+    }
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        if (maxWidth < 350.dp || LocalDensity.current.fontScale >= 1.2f) Column {
+            Label(ohlc,11,p.secondary)
+            Label(readoutLabel,11,p.secondary)
+        } else Row(Modifier.fillMaxWidth().height(22.dp),horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically) {
+            Label(ohlc,11,p.secondary)
+            Label(readoutLabel,11,p.secondary)
+        }
+    }
+}
+
+@Composable
+internal fun CandleChart(symbol: String, history: ChartHistory, regular: RegularSession?, invert: Boolean) {
     val p = LocalPalette.current
     val bars = history.bars
-    val last = bars.last()
-    val readout = "O ${formatPrice(last.open)}   H ${formatPrice(last.high)}   L ${formatPrice(last.low)}   C ${formatPrice(last.close)}"
+    var selected by remember(history) { mutableStateOf<Int?>(null) }
     Column {
-        Row(Modifier.fillMaxWidth().height(24.dp)) {
-            Label(readout, 11, p.secondary, Modifier.weight(1f), FontWeight.Medium)
-            Label("${history.range.label} · ${history.interval}", 11, p.secondary, weight = FontWeight.Medium)
-        }
-        Canvas(Modifier.fillMaxWidth().height(244.dp).semantics {
-            contentDescription = "Candlestick chart for $symbol, ${history.range.label} range, open ${last.open}, high ${last.high}, low ${last.low}, close ${last.close}"
+        ChartReadout(regular,selected?.let { bars[it] },null,history)
+        Canvas(Modifier.fillMaxWidth().height(244.dp).pointerInput(bars) {
+            val width = size.width - 48.dp.toPx()
+            fun select(x: Float) { selected = if (x in 0f..width) (x / width * bars.size).toInt().coerceIn(bars.indices) else null }
+            awaitEachGesture {
+                val down = awaitFirstDown()
+                select(down.position.x)
+                do {
+                    val touch = awaitPointerEvent().changes.first()
+                    if (touch.pressed) select(touch.position.x)
+                } while (touch.pressed && !touch.isConsumed)
+                selected = null
+            }
+        }.semantics {
+            contentDescription = "Candlestick chart for $symbol, ${history.range.label} range, ${bars.size} candles"
         }) {
             val width = size.width - 48.dp.toPx()
             val volume = bars.maxOf(Candle::volume)
@@ -91,6 +134,10 @@ fun CandleChart(symbol: String, history: ChartHistory, invert: Boolean) {
                     drawRect(color.copy(alpha = if (p.dark) .28f else .24f),
                         Offset(x-body/2,bottom-2.dp.toPx()-barHeight), Size(body,barHeight))
                 }
+            }
+            selected?.let { i ->
+                val x = (i+.5f)*slot
+                drawLine(Color(p.secondary),Offset(x,0f),Offset(x,bottom),.75.dp.toPx(),pathEffect = dashed)
             }
             if (volume > 0) label("VOL", 2.dp.toPx(), pane + 13.dp.toPx(), Paint.Align.LEFT)
         }
