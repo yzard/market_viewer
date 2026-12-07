@@ -13,7 +13,9 @@ mkdir -p -m 700 "$state"
 exec 9>"$state/build.lock"
 flock 9
 image="momento-android-toolchain:$target-$cached"
-if ! docker image inspect "$image" >/dev/null 2>&1; then
+# Only substitute the known toolchains while the matching SDK recipe is unchanged.
+recipe=$(sha256sum docker/Dockerfile.android | cut -d ' ' -f1)
+if [[ $recipe != 35ed31c665eae32da6894adf23d78255d0184988f67a733c28578011dfeec891 ]] || ! docker image inspect "$image" >/dev/null 2>&1; then
     image="market-viewer-toolchain:$target"
     docker build --target "$target" -f docker/Dockerfile.android -t "$image" .
 fi
@@ -28,6 +30,7 @@ trap 'exit 130' INT
 trap 'exit 143' TERM
 docker run --rm --name "$container" --init "${devices[@]}" \
     -u "$(id -u):$(id -g)" -e HOME=/state -e GRADLE_USER_HOME=/cache/gradle \
-    -v "$PWD:/workspace:ro" -v "$PWD/build/android:/build" \
+    -e JAVA_TOOL_OPTIONS=-Duser.home=/state -e ANDROID_USER_HOME=/state/.android \
+    -v "$PWD/docker:/workspace/docker:ro" -v "$PWD/src/android:/workspace/src/android:ro" -v "$PWD/tests:/workspace/tests:ro" -v "$PWD/build/android:/build" \
     -v "$PWD/build/android/cache:/cache" -v "$state:/state" -v "$PWD/dist/android:/dist" \
     -w /workspace/src/android --entrypoint bash "$image" /workspace/docker/entrypoint_android.sh "$1"

@@ -4,7 +4,7 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
     id("org.jetbrains.kotlin.plugin.serialization")
 }
-layout.buildDirectory.set(file("/build/app"))
+providers.gradleProperty("marketBuildDir").orNull?.let { layout.buildDirectory.set(file(it)) }
 android {
     namespace = "info.zhuoyin.marketviewer"
     compileSdk = 36

@@ -9,3 +9,6 @@ local.properties
 *.keystore
 *.p12
 captures/
+*.apk
+*.aab
+.env

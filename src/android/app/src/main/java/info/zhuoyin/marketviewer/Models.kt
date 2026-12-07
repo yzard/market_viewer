@@ -1,0 +1,58 @@
+package info.zhuoyin.marketviewer
+
+import kotlinx.serialization.Serializable
+import java.util.Locale
+
+@Serializable
+data class Ticker(val symbol: String, val name: String, val exchange: String = "")
+
+val defaults = listOf(
+    Ticker("VOO", "Vanguard S&P 500 ETF"), Ticker("QQQ", "Invesco QQQ Trust"),
+    Ticker("IBKR", "Interactive Brokers Group, Inc."), Ticker("NVDA", "NVIDIA Corporation"),
+    Ticker("SPCX", "Space Exploration Technologies"), Ticker("AMD", "Advanced Micro Devices, Inc."),
+    Ticker("AAPL", "Apple Inc."), Ticker("GOOG", "Alphabet Inc."), Ticker("AMZN", "Amazon.com, Inc."),
+    Ticker("META", "Meta Platforms, Inc."), Ticker("TSLA", "Tesla, Inc.")
+)
+
+@Serializable
+data class Quote(val price: Double, val previous: Double?, val closes: List<Double?>, val fetched: Long) {
+    val change get() = previous?.let { price - it }
+    val percent get() = previous?.takeIf { it > 0 }?.let { (price - it) / it * 100 }
+}
+
+@Serializable
+data class Article(val title: String, val link: String, val publisher: String, val time: Long, val image: String?,
+                   val symbols: List<String> = emptyList())
+
+@Serializable
+enum class Theme(val label: String) { Light("Light"), Dark("Dark"), System("Follow System");
+    fun dark(systemDark: Boolean) = this == Dark || (this == System && systemDark)
+}
+
+enum class Schedule { None, Alarm, Periodic }
+
+@Serializable
+enum class Interval(val minutes: Int, val label: String) {
+    One(1,"1 minute"), Five(5,"5 minutes"), Fifteen(15,"15 minutes"), Thirty(30,"30 minutes"),
+    Hour(60,"1 hour"), Manual(0,"Manual only");
+    val schedule get() = when (minutes) {
+        0 -> Schedule.None
+        in 1..14 -> Schedule.Alarm
+        else -> Schedule.Periodic
+    }
+}
+@Serializable
+data class Settings(val interval: Interval = Interval.Fifteen, val invert: Boolean = false, val theme: Theme = Theme.System)
+
+@Serializable
+data class Snapshot(
+    val quotes: Map<String, Quote> = emptyMap(), val news: List<Article> = emptyList(),
+    val failed: Set<String> = emptySet(), val newsFailed: Boolean = false, val attempted: Long = 0
+)
+data class MarketState(val tickers: List<Ticker> = defaults, val settings: Settings = Settings(), val snapshot: Snapshot = Snapshot())
+
+fun formatPrice(price: Double?) = price?.let { String.format(Locale.US, if (it < 1) "%.4f" else "%.2f", it) } ?: "—"
+fun formatChange(value: Double?, percent: Boolean): String {
+    if (value == null || !value.isFinite()) return "N/A"
+    return String.format(Locale.US, if (value == 0.0) "%.2f" else "%+.2f", value) + if (percent) "%" else ""
+}

@@ -5,7 +5,7 @@ rm -rf /build/work/src/android /build/work/tests
 cp -R /workspace/src/android /build/work/src/android
 cp -R /workspace/tests /build/work/tests
 cd /build/work/src/android
-gradle=(./gradlew --no-daemon --console=plain --max-workers=4 --project-cache-dir /build/project)
+gradle=(./gradlew --no-daemon --console=plain --max-workers=4 -PmarketBuildDir=/build/app --project-cache-dir /build/project)
 case "$1" in
     verify) "${gradle[@]}" :app:assembleDebug :app:assembleDebugAndroidTest :app:testDebugUnitTest :app:lintDebug ;;
     assemble-debug)
@@ -28,3 +28,5 @@ case "$1" in
         "${gradle[@]}" :app:connectedDebugAndroidTest
         ;;
 esac
+cd /build
+rm -rf /build/work
