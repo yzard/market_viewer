@@ -92,12 +92,12 @@ internal fun MarketState.headerSchedule(clock: Clock): MarketSchedule? {
 }
 
 @OptIn(ExperimentalLayoutApi::class)
-@Composable internal fun SessionHeader(schedule: MarketSchedule, print: SessionPrint?, price: Double?, invert: Boolean) {
+@Composable internal fun SessionHeader(schedule: MarketSchedule, print: SessionPrint?, price: Double?, invert: Boolean, landscape: Boolean) {
     val p = LocalPalette.current
     val session = schedule.session
     val configuration = androidx.compose.ui.platform.LocalConfiguration.current
     val compact = configuration.screenWidthDp < 360 || configuration.fontScale >= 1.2f
-    if (session != Session.REGULAR) FlowRow(Modifier.padding(top = 7.dp),
+    if (session != Session.REGULAR) FlowRow(Modifier.padding(top = if (landscape) 2.dp else 7.dp),
         horizontalArrangement = Arrangement.spacedBy(5.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
         SessionChip(session,if (session.active) session.label else "Market closed")
         if (!session.active) {
@@ -112,6 +112,7 @@ internal fun MarketState.headerSchedule(clock: Clock): MarketSchedule? {
             if (delta != null && percent != null) Label("${formatChange(delta,false)} (${formatChange(percent,true)})",
                 13,p.market(delta,invert).stroke,weight = FontWeight.SemiBold)
         } else Label(if (session == Session.OVERNIGHT) "No overnight trades yet" else "Awaiting quote",12,p.secondary)
+        if (landscape) schedule.detailDayLine(true, print?.time)?.let { Label(it, 11, p.secondary) }
     }
     if (schedule.window.early && session in setOf(Session.PRE_MARKET,Session.REGULAR)) {
         val chip = RoundedCornerShape(6.dp)
@@ -122,7 +123,7 @@ internal fun MarketState.headerSchedule(clock: Clock): MarketSchedule? {
     }
     if (schedule.window.early && session in setOf(Session.PRE_MARKET,Session.REGULAR))
         Label("Closes ${schedule.timeLabel(schedule.window.close,"h:mm a")} · Post ends ${schedule.timeLabel(schedule.window.end,"h:mm a")}",12,p.secondary)
-    schedule.detailDayLine(compact, print?.time)?.let { text ->
+    if (!landscape || session == Session.REGULAR) schedule.detailDayLine(compact, print?.time)?.let { text ->
         Row(Modifier.padding(top = 5.dp),verticalAlignment = Alignment.CenterVertically,horizontalArrangement = Arrangement.spacedBy(5.dp)) {
             Spacer(Modifier.size(5.dp).background(Color(session.tint(p)),CircleShape))
             Label(text,12,p.secondary,lines = 2)

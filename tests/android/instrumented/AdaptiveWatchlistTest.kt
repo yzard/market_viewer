@@ -41,6 +41,8 @@ class AdaptiveWatchlistTest {
                 ui.onNodeWithContentDescription("Back to Stocks").assertDoesNotExist()
                 ui.onNodeWithText("1M").assertIsSelected()
             }
+            ui.onNodeWithText("KEY STATISTICS").assertIsDisplayed()
+            ui.onNodeWithTag("statsRow-Open").assertIsDisplayed()
             ui.onNodeWithContentDescription("More").performClick()
             ui.onNodeWithText("Edit Watchlist").performClick()
             ui.onNodeWithContentDescription("Remove NVDA from watchlist").assertIsDisplayed()

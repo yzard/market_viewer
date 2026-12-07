@@ -54,7 +54,8 @@ internal fun CandleChart(symbol: String, history: ChartHistory, regular: Regular
     var selected by remember(history) { mutableStateOf<Int?>(null) }
     Column {
         ChartReadout(regular,selected?.let { bars[it] },null,history)
-        Canvas(Modifier.fillMaxWidth().height(LocalChartHeight.current).pointerInput(bars) {
+        val total = LocalChartHeight.current
+        Canvas(Modifier.fillMaxWidth().height(total).pointerInput(bars) {
             val width = size.width - 48.dp.toPx()
             fun select(x: Float) { selected = if (x in 0f..width) (x / width * bars.size).toInt().coerceIn(bars.indices) else null }
             awaitEachGesture {
@@ -71,8 +72,8 @@ internal fun CandleChart(symbol: String, history: ChartHistory, regular: Regular
         }) {
             val width = size.width - 48.dp.toPx()
             val volume = bars.maxOf(Candle::volume)
-            val pane = (if (volume > 0) 188 else 224).dp.toPx()
-            val bottom = 224.dp.toPx()
+            val bottom = size.height - 20.dp.toPx()
+            val pane = bottom - chartVolumeHeight(total, volume > 0).toPx()
             val slot = width / bars.size
             val body = (slot * .64f).coerceIn(2.dp.toPx(), 10.dp.toPx()).coerceAtMost((slot - 1.dp.toPx()).coerceAtLeast(1f))
             val low = bars.minOf(Candle::low)
@@ -130,7 +131,7 @@ internal fun CandleChart(symbol: String, history: ChartHistory, regular: Regular
                 drawRoundRect(color, Offset(x-body/2,(y(bar.open)+y(bar.close)-h)/2), Size(body,h),
                     CornerRadius((if (body < 4.dp.toPx()) .5.dp else 1.dp).toPx()))
                 if (bar.volume > 0) {
-                    val barHeight = (28.dp.toPx() * bar.volume.toDouble() / volume).toFloat().coerceAtLeast(2.dp.toPx())
+                    val barHeight = ((bottom - pane - 8.dp.toPx()) * bar.volume.toDouble() / volume).toFloat().coerceAtLeast(2.dp.toPx())
                     drawRect(color.copy(alpha = if (p.dark) .28f else .24f),
                         Offset(x-body/2,bottom-2.dp.toPx()-barHeight), Size(body,barHeight))
                 }

@@ -1,7 +1,9 @@
 package info.zhuoyin.marketviewer
 
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.*
@@ -23,6 +25,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.*
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import java.io.IOException
 import java.util.Locale
@@ -49,39 +53,52 @@ fun StockDetail(app: MarketApplication, state: MarketState, ticker: Ticker, orig
     val date = active?.tradeDate
     val refreshChart = range == ChartRange.Day && state.settings.interval != Interval.Manual &&
         active?.session in setOf(Session.PRE_MARKET,Session.REGULAR,Session.AFTER_HOURS)
-    val quoteUpdate = if (refreshChart) state.snapshot.attempted else 0L
+    val quoteUpdate by rememberUpdatedState(if (refreshChart) saved?.fetched else null)
     var directQuote by remember { mutableStateOf<Quote?>(null) }
     LaunchedEffect(symbol,request,date,if (saved == null) state.snapshot.attempted else 0L) {
         if (saved?.print == null || saved.regularOpen == null || saved.yearHigh == null || saved.yearLow == null || request > 0)
             directQuote = app.yahoo.sessionQuotes(listOf(ticker),app.clock)[symbol]
     }
-    LaunchedEffect(range, request, date, active?.session, quoteUpdate) {
-        val cached = cache[range]
-        displayed = cached
-        loading = true
-        failed = false
-        try {
-            val raw = try { app.yahoo.history(symbol,range) } catch (error: IOException) {
+    val latestSaved by rememberUpdatedState(saved)
+    var initialHistory by remember { mutableStateOf(true) }
+    LaunchedEffect(symbol, range, request, date) {
+        // Finish an in-flight read. Coalesce updates for this ticker while it runs.
+        snapshotFlow { quoteUpdate }.collect {
+            val cached = cache[range]
+            if (cached != null) displayed = cached
+            loading = true
+            failed = false
+            try {
+                val raw = try { app.yahoo.history(symbol, range) } catch (error: IOException) {
+                    currentCoroutineContext().ensureActive()
+                    failed = true
+                    if (cached != null || range != ChartRange.Day) throw error
+                    null
+                }
+                currentCoroutineContext().ensureActive()
+                initialHistory = false
+                val chart = raw ?: if (range == ChartRange.Day) {
+                    val regular = directQuote ?: latestSaved ?: app.yahoo.sessionQuotes(listOf(ticker), app.clock)[symbol]
+                    regular?.takeIf { it.marketTime != null }?.dayWithoutCandles(ticker)
+                } else null
+                currentCoroutineContext().ensureActive()
+                missing = !failed && chart == null && range == ChartRange.Day
+                if (chart != null) {
+                    val market = marketSchedule(ticker, chart.venue, app.clock)
+                    val retained = cache[range]?.sales.orEmpty().filter { market?.accepts(it.time, Session.OVERNIGHT) == true }
+                    displayed = chart.copy(sales = bestSeries(chart.sales, retained)).also { cache[range] = it }
+                } else {
+                    cache.remove(range)
+                    displayed = null
+                }
+            } catch (_: IOException) {
+                currentCoroutineContext().ensureActive()
                 failed = true
-                if (cached != null || range != ChartRange.Day) throw error
-                null
-            } ?: if (range == ChartRange.Day) {
-                val fallback = directQuote ?: saved
-                val regular = fallback ?: app.yahoo.sessionQuotes(listOf(ticker),app.clock)[symbol]
-                regular?.takeIf { it.marketTime != null }?.dayWithoutCandles(ticker)
-            } else null
-            val schedule = raw?.let { marketSchedule(ticker,it.venue,app.clock) }
-            val chart = if (raw != null && range == ChartRange.Day && schedule?.venue?.kind == CalendarKind.US) {
-                val existing = cached?.sales.orEmpty().filter { schedule.accepts(it.time,Session.OVERNIGHT) }
-                raw.copy(sales = bestSeries(existing,app.yahoo.lastSales(ticker,raw.venue,schedule)))
-            } else raw
-            missing = !failed && chart == null && range == ChartRange.Day
-            if (chart != null) cache[range] = chart else cache.remove(range)
-            displayed = chart
-        } catch (_: IOException) {
-            failed = true
-            displayed = cached
-        } finally { loading = false }
+                displayed = cache[range]
+            }
+            initialHistory = false
+            loading = false
+        }
     }
     val snack = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -98,112 +115,173 @@ fun StockDetail(app: MarketApplication, state: MarketState, ticker: Ticker, orig
     val end = if (range == ChartRange.Day) price else displayed?.takeIf { it.range == range }?.bars?.lastOrNull()?.close
     val change = if (base != null && end != null) end - base else null
     val schedule = marketSchedule(ticker,current?.venue ?: quote?.venue ?: VenueInfo(),clock)
+    val overnight = schedule?.takeIf {
+        range == ChartRange.Day && displayed?.range == range && it.venue.kind == CalendarKind.US
+    }
+    var salesPending by remember(symbol, range, overnight?.window, request) { mutableStateOf(overnight != null) }
+    LaunchedEffect(symbol, range, overnight?.window, request) {
+        if (overnight == null) return@LaunchedEffect
+        val day = cache[ChartRange.Day] ?: return@LaunchedEffect
+        try {
+            app.yahoo.lastSales(ticker, day.venue, overnight).collect { series ->
+                currentCoroutineContext().ensureActive()
+                val latest = cache[ChartRange.Day] ?: return@collect
+                val retained = latest.sales.filter { overnight.accepts(it.time, Session.OVERNIGHT) }
+                val best = bestSeries(retained, series)
+                if (best != latest.sales) {
+                    displayed = latest.copy(sales = best).also { cache[ChartRange.Day] = it }
+                }
+            }
+        } finally {
+            salesPending = false
+        }
+    }
     val regularTime = regular?.time
     val print = listOfNotNull(directQuote.activePrint(schedule),saved.activePrint(schedule)).maxByOrNull { it.time } ?: current?.extended?.let {
         val session = schedule?.session
         if (session != null && session.label == it.label && it.time != null && schedule.accepts(it.time,session))
             SessionPrint(session,it.price,it.time,"Yahoo Finance") else null
     }
-    Box(Modifier.fillMaxSize().background(Color(p.canvas)).pointerInput(Unit) {}) {
-        Column {
-            Row(Modifier.fillMaxWidth().height(52.dp).padding(start = 8.dp, end = 16.dp),
-                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                if (origin != null) Row(Modifier.height(48.dp).clickable(onClick = back).semantics { contentDescription = "Back to $origin" },
-                    verticalAlignment = Alignment.CenterVertically) {
-                    BackChevron()
-                    Label(origin, 16, p.accent)
-                }
-                else Label(symbol, 28, p.text, Modifier.padding(start = 12.dp), FontWeight.Bold)
-                Box(Modifier.height(48.dp).semantics { contentDescription = if (member < 0) "Add $symbol to watchlist" else "Remove $symbol from watchlist" }
-                    .clickable {
-                        if (member >= 0 && paneRemove != null) { paneRemove(ticker); return@clickable }
-                        scope.launch {
-                            val removing = member >= 0
-                            app.store.editList { list -> if (removing) list.filterNot { it.symbol == symbol } else list + ticker }
-                            snack.currentSnackbarData?.dismiss()
-                            if (removing) {
-                                if (snack.showSnackbar("Removed $symbol from watchlist", "Undo", duration = SnackbarDuration.Short) == SnackbarResult.ActionPerformed)
-                                    app.store.restore(ticker, member, saved, false)
-                            } else {
-                                app.scope.launch { app.refresh(symbol) }
-                                kotlinx.coroutines.withTimeoutOrNull(3000) { snack.showSnackbar("Added $symbol to watchlist", duration = SnackbarDuration.Indefinite) }
+    val tag = if (missing) "" else listOf(current?.exchange ?: ticker.exchange.substringBefore(" ·"), current?.currency.orEmpty())
+        .filter(String::isNotBlank).joinToString(" · ")
+    BoxWithConstraints(Modifier.fillMaxSize().background(Color(p.canvas)).pointerInput(Unit) {}) {
+        val compact = origin != null && maxHeight < 440.dp && maxWidth >= 600.dp
+        val inlinePrice = maxWidth >= 560.dp
+        val showScheduleTag = maxWidth >= 720.dp
+        val total = chartTotalHeight(maxHeight)
+        val paired = origin == null
+        CompositionLocalProvider(LocalChartHeight provides total) {
+            Column {
+                Row(Modifier.fillMaxWidth().height(when { compact -> 44.dp; paired -> 40.dp; else -> 52.dp }).padding(start = 8.dp, end = 16.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                    if (origin != null) Row(Modifier.height(48.dp).clickable(onClick = back).semantics { contentDescription = "Back to $origin" },
+                        verticalAlignment = Alignment.CenterVertically) {
+                        BackChevron()
+                        Label(origin, 16, p.accent)
+                    }
+                    else Row(Modifier.weight(1f).padding(start = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Label(symbol, 28, p.text, Modifier.alignByBaseline(), FontWeight.Bold)
+                        Label(tag, 12, p.secondary, Modifier.alignByBaseline(), FontWeight.SemiBold)
+                    }
+                    if (compact) Row(Modifier.weight(1f).padding(horizontal = 12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Label(symbol, 18, p.text, weight = FontWeight.Bold)
+                        Label(tag, 12, p.secondary)
+                        Label(ticker.name, 13, p.secondary, Modifier.weight(1f))
+                        if (showScheduleTag && !missing && schedule != null) Label("Schedule: ${schedule.venue.label}", 11, p.secondary)
+                    }
+                    Box(Modifier.height(48.dp).semantics { contentDescription = if (member < 0) "Add $symbol to watchlist" else "Remove $symbol from watchlist" }
+                        .clickable {
+                            if (member >= 0 && paneRemove != null) { paneRemove(ticker); return@clickable }
+                            scope.launch {
+                                val removing = member >= 0
+                                app.store.editList { list -> if (removing) list.filterNot { it.symbol == symbol } else list + ticker }
+                                snack.currentSnackbarData?.dismiss()
+                                if (removing) {
+                                    if (snack.showSnackbar("Removed $symbol from watchlist", "Undo", duration = SnackbarDuration.Short) == SnackbarResult.ActionPerformed)
+                                        app.store.restore(ticker, member, saved, false)
+                                } else {
+                                    app.scope.launch { app.refresh(symbol) }
+                                    kotlinx.coroutines.withTimeoutOrNull(3000) { snack.showSnackbar("Added $symbol to watchlist", duration = SnackbarDuration.Indefinite) }
+                                }
                             }
+                        }, contentAlignment = Alignment.Center) {
+                        val added = member >= 0
+                        Row(Modifier.height(32.dp).background(Color(if (added) p.elevated else p.accent), CircleShape)
+                            .border(.5.dp, if (added) Color(p.border) else Color.Transparent, CircleShape).padding(horizontal = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                            Icon(if (added) Icons.Default.Check else Icons.Default.Add, null, Modifier.size(14.dp),
+                                tint = if (added) Color(p.market(1.0, false).stroke) else Color.White)
+                            Label("Watchlist", 13, if (added) p.text else -1, weight = FontWeight.SemiBold)
                         }
-                    }, contentAlignment = Alignment.Center) {
-                    val added = member >= 0
-                    Row(Modifier.height(32.dp).background(Color(if (added) p.elevated else p.accent), CircleShape)
-                        .border(.5.dp, if (added) Color(p.border) else Color.Transparent, CircleShape).padding(horizontal = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                        Icon(if (added) Icons.Default.Check else Icons.Default.Add, null, Modifier.size(14.dp),
-                            tint = if (added) Color(p.market(1.0, false).stroke) else Color.White)
-                        Label("Watchlist", 13, if (added) p.text else -1, weight = FontWeight.SemiBold)
                     }
                 }
-            }
-            PullToRefreshBox(isRefreshing = loading && request > 0, onRefresh = { request++ }) {
-                Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
-                    Column(Modifier.testTag("detailHeader")) {
-                        Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            if (origin != null) Label(symbol, 28, p.text, Modifier.alignByBaseline(), FontWeight.Bold, lineHeight = 32.sp, letterSpacing = (-.4).sp)
-                            val tag = if (missing) "" else listOf(current?.exchange ?: ticker.exchange.substringBefore(" ·"), current?.currency.orEmpty())
-                                .filter(String::isNotBlank).joinToString(" · ")
-                            Label(tag, 12, p.secondary, Modifier.alignByBaseline(), FontWeight.SemiBold, letterSpacing = .2.sp)
-                        }
-                        Label(ticker.name, 14, p.secondary, Modifier.padding(top = 2.dp), lines = 2, lineHeight = 18.sp)
-                        if (!missing && schedule != null) Label("Schedule: ${schedule.venue.label}",12,p.secondary,Modifier.padding(top = 3.dp))
-                        HorizontalDivider(Modifier.padding(top = 10.dp, bottom = 12.dp), .5.dp, Color(p.divider))
-                        Label(formatPrice(price), 36, if (price == null) p.secondary else p.text, weight = FontWeight.Bold, lineHeight = 40.sp, letterSpacing = (-.6).sp)
-                        Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Label(if (missing) "Quote unavailable" else if (change != null && base != null) deltaText(change,base) else "—",
-                                15, if (change == null || missing) p.secondary else p.market(change, state.settings.invert).stroke,
-                                Modifier.alignByBaseline(), FontWeight.SemiBold, lineHeight = 20.sp, letterSpacing = (-.1).sp)
-                            if (!missing) {
-                                val context = if (range == ChartRange.Day && schedule?.session != Session.REGULAR && regularTime != null)
-                                    "At close · " + (schedule?.timeLabel(regularTime,"EEE MMM d") ?: current?.timeLabel(regularTime,"EEE MMM d").orEmpty())
-                                else range.context
-                                Label(context,13,p.secondary,Modifier.alignByBaseline())
+                PullToRefreshBox(isRefreshing = loading && request > 0, onRefresh = { request++ }) {
+                    DetailColumns(compact, stats = {
+                        Statistics(if (missing) null else current, regular, compact)
+                        Text(listOfNotNull(quote?.source ?: "Yahoo Finance",print?.source).distinct().joinToString(" · ") + " · Pull to refresh",
+                            Modifier.fillMaxWidth().padding(vertical = if (compact) 3.dp else 8.dp),
+                            fontSize = 12.sp, color = Color(p.secondary), textAlign = TextAlign.Center)
+                    }) {
+                        Column(Modifier.testTag("detailHeader")) {
+                            if (!compact) {
+                                if (!paired) Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Label(symbol, 28, p.text, Modifier.alignByBaseline(), FontWeight.Bold, lineHeight = 32.sp, letterSpacing = (-.4).sp)
+                                    Label(tag, 12, p.secondary, Modifier.alignByBaseline(), FontWeight.SemiBold, letterSpacing = .2.sp)
+                                }
+                                Label(ticker.name, 14, p.secondary, Modifier.padding(top = 2.dp), lines = 2, lineHeight = 18.sp)
+                                if (!missing && schedule != null) Label("Schedule: ${schedule.venue.label}",12,p.secondary,Modifier.padding(top = 3.dp))
+                                HorizontalDivider(Modifier.padding(top = if (paired) 6.dp else 10.dp, bottom = if (paired) 6.dp else 12.dp), .5.dp, Color(p.divider))
                             }
+                            val hero: @Composable (Modifier) -> Unit = { modifier ->
+                                Label(formatPrice(price), if (compact) 26 else 36, if (price == null) p.secondary else p.text,
+                                    modifier, FontWeight.Bold, lineHeight = if (compact) 30.sp else 40.sp, letterSpacing = (-.6).sp)
+                            }
+                            if (!inlinePrice) hero(Modifier)
+                            Row(Modifier.padding(top = if (compact || !inlinePrice) 4.dp else 0.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                if (inlinePrice) hero(Modifier.alignByBaseline())
+                                Label(if (missing) "Quote unavailable" else if (change != null && base != null) deltaText(change,base) else "—",
+                                    15, if (change == null || missing) p.secondary else p.market(change, state.settings.invert).stroke,
+                                    Modifier.alignByBaseline(), FontWeight.SemiBold, lineHeight = 20.sp, letterSpacing = (-.1).sp)
+                                if (!missing) {
+                                    val context = if (range == ChartRange.Day && schedule?.session != Session.REGULAR && regularTime != null)
+                                        "At close · " + (schedule?.timeLabel(regularTime,"EEE MMM d") ?: current?.timeLabel(regularTime,"EEE MMM d").orEmpty())
+                                    else range.context
+                                    Label(context,13,p.secondary,Modifier.alignByBaseline())
+                                }
+                            }
+                            if (!missing && schedule != null) SessionHeader(schedule,print,price,state.settings.invert,compact)
                         }
-                        if (!missing && schedule != null) SessionHeader(schedule,print,price,state.settings.invert)
-                    }
-                    BoxWithConstraints(Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 6.dp)) {
-                        Row(Modifier.horizontalScroll(rememberScrollState()).widthIn(min = maxWidth), horizontalArrangement = Arrangement.SpaceBetween) {
-                            ChartRange.entries.forEach { choice ->
-                                val active = range == choice && !missing
-                                Box(Modifier.size(48.dp).clickable(enabled = !missing) { range = choice }.semantics { selected = active },
-                                    contentAlignment = Alignment.Center) {
-                                    Box(Modifier.size(44.dp,30.dp).background(if (active) Color(p.elevated) else Color.Transparent, RoundedCornerShape(8.dp))
-                                        .border(.5.dp, if (active) Color(p.border) else Color.Transparent, RoundedCornerShape(8.dp)), contentAlignment = Alignment.Center) {
-                                        Label(choice.label, 13, if (active) p.text else p.secondary, Modifier.alpha(if (missing) .55f else 1f),
-                                            if (active) FontWeight.Bold else FontWeight.SemiBold)
+                        BoxWithConstraints(Modifier.fillMaxWidth().padding(top = if (compact) 2.dp else 6.dp, bottom = if (compact) 0.dp else 2.dp)) {
+                            Row(Modifier.horizontalScroll(rememberScrollState()).widthIn(min = maxWidth), horizontalArrangement = Arrangement.SpaceBetween) {
+                                ChartRange.entries.forEach { choice ->
+                                    val active = range == choice && !missing
+                                    Box(Modifier.size(48.dp, when { compact -> 34.dp; paired -> 38.dp; else -> 48.dp }).clickable(enabled = !missing) { range = choice }.semantics { selected = active },
+                                        contentAlignment = Alignment.Center) {
+                                        Box(Modifier.size(44.dp,30.dp).background(if (active) Color(p.elevated) else Color.Transparent, RoundedCornerShape(8.dp))
+                                            .border(.5.dp, if (active) Color(p.border) else Color.Transparent, RoundedCornerShape(8.dp)), contentAlignment = Alignment.Center) {
+                                            Label(choice.label, 13, if (active) p.text else p.secondary, Modifier.alpha(if (missing) .55f else 1f),
+                                                if (active) FontWeight.Bold else FontWeight.SemiBold)
+                                        }
                                     }
                                 }
                             }
                         }
-                    }
-                    val chart = displayed
-                    if (failed && chart != null) TextButton(onClick = { request++ }) { Text("Chart request failed · Retry") }
-                    when {
-                        chart?.range == ChartRange.Day && range == ChartRange.Day && schedule != null &&
-                            (schedule.venue.kind != CalendarKind.PROVIDER || chart.bars.isNotEmpty()) ->
-                            DayChart(symbol,chart,schedule,print,regular,state.settings.invert)
-                        chart != null && chart.bars.isNotEmpty() -> Box {
-                            Crossfade(chart, Modifier.alpha(if (loading) .45f else 1f), animationSpec = tween(150), label = "Range") {
-                                CandleChart(symbol,it,regular,state.settings.invert)
+                        val chart = displayed
+                        if (failed && chart != null) TextButton(onClick = { request++ }) { Text("Chart request failed · Retry") }
+                        var coldSkeleton by remember { mutableStateOf(false) }
+                        when {
+                            chart != null && (chart.bars.isNotEmpty() || (chart.range == ChartRange.Day &&
+                                schedule != null && schedule.venue.kind != CalendarKind.PROVIDER)) -> {
+                                val fade = remember { Animatable(if (coldSkeleton && android.animation.ValueAnimator.areAnimatorsEnabled()) 0f else 1f) }
+                                LaunchedEffect(Unit) {
+                                    coldSkeleton = false
+                                    if (fade.value < 1f) fade.animateTo(1f, tween(160))
+                                }
+                                val switching = chart.range != range
+                                Box(Modifier.graphicsLayer { alpha = fade.value.coerceAtLeast(.08f) }) {
+                                    Crossfade(chart.range, Modifier.alpha(if (switching) .45f else 1f), animationSpec = tween(150), label = "Range") { target ->
+                                        val data = if (target == chart.range) chart else cache[target]
+                                        if (data?.range == ChartRange.Day && schedule != null)
+                                            DayChart(symbol,data,schedule,print,regular,state.settings.invert,salesPending)
+                                        else if (data != null && data.bars.isNotEmpty()) CandleChart(symbol,data,regular,state.settings.invert)
+                                    }
+                                    if (switching) LinearProgressIndicator(Modifier.fillMaxWidth().height(2.dp))
+                                }
                             }
-                            if (loading) LinearProgressIndicator(Modifier.fillMaxWidth().height(2.dp))
-                        }
-                        loading -> LoadingBar(Modifier.fillMaxWidth().height(256.dp))
-                        missing -> ChartNotice("Chart Data Unavailable", "Yahoo Finance does not provide market quotes or candlestick history for $symbol.", "Retry", true) { request++ }
-                        failed -> ChartNotice("Couldn’t load chart data", "", "Retry", false) { request++ }
-                        range == ChartRange.Day -> ChartNotice("Market closed", "No intraday candles yet. Switch to 1W or 1M to view recent sessions.", "View 1W", false) { range = ChartRange.Week }
-                        else -> ChartNotice("No candlestick data for ${range.label}", "", if (range == ChartRange.Month) "View 1W" else "Switch to 1M", false) {
-                            range = if (range == ChartRange.Month) ChartRange.Week else ChartRange.Month
+                            loading && initialHistory && request == 0 -> {
+                                SideEffect { coldSkeleton = true }
+                                ChartSkeleton()
+                            }
+                            loading -> Spacer(Modifier.height(LocalChartHeight.current))
+                            missing -> ChartNotice("Chart Data Unavailable", "Yahoo Finance does not provide market quotes or candlestick history for $symbol.", "Retry", true) { request++ }
+                            failed -> ChartNotice("Couldn’t load chart data", "", "Retry", false) { request++ }
+                            range == ChartRange.Day -> ChartNotice("Market closed", "No intraday candles yet. Switch to 1W or 1M to view recent sessions.", "View 1W", false) { range = ChartRange.Week }
+                            else -> ChartNotice("No candlestick data for ${range.label}", "", if (range == ChartRange.Month) "View 1W" else "Switch to 1M", false) {
+                                range = if (range == ChartRange.Month) ChartRange.Week else ChartRange.Month
+                            }
                         }
                     }
-                    Statistics(if (missing) null else current,regular)
-                    Text(listOfNotNull(quote?.source ?: "Yahoo Finance",print?.source).distinct().joinToString(" · ") + " · Pull to refresh", Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 14.dp),
-                        fontSize = 12.sp, color = Color(p.secondary), textAlign = TextAlign.Center)
                 }
             }
         }
@@ -211,9 +289,24 @@ fun StockDetail(app: MarketApplication, state: MarketState, ticker: Ticker, orig
     }
 }
 
+@Composable private fun DetailColumns(compact: Boolean, stats: @Composable () -> Unit, chart: @Composable () -> Unit) {
+    val p = LocalPalette.current
+    Row(Modifier.fillMaxSize()) {
+        Column(Modifier.weight(if (compact) .64f else 1f).verticalScroll(rememberScrollState())
+            .padding(horizontal = if (compact) 12.dp else 16.dp)) {
+            chart()
+            if (!compact) stats()
+        }
+        if (compact) {
+            VerticalDivider(Modifier.fillMaxHeight(), .5.dp, Color(p.divider))
+            Column(Modifier.weight(.36f).verticalScroll(rememberScrollState()).padding(horizontal = 10.dp)) { stats() }
+        }
+    }
+}
+
 @Composable private fun ChartNotice(title: String, message: String, action: String, unavailable: Boolean, click: () -> Unit) {
     val p = LocalPalette.current
-    Column(Modifier.fillMaxWidth().height(256.dp).background(Color(p.surface), RoundedCornerShape(14.dp))
+    Column(Modifier.fillMaxWidth().height(LocalChartHeight.current).background(Color(p.surface), RoundedCornerShape(14.dp))
         .border(.5.dp, Color(p.divider), RoundedCornerShape(14.dp)).padding(16.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
         if (unavailable) Canvas(Modifier.fillMaxWidth().height(36.dp)) {
@@ -235,7 +328,7 @@ fun StockDetail(app: MarketApplication, state: MarketState, ticker: Ticker, orig
     }
 }
 
-@Composable private fun Statistics(data: ChartHistory?, regular: RegularSession?) {
+@Composable private fun Statistics(data: ChartHistory?, regular: RegularSession?, compact: Boolean) {
     val p = LocalPalette.current
     val volume = regular?.volume?.let { n ->
         val unit = listOf(1_000_000_000 to "B", 1_000_000 to "M", 1_000 to "K").firstOrNull { n >= it.first }
@@ -247,16 +340,16 @@ fun StockDetail(app: MarketApplication, state: MarketState, ticker: Ticker, orig
     Spacer(Modifier.height(8.dp))
     HorizontalDivider(thickness = .5.dp,color = Color(p.divider))
     BoxWithConstraints(Modifier.fillMaxWidth()) {
-        Row(Modifier.fillMaxWidth().heightIn(min = 20.dp),horizontalArrangement = Arrangement.SpaceBetween,
+        Row(Modifier.fillMaxWidth().testTag("statsHeader").heightIn(min = 20.dp),horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically) {
-            Label(if (this@BoxWithConstraints.maxWidth < 345.dp) "STATS" else "KEY STATISTICS",11,p.secondary,weight = FontWeight.SemiBold)
+            Label(if (!compact && this@BoxWithConstraints.maxWidth < 345.dp) "STATS" else "KEY STATISTICS",11,p.secondary,weight = FontWeight.SemiBold)
             Label(regular?.label ?: "Session stats unavailable",12,p.secondary)
         }
     }
     if (regular?.firstBarOpen == true) Label("Open from first regular bar",11,p.secondary)
-    values.chunked(2).forEach { pair ->
+    values.filter { !compact || it.first != "Close" }.chunked(if (compact) 1 else 2).forEach { pair ->
         HorizontalDivider(thickness = .5.dp, color = Color(p.divider))
-        Row(Modifier.fillMaxWidth().height(30.dp), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+        Row(Modifier.fillMaxWidth().testTag("statsRow-${pair.first().first}").height(30.dp), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
             pair.forEach { (label,value) ->
                 Row(Modifier.weight(1f).fillMaxHeight(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     Label(label,13,p.secondary)

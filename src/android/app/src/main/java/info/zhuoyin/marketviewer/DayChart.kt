@@ -27,19 +27,28 @@ private data class Band(val session: Session, val start: Long, val end: Long, va
 
 @Composable
 internal fun DayChart(symbol: String, history: ChartHistory, market: MarketSchedule, print: SessionPrint?,
-    regular: RegularSession?, invert: Boolean) {
+    regular: RegularSession?, invert: Boolean, salesPending: Boolean) {
     val p = LocalPalette.current
     val day = market.window
     val us = market.venue.kind == CalendarKind.US
     val now = market.now.toEpochSecond()
-    val bars = history.barsIn(market)
-    val points = history.sales.filter { market.accepts(it.time,Session.OVERNIGHT) }
+    val bars = remember(history.bars, day, now) { history.barsIn(market) }
+    val points = remember(history.sales, day, now) { history.sales.filter { market.accepts(it.time, Session.OVERNIGHT) } }
     var selection by remember(history,day.date) { mutableStateOf<Long?>(null) }
     val candle = bars.firstOrNull { it.time == selection }
     val sale = points.firstOrNull { it.time == selection }
     val stale = market.session == Session.OVERNIGHT && staleSales(points.lastOrNull()?.time,print?.time)
     val reference = if (history.marketTime != null && history.marketTime < day.regular) regular?.close else regular?.previous
-    val volume = bars.maxOfOrNull { it.volume } ?: 0
+    val volume = remember(bars) { bars.maxOfOrNull { it.volume } ?: 0 }
+    val prices = remember(bars, points, reference) {
+        val low = listOfNotNull(bars.minOfOrNull(Candle::low), points.minOfOrNull(LastSale::price), reference).minOrNull()
+        val high = listOfNotNull(bars.maxOfOrNull(Candle::high), points.maxOfOrNull(LastSale::price), reference).maxOrNull()
+        if (low == null || high == null) null else low..high
+    }
+    val low = prices?.start ?: 0.0
+    val high = prices?.endInclusive ?: low
+    val span = maxOf(high - low, high * .002, .0001)
+    val mid = (high + low) / 2
     val date = day.date.format(tradeDayFormat)
     val description = if (!market.session.active && market.session != Session.PAUSED) "Last session · $date" else "$date · 1D"
     val bands = listOf(Band(Session.OVERNIGHT,day.start,day.overnightEnd,"OVERNIGHT"),
@@ -49,7 +58,8 @@ internal fun DayChart(symbol: String, history: ChartHistory, market: MarketSched
         ChartReadout(regular,candle,sale,history)
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             val compact = maxWidth < 345.dp
-            Canvas(Modifier.fillMaxWidth().height(LocalChartHeight.current).pointerInput(bars,points,day) {
+            val total = LocalChartHeight.current
+            Canvas(Modifier.fillMaxWidth().height(total).pointerInput(bars,points,day) {
                 val stamps = (bars.map { it.time } + points.map { it.time }).sorted()
                 if (stamps.isEmpty()) return@pointerInput
                 val width = size.width - 44.dp.toPx()
@@ -74,14 +84,9 @@ internal fun DayChart(symbol: String, history: ChartHistory, market: MarketSched
                     (points.firstOrNull()?.let { ", first ${market.timeLabel(it.time,"EEE h:mm a z")} at ${formatPrice(it.price)}" } ?: "")
             }) {
                 val width = size.width - 44.dp.toPx()
-                val bottom = 224.dp.toPx()
-                val pane = if (volume > 0) bottom - 34.dp.toPx() else bottom
+                val bottom = size.height - 20.dp.toPx()
+                val pane = bottom - chartVolumeHeight(total, volume > 0).toPx()
                 fun x(t: Long) = width * ((t-day.start).toDouble()/(day.end-day.start)).toFloat()
-                val prices = bars.flatMap { listOf(it.low,it.high) } + points.map { it.price } + listOfNotNull(reference)
-                val low = prices.minOrNull() ?: 0.0
-                val high = prices.maxOrNull() ?: low
-                val span = maxOf(high-low,high*.002,.0001)
-                val mid = (high+low)/2
                 fun y(price: Double) = pane/2 - ((price-mid)/span).toFloat()*(pane-48.dp.toPx())
                 val grid = Color(p.divider)
                 val dashed = PathEffect.dashPathEffect(floatArrayOf(2.5.dp.toPx(),2.5.dp.toPx()))
@@ -110,11 +115,15 @@ internal fun DayChart(symbol: String, history: ChartHistory, market: MarketSched
                         marker+4.dp.toPx() else left+3.dp.toPx()
                     label(name,labelX,11.sp.toPx(),band.session.tint(p),9)
                 }
-                if (prices.isNotEmpty()) for (i in 0..3) {
+                if (prices != null) for (i in 0..3) {
                     val value = mid + span*(.5-i/3.0)
                     val level = y(value)
                     drawLine(grid,Offset(0f,level),Offset(width,level),.5.dp.toPx())
                     if (reference == null || abs(y(reference)-level) > 19.sp.toPx()) label(formatPrice(value),size.width,level,p.secondary,10,Paint.Align.RIGHT)
+                }
+                if (volume > 0) {
+                    drawLine(grid, Offset(0f,pane), Offset(width,pane), .5.dp.toPx())
+                    label("VOL", 2.dp.toPx(), pane + 12.dp.toPx(), p.secondary, 10)
                 }
                 if (reference != null) {
                     val level = y(reference)
@@ -130,12 +139,14 @@ internal fun DayChart(symbol: String, history: ChartHistory, market: MarketSched
                         drawLine(color,Offset(left,y(bar.high)),Offset(left,y(bar.low)),1.dp.toPx())
                         drawRect(color,Offset(left-body/2,minOf(y(bar.open),y(bar.close))),Size(body,abs(y(bar.open)-y(bar.close)).coerceAtLeast(1.dp.toPx())))
                         if (bar.volume > 0) {
-                            val h = (26.dp.toPx()*bar.volume.toDouble()/volume).toFloat()
-                            drawRect(color.copy(alpha = .28f),Offset(left-body/2,bottom-h),Size(body,h))
+                            val h = ((bottom - pane - 8.dp.toPx())*bar.volume.toDouble()/volume).toFloat()
+                            drawRect(color.copy(alpha = .28f),Offset(left-body/2,bottom-2.dp.toPx()-h),Size(body,h))
                         }
                     }
                     val tint = Color(Session.OVERNIGHT.tint(p))
-                    for ((a,b) in points.zipWithNext()) {
+                    for (i in 1 until points.size) {
+                        val a = points[i-1]
+                        val b = points[i]
                         if (b.time-a.time <= 300) drawLine(tint,Offset(x(a.time),y(a.price)),Offset(x(b.time),y(b.price)),1.5.dp.toPx())
                     }
                     points.forEachIndexed { i,point ->
@@ -145,9 +156,9 @@ internal fun DayChart(symbol: String, history: ChartHistory, market: MarketSched
                     }
                     points.lastOrNull()?.let { drawCircle(tint,2.5.dp.toPx(),Offset(x(it.time),y(it.price))) }
                     selection?.let { drawLine(Color(p.secondary),Offset(x(it),0f),Offset(x(it),bottom),.75.dp.toPx(),pathEffect = dashed) }
-                    if (us && points.isEmpty() && bars.none { it.time in day.start until day.overnightEnd }) {
+                    if (!salesPending && us && points.isEmpty() && bars.none { it.time in day.start until day.overnightEnd }) {
                         label(if (market.session == Session.OVERNIGHT) "No chart prints yet" else "No overnight prints",
-                            3.dp.toPx(),179.dp.toPx(),p.secondary,9)
+                            3.dp.toPx(),pane - 8.dp.toPx(),p.secondary,9)
                     }
                     if (market.session == Session.OVERNIGHT) {
                         val edge = x(print?.time ?: now)
@@ -180,12 +191,15 @@ internal fun DayChart(symbol: String, history: ChartHistory, market: MarketSched
         BoxWithConstraints(Modifier.fillMaxWidth().padding(top = 4.dp)) {
             val compact = maxWidth < 360.dp
             val caption = when {
+                salesPending && points.isEmpty() -> "Loading overnight prints…"
                 market.session == Session.OVERNIGHT && points.isNotEmpty() -> "Nasdaq last sale · through ${market.timeLabel(points.last().time,"h:mm a")}"
-                market.session == Session.OVERNIGHT -> "No overnight chart data yet"
+                market.session == Session.OVERNIGHT && bars.isEmpty() -> "No overnight chart data yet"
                 market.session == Session.PAUSED && us -> "8–9 PM pause"
                 market.session == Session.CLOSED_HOLIDAY && us -> "${market.holiday ?: "Holiday"} · US markets closed"
                 market.session == Session.CLOSED_WEEKEND && us -> "Weekend · US markets closed"
                 points.isNotEmpty() -> "Nasdaq overnight · Yahoo candles"
+                us && bars.isEmpty() -> "No overnight chart data yet"
+                us -> "Yahoo candles · No Nasdaq prints"
                 else -> "Yahoo intraday candles"
             }
             val source: @Composable () -> Unit = {

@@ -211,10 +211,9 @@ private fun MarketScreen(app: MarketApplication, state: MarketState, fold: Foldi
                             scope.launch { app.store.select(ticker.symbol) }
                         }
                     } else Modifier
-                    CompositionLocalProvider(LocalChartHeight provides when (tier) { 324 -> 274.dp; 360 -> 230.dp; else -> 244.dp }) {
-                        Box(Modifier.widthIn(max = 760.dp).fillMaxSize().then(markRead)) {
-                            StockDetail(app, state, ticker, if (wide) null else "Stocks", if (wide) remove else null, closeDetail)
-                        }
+                    val width = if (wide) Modifier.widthIn(max = 760.dp) else Modifier
+                    Box(width.fillMaxSize().then(markRead)) {
+                        StockDetail(app, state, ticker, if (wide) null else "Stocks", if (wide) remove else null, closeDetail)
                     }
                 } else Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
                     Label("Your watchlist is empty", 20, p.text, weight = FontWeight.Bold)

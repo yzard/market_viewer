@@ -2,6 +2,12 @@ package info.zhuoyin.marketviewer
 
 import java.time.Clock
 import java.time.LocalDateTime
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.flow.last
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
 import org.junit.Test
@@ -23,7 +29,7 @@ class Round3bTest {
                 requests += url.queryParameter("charttype")
                 if (requests.size == 1) first else second
             }
-            val points = yahoo.lastSales(ticker,VenueInfo("NMS"),overnight)
+            val points = yahoo.lastSales(ticker,VenueInfo("NMS"),overnight).last()
             assertEquals(listOf(null,"real"),requests)
             return points
         }
@@ -37,13 +43,34 @@ class Round3bTest {
         assertEquals(expected,load(real,"{}"))
     }
 
+    @Test fun chartStreamsTheDefaultResponseBeforeTheRealRequestReturns() = runBlocking {
+        val realGate = CountDownLatch(1)
+        val standard = fixture("nasdaq-chart-default")
+        val real = fixture("nasdaq-chart-real")
+        val yahoo = Yahoo(YahooSession({ error("Unexpected Yahoo request") }, SessionCookies(), { 0 }, {})) { url ->
+            if (url.queryParameter("charttype") == null) standard else {
+                check(realGate.await(5, TimeUnit.SECONDS))
+                real
+            }
+        }
+        val updates = Channel<List<LastSale>>(Channel.UNLIMITED)
+        val job = launch { yahoo.lastSales(ticker, VenueInfo("NMS"), overnight).collect { updates.send(it) } }
+        try {
+            assertEquals(NasdaqSales.chart(standard, "NVDA", overnight), withTimeout(3000) { updates.receive() })
+        } finally {
+            realGate.countDown()
+        }
+        assertEquals(NasdaqSales.chart(real, "NVDA", overnight), withTimeout(3000) { updates.receive() })
+        job.join()
+    }
+
     @Test fun chartRateLimitStopsSecondRequestAndNextRefresh() = runBlocking {
         var calls = 0
         val yahoo = Yahoo(YahooSession({ error("Unexpected Yahoo request") },SessionCookies(),{ 0 },{})) {
             calls++
             throw HttpFailure(429,90_000)
         }
-        repeat(2) { assertTrue(yahoo.lastSales(ticker,VenueInfo("NMS"),overnight).isEmpty()) }
+        repeat(2) { assertTrue(yahoo.lastSales(ticker,VenueInfo("NMS"),overnight).last().isEmpty()) }
         assertEquals(1,calls)
     }
 

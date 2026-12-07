@@ -36,8 +36,8 @@ class FixtureApplication : MarketApplication() {
     private val fixtureSource = object : MarketData by live {
         override suspend fun sessionQuotes(tickers: List<Ticker>, clock: java.time.Clock) =
             if (replay != null) emptyMap() else live.sessionQuotes(tickers.filter { it.symbol != UNLISTED },clock)
-        override suspend fun lastSales(ticker: Ticker, info: VenueInfo, schedule: MarketSchedule) =
-            if (replay != null) emptyList() else live.lastSales(ticker,info,schedule)
+        override fun lastSales(ticker: Ticker, info: VenueInfo, schedule: MarketSchedule) =
+            if (replay != null) kotlinx.coroutines.flow.flowOf(emptyList()) else live.lastSales(ticker,info,schedule)
         override suspend fun search(query: String) = if (query.equals(UNLISTED, true)) emptyList() else live.search(query)
         override suspend fun quote(ticker: Ticker) = if (ticker.symbol == UNLISTED) null else live.quote(ticker)
         override suspend fun history(symbol: String, range: ChartRange) =

@@ -4,6 +4,12 @@ import java.io.IOException
 import java.time.Clock
 import java.net.URI
 import java.util.Locale
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerializationException
@@ -65,7 +71,7 @@ private class MissingChart : IOException("Chart unavailable")
 
 interface MarketData {
     suspend fun sessionQuotes(tickers: List<Ticker>, clock: Clock): Map<String,Quote> = emptyMap()
-    suspend fun lastSales(ticker: Ticker, info: VenueInfo, schedule: MarketSchedule): List<LastSale> = emptyList()
+    fun lastSales(ticker: Ticker, info: VenueInfo, schedule: MarketSchedule): Flow<List<LastSale>> = flowOf(emptyList())
     suspend fun quote(ticker: Ticker): Quote?
     suspend fun history(symbol: String, range: ChartRange): ChartHistory?
     suspend fun search(query: String): List<Ticker>
@@ -128,12 +134,14 @@ class Yahoo internal constructor(
         }
     }
 
-    override suspend fun lastSales(ticker: Ticker, info: VenueInfo, schedule: MarketSchedule) = withContext(Dispatchers.IO) {
+    override fun lastSales(ticker: Ticker, info: VenueInfo, schedule: MarketSchedule) = flow {
         val url = nasdaqUrl(ticker,info.type,"chart")
         val standard = nasdaqChart(url,ticker.symbol,schedule)
+        if (standard.isNotEmpty()) emit(standard)
+        currentCoroutineContext().ensureActive()
         val real = nasdaqChart(url.newBuilder().addQueryParameter("charttype","real").build(),ticker.symbol,schedule)
-        bestSeries(standard,real)
-    }
+        emit(bestSeries(standard,real))
+    }.flowOn(Dispatchers.IO)
 
     private inline fun <T> optional(read: () -> T): T? = try { read() }
         catch (_: IOException) { null } catch (_: SerializationException) { null }
