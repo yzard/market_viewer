@@ -32,7 +32,7 @@ case "$1" in
         adb shell wm dismiss-keyguard
         if [[ $1 != instrumented-test ]]; then
             "${gradle[@]}" :app:installDebug :app:installDebugAndroidTest
-            if [[ $1 == screenshots ]]; then bash /workspace/docker/capture_v016.sh; else bash /workspace/docker/capture_screenshots.sh "$1"; fi
+            if [[ $1 == screenshots ]]; then bash /workspace/docker/capture_release.sh; else bash /workspace/docker/capture_screenshots.sh "$1"; fi
         else
             adb shell cmd connectivity airplane-mode enable
             "${gradle[@]}" :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.notAnnotation=info.zhuoyin.marketviewer.CaptureOnly

@@ -29,7 +29,7 @@ class ReleaseCapture {
     private val inst = InstrumentationRegistry.getInstrumentation()
     private val app = inst.targetContext.applicationContext as FixtureApplication
     private val device = UiDevice.getInstance(inst)
-    private val out = File(app.filesDir,"v016").apply { mkdirs() }
+    private val out = File(app.filesDir,"v017").apply { mkdirs() }
     private val nvda = defaults.first { it.symbol == "NVDA" }
     private fun settings(theme: Theme, language: Language) = runBlocking {
         app.store.changeSettings { it.copy(theme = theme,language = language) }
@@ -87,7 +87,8 @@ class ReleaseCapture {
             click("Widget refresh interval")
             shot("settings-widget-interval-menu-en-dark")
             ui.onNodeWithText("1 hour").performClick()
-            click("简体中文")
+            click("Language")
+            ui.onNodeWithText("简体中文").performClick()
             awaitText("语言").performScrollTo()
             shot("settings-language-menu-zh-dark")
             ui.onNodeWithText("小组件刷新").performScrollTo()
@@ -141,17 +142,73 @@ class ReleaseCapture {
         } } finally { device.executeShellCommand("wm size reset") }
     }
 
-    @Test fun widgets() {
+    @Test fun dropdowns() {
         fixture()
+        settings(Theme.Dark, Language.System)
+        runBlocking { app.store.changeSettings { it.copy(interval = Interval.Fifteen) } }
+        resize(393, 852)
+        try {
+            ActivityScenario.launch(MainActivity::class.java).use {
+                ui.onNodeWithContentDescription("More").performClick()
+                ui.onNodeWithText("Settings").performClick()
+                ui.onNodeWithText("Language").assertIsDisplayed()
+                shot("settings-dropdowns-dark")
+                ui.onNodeWithText("Theme").performClick()
+                ui.onNode(hasAnyAncestor(isPopup()) and hasText("Dark")).assertIsSelected()
+                shot("settings-theme-menu-dark")
+                ui.onNode(hasAnyAncestor(isPopup()) and hasText("Light")).performClick()
+                ui.onNodeWithText("Light").assertIsDisplayed()
+                shot("settings-dropdowns-light")
+            }
+        } finally { device.executeShellCommand("wm size reset") }
+    }
+
+    @Test fun overnightWidgets() = sessionWidgets(Session.OVERNIGHT, "2026-12-06T22:48")
+    @Test fun regularWidgets() = sessionWidgets(Session.REGULAR, "2026-12-07T12:00")
+    @Test fun preWidget() = sessionWidgets(Session.PRE_MARKET, "2026-12-07T08:15")
+    @Test fun postWidget() = sessionWidgets(Session.AFTER_HOURS, "2026-12-07T17:15")
+
+    private fun sessionWidgets(session: Session, at: String) {
+        app.useReplay(at)
+        val now = app.clock.instant()
+        val prints = when (session) {
+            Session.OVERNIGHT -> listOf(668.42, 517.10, null, 138.07)
+            Session.PRE_MARKET -> listOf(670.15, 519.20, 185.10, 139.40)
+            Session.AFTER_HOURS -> listOf(670.58, 517.85, 185.22, 138.45)
+            else -> emptyList()
+        }
+        val quotes = previewMarketState().snapshot.quotes.toMutableMap()
+        val nvdaQuote = quotes.getValue("NVDA")
+        quotes["NVDA"] = nvdaQuote.copy(price = 138.81, previous = 150.57,
+            closes = nvdaQuote.closes.map { it?.minus(4.07) })
+        for ((index, ticker) in defaults.withIndex()) {
+            val quote = quotes[ticker.symbol] ?: continue
+            quotes[ticker.symbol] = quote.copy(fetched = now.toEpochMilli(), marketTime = app.replay!!.marketTime,
+                venue = VenueInfo(if (ticker.symbol == "VOO") "PCX" else "NMS"),
+                print = prints.getOrNull(index)?.let { SessionPrint(session, it, now.epochSecond, "fixture") })
+        }
+        app.testSource = object : MarketData by app.yahoo {
+            override suspend fun sessionQuotes(tickers: List<Ticker>, clock: Clock, liveOnly: Boolean) =
+                quotes.filterKeys { symbol -> tickers.any { it.symbol == symbol } }
+            override suspend fun quote(ticker: Ticker) = quotes[ticker.symbol]
+        }
+        runBlocking {
+            app.store.editList { defaults }
+            app.store.saveSnapshot { Snapshot(quotes = quotes, attempted = now.toEpochMilli()) }
+        }
+        val sizes = when (session) {
+            Session.PRE_MARKET -> listOf(WidgetSize.Small)
+            Session.AFTER_HOURS -> listOf(WidgetSize.Medium)
+            else -> listOf(WidgetSize.Small, WidgetSize.Medium)
+        }
+        val themes = if (session == Session.OVERNIGHT) listOf(Theme.Dark, Theme.Light) else listOf(Theme.Dark)
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             device.executeShellCommand("appwidget grantbind --package ${app.packageName}")
             val manager = AppWidgetManager.getInstance(app)
             val host = AppWidgetHost(app,816)
             try {
-                for ((size,theme,language) in listOf(Triple(WidgetSize.Small,Theme.Dark,Language.English),
-                    Triple(WidgetSize.Small,Theme.Light,Language.English),Triple(WidgetSize.Medium,Theme.Dark,Language.English),
-                    Triple(WidgetSize.Medium,Theme.Light,Language.English),Triple(WidgetSize.Large,Theme.Dark,Language.Chinese))) {
-                    settings(theme,language)
+                for (size in sizes) for (theme in themes) {
+                    settings(theme, Language.English)
                     val w = if (size == WidgetSize.Small) 168 else 336
                     val h = if (size == WidgetSize.Large) 346 else 162
                     val id = host.allocateAppWidgetId()
@@ -172,12 +229,6 @@ class ReleaseCapture {
                             (h*d).roundToInt()+insets.top+insets.bottom,Gravity.CENTER))
                     }
                     runBlocking { StockWidget.updateAll(app,app.store.state.first()) }
-                    if (size == WidgetSize.Small && theme == Theme.Dark) {
-                        runBlocking {
-                            app.store.editList { list -> list.filterNot { it.symbol == nvda.symbol } }
-                            app.addOrRestore(nvda, 0, null, false).join()
-                        }
-                    }
                     var stableSince = 0L
                     ui.waitUntil(20_000) {
                         ui.runOnUiThread {
@@ -189,10 +240,10 @@ class ReleaseCapture {
                             if (frame.width > 0 && (dx != 0 || dy != 0)) {
                                 card.layoutParams = card.layoutParams.apply { width += dx; height += dy }
                             }
-                            val ready = dx == 0 && dy == 0 && list.childCount >= 4 &&
-                                list.getChildAt(0)?.findViewById<TextView>(R.id.symbol)?.text == "NVDA" &&
-                                list.getChildAt(2)?.findViewById<TextView>(R.id.symbol)?.text == "QQQ" &&
-                                (size == WidgetSize.Large || list.getChildAt(list.childCount-1).bottom == list.height)
+                            val ready = dx == 0 && dy == 0 && list.childCount == 4 &&
+                                list.getChildAt(0)?.findViewById<TextView>(R.id.symbol)?.text == "VOO" &&
+                                list.getChildAt(2)?.findViewById<TextView>(R.id.symbol)?.text == "IBKR" &&
+                                list.getChildAt(3).bottom == list.height
                             if (!ready) stableSince = 0L
                             else if (stableSince == 0L) stableSince = SystemClock.elapsedRealtime()
                             ready && SystemClock.elapsedRealtime() - stableSince >= 800
@@ -203,16 +254,56 @@ class ReleaseCapture {
                         val list = frame.findViewById<ListView>(R.id.ticker_list)
                         val at = IntArray(2)
                         frame.getLocationOnScreen(at)
-                        File(out,"widgets.tsv").appendText("$size\t${frame.width}x${frame.height}\t${list.height}\t" +
-                            (0 until list.childCount).joinToString(",") { index -> "${list.getChildAt(index).top}..${list.getChildAt(index).bottom}" }+"\n")
+                        val density = frame.resources.displayMetrics.density
+                        val radius = frame.resources.getDimension(android.R.dimen.system_app_widget_background_radius) / density
+                        for (i in 0 until list.childCount) {
+                            val row = list.getChildAt(i)
+                            val subtitle = row.findViewById<TextView>(R.id.company)
+                            val expected = prints.getOrNull(i)
+                            if (expected == null) assertEquals(View.GONE, subtitle.visibility) else {
+                                assertEquals(View.VISIBLE, subtitle.visibility)
+                                assertTrue(subtitle.text.startsWith(session.glyph))
+                                assertTrue(subtitle.text.contains(formatPrice(expected)))
+                            }
+                            for (id in listOf(R.id.symbol, R.id.company, R.id.price, R.id.change)) {
+                                val view = row.findViewById<TextView>(id)
+                                if (view.visibility == View.VISIBLE) {
+                                    assertEquals(view.text.toString(), 0, view.layout.getEllipsisCount(0))
+                                    assertTrue(view.text.toString(), view.height >= view.layout.height)
+                                }
+                            }
+                        }
+                        File(out,"widgets.tsv").appendText("$size\t$session\t$theme\t$density\t$radius\t${list.height}\t" +
+                            (0 until list.childCount).joinToString(",") { index ->
+                                val row = list.getChildAt(index)
+                                "${row.top}..${row.bottom}:${row.findViewById<View>(R.id.columns).height}"
+                            } + "\n")
                         Rect(at[0],at[1],at[0]+frame.width,at[1]+frame.height)
                     }
-                    val label = listOf("2x2","2x4","4x4")[size.ordinal]
-                    val mode = theme.name.lowercase()
-                    if (size == WidgetSize.Large) shot("widget-4x4-zh-dark",bounds) else {
-                        shot("widget-$label-compact-$mode",bounds)
-                        if (theme == Theme.Dark) shot("widget-$label-whole-rows-dark",bounds)
-                        if (size == WidgetSize.Small && theme == Theme.Dark) shot("widget-restored-dark",bounds)
+                    val label = if (size == WidgetSize.Small) "2x2" else "2x4"
+                    val period = when (session) {
+                        Session.PRE_MARKET -> "pre"
+                        Session.AFTER_HOURS -> "post"
+                        else -> session.name.lowercase()
+                    }
+                    shot("widget-$label-$period-${theme.name.lowercase()}", bounds)
+                    if (session == Session.OVERNIGHT && size == WidgetSize.Small && theme == Theme.Dark) {
+                        ui.runOnUiThread {
+                            val frame = card.findViewById<View>(R.id.card)
+                            frame.outlineProvider = object : android.view.ViewOutlineProvider() {
+                                override fun getOutline(view: View, outline: Outline) {
+                                    outline.setRoundRect(0, 0, view.width, view.height, 28 * view.resources.displayMetrics.density)
+                                }
+                            }
+                            frame.clipToOutline = true
+                            frame.invalidateOutline()
+                            frame.findViewById<ListView>(R.id.ticker_list).setSelection(1)
+                        }
+                        ui.waitUntil(5_000) { ui.runOnUiThread {
+                            card.findViewById<ListView>(R.id.ticker_list).getChildAt(3)
+                                ?.findViewById<TextView>(R.id.symbol)?.text == "SPCX"
+                        } }
+                        shot("widget-2x2-corners-dark", bounds)
                     }
                     scenario.onActivity { val backdrop = card.parent as FrameLayout; (backdrop.parent as android.view.ViewGroup).removeView(backdrop) }
                     host.deleteAppWidgetId(id)
@@ -238,7 +329,7 @@ internal fun captureReleaseFrame(inst: android.app.Instrumentation,out: File,nam
 class LiveObservationCapture {
     private val inst = InstrumentationRegistry.getInstrumentation()
     private val app = inst.targetContext.applicationContext as FixtureApplication
-    private val out = File(app.filesDir,"v016").apply { mkdirs() }
+    private val out = File(app.filesDir,"v017").apply { mkdirs() }
     @Test fun liveObservation() {
         val symbols = defaults.filter { it.symbol in setOf("NVDA","QQQ","VOO") }
         runBlocking { app.store.changeSettings { it.copy(theme = Theme.Dark,language = Language.English) } }
