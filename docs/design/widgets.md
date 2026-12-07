@@ -2,7 +2,9 @@
 
 Complete visual, sizing, responsive-breakpoint, Samsung One UI (Galaxy Z Fold), and scrolling architecture specification for `info.zhuoyin.marketviewer` widgets. All color, typography, and sparkline tokens inherit from [tokens.md](tokens.md) and [tokens.json](tokens.json).
 
-All app Settings—**Theme (`Light / Dark / System`)**, **Invert Gain/Loss Colors**, **Refresh Interval**, and **Watchlist Order**—apply synchronously to all widget instances. All widget dates and timestamps **MUST** format strictly in **`en-US` (`Locale.US`)** and **`America/New_York` (`EST`/`EDT`)** — never `Locale.getDefault()` / system locale (see [tokens.md](tokens.md) §2.1 & [sessions.md](sessions.md) §7).
+All app Settings—**Theme (`Light / Dark / System`)**, **Invert Gain/Loss Colors**, **Refresh Interval**, and **Watchlist Order** (persisted as an ordered list of symbols in DataStore)—apply synchronously to all widget instances. All widget dates and timestamps **MUST** format strictly in **`en-US` (`Locale.US`)** and **`America/New_York` (`EST`/`EDT`)** — never `Locale.getDefault()` / system locale (see [tokens.md](tokens.md) §2.1 & [sessions.md](sessions.md) §7).
+
+> **v0.1.5 Denser Rows Note**: Based on Galaxy Z Fold 8 One UI device testing (v0.1.4), vertical row heights and outer container padding were tightened ~20–28% across all three widget sizes (`2×2`: `42–46dp → 33–35dp`, `2×4`: `42.5–48dp → 33–35dp`, `4×4`: `46.5–49dp → 37dp`; `32dp` compact floor on `H1 < 152dp`). This frees a full extra ticker on the reference canvas (**`4 / 4 / 7`** Overnight, **`4 / 4 / 8`** Regular) while preserving **`3 / 3 / 6`** as the strict minimum fully-visible row count even on the tightest Fold Cover `5×6` grid—zero clipping of ticker, company/overnight line 2, price, or `%` capsule, while keeping crisp iOS Finance spacing and full vertical scrolling.
 
 ---
 
@@ -10,11 +12,11 @@ All app Settings—**Theme (`Light / Dark / System`)**, **Invert Gain/Loss Color
 
 Three home-screen widget providers are exposed in the Android widget picker, modeled directly on the **iOS Stocks** widget family (Small, Medium, Large) with **vertical list scrolling** across the full watchlist:
 
-| Widget Name | Picker Footprint (`W × H`) | iOS Stocks Equivalent | Reference Canvas (`dp`) | Visible Rows (No Clip) | Mockups |
-|---|---|---|---|---|---|
-| **2×2 (Small)** | `2 cols × 2 rows` | iOS Small Watchlist | `168 × 162 dp` *(Fold cover min `132 × 140 dp`)* | **3 rows** | [widget-2x2-dark.html](mockups/widget-2x2-dark.html) · [widget-2x2-light.html](mockups/widget-2x2-light.html) · [widget-2x2-overnight-dark.html](mockups/widget-2x2-overnight-dark.html) · [widget-2x2-overnight-light.html](mockups/widget-2x2-overnight-light.html) |
-| **2×4 (Medium)** | `4 cols × 2 rows` *(2 rows tall × 4 cols wide)* | iOS Medium Watchlist | `336 × 162 dp` *(Fold cover min `268 × 140 dp`)* | **3 rows** | [widget-2x4-dark.html](mockups/widget-2x4-dark.html) · [widget-2x4-light.html](mockups/widget-2x4-light.html) · [widget-2x4-overnight-dark.html](mockups/widget-2x4-overnight-dark.html) · [widget-2x4-overnight-light.html](mockups/widget-2x4-overnight-light.html) |
-| **4×4 (Large)** | `4 cols × 4 rows` | iOS Large Watchlist | `336 × 346 dp` *(Fold cover min `268 × 292 dp`)* | **6 rows** *(5 on tightest 5×6 cover)* | [widget-4x4-dark.html](mockups/widget-4x4-dark.html) · [widget-4x4-light.html](mockups/widget-4x4-light.html) · [widget-4x4-overnight-dark.html](mockups/widget-4x4-overnight-dark.html) · [widget-4x4-overnight-light.html](mockups/widget-4x4-overnight-light.html) |
+| Widget Name | Picker Footprint (`W × H`) | iOS Stocks Equivalent | Reference Canvas (`dp`) | Dense Row Height (`dp`) | Visible Rows — Ref / Fold `5×6` Min | Mockups |
+|---|---|---|---|---|---|---|
+| **2×2 (Small)** | `2 cols × 2 rows` | iOS Small Watchlist | `168 × 162 dp` *(Fold cover min `132 × 140 dp`)* | **`33dp`** Overnight · **`35dp`** Regular *(H1: `32dp`)* | **4 full** *(Ref)* · **3+peek / 4** *(Fold `5×6`)* | [widget-2x2-dark.html](mockups/widget-2x2-dark.html) · [widget-2x2-light.html](mockups/widget-2x2-light.html) · [widget-2x2-overnight-dark.html](mockups/widget-2x2-overnight-dark.html) · [widget-2x2-overnight-light.html](mockups/widget-2x2-overnight-light.html) |
+| **2×4 (Medium)** | `4 cols × 2 rows` *(2 rows tall × 4 cols wide)* | iOS Medium Watchlist | `336 × 162 dp` *(Fold cover min `268 × 140 dp`)* | **`33dp`** Overnight · **`35dp`** Regular *(H1: `32dp`)* | **4 full** *(Ref)* · **3+peek / 4** *(Fold `5×6`)* | [widget-2x4-dark.html](mockups/widget-2x4-dark.html) · [widget-2x4-light.html](mockups/widget-2x4-light.html) · [widget-2x4-overnight-dark.html](mockups/widget-2x4-overnight-dark.html) · [widget-2x4-overnight-light.html](mockups/widget-2x4-overnight-light.html) |
+| **4×4 (Large)** | `4 cols × 4 rows` | iOS Large Watchlist | `336 × 346 dp` *(Fold cover min `268 × 292 dp`)* | **`37dp`** *(Regular & Overnight)* | **7+peek / 8** *(Ref)* · **6 full** *(Fold `5×6`)* | [widget-4x4-dark.html](mockups/widget-4x4-dark.html) · [widget-4x4-light.html](mockups/widget-4x4-light.html) · [widget-4x4-overnight-dark.html](mockups/widget-4x4-overnight-dark.html) · [widget-4x4-overnight-light.html](mockups/widget-4x4-overnight-light.html) |
 
 > **Orientation note on "2×4"**: In iOS widget terminology, "2×4" denotes **2 rows high × 4 columns wide** (`targetCellWidth="4"`, `targetCellHeight="2"`). Because all three providers support `resizeMode="horizontal|vertical"`, if a user also resizes a `2×2` widget vertically into a tall `2 cols × 4 rows` strip, the responsive breakpoint matrix below seamlessly renders **6–7 compact rows** with zero clipping.
 
@@ -33,42 +35,56 @@ Three home-screen widget providers are exposed in the Android widget picker, mod
 
 ---
 
-## 3. Detailed Widget Layouts & Exact Row Math
+## 3. Detailed Widget Layouts & Exact Row Math (v0.1.5 Denser Rows)
 
 ### 3.1 `2×2` Widget (Small)
-- **Container Padding**: `12dp` horizontal, `9dp` vertical (`10dp` horizontal, `8dp` vertical when `width < 155dp`).
-- **Header**: **Omitted** to preserve maximum row density (matches iOS Stocks Small widget). A compact `28dp` scrollable footer item (`"Sun 10:48 PM ↻"`, always `EEE h:mm a` in `Locale.US`) sits below the last ticker.
-- **Row Height & Visible Count**:
-  - Standard (`width >= 155dp`, height `~162dp`): **`46dp` row height** -> `3 × 46dp = 138dp` + `18dp` vertical padding = `156dp` (**3 full rows visible**, scrolling reveals all 11 tickers).
-  - Ultra-compact Fold cover (`width < 155dp`, height `~140dp`): **`40dp` row height** -> `3 × 40dp = 120dp` + `16dp` padding = `136dp` (**3 full rows visible**, zero clipping).
-- **Row Anatomy**:
-  - **Tier S-Standard (`155dp <= width < 240dp`, e.g. `168dp`)**:
-    - Inner width: `168 - 24 = 144dp`.
-    - Left (`48dp`): Ticker (`13sp Bold`) + short truncated company (`10sp Regular`, `text.secondary`).
-    - Middle (`34dp × 20dp`, `6dp` gaps): Mini intraday sparkline (`1.2dp` stroke + vertical gradient; dotted baseline omitted at `34dp` width to avoid clutter).
-    - Right (`50dp`, right-aligned): Price (`12sp SemiBold`, `tnum`) over compact filled capsule (`48dp × 17dp`, `radius = 4dp`, `10.5sp SemiBold`, `-1.49%`).
-  - **Tier S-Narrow (`width < 155dp`, e.g. Fold cover `5×6` at `132dp`)**:
-    - Inner width: `132 - 20 = 112dp`.
+- **Container Padding**: `10dp` horizontal, `6dp` top, `5dp` bottom (`11dp` vertical; tightens to `9dp` horizontal, `5dp` top/bottom = `10dp` vertical on `W1 < 155dp` / `H1 < 152dp`).
+- **Header**: **Omitted** to preserve maximum row density (matches iOS Stocks Small widget). During Regular hours, a compact `24dp` scrollable footer item (`"Sun 10:48 PM ↻"`, always `EEE h:mm a` in `Locale.US`) sits below the last ticker. During extended/closed sessions, a fixed `15.5dp` bottom caption bar (`15dp` + `0.5dp` top rule + `1dp` top margin = `16.5dp` overhead) stays pinned at the bottom.
+- **Row Height & Visible Count** (`+ 0.5dp` hairline divider between rows):
+  - **Standard Regular (`H2 >= 152dp`, ref `162dp`, `151dp` usable)**: **`35dp` row height** → `4 × 35 + 1.5 = 141.5dp <= 151dp` (**4 full rows visible**: `VOO, QQQ, IBKR, NVDA`, scrolling reveals all 11 tickers). Also fits **4 full rows** on Fold Inner Landscape (`156dp` → `145dp` usable).
+  - **Standard Overnight/Extended (`H2 >= 152dp`, ref `162dp`, `134.5dp` usable)**: **`33dp` row height** → `4 × 33 + 1.5 = 133.5dp <= 134.5dp` (**4 full rows visible**: `VOO, QQQ, IBKR, NVDA`, cleanly flush above the fixed bottom caption bar).
+  - **Compact Fold Cover `5×6` (`H1 < 152dp`, `140dp` height)**: **`32dp` row height** → Regular (`130dp` usable): `4 × 32 + 1.5 = 129.5dp` (**4 full rows**); Overnight (`113.5dp` usable): `3 × 32 + 1.0 = 97dp` (**3 full rows + `16.5dp` scroll peek of row 4**, preserving the 3-row minimum with zero clipping).
+- **Row Anatomy (Content Height: `26.5dp` left / `29.5dp` right → zero vertical clip inside `32–35dp`)**:
+  - **Tier S-Standard (`W2: 155dp <= width < 240dp`, e.g. `168dp`)**:
+    - Inner width: `168 - 20 = 148dp`.
+    - Left (`weight(1f)` ~ `58dp`): Ticker (`12.5sp Bold`, `LH 14dp`) + `1dp` gap + short truncated company (`9.5sp Regular`, `LH 11.5dp`, `text.secondary`).
+    - Middle (`30dp × 17dp`, `5dp` gaps): Mini intraday sparkline (`1.2dp` stroke + vertical gradient; dotted baseline omitted at `30dp` width).
+    - Right (`48dp`, right-aligned): Price (`11.5sp SemiBold`, `LH 13dp`, `tnum`) + `1.5dp` gap + compact filled capsule (`46dp × 15dp`, `radius = 4dp`, `9.5sp SemiBold`, `-1.49%`).
+  - **Tier S-Narrow (`W1: width < 155dp`, e.g. Fold cover `5×6` at `132dp`)**:
+    - Inner width: `132 - 18 = 114dp`.
     - **Sparkline hidden** to guarantee legibility and prevent text collision.
-    - Left (`weight(1f)` ~ `54dp`): Ticker (`13sp Bold`) + truncated company (`10sp Regular`).
-    - Right (`54dp`, right-aligned): Price (`12sp SemiBold`, `tnum`) over compact filled capsule (`50dp × 17dp`, `radius = 4dp`, `10.5sp SemiBold`, `-1.49%`).
+    - Left (`weight(1f)` ~ `60dp`): Ticker (`12.5sp Bold`, `LH 14dp`) + truncated company (`9.5sp Regular`, `LH 11.5dp`).
+    - Right (`50dp`, right-aligned): Price (`11.5sp SemiBold`, `LH 13dp`, `tnum`) + `1.5dp` gap + compact filled capsule (`48dp × 15dp`, `radius = 4dp`, `9.5sp SemiBold`, `-1.49%`).
 
 ### 3.2 `2×4` Widget (Medium: `4 cols × 2 rows`)
-- **Container Padding**: `14dp` horizontal, `9dp` vertical (`12dp` horizontal, `8dp` vertical on narrow `< 290dp` Fold cover `5×6`).
-- **Header**: **Omitted** (matches iOS Stocks Medium widget). During normal Regular hours, a scrollable bottom footer (`30dp`) shows `"Updated Mon 2:15 PM · Tap to refresh ↻"` (strictly `EEE h:mm a` in `Locale.US`).
-- **Row Height & Visible Count**:
-  - Standard (`height >= 156dp`, reference `162dp`): **`48dp` row height** -> `3 × 48dp = 144dp` + `18dp` padding = `162dp` (**3 full rows visible**, vertically scrolling through all watchlist symbols).
-  - Compact height (`height < 156dp`, e.g. Fold cover `5×6` at `140dp`): **`42dp` row height** -> `3 × 42dp = 126dp` + `14dp` padding = `140dp` (**3 full rows visible**, zero clipping).
-- **Row Anatomy (Reference `336dp`, inner width `308dp`)**:
-  - **Left (`weight(1f)`, `~140dp`)**: Ticker (`14sp Bold`) + Company Name (`11sp Regular`, `text.secondary`, single-line ellipsis).
-  - **Middle (`64dp × 26dp`, `10dp` gaps)**: Full intraday sparkline (`1.3dp` stroke, gradient fill `0.24 -> 0.00`, dotted `0.9dp` previous-close baseline when in range). Narrowed to `52dp × 24dp` when `width < 290dp`.
-  - **Right (`76dp`, right-aligned)**: Price (`13sp SemiBold`, `tnum`) over filled percent capsule (`64dp × 19dp`, `radius = 5dp`, `11sp SemiBold`, `tnum`, white text).
+- **Container Padding**: `12dp` horizontal, `6dp` top, `5dp` bottom (`11dp` vertical; tightens to `10dp` horizontal, `5dp` top/bottom = `10dp` vertical on `W3 < 290dp` / `H1 < 152dp`).
+- **Header**: **Omitted** (matches iOS Stocks Medium widget). During Regular hours, a scrollable bottom footer (`26dp`) shows `"Updated Mon 2:15 PM · Tap to refresh ↻"` (strictly `EEE h:mm a` in `Locale.US`). During extended/closed sessions, a fixed `15.5dp` bottom caption bar (`+ 1dp` top margin = `16.5dp` overhead) stays pinned at the bottom.
+- **Row Height & Visible Count** (`+ 0.5dp` hairline divider between rows):
+  - **Standard Regular (`H2 >= 152dp`, ref `162dp`, `151dp` usable)**: **`35dp` row height** → `4 × 35 + 1.5 = 141.5dp <= 151dp` (**4 full rows visible**: `VOO, QQQ, IBKR, NVDA`, zero clip; also fits **4 full rows** on Fold Inner Landscape `156dp`).
+  - **Standard Overnight/Extended (`H2 >= 152dp`, ref `162dp`, `134.5dp` usable)**: **`33dp` row height** → `4 × 33 + 1.5 = 133.5dp <= 134.5dp` (**4 full rows visible**: `VOO, QQQ, IBKR, NVDA`, flush above the fixed caption bar).
+  - **Compact Fold Cover `5×6` (`H1 < 152dp`, `140dp` height)**: **`32dp` row height** → Regular (`130dp` usable): `4 × 32 + 1.5 = 129.5dp` (**4 full rows**); Overnight (`113.5dp` usable): `3 × 32 + 1.0 = 97dp` (**3 full rows + `16.5dp` scroll peek of row 4**, zero clipping).
+- **Row Anatomy (Reference `336dp`, inner width `312dp`; Content Height: `28dp` left / `30.5dp` right → zero vertical clip inside `32–35dp`)**:
+  - **Left (`weight(1f)`, `~168dp`)**: Ticker (`13.5sp Bold`, `LH 15dp`) + `1dp` gap + Company Name (`10.5sp Regular`, `LH 12.5dp`, `text.secondary`, single-line ellipsis) or extended sub-line (`9.5sp SemiBold tnum`, `LH 12dp`).
+  - **Middle (`56dp × 20dp`, `8dp` gaps)**: Full intraday sparkline (`1.3dp` stroke, gradient fill `0.24 -> 0.00`, dotted `0.9dp` previous-close baseline when in range). Narrowed to `48dp × 18dp` when `W3 < 290dp`.
+  - **Right (`68dp`, right-aligned)**: Price (`12.5sp SemiBold`, `LH 13.5dp`, `tnum`) + `1.5dp` gap + filled percent capsule (`60dp × 15.5dp`, `radius = 4.5dp`, `10sp SemiBold`, `tnum`, white text).
 
 ### 3.3 `4×4` Widget (Large: `4 cols × 4 rows`)
-- **Container Padding**: `14dp` horizontal, `10dp` top, `8dp` bottom.
-- **Compact Header (`height = 28dp` + `0.5dp` divider + `3dp` bottom margin = `31.5dp`)**:
-  - Left: `"Stocks"` (`15sp Bold`, `color.text.primary`) + **trade date** (`"Dec 7"` during active `OVERNIGHT` / `PRE_MARKET` / `REGULAR` / `AFTER_HOURS` / `PAUSED`; local calendar date during `WEEKEND` / `HOLIDAY` — `15sp SemiBold`, `color.text.secondary`, `6dp` gap, strictly `Locale.US`). Never show the prior evening's calendar date (`"Dec 6"`) while `Overnight` is live for `Dec 7`.
-  - Right: Active session pill (`[☾ Overnight]` / `[☀ Pre-Market]` / `[◐ After Hours]` on `W4 >= 290dp`, icon-only `[☾]` on `W3 240–289dp`; `Paused` amber or `Closed` neutral tag when closed; hidden during normal `REGULAR`) + **weekday-qualified wall-clock timestamp** (`"Sun 10:48 PM"`, `10.5sp` Medium, `tnum`, `color.text.secondary`, strictly `EEE h:mm a` in `Locale.US`) + tap-to-refresh icon (`↻`, `16dp` icon inside `32dp` tap box).
+- **Container Padding**: `12dp` horizontal, `7dp` top, `6dp` bottom (`13dp` vertical; tightens to `10dp` horizontal, `6dp` top, `5dp` bottom = `11dp` vertical on `H3-Compact < 325dp` / `W3 < 290dp`).
+- **Compact Header (`height = 25dp` + `0.5dp` divider + `2dp` bottom margin = `27.5dp`)**:
+  - Left: `"Stocks"` (`14.5sp Bold`, `color.text.primary`) + **trade date** (`"Dec 7"` during active `OVERNIGHT` / `PRE_MARKET` / `REGULAR` / `AFTER_HOURS` / `PAUSED`; local calendar date during `WEEKEND` / `HOLIDAY` — `14.5sp SemiBold`, `color.text.secondary`, `5dp` gap, strictly `Locale.US`). Never show the prior evening's calendar date (`"Dec 6"`) while `Overnight` is live for `Dec 7`.
+  - Right: Active session pill (`[☾ Overnight]` / `[☀ Pre-Market]` / `[◐ After Hours]` `height = 16dp`, `9.5sp` SemiBold on `W4 >= 290dp`, icon-only `[☾]` on `W3 240–289dp`; `Paused` amber or `Closed` neutral tag when closed; hidden during normal `REGULAR`) + **weekday-qualified wall-clock timestamp** (`"Sun 10:48 PM"`, `10sp` Medium, `tnum`, `color.text.secondary`, strictly `EEE h:mm a` in `Locale.US`) + tap-to-refresh icon (`↻`, `12dp` icon inside `32dp` tap box).
+- **Row Height & Visible Count (Unified **`37dp`** across both Regular and Overnight!)**:
+  - **Reference (`336 × 346 dp`)**:
+    - Regular (`346 - 13 - 27.5 = 305.5dp` usable): `8 × 37 + 3.5 = 299.5dp` → **`8` full rows visible** (`VOO, QQQ, IBKR, NVDA, SPCX, AMD, AAPL, GOOG`), scrolling through `AMZN, META, TSLA`.
+    - Overnight (`346 - 13 - 27.5 - 16.5 = 289dp` usable): `7 × 37 + 3.0 = 262dp` → **`7` full rows visible** (`VOO, QQQ, IBKR, NVDA, SPCX, AMD, AAPL`) + subtle `27dp` scroll-affordance peek of row 8 (`GOOG`).
+  - **Tight Fold Cover `5×6` (`268 × 292 dp`, `11dp` pad)**:
+    - Regular (`253.5dp` usable): `6 × 37 + 2.5 = 224.5dp` → **`6` full rows** (+ `29dp` peek).
+    - Overnight (`237dp` usable): `6 × 37 + 2.5 = 224.5dp` → **`6` full rows** (meets the 6-row minimum even on the tightest Fold Cover `5×6` grid!).
+  - **Fold Cover `4×5` (`312 × 368 dp`)**: **`8` full rows** (both Regular `327.5dp` & Overnight `311dp` usable).
+  - **Fold Inner Portrait (`344 × 408 dp`)**: **`9` full rows** (both Regular `367.5dp` & Overnight `351dp` usable).
+  - **Fold Inner Landscape (`396 × 320 dp`, `11dp` pad)**: **`7` full rows** (both Regular `281.5dp` & Overnight `265dp` usable).
+- **Row Anatomy (`37dp`, Content Height: `28.5dp` left / `31.5dp` right → `3–4dp` vertical breathing room per row)**:
+  - Identical crisp 3-column layout to `2×4` (`13.5sp` Ticker `LH 15dp`, `10.5sp` Company `LH 12.5dp` or `9.5sp` Extended line `LH 12dp`, `58×21dp` Sparkline with dotted baseline [`50×19dp` on `W3`], `12.5sp` Price `LH 14dp`, `60×16dp` Percent Capsule `10sp` SemiBold `r=4.5dp`).
 
 ---
 
@@ -82,20 +98,15 @@ Three home-screen widget providers are exposed in the Android widget picker, mod
 - **Regular `%` Capsule + Explicit Extended-Hours Readout**: Primary price, `%` capsule, and `1D` sparkline stay locked to the **official regular session** across all three widget sizes; `4×4` and `2×4` explicitly show the live extended price & `%` right inside each active row (`☾ Overnight 138.07 -0.53%`), while `2×2` pairs its compact `☾` tag with an always-visible tooltip-free bottom caption (`☾ Overnight` | `Close · Fri Dec 4`).
 - **Mandatory `en-US` Locale**: All widget dates (`Dec 7`, `Close · Fri Dec 4`, `Fri Dec 4`) and times (`Sun 10:48 PM`) must format with `Locale.US`, never the device system locale.
 
-### Per-Size Specification (Active Overnight / Pre-Market / After Hours)
+### Per-Size Specification (Active Overnight / Pre-Market / After Hours — v0.1.5 Denser Rows)
 
 | Widget Size | Top Header | Visible Rows & Row Height | Row Line 2 (Active Extended Quote) | Row Line 2 (No Extended Quote, e.g. `IBKR`/`SPCX`) | Fixed Bottom Caption Bar (`0.5dp` top rule, always visible during extended sessions) |
 |---|---|---|---|---|---|
-| **`4×4` Large** (`336×346dp`) | `Stocks  Dec 7` + `[☾ Overnight]` (`[☾]` on `W3`) + **`Sun 10:48 PM ↻`** | **6 rows** × `46.5dp` (`5` on tight Fold cover `5×6`) | **`☾ Overnight 138.07 -0.53%`** (`10sp` SemiBold `tnum`; `☾ Night` on `W3 < 290dp`; `☀ Pre` / `◐ Post` for pre/post) | Normal Company Name (`11sp` Regular) | `height = 16dp`: Left **`Close · Fri Dec 4`** (`9.5sp` Medium `text.secondary`) · Right **`☾ Mon Dec 7 trading day`** (`9.5sp` SemiBold indigo; `W3`: `☾ Mon Dec 7 day`) |
-| **`2×4` Medium** (`336×162dp`) | *(Omitted — matches iOS Medium)* | **3 rows** × `42.5dp` (`38.5dp` on `H1 < 152dp`) | **`☾ Overnight 668.42 -0.14%`** (`10sp` SemiBold `tnum`; `☾ Night` on `W3`) | Normal Company Name (`11sp` Regular) | `height = 17dp`: Left **`☾ Mon Dec 7 day · Close · Fri Dec 4`** (`9.5sp` Medium; `W3`: `☾ Dec 7 day · Close · Fri Dec 4`; After Hours: `◐ Post · Close · Fri Dec 4`) · Right **`Sun 10:48 PM ↻`** (`9.5sp` Medium `tnum`, tap to refresh) |
-| **`2×2` Small** (`168×162dp`) | *(Omitted — matches iOS Small)* | **3 rows** × `42dp` (`37.5dp` on `H1 < 152dp`) | Ticker + inline `8.5dp` indigo `☾` (`VOO ☾`, `QQQ ☾`) over truncated Company Name (`10sp`) | Ticker without `☾` (`IBKR`) over Company Name | `height = 18dp` (tooltip-free): Left **`☾ Overnight`** (`9sp` SemiBold indigo; falls back to **`☾ Night`** when date is wide e.g. `Wed Sep 30`) · Right **`Close · Fri Dec 4`** (`9sp` Medium `text.secondary`). **`W1 < 155dp` shortest fallback**: Left **`☾ Night`** · Right **`Fri Dec 4`** (weekday+month+day preserved). |
+| **`4×4` Large** (`336×346dp`) | `Stocks  Dec 7` + `[☾ Overnight]` (`[☾]` on `W3`) + **`Sun 10:48 PM ↻`** (`25dp`) | **7 full rows (+peek)** × **`37dp`** (`6` full on Fold cover `5×6`, `8` on Fold `4×5`, `9` on Fold inner) | **`☾ Overnight 138.07 -0.53%`** (`9.5sp` SemiBold `tnum`; `☾ Night` on `W3 < 290dp`; `☀ Pre` / `◐ Post` for pre/post) | Normal Company Name (`10.5sp` Regular) | `height = 15.5dp`: Left **`Close · Fri Dec 4`** (`9sp` Medium `text.secondary`) · Right **`☾ Mon Dec 7 trading day`** (`9sp` SemiBold indigo; `W3`: `☾ Mon Dec 7 day`) |
+| **`2×4` Medium** (`336×162dp`) | *(Omitted — matches iOS Medium)* | **4 full rows** × **`33dp`** (`3+peek` × `32dp` on `H1 < 152dp`) | **`☾ Overnight 668.42 -0.14%`** (`9.5sp` SemiBold `tnum`; `☾ Night` on `W3`) | Normal Company Name (`10.5sp` Regular) | `height = 15.5dp`: Left **`☾ Mon Dec 7 day · Close · Fri Dec 4`** (`9sp` Medium; `W3`: `☾ Dec 7 day · Close · Fri Dec 4`; After Hours: `◐ Post · Close · Fri Dec 4`) · Right **`Sun 10:48 PM ↻`** (`9sp` Medium `tnum`, tap to refresh) |
+| **`2×2` Small** (`168×162dp`) | *(Omitted — matches iOS Small)* | **4 full rows** × **`33dp`** (`3+peek` × `32dp` on `H1 < 152dp`) | Ticker + inline `8dp` indigo `☾` (`VOO ☾`, `QQQ ☾`) over truncated Company Name (`9.5sp`) | Ticker without `☾` (`IBKR`) over Company Name | `height = 15.5dp` (tooltip-free): Left **`☾ Overnight`** (`8.5sp` SemiBold indigo; falls back to **`☾ Night`** when date is wide e.g. `Wed Sep 30`) · Right **`Close · Fri Dec 4`** (`8.5sp` Medium `text.secondary`). **`W1 < 155dp` shortest fallback**: Left **`☾ Night`** · Right **`Fri Dec 4`** (weekday+month+day preserved). |
 
-> **Closed / Paused / Early-Close Footer Short Forms**: During `PAUSED`, `HOLIDAY`, `WEEKEND_CLOSED`, and `EARLY_CLOSE`, use the exact Round 3c short forms in [sessions.md](sessions.md) §4.2–§4.3 (e.g. `4×4`: `Close · Mon Dec 7` \| `Tue Dec 8 starts 9 PM tonight`; `2×4`: `Paused · Starts 9 PM tonight` \| `Mon 8:30 PM ↻`, `Closed · Starts Sun 9 PM` \| `Sat 2:00 PM ↻`; `2×2`: `Paused · 9 PM` \| `Close · Mon Dec 7`, `Closed · Sun 9p` \| `Close · Fri Dec 4`, dropping `Close · ` only on `W1 < 155dp`). During normal `REGULAR` trading hours, omit the fixed bottom caption bar so `2×2`, `2×4`, and `4×4` use their full standard row heights (`46dp` / `48dp` / `49dp`).
-- **Row Height & Visible Count**:
-  - Reference (`336 × 346 dp`): Usable list height = `346 - 10 - 8 - 33 = 295dp` -> **`49dp` row height** -> **`6` full rows visible** (`6 × 49 = 294dp`: `VOO, QQQ, IBKR, NVDA, SPCX, AMD`), vertically scrolling smoothly through `AAPL, GOOG, AMZN, META, TSLA`.
-  - Tight Fold cover `5×6` (`268 × 292 dp`): Usable list height = `292 - 48 = 244dp` -> **`48dp` row height** -> **`5` full rows visible** (`5 × 48 = 240dp`), zero partial-row clip.
-  - Tall Fold inner (`368 × 420 dp`): Usable list height = `370dp` -> **`50dp` row height** -> **`7` full rows visible** (`350dp`) + natural scroll peek of row 8.
-- **Row Anatomy**: Identical crisp 3-column layout to `2×4` (`14sp` Ticker, `11sp` Company, `64×26dp` Sparkline with dotted baseline, `13sp` Price, `64×19dp` Percent Capsule).
+> **Closed / Paused / Early-Close Footer Short Forms**: During `PAUSED`, `HOLIDAY`, `WEEKEND_CLOSED`, and `EARLY_CLOSE`, use the exact Round 3c short forms in [sessions.md](sessions.md) §4.2–§4.3 (e.g. `4×4`: `Close · Mon Dec 7` \| `Tue Dec 8 starts 9 PM tonight`; `2×4`: `Paused · Starts 9 PM tonight` \| `Mon 8:30 PM ↻`, `Closed · Starts Sun 9 PM` \| `Sat 2:00 PM ↻`; `2×2`: `Paused · 9 PM` \| `Close · Mon Dec 7`, `Closed · Sun 9p` \| `Close · Fri Dec 4`, dropping `Close · ` only on `W1 < 155dp`). During normal `REGULAR` trading hours, omit the fixed bottom caption bar so `2×2` and `2×4` step gently to **`35dp`** (`32dp` on `H1`), while `4×4` keeps its unified **`37dp`** row height (`8` full rows on reference canvas).
 
 ---
 
@@ -103,18 +114,19 @@ Three home-screen widget providers are exposed in the Android widget picker, mod
 
 Widget layouts switch dynamically using `AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH` / `MIN_HEIGHT` (and `OPTION_APPWIDGET_SIZES` on Android 12+ API 31+) inside `onAppWidgetOptionsChanged()`:
 
-| Width Tier (`minWidthDp`) | Layout Columns | Sparkline | Capsule Width | Company Name |
+| Width Tier (`minWidthDp`) | Layout Columns | Sparkline | Capsule (`W × H`, Font) | Company Name |
 |---|---|---|---|---|
-| **W1: `< 155dp`** *(Fold cover `5×6` 2×2)* | 2-column (Left + Right) | Hidden | `50dp` (`10.5sp`) | Truncated (`10sp`) |
-| **W2: `155dp – 239dp`** *(Phone & Fold inner 2×2)* | 3-column compact | `34 × 20 dp` (no baseline) | `48dp` (`10.5sp`) | Truncated (`10sp`) |
-| **W3: `240dp – 289dp`** *(Fold cover `5×6` 2×4 & 4×4)* | 3-column medium | `52 × 24 dp` (with baseline) | `60dp` (`11sp`) | Truncated (`11sp`) |
-| **W4: `>= 290dp`** *(Standard 2×4, 4×4, Fold inner)* | 3-column full | `64 × 26 dp` (with baseline) | `64dp` (`11sp`) | Full width (`11sp`, ellipsis) |
+| **W1: `< 155dp`** *(Fold cover `5×6` 2×2)* | 2-column (Left + Right) | Hidden | `48 × 15 dp` (`9.5sp`) | Truncated (`9.5sp`) |
+| **W2: `155dp – 239dp`** *(Phone & Fold inner 2×2)* | 3-column compact | `30 × 17 dp` (no baseline) | `46 × 15 dp` (`9.5sp`) | Truncated (`9.5sp`) |
+| **W3: `240dp – 289dp`** *(Fold cover `5×6` 2×4 & 4×4)* | 3-column medium | `48 × 18 dp` (`2×4`) / `50 × 19 dp` (`4×4`, baseline) | `56 × 15.5 dp` (`10sp`) | Truncated (`10.5sp`) |
+| **W4: `>= 290dp`** *(Standard 2×4, 4×4, Fold inner)* | 3-column full | `56 × 20 dp` (`2×4`) / `58 × 21 dp` (`4×4`, baseline) | `60 × 15.5 dp` (`2×4`) / `60 × 16 dp` (`4×4`, `10sp`) | Full width (`10.5sp`, ellipsis) |
 
-| Height Tier (`minHeightDp`) | Top Header | Row Height | Typical Visible Rows |
+| Height Tier (`minHeightDp`) | Top Header | Row Height (Overnight / Regular) | Expected Visible Rows |
 |---|---|---|---|
-| **H1: `< 152dp`** *(Fold cover `5×6` 2-row)* | Hidden | `40–42dp` | `3` |
-| **H2: `152dp – 239dp`** *(Standard 2-row)* | Hidden | `46–48dp` | `3–4` |
-| **H3: `>= 240dp`** *(3-row / 4-row / tall 2×4)* | `28dp` compact `"Stocks Dec 6"` + `↻` | `48–50dp` | `5–8` |
+| **H1: `< 152dp`** *(Fold cover `5×6` 2-row)* | Hidden | **`32dp` / `32dp`** | **`3` full + peek** (Overnight) · **`4` full** (Regular) |
+| **H2: `152dp – 239dp`** *(Standard & Fold inner 2-row)* | Hidden | **`33dp` / `35dp`** | **`4` full** (Ref & Fold `4×5`) · **`5` full** (Fold inner) · **`3+peek / 4`** (Fold landscape) |
+| **H3-Compact: `240dp – 324dp`** *(Fold cover `5×6` & landscape 4×4)* | `25dp` compact `"Stocks Dec 7"` + `↻` (`11dp` v-pad) | **`37dp` / `37dp`** | **`6` full** (`292dp`) · **`7` full** (`320dp`) |
+| **H3: `>= 325dp`** *(Standard 4×4, Fold `4×5`, Fold inner)* | `25dp` compact `"Stocks Dec 7"` + `↻` (`13dp` v-pad) | **`37dp` / `37dp`** | **`7`+peek / `8` full** (Ref `346dp`) · **`8` full** (`368dp`) · **`9` full** (`408dp`) |
 
 ---
 
@@ -125,17 +137,17 @@ Samsung One UI Launcher differs from stock Pixel Launcher in three ways that cau
 2. **Independent Cover vs. Inner screen home grids** (or "Cover screen mirroring" stretching a single layout onto a `~700dp` unfolded display, and rotating to landscape where cells become wide and short).
 3. **Aggressive `minWidth`/`minHeight` enforcement** and **Widget Stack** eligibility (One UI refuses to stack or shrinks widgets unexpectedly if `minWidth` exceeds 2 cover-screen cells).
 
-### 5.1 Assumed One UI Cell Size Budgets (Galaxy Z Fold 5 / 6 / 7 Class)
+### 5.1 Assumed One UI Cell Size Budgets & Expected Visible Counts (Galaxy Z Fold 5 / 6 / 7 / 8 Class — v0.1.5)
 
-*Note: Exact pixel dimensions vary slightly by One UI grid setting (`4×5`, `4×6`, `5×6`), Display Zoom, and "Home screen layout" mode. These conservative engineering budgets represent the safe drawable bounding box inside One UI's outer widget padding.*
+*Note: Exact pixel dimensions vary slightly by One UI grid setting (`4×5`, `4×6`, `5×6`), Display Zoom, and "Home screen layout" mode. These conservative engineering budgets represent the safe drawable bounding box inside One UI's outer widget padding. Format below: **`Overnight / Regular`** fully-visible rows (`+peek` indicates top of next scrollable row).*
 
-| Display & Orientation | One UI Grid | Assumed Cell (`W × H dp`) | `2×2` Bounds (`dp`) | `2×4` (`4w×2h`) Bounds (`dp`) | `4×4` Bounds (`dp`) | Active Breakpoints |
+| Display & Orientation | One UI Grid | Assumed Cell (`W × H dp`) | `2×2` Bounds & Visible Rows | `2×4` (`4w×2h`) Bounds & Visible Rows | `4×4` Bounds & Visible Rows | Active Breakpoints |
 |---|---|---|---|---|---|---|
-| **Z Fold Cover (Portrait)** | `4×5` (default) | `74 × 88` | `152 × 180` | `312 × 180` | `312 × 368` | 2×2: `W1/W2+H2` · 2×4: `W4+H2` · 4×4: `W4+H3` |
-| **Z Fold Cover (Portrait)** | `5×6` (densest!) | `64 × 68` | `132 × 140` | `268 × 140` | `268 × 292` | 2×2: `W1+H1` · 2×4: `W3+H1` · 4×4: `W3+H3` |
-| **Z Fold Inner (Portrait)** | 2-page `4×5` / `6×5` | `82 × 98` | `168 × 200` | `344 × 200` | `344 × 408` | 2×2: `W2+H2` · 2×4: `W4+H2` · 4×4: `W4+H3` |
-| **Z Fold Inner (Landscape)** | 2-page `4×5` / `8×4` | `96 × 76` | `196 × 156` | `396 × 156` | `396 × 320` | 2×2: `W2+H2` · 2×4: `W4+H2` · 4×4: `W4+H3` |
-| **Standard Phone (Ref)** | `4×5` / `5×5` | `80 × 78` | `168 × 162` | `336 × 162` | `336 × 346` | 2×2: `W2+H2` · 2×4: `W4+H2` · 4×4: `W4+H3` |
+| **Z Fold Cover (Portrait)** | `4×5` (default) | `74 × 88` | `152 × 180` → **`4+peek / 5`** (`33/35dp`) | `312 × 180` → **`4+peek / 5`** (`33/35dp`) | `312 × 368` → **`8 / 8+peek`** (`37dp`) | 2×2: `W1/W2+H2` · 2×4: `W4+H2` · 4×4: `W4+H3` |
+| **Z Fold Cover (Portrait)** | `5×6` (densest!) | `64 × 68` | `132 × 140` → **`3+peek / 4`** (`32dp`) | `268 × 140` → **`3+peek / 4`** (`32dp`) | `268 × 292` → **`6 / 6+peek`** (`37dp`) | 2×2: `W1+H1` · 2×4: `W3+H1` · 4×4: `W3+H3-Compact` |
+| **Z Fold Inner (Portrait)** | 2-page `4×5` / `6×5` | `82 × 98` | `168 × 200` → **`5 / 5+peek`** (`33/35dp`) | `344 × 200` → **`5 / 5+peek`** (`33/35dp`) | `344 × 408` → **`9 / 9+peek`** (`37dp`) | 2×2: `W2+H2` · 2×4: `W4+H2` · 4×4: `W4+H3` |
+| **Z Fold Inner (Landscape)** | 2-page `4×5` / `8×4` | `96 × 76` | `196 × 156` → **`3+peek / 4`** (`33/35dp`) | `396 × 156` → **`3+peek / 4`** (`33/35dp`) | `396 × 320` → **`7 / 7+peek`** (`37dp`) | 2×2: `W2+H2` · 2×4: `W4+H2` · 4×4: `W4+H3-Compact` |
+| **Standard Phone (Ref)** | `4×5` / `5×5` | `80 × 78` | `168 × 162` → **`4 / 4`** (`33/35dp`) | `336 × 162` → **`4 / 4`** (`33/35dp`) | `336 × 346` → **`7+peek / 8`** (`37dp`) | 2×2: `W2+H2` · 2×4: `W4+H2` · 4×4: `W4+H3` |
 
 ### 5.2 Recommended `appwidget-provider` XML Values
 
@@ -185,7 +197,7 @@ Keep `minWidth` and `minHeight` **strictly below the tightest Fold Cover `5×6` 
 3. **Exact Settings parity** (forcing Light/Dark independently of OS night mode, and swapping gain/loss colors) is trivial and bug-free when `RemoteViewsFactory` resolves colors straight from the shared `DesignTokens` Kotlin object.
 
 **Implementation notes for `RemoteViewsFactory`**:
-- Render each row's sparkline `Bitmap` at exact physical pixels (`dp × displayMetrics.density`, e.g. `64dp × 26dp` at `3x` = `192 × 78 px`, `ARGB_8888`, ~`60 KB`) inside `getViewAt()` using the same shared pure-Canvas `SparklineDrawer` utility used by the Compose app (single source of truth for stroke width, gradient alpha, and dotted previous-close baseline!).
-- Pass the resolved width tier (`W1–W4`) via the `RemoteViewsService` intent `data` URI (e.g. `marketviewer://widget/$appWidgetId/$widthTier/$themeKey`) so One UI cleanly invalidates the `RemoteViewsFactory` cache whenever the widget crosses a breakpoint on Fold hinge transitions or theme changes.
+- Render each row's sparkline `Bitmap` at exact physical pixels (`dp × displayMetrics.density`, e.g. `58dp × 21dp` at `3x` = `174 × 63 px`, `ARGB_8888`, ~`44 KB`) inside `getViewAt()` using the same shared pure-Canvas `SparklineDrawer` utility used by the Compose app (single source of truth for stroke width, gradient alpha, and dotted previous-close baseline!).
+- Pass the resolved width & height tiers (`W1–W4`, `H1–H3`) via the `RemoteViewsService` intent `data` URI (e.g. `marketviewer://widget/$appWidgetId/$widthTier/$heightTier/$themeKey`) so One UI cleanly invalidates the `RemoteViewsFactory` cache whenever the widget crosses a breakpoint on Fold hinge transitions or theme changes.
 - Always implement `getLoadingView()` with a matching height shimmer/placeholder XML row so scrolling fast never flashes default Android `"Loading..."` text.
 - If the team later prefers Glance strictly for API 31+, cap sparkline bitmaps to `<= 120 × 48 px`, verify total serialized `RemoteCollectionItems` payload `< 400 KB`, and explicitly test scroll retention and Fold hinge transitions on Samsung One UI hardware.

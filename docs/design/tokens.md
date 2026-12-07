@@ -147,6 +147,29 @@ Non-polarity colors (indigo, cyan, violet, amber, slate) are strictly decoupled 
 | `color.session.earlyClose.chipBorder` | `#40FFD60A` (`rgba(255,214,10,0.25)`) | `#339A6700` (`rgba(154,103,0,0.20)`) | `0.5dp` hairline border on early-close chip |
 | `color.session.earlyClose.chipText` | `#FFD60A` | `#8A5A00` | `"Early close 1:00 PM"` label (`11.1:1` D / `5.6:1` L) |
 
+### 1.6 Edit Watchlist & Overflow Menu Chrome (v0.1.5)
+
+| Token | Dark Theme | Light Theme | Usage |
+|---|---|---|---|
+| `color.edit.dragHandle` | `#636366` | `#AEAEB2` | Trailing `≡` reorder grip bars at rest (`20dp × 14dp` inside `48dp` target) |
+| `color.edit.dragHandleActive` | `#FFFFFF` | `#1C1C1E` | Trailing `≡` reorder grip bars while row is lifted mid-drag |
+| `color.edit.dragRowBg` | `#2C2C2E` | `#FFFFFF` | Elevated background fill for actively dragged watchlist row (`elevation = 8dp`, `radius = 12dp`) |
+| `color.edit.dragRowBorder` | `#24FFFFFF` (`rgba(255,255,255,0.14)`) | `#14000000` (`rgba(0,0,0,0.08)`) | `0.5dp` specular edge on lifted row during drag |
+| `color.edit.menuBg` | `#1C1C1E` | `#FFFFFF` | Anchored `•••` overflow dropdown menu card (`width = 216dp`, `radius = 14dp`) |
+| `color.edit.menuBorder` | `#1AFFFFFF` (`rgba(255,255,255,0.10)`) | `#14000000` (`rgba(0,0,0,0.08)`) | `0.5dp` border framing `•••` dropdown menu |
+| `color.edit.menuDivider` | `#2C2C2E` | `#E5E5EA` | `0.5dp` divider between menu actions (`Edit Watchlist`, `Refresh Now`, `Settings`) |
+
+### 1.7 Unfolded Two-Pane Chrome (Foldables & Wide Windows)
+
+| Token | Dark Theme | Light Theme | Usage |
+|---|---|---|---|
+| `color.twoPane.sidebarBg` | `#0E0E10` | `#F5F5F7` | Persistent left Watchlist sidebar canvas in Two-Pane mode (subtle tonal contrast against `#000000`/`#FFFFFF` Detail canvas) |
+| `color.twoPane.paneDivider` | `#262628` | `#E5E5EA` | Full-height `1dp` vertical divider separating left sidebar and right Stock Detail pane |
+| `color.twoPane.rowSelectedBg` | `#242428` | `#FFFFFF` | Rounded (`12dp`) active ticker highlight card in left sidebar (light mode adds subtle `1dp` elevation shadow) |
+| `color.twoPane.rowSelectedBorder` | `#1AFFFFFF` (`rgba(255,255,255,0.10)`) | `#14000000` (`rgba(0,0,0,0.08)`) | `0.5dp` specular border framing the selected sidebar row card |
+| `color.twoPane.rowSelectedAccent` | `#0A84FF` | `#007AFF` | `3dp × 28dp` (`r = 1.5dp`) leading accent bar inside selected sidebar row card (never washes out green/red sparklines or capsules) |
+| `color.twoPane.modalBorder` | `#1AFFFFFF` (`rgba(255,255,255,0.10)`) | `#14000000` (`rgba(0,0,0,0.08)`) | `0.5dp` hairline border around centered Search / Settings modal overlays in Two-Pane mode |
+
 ---
 
 ## 2. Typography Scale (`sp`)
@@ -169,12 +192,14 @@ Font family: **Android system sans-serif (`FontFamily.SansSerif`, Roboto / Samsu
 | `type.sectionHeader` | `12` | SemiBold (`600`) | `16` | `+0.4` | default | Settings uppercase section headers (`DATA & REFRESH`, `APPEARANCE`) |
 | `type.newsHeadline` | `16` | SemiBold (`600`) | `21` | `-0.1` | default | News article title (max 3 lines, ellipsis) |
 | `type.newsMeta` | `12` | Medium (`500`) | `16` | `0.0` | `tnum` | Publisher name + relative timestamp (`Reuters · 18m ago`) |
-| `type.widgetTicker` | `14` | Bold (`700`) | `17` | `-0.2` | default | Widget row ticker (`2×4` and `4×4`; `13sp` in `2×2`) |
-| `type.widgetTickerCompact` | `13` | Bold (`700`) | `16` | `-0.2` | default | Compact `2×2` widget ticker |
-| `type.widgetCompany` | `11` | Regular (`400`) | `14` | `0.0` | default | Widget row company name (`2×4` wide and `4×4`) |
-| `type.widgetPrice` | `13` | SemiBold (`600`) | `16` | `-0.1` | `tnum` | Widget row price (`12sp` in `2×2`) |
-| `type.widgetPriceCompact` | `12` | SemiBold (`600`) | `15` | `-0.1` | `tnum` | Compact `2×2` widget price |
-| `type.widgetPercent` | `11` | SemiBold (`600`) | `14` | `-0.1` | `tnum` | Widget % badge text |
+| `type.widgetTicker` | `13.5` | Bold (`700`) | `15.5` | `-0.2` | default | Dense widget row ticker (`2×4` and `4×4`; `12.5sp` in `2×2`) |
+| `type.widgetTickerCompact` | `12.5` | Bold (`700`) | `14` | `-0.2` | default | Dense `2×2` widget ticker |
+| `type.widgetCompany` | `10.5` | Regular (`400`) | `12.5` | `0.0` | default | Dense widget row company name (`2×4` and `4×4`) |
+| `type.widgetCompanyCompact` | `9.5` | Regular (`400`) | `11.5` | `0.0` | default | Dense `2×2` widget company name |
+| `type.widgetPrice` | `12.5` | SemiBold (`600`) | `14` | `-0.15` | `tnum` | Dense widget row price (`2×4` and `4×4`) |
+| `type.widgetPriceCompact` | `11.5` | SemiBold (`600`) | `13` | `-0.15` | `tnum` | Dense `2×2` widget price |
+| `type.widgetPercent` | `10` | SemiBold (`600`) | `12` | `-0.1` | `tnum` | Dense widget % badge text (`2×4` and `4×4`) |
+| `type.widgetPercentCompact` | `9.5` | SemiBold (`600`) | `11.5` | `-0.1` | `tnum` | Dense `2×2` widget % badge text |
 | `type.detailTicker` | `28` | Bold (`700`) | `32` | `-0.4` | default | Stock Detail header ticker (`NVDA`, `SPCX`) |
 | `type.detailCompany` | `14` | Regular (`400`) | `18` | `0.0` | default | Stock Detail company name below ticker |
 | `type.detailPrice` | `36` | Bold (`700`) | `40` | `-0.6` | `tnum` | Stock Detail large bold hero price (`142.88`, `—`) |
@@ -192,8 +217,8 @@ Font family: **Android system sans-serif (`FontFamily.SansSerif`, Roboto / Samsu
 | `type.statsSectionTitle` | `10.5` | SemiBold (`600`) | `14` | `+0.4` | default | Uppercase Key Statistics panel title (`KEY STATISTICS`) |
 | `type.statsSessionLabel` | `11.5` | Medium (`500`) | `15` | `0.0` | `tnum` | Right-aligned Key Statistics session scope label (`Regular session · Fri Dec 4`) |
 | `type.rowExtendedSub` | `11` | SemiBold (`600`) | `14` | `-0.1` | `tnum` | Watchlist row inline extended-hours sub-line (`☾ Overnight  138.07  -0.53%`) |
-| `type.widgetExtendedSub` | `10` | SemiBold (`600`) | `13` | `-0.1` | `tnum` | `4×4` & `2×4` widget row extended-hours sub-line (`☾ Overnight 138.07 -0.53%`) |
-| `type.widgetFooterCaption` | `9.5` | Medium (`500`) | `12` | `0.0` | `tnum` | Explicit tooltip-free widget footer clarifying regular close vs. active overnight (`Close · Fri Dec 4` / `☾ Mon Dec 7 trading day`, `☾ Overnight` / `Close · Fri Dec 4`) |
+| `type.widgetExtendedSub` | `9.5` | SemiBold (`600`) | `12` | `-0.1` | `tnum` | Dense `4×4` & `2×4` widget row extended-hours sub-line (`☾ Overnight 138.07 -0.53%`) |
+| `type.widgetFooterCaption` | `9` | Medium (`500`) | `11.5` | `0.0` | `tnum` | Compact tooltip-free widget footer clarifying regular close vs. active overnight (`Close · Fri Dec 4` / `☾ Mon Dec 7 trading day`) |
 
 ### 2.1 Hard Rule: Mandatory `en-US` Locale & Market Timezone (`meta.locale`)
 
@@ -250,20 +275,56 @@ Every date, month name, weekday, AM/PM marker, and timezone abbreviation across 
 | `size.rowSessionGlyph` | `11` | Subtle extended-session vector glyph beside ticker in Watchlist rows |
 | `size.widgetSessionGlyph` | `9.5` | Compact extended-session vector glyph beside ticker in `2×2` widgets (`8.5dp`) and inline extended line in `2×4` / `4×4` widgets |
 | `size.chartCaptionHeight` | `18` | Under-chart caption & session shading legend row below X-axis (`1D` only) |
-| `size.widgetFooterCaptionHeight` | `17` | Always-visible tooltip-free session/close caption bar at bottom of `2×2`, `2×4`, and `4×4` widgets during extended sessions |
+| `size.widgetFooterCaptionHeight` | `15.5` | Always-visible tooltip-free session/close caption bar at bottom of `2×2`, `2×4`, and `4×4` widgets during extended sessions (`15dp` + `0.5dp` rule) |
+| `size.widgetRowHeight2x2Overnight` | `33` | Dense `2×2` widget row height during extended/closed sessions (`32dp` on `H1 < 152dp`) |
+| `size.widgetRowHeight2x2Regular` | `35` | Dense `2×2` widget row height during Regular hours (`32dp` on `H1 < 152dp`) |
+| `size.widgetRowHeight2x4Overnight` | `33` | Dense `2×4` widget row height during extended/closed sessions (`32dp` on `H1 < 152dp`) |
+| `size.widgetRowHeight2x4Regular` | `35` | Dense `2×4` widget row height during Regular hours (`32dp` on `H1 < 152dp`) |
+| `size.widgetRowHeight4x4` | `37` | Dense `4×4` widget row height across both Regular and extended sessions |
+| `size.widgetHeaderHeight4x4` | `25` | Compact `4×4` widget top header height (`+ 0.5dp` divider + `2dp` margin = `27.5dp`) |
+| `size.editRowHeight` | `58` | Edit Watchlist row height (leading `−` circle + Ticker/Company + trailing `≡` handle) |
+| `size.editRemoveCircleSize` | `22` | Visual diameter of red minus-circle remove icon (`48dp` touch target) |
+| `size.editDragHandleWidth` | `20` | Visual width of trailing 3-bar `≡` reorder grip (`48dp` touch target) |
+| `size.editDragHandleHeight` | `14` | Visual height of trailing 3-bar `≡` reorder grip (`3 × 2dp` bars, `5dp` pitch) |
+| `size.editDragRowElevation` | `8` | Elevation applied to lifted watchlist row while actively dragging |
+| `size.editDonePillHeight` | `34` | Visual height of top-right `"Done"` button pill in Edit mode (`48dp` touch target) |
+| `size.editDonePillMinWidth` | `68` | Minimum width of top-right `"Done"` button pill (`16dp` horizontal padding) |
+| `size.overflowMenuWidth` | `216` | Anchored `•••` overflow dropdown menu width |
+| `size.twoPaneMinWidthOpen` | `600` | Minimum window width for unfolded foldable / medium tablet Two-Pane activation (when `height >= 480dp`) |
+| `size.twoPaneExpandedWidth` | `840` | Expanded window width breakpoint where Two-Pane activates across wide windows/emulators/inner displays (`height >= 480dp`) |
+| `size.twoPaneMinHeight` | `480` | Minimum window height guard preventing landscape phones / rotated cover screens from entering cramped Two-Pane |
+| `size.sidebarWidthCompact` | `264` | Two-Pane left sidebar width at `600–699dp` window width (sparkline omitted) |
+| `size.sidebarWidthMedium` | `304` | Two-Pane left sidebar width at `700–839dp` window width (`54dp` sparkline) |
+| `size.sidebarWidthPortrait` | `324` | Two-Pane left sidebar width at `840–1023dp` inner portrait reference (`60dp` sparkline) |
+| `size.sidebarWidthLandscape` | `360` | Two-Pane left sidebar width at `>= 1024dp` inner landscape & tablet (`72dp` sparkline) |
+| `size.paneDividerWidth` | `1` | Full-height vertical divider thickness separating left sidebar and right Detail pane |
+| `size.sidebarRowHeight` | `66` | Standard Watchlist sidebar row height in Two-Pane mode (expands to `74dp` for active extended-hours sub-line) |
+| `size.sidebarNewsDockHeight` | `72` | Compact frosted `"Business News"` dock anchored at bottom of left sidebar in Two-Pane mode |
+| `size.sidebarSelectedAccentWidth` | `3` | Width of leading interactive-accent bar on selected sidebar row (`height = 28dp`, `radius = 1.5dp`) |
+| `size.detailContentMaxWidth` | `760` | Maximum centered content width inside right Detail pane on ultra-wide (`> 1200dp`) displays |
+| `size.detailChartTotalHeightPortraitTwoPane` | `296` | Taller candlestick chart module height in unfolded inner portrait (`840 × 1100 dp`) |
+| `size.detailChartTotalHeightLandscapeTwoPane` | `252` | Balanced candlestick chart module height in unfolded inner landscape (`1100 × 840 dp`) so stats fit above fold |
+| `size.modalSearchMaxWidth` | `560` | Maximum width of centered Search & Add Ticker modal overlay in Two-Pane mode |
+| `size.modalSettingsMaxWidth` | `540` | Maximum width of centered Settings modal overlay in Two-Pane mode |
+| `size.modalNewsMaxWidth` | `600` | Maximum width of expanded Business News modal sheet overlay in Two-Pane mode |
 
 ### 3.3 Corner Radii
 
 | Token | Value (`dp`) | Usage |
 |---|---|---|
 | `radius.candleBody` | `1` | Candlestick body subtle corner rounding (`0.5dp` when body width `< 4dp`) |
-| `radius.widgetCapsule` | `5` | Compact percent badge inside home-screen widgets |
+| `radius.widgetCapsuleCompact` | `4` | Compact percent badge inside `2×2` home-screen widget |
+| `radius.widgetCapsule` | `4.5` | Compact percent badge inside `2×4` and `4×4` home-screen widgets |
 | `radius.capsule` | `6` | Percent change capsule (`-1.49%`), ticker tag chips in news |
 | `radius.chip` | `8` | Stock Detail range selector chip (`1D`..`5Y`), extended-hours tag |
 | `radius.input` | `10` | Search bar input field, news thumbnail image |
-| `radius.card` | `14` | Grouped Settings containers, modal cards, unavailable-chart panel |
+| `radius.editRowDragged` | `12` | Corner radius on lifted watchlist row while mid-drag |
+| `radius.sidebarSelection` | `12` | Corner radius on selected ticker highlight card in Two-Pane left sidebar |
+| `radius.card` | `14` | Grouped Settings containers, modal cards, `•••` dropdown menu, unavailable-chart panel |
 | `radius.watchlistPill` | `16` | Stock Detail top-right watchlist pill (`height / 2`) |
+| `radius.editDonePill` | `17` | Edit Watchlist top-right `"Done"` pill (`height / 2`) |
 | `radius.pill` | `18` | Top-right `•••` + Search action pill (full stadium `height / 2`) |
+| `radius.modalOverlay` | `20` | Corner radius on centered Search & Settings modal overlays in Two-Pane mode |
 | `radius.widget` | `22` | Home-screen widget container (harmonizes with Android 12+ system widget radius and One UI `22–24dp` rounding) |
 | `radius.sheet` | `24` | Top corners of Business News frosted bottom sheet |
 

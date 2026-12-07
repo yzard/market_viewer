@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8"/>
-<title>market_viewer — Widget 2x4 (Dark)</title>
+<title>market_viewer — Widget 2x4 Regular (Dark)</title>
 <style>
 * { box-sizing: border-box; margin: 0; padding: 0; }
 html, body {
@@ -25,50 +25,56 @@ html, body {
   background: #1C1C1E;
   border: 0.5px solid rgba(255,255,255,0.078);
   box-shadow: 0 8px 22px rgba(0,0,0,0.45);
-  padding: 9px 14px;
+  padding: 6px 12px 5px 12px;
   display: flex;
   flex-direction: column;
   overflow: hidden;
   color: #FFFFFF;
 }
 .w-header {
-  height: 28px;
+  height: 25px;
   display: flex;
   align-items: center;
   justify-content: space-between;
   flex-shrink: 0;
-  padding-bottom: 2px;
+  padding-bottom: 1.5px;
 }
 .w-h-left {
   display: flex;
   align-items: baseline;
-  gap: 6px;
+  gap: 5px;
 }
-.w-h-title {
-  font-size: 15px;
-  font-weight: 700;
-  letter-spacing: -0.25px;
-}
-.w-h-date {
-  font-size: 15px;
-  font-weight: 600;
-  letter-spacing: -0.25px;
-  color: #8E8E93;
-}
+.w-h-title { font-size: 14.5px; font-weight: 700; letter-spacing: -0.25px; }
+.w-h-date { font-size: 14.5px; font-weight: 600; letter-spacing: -0.25px; color: #8E8E93; }
 .w-h-right {
   display: flex;
   align-items: center;
   gap: 5px;
-  font-size: 11px;
+  font-size: 10px;
   font-weight: 500;
   color: #8E8E93;
+  white-space: nowrap;
+}
+.w-session-pill {
+  height: 16px;
+  padding: 0 5.5px;
+  border-radius: 5px;
+  background: rgba(94,92,230,0.18);
+  border: 0.5px solid rgba(125,122,255,0.28);
+  color: #9E9BFF;
+  font-size: 9.5px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 2.5px;
 }
 .w-head-div {
   height: 0.5px;
   background: #262628;
-  margin-bottom: 3px;
+  margin-bottom: 2px;
   flex-shrink: 0;
 }
+.w-list-wrap { position: relative; flex: 1; display: flex; flex-direction: column; overflow: hidden; }
 .w-list {
   flex: 1;
   display: flex;
@@ -77,10 +83,11 @@ html, body {
   overflow: hidden;
 }
 .w-row {
-  height: 47px;
+  height: 35px;
+  flex-shrink: 0;
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
 }
 .w-left {
   flex: 1;
@@ -89,33 +96,56 @@ html, body {
   flex-direction: column;
   justify-content: center;
 }
+.w-sym-row {
+  display: flex;
+  align-items: center;
+  gap: 2.5px;
+}
 .w-sym {
-  font-size: 14px;
+  font-size: 13.5px;
   font-weight: 700;
-  line-height: 17px;
+  line-height: 15px;
   letter-spacing: -0.2px;
   color: #FFFFFF;
 }
 .w-name {
-  font-size: 11px;
+  font-size: 10.5px;
   font-weight: 400;
-  line-height: 14px;
+  line-height: 12.5px;
   color: #8E8E93;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
   margin-top: 1px;
 }
+.w-ext-line {
+  margin-top: 1px;
+  display: flex;
+  align-items: center;
+  gap: 3.5px;
+  font-size: 9.5px;
+  font-weight: 600;
+  line-height: 12px;
+  letter-spacing: -0.1px;
+  white-space: nowrap;
+}
+.w-ext-lbl {
+  display: inline-flex;
+  align-items: center;
+  gap: 2.5px;
+  color: #9E9BFF;
+}
+.w-ext-px { color: #FFFFFF; }
 .w-chart {
-  width: 64px;
-  height: 26px;
+  width: 56px;
+  height: 20px;
   flex-shrink: 0;
   display: flex;
   align-items: center;
   justify-content: center;
 }
 .w-right {
-  width: 74px;
+  width: 68px;
   flex-shrink: 0;
   display: flex;
   flex-direction: column;
@@ -123,21 +153,21 @@ html, body {
   justify-content: center;
 }
 .w-price {
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 600;
-  line-height: 15.5px;
+  line-height: 13.5px;
   letter-spacing: -0.15px;
 }
 .w-cap {
-  margin-top: 2px;
-  width: 64px;
-  height: 19px;
-  border-radius: 5px;
-  padding: 0 5px;
+  margin-top: 1.5px;
+  width: 60px;
+  height: 15.5px;
+  border-radius: 4.5px;
+  padding: 0 4px;
   display: flex;
   align-items: center;
   justify-content: flex-end;
-  font-size: 11px;
+  font-size: 10px;
   font-weight: 600;
   letter-spacing: -0.1px;
 }
@@ -146,62 +176,78 @@ html, body {
   background: #262628;
   flex-shrink: 0;
 }
+.w-footer {
+  height: 15.5px;
+  border-top: 0.5px solid #262628;
+  padding-top: 2px;
+  margin-top: 1px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 9px;
+  font-weight: 500;
+  color: #8E8E93;
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+.w-footer-left { display: inline-flex; align-items: center; gap: 3.5px; }
+.w-footer-ov { display: inline-flex; align-items: center; gap: 2.5px; color: #9E9BFF; font-weight: 600; }
+.w-footer-right { display: inline-flex; align-items: center; gap: 3.5px; color: #8E8E93; }
 .scroll-indicator {
   position: absolute;
-  right: 4px;
-  top: 18px;
-  width: 2.5px;
-  height: 28px;
-  border-radius: 1.5px;
+  right: 3.5px;
+  top: 14px;
+  width: 2px;
+  height: 24px;
+  border-radius: 1px;
   background: rgba(255,255,255,0.22);
 }
 </style>
 </head>
 <body>
   <div class="widget">
-    
-    <div class="w-list">
-      
+
+    <div class="w-list-wrap">
+      <div class="w-list">
         <div class="w-row">
-          <div class="w-left">
-            <div class="w-sym">VOO</div>
-            <div class="w-name">Vanguard S&P 500 ETF</div>
-          </div>
-          <div class="w-chart"><svg width="64" height="26" viewBox="0 0 64 26" xmlns="http://www.w3.org/2000/svg" style="display:block;"><defs><linearGradient id="g_w_2x4_dark_0" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#FF453A" stop-opacity="0.26"/><stop offset="100%" stop-color="#FF453A" stop-opacity="0"/></linearGradient></defs><line x1="1" y1="8.60" x2="63" y2="8.60" stroke="rgba(255,255,255,0.349)" stroke-width="1" stroke-dasharray="1.5 2.5" stroke-linecap="round"/><path d="M1.00,7.40 L3.70,6.80 L6.39,8.20 L9.09,8.60 L11.78,9.40 L14.48,9.00 L17.17,10.60 L19.87,11.40 L22.57,11.00 L25.26,12.60 L27.96,13.40 L30.65,14.00 L33.35,13.00 L36.04,14.20 L38.74,15.40 L41.43,16.00 L44.13,15.20 L46.83,16.80 L49.52,17.40 L52.22,18.00 L54.91,18.60 L57.61,17.80 L60.30,19.00 L63.00,19.40 L63.00,26.00 L1.00,26.00 Z" fill="url(#g_w_2x4_dark_0)"/><path d="M1.00,7.40 L3.70,6.80 L6.39,8.20 L9.09,8.60 L11.78,9.40 L14.48,9.00 L17.17,10.60 L19.87,11.40 L22.57,11.00 L25.26,12.60 L27.96,13.40 L30.65,14.00 L33.35,13.00 L36.04,14.20 L38.74,15.40 L41.43,16.00 L44.13,15.20 L46.83,16.80 L49.52,17.40 L52.22,18.00 L54.91,18.60 L57.61,17.80 L60.30,19.00 L63.00,19.40" fill="none" stroke="#FF453A" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+          <div class="w-left"><div class="w-sym">VOO</div><div class="w-name">Vanguard S&P 500 ETF</div></div>
+          <div class="w-chart"><svg width="56" height="20" viewBox="0 0 56 20" xmlns="http://www.w3.org/2000/svg" style="display:block;"><defs><linearGradient id="g_2x4_reg_dark_0" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#FF453A" stop-opacity="0.26"/><stop offset="100%" stop-color="#FF453A" stop-opacity="0"/></linearGradient></defs><line x1="1" y1="6.48" x2="55" y2="6.48" stroke="rgba(255,255,255,0.349)" stroke-width="0.9" stroke-dasharray="1.5 2.5" stroke-linecap="round"/><path d="M1.00,5.52 L3.35,4.88 L5.70,6.48 L8.04,6.96 L10.39,7.92 L12.74,7.44 L15.09,9.36 L17.43,10.32 L19.78,9.84 L22.13,11.76 L24.48,12.72 L26.83,13.52 L29.17,12.24 L31.52,13.68 L33.87,15.12 L36.22,15.76 L38.57,14.80 L40.91,16.72 L43.26,17.20 L45.61,17.68 L47.96,18.00 L50.30,17.04 L52.65,17.84 L55.00,18.00 L55.00,20.00 L1.00,20.00 Z" fill="url(#g_2x4_reg_dark_0)"/><path d="M1.00,5.52 L3.35,4.88 L5.70,6.48 L8.04,6.96 L10.39,7.92 L12.74,7.44 L15.09,9.36 L17.43,10.32 L19.78,9.84 L22.13,11.76 L24.48,12.72 L26.83,13.52 L29.17,12.24 L31.52,13.68 L33.87,15.12 L36.22,15.76 L38.57,14.80 L40.91,16.72 L43.26,17.20 L45.61,17.68 L47.96,18.00 L50.30,17.04 L52.65,17.84 L55.00,18.00" fill="none" stroke="#FF453A" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
           <div class="w-right">
             <div class="w-price tnum" style="color:#FFFFFF;">669.37</div>
             <div class="w-cap tnum" style="background:#E53830;color:#FFFFFF;">-1.49%</div>
           </div>
         </div>
         <div class="w-div"></div>
-        
         <div class="w-row">
-          <div class="w-left">
-            <div class="w-sym">QQQ</div>
-            <div class="w-name">Invesco QQQ Trust</div>
-          </div>
-          <div class="w-chart"><svg width="64" height="26" viewBox="0 0 64 26" xmlns="http://www.w3.org/2000/svg" style="display:block;"><defs><linearGradient id="g_w_2x4_dark_1" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#FF453A" stop-opacity="0.26"/><stop offset="100%" stop-color="#FF453A" stop-opacity="0"/></linearGradient></defs><path d="M1.00,6.20 L3.70,7.00 L6.39,7.80 L9.09,9.00 L11.78,9.80 L14.48,9.40 L17.17,10.80 L19.87,12.00 L22.57,13.00 L25.26,12.60 L27.96,13.80 L30.65,14.60 L33.35,15.40 L36.04,15.00 L38.74,16.20 L41.43,17.00 L44.13,16.60 L46.83,17.80 L49.52,18.40 L52.22,18.00 L54.91,19.20 L57.61,19.60 L60.30,20.00 L63.00,20.20 L63.00,26.00 L1.00,26.00 Z" fill="url(#g_w_2x4_dark_1)"/><path d="M1.00,6.20 L3.70,7.00 L6.39,7.80 L9.09,9.00 L11.78,9.80 L14.48,9.40 L17.17,10.80 L19.87,12.00 L22.57,13.00 L25.26,12.60 L27.96,13.80 L30.65,14.60 L33.35,15.40 L36.04,15.00 L38.74,16.20 L41.43,17.00 L44.13,16.60 L46.83,17.80 L49.52,18.40 L52.22,18.00 L54.91,19.20 L57.61,19.60 L60.30,20.00 L63.00,20.20" fill="none" stroke="#FF453A" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+          <div class="w-left"><div class="w-sym">QQQ</div><div class="w-name">Invesco QQQ Trust</div></div>
+          <div class="w-chart"><svg width="56" height="20" viewBox="0 0 56 20" xmlns="http://www.w3.org/2000/svg" style="display:block;"><defs><linearGradient id="g_2x4_reg_dark_1" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#FF453A" stop-opacity="0.26"/><stop offset="100%" stop-color="#FF453A" stop-opacity="0"/></linearGradient></defs><path d="M1.00,3.92 L3.35,4.88 L5.70,5.84 L8.04,7.28 L10.39,8.24 L12.74,7.76 L15.09,9.52 L17.43,10.96 L19.78,12.24 L22.13,11.76 L24.48,13.20 L26.83,14.16 L29.17,15.12 L31.52,14.64 L33.87,16.08 L36.22,17.04 L38.57,16.56 L40.91,17.68 L43.26,18.00 L45.61,17.52 L47.96,18.00 L50.30,18.00 L52.65,18.00 L55.00,18.00 L55.00,20.00 L1.00,20.00 Z" fill="url(#g_2x4_reg_dark_1)"/><path d="M1.00,3.92 L3.35,4.88 L5.70,5.84 L8.04,7.28 L10.39,8.24 L12.74,7.76 L15.09,9.52 L17.43,10.96 L19.78,12.24 L22.13,11.76 L24.48,13.20 L26.83,14.16 L29.17,15.12 L31.52,14.64 L33.87,16.08 L36.22,17.04 L38.57,16.56 L40.91,17.68 L43.26,18.00 L45.61,17.52 L47.96,18.00 L50.30,18.00 L52.65,18.00 L55.00,18.00" fill="none" stroke="#FF453A" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
           <div class="w-right">
             <div class="w-price tnum" style="color:#FFFFFF;">518.42</div>
             <div class="w-cap tnum" style="background:#E53830;color:#FFFFFF;">-1.82%</div>
           </div>
         </div>
         <div class="w-div"></div>
-        
         <div class="w-row">
-          <div class="w-left">
-            <div class="w-sym">IBKR</div>
-            <div class="w-name">Interactive Brokers Group, Inc.</div>
-          </div>
-          <div class="w-chart"><svg width="64" height="26" viewBox="0 0 64 26" xmlns="http://www.w3.org/2000/svg" style="display:block;"><defs><linearGradient id="g_w_2x4_dark_2" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#30D158" stop-opacity="0.26"/><stop offset="100%" stop-color="#30D158" stop-opacity="0"/></linearGradient></defs><line x1="1" y1="15.40" x2="63" y2="15.40" stroke="rgba(255,255,255,0.349)" stroke-width="1" stroke-dasharray="1.5 2.5" stroke-linecap="round"/><path d="M1.00,16.60 L3.70,15.80 L6.39,17.00 L9.09,15.40 L11.78,14.20 L14.48,14.80 L17.17,13.40 L19.87,12.60 L22.57,13.20 L25.26,12.00 L27.96,11.00 L30.65,11.60 L33.35,10.40 L36.04,9.80 L38.74,10.60 L41.43,9.40 L44.13,8.60 L46.83,9.00 L49.52,8.00 L52.22,7.40 L54.91,8.20 L57.61,7.00 L60.30,6.60 L63.00,6.00 L63.00,26.00 L1.00,26.00 Z" fill="url(#g_w_2x4_dark_2)"/><path d="M1.00,16.60 L3.70,15.80 L6.39,17.00 L9.09,15.40 L11.78,14.20 L14.48,14.80 L17.17,13.40 L19.87,12.60 L22.57,13.20 L25.26,12.00 L27.96,11.00 L30.65,11.60 L33.35,10.40 L36.04,9.80 L38.74,10.60 L41.43,9.40 L44.13,8.60 L46.83,9.00 L49.52,8.00 L52.22,7.40 L54.91,8.20 L57.61,7.00 L60.30,6.60 L63.00,6.00" fill="none" stroke="#30D158" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+          <div class="w-left"><div class="w-sym">IBKR</div><div class="w-name">Interactive Brokers Group, Inc.</div></div>
+          <div class="w-chart"><svg width="56" height="20" viewBox="0 0 56 20" xmlns="http://www.w3.org/2000/svg" style="display:block;"><defs><linearGradient id="g_2x4_reg_dark_2" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#30D158" stop-opacity="0.26"/><stop offset="100%" stop-color="#30D158" stop-opacity="0"/></linearGradient></defs><line x1="1" y1="11.28" x2="55" y2="11.28" stroke="rgba(255,255,255,0.349)" stroke-width="0.9" stroke-dasharray="1.5 2.5" stroke-linecap="round"/><path d="M1.00,15.76 L3.35,14.80 L5.70,16.40 L8.04,14.16 L10.39,12.56 L12.74,13.36 L15.09,11.44 L17.43,10.32 L19.78,11.12 L22.13,9.52 L24.48,8.24 L26.83,9.04 L29.17,7.44 L31.52,6.64 L33.87,7.76 L36.22,6.16 L38.57,5.04 L40.91,5.52 L43.26,4.24 L45.61,3.44 L47.96,4.56 L50.30,2.96 L52.65,2.48 L55.00,2.00 L55.00,20.00 L1.00,20.00 Z" fill="url(#g_2x4_reg_dark_2)"/><path d="M1.00,15.76 L3.35,14.80 L5.70,16.40 L8.04,14.16 L10.39,12.56 L12.74,13.36 L15.09,11.44 L17.43,10.32 L19.78,11.12 L22.13,9.52 L24.48,8.24 L26.83,9.04 L29.17,7.44 L31.52,6.64 L33.87,7.76 L36.22,6.16 L38.57,5.04 L40.91,5.52 L43.26,4.24 L45.61,3.44 L47.96,4.56 L50.30,2.96 L52.65,2.48 L55.00,2.00" fill="none" stroke="#30D158" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
           <div class="w-right">
             <div class="w-price tnum" style="color:#FFFFFF;">184.65</div>
             <div class="w-cap tnum" style="background:#249A42;color:#FFFFFF;">+1.24%</div>
           </div>
         </div>
-        
-        
+        <div class="w-div"></div>
+        <div class="w-row">
+          <div class="w-left"><div class="w-sym">NVDA</div><div class="w-name">NVIDIA Corporation</div></div>
+          <div class="w-chart"><svg width="56" height="20" viewBox="0 0 56 20" xmlns="http://www.w3.org/2000/svg" style="display:block;"><defs><linearGradient id="g_2x4_reg_dark_3" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#30D158" stop-opacity="0.26"/><stop offset="100%" stop-color="#30D158" stop-opacity="0"/></linearGradient></defs><path d="M1.00,16.40 L3.35,15.12 L5.70,15.60 L8.04,13.68 L10.39,12.56 L12.74,13.04 L15.09,10.96 L17.43,9.52 L19.78,10.32 L22.13,8.40 L24.48,6.96 L26.83,6.16 L29.17,7.12 L31.52,5.52 L33.87,3.92 L36.22,4.40 L38.57,3.28 L40.91,2.64 L43.26,3.44 L45.61,2.48 L47.96,2.00 L50.30,2.64 L52.65,2.16 L55.00,2.00 L55.00,20.00 L1.00,20.00 Z" fill="url(#g_2x4_reg_dark_3)"/><path d="M1.00,16.40 L3.35,15.12 L5.70,15.60 L8.04,13.68 L10.39,12.56 L12.74,13.04 L15.09,10.96 L17.43,9.52 L19.78,10.32 L22.13,8.40 L24.48,6.96 L26.83,6.16 L29.17,7.12 L31.52,5.52 L33.87,3.92 L36.22,4.40 L38.57,3.28 L40.91,2.64 L43.26,3.44 L45.61,2.48 L47.96,2.00 L50.30,2.64 L52.65,2.16 L55.00,2.00" fill="none" stroke="#30D158" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+          <div class="w-right">
+            <div class="w-price tnum" style="color:#FFFFFF;">142.88</div>
+            <div class="w-cap tnum" style="background:#249A42;color:#FFFFFF;">+2.76%</div>
+          </div>
+        </div>
+      </div>
+      
     </div>
+
     <div class="scroll-indicator"></div>
   </div>
 </body>

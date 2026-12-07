@@ -1,6 +1,6 @@
 # Screen & Interaction Specification — `market_viewer`
 
-Complete UI, layout, interaction, and state specification for `info.zhuoyin.marketviewer` (Android, Kotlin + Jetpack Compose). All visual tokens are defined in [tokens.md](tokens.md) and [tokens.json](tokens.json). The full Stock Detail & Candlestick (K-line) geometry and Yahoo v8 range/interval mapping are detailed in [detail.md](detail.md). US 23/5 trading sessions, holiday/early-close rules, chart shading, and refresh windows are specified in [sessions.md](sessions.md). Home-screen widgets and Samsung One UI specs are covered separately in [widgets.md](widgets.md).
+Complete UI, layout, interaction, and state specification for `info.zhuoyin.marketviewer` (Android, Kotlin + Jetpack Compose). All visual tokens are defined in [tokens.md](tokens.md) and [tokens.json](tokens.json). The full Stock Detail & Candlestick (K-line) geometry and Yahoo v8 range/interval mapping are detailed in [detail.md](detail.md). US 23/5 trading sessions, holiday/early-close rules, chart shading, and refresh windows are specified in [sessions.md](sessions.md). Unfolded foldable & wide-window two-pane architecture is authored in [two-pane.md](two-pane.md). Home-screen widgets and Samsung One UI specs are covered separately in [widgets.md](widgets.md).
 
 ---
 
@@ -13,16 +13,16 @@ The primary screen faithfully reproduces the reference **iOS Stocks** aesthetic 
 - **System theme**: Follows Android `isSystemInDarkTheme()` dynamically without restarting the activity.
 
 ### 1.2 Navigation & State Preservation Contract
-The Stock List is the single root view. Secondary flows open as **overlays or modal sheets** so closing them never discards scroll position or reloads the Stock List:
+On compact screens (phones and folded Cover displays, `< 600dp` width or `< 480dp` height), the Stock List is the single root view and secondary flows open as **overlays or modal sheets** so closing them never discards scroll position or reloads the Stock List. On unfolded foldables and wide windows (`windowWidthDp >= 840dp` OR unfolded `>= 600dp` with `windowHeightDp >= 480dp`, both **portrait** and **landscape** — see [two-pane.md](two-pane.md)), the root switches to a **persistent Two-Pane layout** (Watchlist sidebar on the left + Stock Detail on the right) while Search, Settings, and Business News present as centered modal overlays returning cleanly to Two-Pane:
 
-| Entry Point | Destination | Presentation | Return Behavior |
+| Entry Point | Destination | Presentation (Single-Pane / Two-Pane) | Return Behavior |
 |---|---|---|---|
-| Tap any Stock List row | **Stock Detail (Candlestick)** | Full-screen overlay (slide-in / fade); Back label `"Stocks"` | Restores exact Stock List scroll position without reloading; reflects any Add/Remove Watchlist toggle made inside Detail |
-| Tap any Search result / Suggested row body | **Stock Detail (Candlestick)** | Full-screen overlay (same Detail screen); Back label `"Search"` | Returns to Search overlay preserving current query text and result list; syncs `+` / `Added` badge if Watchlist membership changed |
-| Top-right Search icon | **Search & Add Ticker** | Full-screen modal overlay (fade + subtle slide-up) | Restores exact Stock List scroll position; newly added tickers append smoothly |
-| Top-right `•••` -> `Edit Watchlist` | **Edit Watchlist** | In-place mode transition on the Stock List (no route reload) | Tapping `Done` returns immediately to viewing mode at same scroll offset |
-| Top-right `•••` -> `Settings` | **Settings** | Full-screen overlay sheet (slide-in / back-gesture dismiss) | Applies theme, color inversion, and refresh interval live across app and widgets |
-| Bottom `"Business News"` sheet | **News List** | Expandable `ModalBottomSheet` / anchored draggable sheet (`Collapsed` <-> `Expanded`) | Dragging down or pressing Back docks sheet back to collapsed height |
+| Tap any Stock List row | **Stock Detail (Candlestick)** | **Single-Pane**: Full-screen overlay (Back label `"Stocks"`). **Two-Pane**: Updates **Right Detail Pane** in-place immediately (no Back button; selected sidebar row highlights) | Single-pane restores exact Stock List scroll position without reloading; Two-Pane keeps both panes live and syncs Watchlist membership immediately |
+| Tap any Search result / Suggested row body | **Stock Detail (Candlestick)** | **Single-Pane**: Full-screen overlay (Back label `"Search"`). **Two-Pane**: Dismisses Search modal and displays ticker directly in the **Right Detail Pane** (with `+ Watchlist` pill if not saved) | Single-pane returns to Search preserving query & results; Two-Pane keeps both panes live without resetting sidebar scroll |
+| Top-right Search icon | **Search & Add Ticker** | **Single-Pane**: Full-screen modal overlay. **Two-Pane**: Centered modal card (`maxWidth = 560dp`, `r = 20dp`) over dimmed scrim | Restores exact Stock List / Two-Pane state without reloading; newly added tickers append smoothly |
+| Top-right `•••` -> `Edit Watchlist` *(or long-press any row)* | **Edit Watchlist (Reorder & Remove)** | **Single-Pane**: In-place mode transition on Stock List. **Two-Pane**: In-place mode transition **inside the left sidebar only** — **Right Detail Pane stays live & visible** (unless that ticker is deleted, which advances to the adjacent ticker) | Tapping `Done` (or system Back) returns immediately to viewing mode at exact same scroll offset; order is already persisted to DataStore and broadcast to all widgets |
+| Top-right `•••` -> `Settings` | **Settings** | **Single-Pane**: Full-screen overlay sheet. **Two-Pane**: Centered modal card (`maxWidth = 540dp`, `r = 20dp`) keeping strict one-option-per-row layout | Applies theme, color inversion, and refresh interval live across app and widgets; closing returns directly to Two-Pane |
+| Bottom `"Business News"` sheet / sidebar dock | **News List** | **Single-Pane**: Expandable `ModalBottomSheet` (`96dp` dock <-> `88%` sheet). **Two-Pane**: Compact `72dp` frosted dock at bottom of left sidebar expanding to centered modal sheet (`maxWidth = 600dp`, `88%` height) | Dragging down or pressing Back docks sheet back cleanly without disturbing either pane |
 | Tap news article row | **Article Detail** | **Chrome Custom Tab** (`CustomTabsIntent`, themed to active dark/light palette); fallback to `Intent.ACTION_VIEW` | Closing Custom Tab returns to expanded News sheet at exact scroll position |
 
 ---
@@ -40,10 +40,10 @@ Mockups: [list-dark.html](mockups/list-dark.html) · [list-light.html](mockups/l
    - **Top-right Action Pill** (`align = TopEnd`, `marginTop = 4dp`):
      - Stadium container: `width = 84dp`, `height = 36dp`, `radius = 18dp`, fill `color.bg.surfaceElevated` (`#2C2C2E` dark / `#E5E5EA` light), `0.5dp` hairline border.
      - Two side-by-side icon buttons (each `40dp` wide visually, expanded to `48dp` minimum accessible touch height):
-       - **More (`•••`)**: Horizontal 3-dot icon (`20dp`, `color.icon.primary`). Opens anchored dropdown menu (`radius = 14dp`, `color.bg.surface`):
-         1. `Edit Watchlist` (leading pencil/list icon)
-         2. `Refresh Now` (leading refresh icon + subtle muted last-updated timestamp)
-         3. `Settings` (leading gear icon)
+       - **More (`•••`)**: Horizontal 3-dot icon (`20dp`, `color.icon.primary`). Opens anchored iOS-style dropdown menu (`width = 216dp`, `radius = 14dp`, `color.edit.menuBg`, `0.5dp` `color.edit.menuBorder`, `elevation = 12dp`; see [list-edit-menu.html](mockups/list-edit-menu.html)):
+         1. `Edit Watchlist` (leading `18dp` reorder/pencil icon; enters in-place Reorder & Remove mode)
+         2. `Refresh Now` (leading `18dp` refresh icon + subtle muted last-updated timestamp, e.g. `10:48 PM`)
+         3. `Settings` (leading `18dp` gear icon)
        - **Search**: Magnifier icon (`18dp`, `color.icon.primary`). Opens **Search & Add Ticker** overlay.
    - **Compact Scrolled Header**: When the user scrolls past the large `"Stocks / December 6"` block (`> 68dp`), a compact `52dp` translucent top bar cross-fades in with centered `"Stocks"` (`17sp Bold`) and keeps the top-right `••• / Search` pill pinned and reachable.
 3. **23/5 Session Status Strip & Optional Inline Error/Offline Strip**:
@@ -107,9 +107,17 @@ Initial seed order on first launch (must match the brief verbatim):
 10. `META` — Meta Platforms, Inc.
 11. `TSLA` — Tesla, Inc.
 
-### 2.4 Responsive Behavior (Samsung Galaxy Z Fold)
-- **Fold Cover Screen (`~320–345 dp` width)**: Sparkline narrows from `76dp` to `60dp`, column gaps tighten from `12dp` to `8dp`, percent capsule narrows to `68dp`, preserving at least `118dp` for Ticker + Company Name with zero clipping.
-- **Fold Inner Screen (`~670–740 dp` width)**: Watchlist content constrains to a clean `maxWidth = 600dp` centered column (or optional 2-pane split when unfolded in landscape: Stock List on left `56%`, expanded Business News on right `44%` separated by a `0.5dp` vertical hairline, removing the collapsed bottom sheet in dual-pane mode).
+### 2.4 Responsive Behavior (Samsung Galaxy Z Fold & Wide Windows)
+Full specification & exact measurements: [two-pane.md](two-pane.md) · Mockups: [cover-single-pane-dark.html](mockups/cover-single-pane-dark.html) · [two-pane-inner-portrait-dark.html](mockups/two-pane-inner-portrait-dark.html) · [two-pane-inner-landscape-dark.html](mockups/two-pane-inner-landscape-dark.html)
+
+- **Fold Cover Screen / Compact Phone (`< 600dp` width or `< 480dp` height — Single-Pane)**:
+  - Retains the single-pane Watchlist → full-screen Stock Detail (with `< Stocks` Back) flow.
+  - On narrow cover widths (`~320–359 dp`, e.g. `345 × 844 dp`): sparkline narrows from `76dp` to `60dp`, column gaps tighten from `12dp` to `8dp`, percent capsule narrows to `68dp`, preserving at least `118dp` for Ticker + Company Name with zero clipping.
+- **Unfolded Fold Inner Screen (Portrait AND Landscape) & Wide Windows (`>= 840dp` OR unfolded `>= 600dp` with `height >= 480dp` — Two-Pane)**:
+  - **Always Two-Pane in both inner portrait and inner landscape** (never falls back to a single stacked list just because inner screen height exceeds width). Driven strictly by window metrics + `WindowInfoTracker` `FoldingFeature`, never device-model hardcodes.
+  - **Left Sidebar (Watchlist)**: Fixed sidebar (`264dp` at `600–699dp`, `304dp` at `700–839dp`, **`324dp`** at `840–1023dp` inner portrait, **`360dp`** at `>= 1024dp` inner landscape/tablet) on `color.twoPane.sidebarBg` (`#0E0E10` dark / `#F5F5F7` light), separated by a full-height `1dp` vertical divider (`color.twoPane.paneDivider`). Active row renders as a rounded `12dp` highlight card (`color.twoPane.rowSelectedBg`) with a `3dp × 28dp` leading `color.accent.interactive` accent bar.
+  - **Right Pane (Stock Detail)**: Displays the selected ticker's complete candlestick chart, session status, and Key Statistics on pure `color.bg.canvas` (`#000000` / `#FFFFFF`) with no Back button. Defaults to `lastOpenedSymbol` (if in watchlist) or `watchlist.first()` so the right pane is **never blank**.
+  - **Docked News Bar**: Compact `72dp` frosted `"Business News"` bar docks inside the bottom of the left sidebar and expands into a centered `maxWidth = 600dp` modal sheet overlay.
 
 ---
 
@@ -142,25 +150,64 @@ Mockup: [search.html](mockups/search.html)
 
 ---
 
-## 4. Screen 3: Edit & Remove Watchlist
+## 4. Screen 3: Edit Watchlist — Reorder & Remove (v0.1.5)
 
-Two complementary deletion paths—fast swipe for one-off removals and dedicated Edit Mode for bulk cleanup or reordering.
+Mockups: [list-edit-dark.html](mockups/list-edit-dark.html) · [list-edit-light.html](mockups/list-edit-light.html) · [list-edit-menu.html](mockups/list-edit-menu.html)
+
+Two complementary management paths modeled directly on **iOS Stocks**: fast swipe-to-delete directly on the viewing list, and dedicated **Edit Watchlist** mode for drag-and-drop reordering and bulk removal. Adding tickers continues via the top-right **Search (`🔍`)** overlay (newly added tickers append to the end of the ordered watchlist).
 
 ### 4.1 Swipe-to-Delete (Directly on Stock List)
-- Right-to-left `SwipeToDismissBox` on any watchlist row.
+- Right-to-left `SwipeToDismissBox` on any watchlist row (active in normal viewing mode; disabled while in Edit mode so drag gestures never conflict).
 - **Reveal background**: Solid `color.accent.destructive` (`#FF453A` dark / `#D70015` light) with right-aligned white Trash icon + `"Delete"` label (`14sp SemiBold`).
 - **Threshold**: `40%` row width swipe triggers removal (with light haptic tick on threshold cross).
-- **Undo**: Immediately removes row with smooth height collapse (`220ms`) and displays an Undo Snackbar (`"Removed AMD" [Undo]`, `4s` duration) positioned `12dp` above the collapsed Business News sheet.
+- **Undo**: Immediately removes row with smooth height collapse (`220ms`), commits the updated ordered list to DataStore + widgets, and displays an Undo Snackbar (`"Removed AMD" [Undo]`, `4s` duration) positioned `12dp` above the collapsed Business News sheet.
 
-### 4.2 Edit Watchlist Mode (via `•••` -> `Edit Watchlist`)
-- **Header transformation**:
-  - Title changes to `"Edit Watchlist"` (`20sp Bold`) or retains `"Stocks"` with a highlighted `"Done"` pill (`color.accent.interactive`) replacing the `••• / Search` pill.
-  - Secondary subtle action in header or list footer: `"Restore Default List"` (opens confirmation dialog `"Restore default 11 tickers? Your current list order will be replaced." [Cancel] [Restore]`).
-- **Row Anatomy (`height = 60dp`)**:
-  - **Leading**: Solid red minus-circle (`−`) icon (`22dp` circle inside `48dp` touch target, `color.accent.destructive`). Tapping removes the row immediately (or slides out a confirm `"Delete"` pill on the right—single tap + Undo snackbar is preferred on Android for speed).
-  - **Center (`weight(1f)`)**: Bold Ticker (`17sp Bold`) + Company Name (`13sp Regular`, single-line ellipsis). Sparkline and price capsule are hidden in Edit mode to reduce visual noise and prevent accidental drags.
-  - **Trailing (optional reorder)**: Drag handle (`≡`, `22dp`, `color.text.tertiary`, `48dp` touch target). Pressing and dragging elevates the row (`elevation = 6dp`, subtle `color.bg.surfaceElevated` background) and reorders smoothly.
-- **Persistence**: Every removal or reorder writes immediately to local persistence and triggers a widget update broadcast so home-screen widgets reflect the updated watchlist right away.
+### 4.2 Entering Edit Watchlist Mode (In-Place Mode Transition)
+- **Primary entry**: Top-right `•••` pill button → anchored overflow menu (`216dp` wide, `radius = 14dp`) → **`Edit Watchlist`** ([list-edit-menu.html](mockups/list-edit-menu.html)).
+- **Power-user shortcut**: Long-pressing (`>= 400ms`, light haptic tick) any Stock List row in viewing mode may optionally transition straight into Edit mode with that row lifted and ready to drag.
+- **Zero-reload state preservation**: Entering and exiting Edit mode is an **in-place UI mode transition** on the Stock List (`180ms` crossfade; never pushes a separate route or reloads quotes). The docked `"Business News"` bottom sheet (or sidebar dock in Two-Pane) smoothly slides down out of the way (`220ms`) so users can drag tickers across the full viewport height down to the bottom of the watchlist. In **Two-Pane mode** ([two-pane-edit-dark.html](mockups/two-pane-edit-dark.html)), only the left sidebar enters Edit mode while the **Right Detail Pane stays live and visible**; dragging rows (including the currently selected row) never reloads or blanks Detail, and deleting the selected ticker smoothly advances Detail to the adjacent remaining ticker.
+
+### 4.3 Edit Mode Top Bar & Exit Behavior
+- **Header (`paddingHorizontal = 16dp`, `paddingTop = 10dp`, `paddingBottom = 10dp`, `minHeight = 56dp`)**:
+  - **Left**: `"Edit Watchlist"` (`type.screenTitle`: `20sp Bold`, `color.text.primary`) with a concise muted subtitle directly below (`"Drag to reorder · Tap − to remove"`, `12sp Regular`, `color.text.secondary`, `marginTop = 2dp`).
+  - **Right**: Primary **`Done`** pill button (`height = 34dp` visual pill inside `48dp` minimum vertical touch target, `minWidth = 68dp`, `paddingHorizontal = 16dp`, `radius = 17dp`, fill `color.accent.interactive` `#0A84FF` dark / `#007AFF` light, `#FFFFFF` `14sp SemiBold` label).
+- **Live-Commit + `Done` (No `Cancel` Clutter)**:
+  - Every reorder drop and removal commits immediately to local storage so progress is never lost if the user switches apps or presses system Back.
+  - Tapping **`Done`** (or invoking the system Back gesture) exits Edit mode immediately back to the viewing Stock List at the exact same scroll position.
+  - Accidental deletions are protected by the instant `4s` Undo snackbar (`"Removed SPCX" [Undo]`); a subtle **`Restore Default List`** text button (`48dp` touch target, `color.accent.interactive`) sits in the scrollable list footer below the last ticker, opening a confirmation dialog (`"Restore default 11 tickers? Your current list order will be replaced." [Cancel] [Restore]`).
+
+### 4.4 Edit Row Anatomy (`height = 58dp`)
+
+```text
+|<-- 16dp -->|<- 22dp ->|<14dp>|<----------- weight(1f) ----------->|<12dp>|<- 20dp ->|<- 16dp ->|
+|            |   ( − )  |      | VOO (17sp Bold)                    |      |    ≡     |          |
+|            |  [48dp]  |      | Vanguard S&P 500 ETF (13sp)        |      |  [48dp]  |          |
+|            |                 |-----------------------------------------------------------------|
+                               ^ 0.5dp hairline divider inset 52dp from left edge
+```
+
+- **Row Height**: **`58dp`** (`size.editRowHeight`). Sparkline, price, `%` capsule, and extended-hours sub-row are hidden in Edit mode to reduce visual clutter and keep reorder targets clean and scannable.
+- **Leading Remove Button (`22dp` circle inside `48dp × 48dp` touch target)**:
+  - Solid `color.accent.destructive` (`#FF453A` dark / `#D70015` light) circle with centered horizontal white minus bar (`11dp × 2dp`, `radius = 1dp`).
+  - Single tap removes the ticker immediately with `220ms` collapse animation + `"Removed <SYMBOL>" [Undo]` snackbar (`4s`).
+- **Center Identity Column (`weight(1f)`, `minWidth = 120dp`)**:
+  - Ticker (`17sp Bold`, `color.text.primary`) + Company Name (`13sp Regular`, `color.text.secondary`, `marginTop = 1.5dp`, single-line ellipsis).
+- **Trailing Drag Handle (`20dp × 14dp` 3-bar `≡` grip inside `48dp × 48dp` touch target)**:
+  - Three rounded horizontal bars: each `18dp` wide × `2dp` thick (`radius = 1dp`), spaced on a `5dp` vertical pitch (`y = 2dp, 7dp, 12dp` inside the `14dp` box).
+  - Color: `color.edit.dragHandle` (`#636366` dark / `#AEAEB2` light) at rest; brightens to `color.edit.dragHandleActive` (`#FFFFFF` dark / `#1C1C1E` light) while dragging.
+  - **Touch-down on `≡` begins dragging immediately** (zero long-press wait); **long-press (`>= 300ms`) anywhere on the row body** also initiates dragging.
+
+### 4.5 Drag-and-Drop Feedback, Auto-Scroll & Accessibility
+- **Mid-Drag Elevated Row State**:
+  - Surface lifts to `color.edit.dragRowBg` (`#2C2C2E` dark / `#FFFFFF` light) with `0.5dp` `color.edit.dragRowBorder`, `radius = 12dp` (`radius.editRowDragged`), `8dp` horizontal inset, `elevation = 8dp` shadow, and subtle `1.015×` lift scale (`150ms` spring; disabled under reduced motion).
+  - Adjacent rows animate smoothly (`180ms` spring) to open a clean drop slot gap (`color.bg.canvas`) beneath the lifted card.
+  - Haptics: `LongPress` tick on pickup, crisp light tick on each crossed row boundary, soft confirmation tick on drop.
+- **Edge Auto-Scroll**: Dragging within `56dp` of the top or bottom edge of the `LazyColumn` smoothly auto-scrolls the watchlist so moving a symbol from #11 to #1 is seamless in a single gesture.
+- **TalkBack Accessibility**: Each Edit row exposes custom accessibility actions (**`Move up`**, **`Move down`**, **`Move to top`**, **`Remove <SYMBOL>`**) so assistive technology users can reorder and edit the full watchlist without drag gestures.
+
+### 4.6 Persistence & Widget Order Synchronization (Ordered List of Symbols)
+- **Ordered list of symbols in DataStore**: The watchlist is persisted in DataStore strictly as an **ordered list of symbols** (e.g. `["VOO", "NVDA", "QQQ", "IBKR", ...]`, never an unordered `Set<String>` and never alphabetically re-sorted), surviving app restarts, process death, and device reboots.
+- **Single source of truth across App & Widgets**: The exact same ordered list drives the main **Stock List** AND all home-screen widgets (**`2×2`**, **`2×4`**, **`4×4`**). Every drag drop or deletion immediately persists the new order to DataStore and dispatches a widget refresh (`notifyAppWidgetViewDataChanged`) so home-screen widgets update in sync right away.
 
 ---
 
@@ -244,7 +291,7 @@ Mockups: [detail-dark-1d.html](mockups/detail-dark-1d.html) · [detail-light-1d.
 ### 7.1 Overview & Visual Cadence
 Opened from either the **Stock List** (tap any row) or **Search** (tap any result or suggested row body). Shares the exact iOS Stocks dark (`#000000`) and light (`#FFFFFF`) surface language:
 1. **Top Navigation Bar (`52dp`)**:
-   - Left: Back chevron (`22dp`, `color.accent.interactive`, `48×48dp` target) + contextual back label (`"Stocks"` or `"Search"`).
+   - **Single-Pane**: Left Back chevron (`22dp`, `color.accent.interactive`, `48×48dp` target) + contextual back label (`"Stocks"` or `"Search"`). **Two-Pane**: Back chevron is omitted for watchlist tickers because the Watchlist sidebar stays persistently visible on the left (see [two-pane.md](two-pane.md) §3.4); the `✓ Watchlist` / `+ Watchlist` pill aligns cleanly to the top-right of the ticker header row alongside an optional compact `Refresh` button.
    - Right: **Watchlist Pill** (`32dp` visual height inside `48dp` target, `radius = 16dp`):
      - Not in watchlist: filled accent pill **`+ Watchlist`** (`#0A84FF` dark / `#007AFF` light, white text).
      - In watchlist: elevated pill **`✓ Watchlist`** (`color.bg.surfaceElevated`, semantic green checkmark). Tapping removes from watchlist immediately and shows an Undo snackbar (`"Removed <SYMBOL> from watchlist [Undo]"`).
