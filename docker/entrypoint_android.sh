@@ -14,7 +14,7 @@ case "$1" in
         cp /build/app/outputs/apk/debug/app-debug.apk "$dest.tmp"
         mv "$dest.tmp" "$dest"
         ;;
-    instrumented-test|screenshots)
+    instrumented-test|screenshots|session-screenshots)
         export ANDROID_AVD_HOME
         ANDROID_AVD_HOME=$(mktemp -d /build/avd.XXXXXX)
         trap 'rm -rf "$ANDROID_AVD_HOME"' EXIT
@@ -30,9 +30,9 @@ case "$1" in
         [[ $(adb shell getprop persist.sys.timezone | tr -d '\r') == America/New_York ]]
         adb shell input keyevent KEYCODE_WAKEUP
         adb shell wm dismiss-keyguard
-        if [[ $1 == screenshots ]]; then
+        if [[ $1 != instrumented-test ]]; then
             "${gradle[@]}" :app:installDebug :app:installDebugAndroidTest
-            bash /workspace/docker/capture_screenshots.sh
+            bash /workspace/docker/capture_screenshots.sh "$1"
         else
             adb shell cmd connectivity airplane-mode enable
             "${gradle[@]}" :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.notAnnotation=info.zhuoyin.marketviewer.CaptureOnly

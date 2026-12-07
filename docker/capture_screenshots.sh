@@ -10,7 +10,7 @@ adb shell cmd statusbar collapse
 adb shell am start -a android.intent.action.MAIN -c android.intent.category.HOME >/dev/null
 capture() {
     local result
-    result=$(adb shell am instrument -w -e marketScreenshots disposable-api35 -e class "$pkg.ScreenshotCapture#$1" "$pkg.test/info.zhuoyin.marketviewer.MarketTestRunner")
+    result=$(adb shell am instrument -w -e marketScreenshots disposable-api35 -e round3 "$round3" -e class "$pkg.ScreenshotCapture#$1" "$pkg.test/info.zhuoyin.marketviewer.MarketTestRunner")
     echo "$result"
     if [[ $result != *'OK (1 test)'* ]]; then
         mkdir -p /build/capture-diagnostics
@@ -22,6 +22,17 @@ capture() {
     fi
     [[ $result == *'OK (1 test)'* ]]
 }
+round3=no
+if [[ ${1:-} == session-screenshots ]]; then
+    round3=yes
+    for suite in overnightDetails launcherWidgets injectedDetails; do
+        capture "$suite"
+        for file in $(adb shell run-as "$pkg" ls files | tr -d '\r' | grep -E '^(detail-|widget-4x4-overnight|list-overnight).*\.png$|^capture-(times|charts)\.tsv$|^round3-quotes\.json$'); do
+            adb exec-out run-as "$pkg" cat "files/$file" > "/screenshots/$file"
+        done
+    done
+    exit 0
+fi
 # A short-lived local cache lets a capture retry use the same live prices for all frames.
 # The instrumentation rejects expired snapshots. No session cookies or crumbs enter the file.
 cache=/build/screenshot-market.json

@@ -3,8 +3,8 @@ set -euo pipefail
 cd "$(dirname "$(realpath "$0")")"
 case "${1:-}" in
     verify|assemble-debug) target=android-builder; cached=1d33aeb70689a340edeafae8166ec85f29636a4d4d2cc58a8dd19e49803b981d ;;
-    instrumented-test|screenshots) target=android-emulator; cached=3a4b8ffd2f0f29935127e54792eaffd23164a8f77c76de8ade0ffdee913b4c3d ;;
-    *) echo "Usage: ./build_android.sh {verify|assemble-debug|instrumented-test|screenshots}" >&2; exit 2 ;;
+    instrumented-test|screenshots|session-screenshots) target=android-emulator; cached=3a4b8ffd2f0f29935127e54792eaffd23164a8f77c76de8ade0ffdee913b4c3d ;;
+    *) echo "Usage: ./build_android.sh {verify|assemble-debug|instrumented-test|screenshots|session-screenshots}" >&2; exit 2 ;;
 esac
 [[ $# == 1 ]]
 mkdir -p build/android/{cache,project} dist/android/debug
@@ -28,7 +28,11 @@ container="market-viewer-build-$$"
 trap 'docker rm -f "$container" >/dev/null 2>&1 || true' EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
-if [[ $1 == screenshots ]]; then
+if [[ $1 == session-screenshots ]]; then
+    output="${MARKET_SHOT_DIR:-$PWD/build/android/session-shots}"
+    mkdir -p "$output"
+    devices+=(-v "$output:/screenshots")
+elif [[ $1 == screenshots ]]; then
     mkdir -p docs/screenshots
     devices+=(-v "$PWD/docs/screenshots:/screenshots")
 fi
