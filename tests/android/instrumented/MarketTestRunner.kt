@@ -19,7 +19,13 @@ class FixtureApplication : MarketApplication() {
         val body = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().context.assets
             .open("nvda-dec4.json").bufferedReader().use { it.readText() }
         val chart = requireNotNull(parseHistory(body,ChartRange.Day))
-        val window = requireNotNull(marketSchedule(Ticker("NVDA",""),chart.venue,clock)).window
+        val ticker = Ticker("NVDA","")
+        val displayed = requireNotNull(marketSchedule(ticker,chart.venue,clock)).window
+        // Before the regular open, replay the last completed regular session.
+        val window = if (clock.instant().epochSecond < displayed.regular) {
+            val before = java.time.Clock.fixed(java.time.Instant.ofEpochSecond(displayed.start-1),eastern)
+            requireNotNull(marketSchedule(ticker,chart.venue,before)).window
+        } else displayed
         val offset = window.regular - requireNotNull(chart.regular).first
         replay = chart.copy(bars = chart.bars.map { it.copy(time = it.time+offset) },marketTime = window.close,
             regular = window.regular until window.close,extended = null)

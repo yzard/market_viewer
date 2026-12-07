@@ -55,7 +55,7 @@ class SessionHeaderTest {
         }
     }
 
-    @Test fun sundayNightBeginsMonday() = detail("2026-12-06T21:10","Overnight","Mon Dec 7 trading day","Schedule: US 23/5 · Nasdaq")
+    @Test fun sundayNightBeginsMonday() = detail("2026-12-06T21:10","Overnight","Mon Dec 7 trading day","Schedule: US 23/5 · Nasdaq","At close · Fri Dec 4")
     @Test fun mondayPauseShowsResume() = detail("2026-12-07T20:30","Market closed","Paused · 8:30 PM EST","Tue Dec 8 trading day starts 9:00 PM tonight")
     @Test fun mlkHolidayShowsResume() = detail("2027-01-18T14:00","Market closed","MLK Day · 2:00 PM EST","Holiday · Tue Jan 19 trading day starts 9:00 PM tonight")
     @Test fun weekendShowsSundayResume() = detail("2026-12-12T12:00","Market closed","Mon Dec 14 trading day starts Sun 9:00 PM")

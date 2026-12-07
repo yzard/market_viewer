@@ -17,7 +17,7 @@ Each interval includes its start and excludes its end. The Nasdaq matching engin
 
 The app assigns a trade from 9 PM through 11:59:59 PM to the next calendar date. From midnight to 8 PM, it uses the local date. Sunday at 9 PM therefore opens Monday’s chart. The consolidated market data processor starts its accounting day at 8 PM. Exchange executions start at 9 PM. [NYSE Arca RM-26-08, section II.E and footnote 10](https://www.nyse.com/publicdocs/nyse/markets/nyse-arca/rule-interpretations/2026/Extended_Hours_Trading_%28Arca_Equities%29_%2811.10.2026%29.pdf)
 
-The 1D axis runs from 9 PM on the preceding date to 8 PM on the trade date. The app places candles and last sales at their actual times. A regular early close moves the close marker to 1 PM and the end of trading to 5 PM. The remaining axis stays empty. During a closure the chart shows the latest completed trading day. The next open is the start of the next eligible session. Regular prices and statistics use regular-session observations.
+The 1D axis runs from 9 PM on the preceding date to 8 PM on the trade date. The app places candles and last sales at their actual times. A regular early close moves the close marker to 1 PM and the end of trading to 5 PM. On an early close, the 1D axis ends at the last extended-session boundary. During a closure the chart shows the latest completed trading day. The next open is the start of the next eligible session. Regular prices and statistics use regular-session observations.
 
 ## Venue selection
 
