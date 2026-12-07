@@ -61,6 +61,7 @@ class AdaptiveWatchlistTest {
             resize(840, 1100)
             ui.waitUntil(5000) { visible("More") && visible("Remove GOOG from watchlist") }
             resize(390, 844)
+            ui.waitUntil(5000) { visible("Back to Stocks") }
             ui.onNodeWithContentDescription("Back to Stocks").performClick()
             ui.waitForIdle()
             assertEquals(originalY, row.fetchSemanticsNode().positionInRoot.y, 1f)

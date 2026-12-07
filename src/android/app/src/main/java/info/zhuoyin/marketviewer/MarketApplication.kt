@@ -38,9 +38,10 @@ open class MarketApplication : Application() {
             if (position.entryDate >= date.toString() || position.checkedDate == date.toString()) continue
             val attempt = date.toString() to position
             if (splitAttempts[symbol] == attempt) continue
-            splitAttempts[symbol] = attempt
             val events = try { yahoo.splits(symbol,java.time.LocalDate.parse(position.entryDate),venue.zone,clock) }
-                catch (_: IOException) { continue }
+                catch (_: IOException) { splitAttempts[symbol] = attempt; continue }
+            splitAttempts[symbol] = attempt
+            if (events.isEmpty()) continue
             store.position(symbol) { current ->
                 if (current != position) current else position.adjust(symbol,events,date).copy(checkedDate = date.toString())
             }
@@ -52,39 +53,46 @@ open class MarketApplication : Application() {
     private var newsAttempt = 0L
 
     internal suspend fun poll(poller: ForegroundPoller, symbols: List<Ticker>) = coroutineScope {
-        val base = store.state.first()
+        val base = screenState.first()
         val cache = MutableStateFlow(base.snapshot)
         val observer = launch { screenState.collect { cache.value = it.snapshot } }
         val bootstrap = launch {
-          while (true) {
-            val due = symbols.filter { ticker ->
-                val quote = cache.value.quotes[ticker.symbol]
-                val regular = marketSchedule(ticker,quote?.venue ?: VenueInfo(),clock)?.session == Session.REGULAR
-                (quote == null || quote.closes.isEmpty() || regular) && clock.millis() - (sparkSync[ticker.symbol] ?: 0) >= 300_000
-            }
-            due.map { ticker -> async {
-                slots.withPermit {
-                    sparkSync[ticker.symbol] = clock.millis()
-                    val chart = try { yahoo.quote(ticker) } catch (_: IOException) { null }
-                    if (chart != null) store.saveSnapshot { old ->
-                        val fresh = live.value[ticker.symbol] ?: old.quotes[ticker.symbol]
-                        val merged = if (fresh == null) chart else chart.copy(price = fresh.price, print = fresh.print, previous = fresh.previous ?: chart.previous,
-                            marketTime = fresh.marketTime ?: chart.marketTime, fetched = maxOf(fresh.fetched,chart.fetched))
-                        live.update { it + (ticker.symbol to merged) }
-                        old.copy(quotes = old.quotes + (ticker.symbol to merged))
-                    }
+            while (true) {
+                val due = symbols.filter { ticker ->
+                    val quote = cache.value.quotes[ticker.symbol]
+                    val market = marketSchedule(ticker,quote?.venue ?: VenueInfo(),clock)
+                    val last = sparkSync[ticker.symbol]
+                    (last == null && (quote == null || quote.closes.isEmpty()) ||
+                        market?.session == Session.REGULAR && clock.millis() - (last ?: 0) >= 300_000)
                 }
-            } }.awaitAll()
-            delay(300_000)
-          }
+                due.map { ticker -> async {
+                    slots.withPermit {
+                        val chart = try { yahoo.quote(ticker) } catch (_: IOException) { null }
+                        sparkSync[ticker.symbol] = clock.millis()
+                        if (chart != null) live.update { latest ->
+                            val old = latest[ticker.symbol] ?: cache.value.quotes[ticker.symbol]
+                            val merged = if (old == null) chart else {
+                                val newer = (chart.marketTime ?: 0) >= (old.marketTime ?: 0)
+                                (if (newer) chart else old).copy(closes = chart.closes,print = old.print,
+                                    yearHigh = chart.yearHigh ?: old.yearHigh,yearLow = chart.yearLow ?: old.yearLow)
+                            }
+                            latest + (ticker.symbol to merged)
+                        }
+                    }
+                } }.awaitAll()
+                delay(300_000)
+            }
         }
         val headlines = launch { refreshNewsIfDue() }
         launch { checkSplits() }
         try {
-            poller.run(symbols, { cache.value }, { yahoo.sessionQuotes(it,clock) }, { rows ->
+            poller.run(symbols, { cache.value }, { due ->
+                val slow = launch { delay(1200); pollStatus.update { it.copy(updating = true) } }
+                try { yahoo.sessionQuotes(due,clock,liveOnly = true) } finally { slow.cancel(); pollStatus.update { it.copy(updating = false) } }
+            }, { rows ->
                 val snapshot = cache.value
                 val changed = rows.mapNotNull { (symbol,row) ->
-                    val old = live.value[symbol] ?: snapshot.quotes[symbol]
+                    val old = listOfNotNull(live.value[symbol],snapshot.quotes[symbol]).maxByOrNull(Quote::fetched)
                     val regular = marketSchedule(symbols.first { it.symbol == symbol },row.venue,clock)?.session == Session.REGULAR
                     val merged = mergeQuote(old,row,regular)
                     if (old == merged) null else symbol to merged
@@ -94,15 +102,15 @@ open class MarketApplication : Application() {
                     lastWidgetSync = clock.millis()
                     persistQuotes()
                 }
-            }, { pollStatus.value = it })
+            }, { status -> pollStatus.value = if (yahoo.quoteRetryAfter > clock.millis()) status.copy(failures = maxOf(1,status.failures)) else status })
         } finally { observer.cancel(); bootstrap.cancel(); headlines.cancel() }
     }
 
     suspend fun refreshNewsIfDue() {
-        if (clock.millis() - newsAttempt < 900_000) return
+        if (clock.millis() - maxOf(newsAttempt,store.state.first().snapshot.newsFetched) < 900_000) return
         newsAttempt = clock.millis()
         val news = try { yahoo.news() } catch (_: IOException) { return }
-        store.saveSnapshot { it.copy(news = news,newsFailed = false) }
+        store.saveSnapshot { it.copy(news = news,newsFailed = false,newsFetched = clock.millis()) }
     }
 
     private suspend fun persistQuotes() {
@@ -113,9 +121,11 @@ open class MarketApplication : Application() {
         }) }
     }
 
-    fun refreshAdded(symbol: String) = scope.launch {
-        refresh(symbol)
-        StockWidget.updateAll(this@MarketApplication,store.state.first())
+    fun addOrRestore(ticker: Ticker, index: Int, cached: Quote?, select: Boolean) = scope.launch {
+        store.addOrRestore(ticker,index,cached,select) { symbol ->
+            refresh(symbol)
+            StockWidget.updateAll(this@MarketApplication,store.state.first())
+        }
     }
 
     fun flushWidgets() { scope.launch { persistQuotes(); StockWidget.updateAll(this@MarketApplication,store.state.first()) } }
@@ -191,7 +201,9 @@ open class MarketApplication : Application() {
                     updates.forEach { (symbol, result) ->
                         result.onSuccess { quote ->
                             failed.remove(symbol)
-                            if (quote == null) quotes.remove(symbol) else {
+                            if (quote == null) {
+                                if (only == null || symbol !in quotes) quotes.remove(symbol) else failed.add(symbol)
+                            } else {
                                 val cached = old.quotes[symbol]
                                 quotes[symbol] = quote.copy(yearHigh = quote.yearHigh ?: cached?.yearHigh,
                                     yearLow = quote.yearLow ?: cached?.yearLow)
@@ -199,7 +211,7 @@ open class MarketApplication : Application() {
                         }.onFailure { failed.add(symbol) }
                     }
                     Snapshot(quotes, news ?: old.news, failed, if (headlines != null) news == null else old.newsFailed,
-                        if (only == null) clock.millis() else old.attempted)
+                        if (only == null) clock.millis() else old.attempted, if (news != null) clock.millis() else old.newsFetched)
                 }
             }
         } finally { busy.value = false }

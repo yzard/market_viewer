@@ -88,7 +88,7 @@ class Round3cDeviceTest {
         val pending = CompletableDeferred<ChartHistory?>()
         val started = CompletableDeferred<Unit>()
         app.testSource = object : MarketData by app.yahoo {
-            override suspend fun sessionQuotes(tickers: List<Ticker>, clock: Clock) = emptyMap<String,Quote>()
+            override suspend fun sessionQuotes(tickers: List<Ticker>, clock: Clock, liveOnly: Boolean) = emptyMap<String,Quote>()
             override suspend fun history(symbol: String, range: ChartRange): ChartHistory? {
                 started.complete(Unit)
                 return pending.await()
@@ -111,7 +111,7 @@ class Round3cDeviceTest {
         var batches = 0
         var charts = 0
         app.testSource = object : MarketData by app.yahoo {
-            override suspend fun sessionQuotes(tickers: List<Ticker>, clock: Clock): Map<String,Quote> {
+            override suspend fun sessionQuotes(tickers: List<Ticker>, clock: Clock, liveOnly: Boolean): Map<String,Quote> {
                 batches++
                 return mapOf(ticker.symbol to quote.copy(fetched = clock.millis()))
             }
@@ -143,6 +143,22 @@ class Round3cDeviceTest {
         } finally {
             host.deleteHost()
             device.executeShellCommand("appwidget revokebind --package ${app.packageName}")
+        }
+    }
+}
+
+@CaptureOnly
+class SystemLanguageTest {
+    @get:Rule val ui = createEmptyComposeRule()
+    @Test fun chineseSystemWithEnglishApp() {
+        val app = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as FixtureApplication
+        assertEquals("zh",app.getSystemService(LocaleManager::class.java).systemLocales[0].language)
+        runBlocking { app.store.changeSettings { it.copy(language = Language.English) } }
+        ActivityScenario.launch(MainActivity::class.java).use {
+            ui.onNodeWithText("Stocks").assertIsDisplayed()
+            ui.onNodeWithContentDescription("More").performClick()
+            ui.onNodeWithText("Settings").performClick()
+            ui.onNodeWithText("Widget refresh interval").assertIsDisplayed()
         }
     }
 }

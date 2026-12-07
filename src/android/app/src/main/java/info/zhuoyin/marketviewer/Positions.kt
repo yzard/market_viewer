@@ -51,6 +51,7 @@ internal fun Position.adjust(symbol: String, events: List<SplitEvent>, today: Lo
             !event.numerator.isFinite() || !event.denominator.isFinite() || event.numerator <= 0 ||
             event.denominator <= 0 || event.numerator == event.denominator || result.history.any { it.event.id == event.id }) continue
         val ratio = event.numerator / event.denominator
+        if (!(result.shares * ratio).isFinite() || !(result.avgCost / ratio).isFinite()) continue
         val shares = roundShares(result.shares * ratio)
         if (shares <= 0) continue
         val cost = roundShares(result.avgCost / ratio)
@@ -68,7 +69,7 @@ internal fun parseSplits(body: String, symbol: String, zone: ZoneId): List<Split
     return splits.values.mapNotNull { item ->
         val split = item as? JsonObject ?: return@mapNotNull null
         val stamp = split.str("date").toLongOrNull() ?: return@mapNotNull null
-        val date = Instant.ofEpochSecond(stamp).atZone(zone).toLocalDate()
+        val date = try { Instant.ofEpochSecond(stamp).atZone(zone).toLocalDate() } catch (_: DateTimeException) { return@mapNotNull null }
         SplitEvent(symbol,date.toString(),split.str("numerator").toDoubleOrNull() ?: return@mapNotNull null,
             split.str("denominator").toDoubleOrNull() ?: return@mapNotNull null)
     }

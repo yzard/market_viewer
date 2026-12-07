@@ -55,30 +55,45 @@ internal val marketHttp = OkHttpClient.Builder()
         response
     }.build()
 
-internal fun OkHttpClient.get(url: HttpUrl): String =
-    newCall(Request.Builder().url(url).build()).execute().use { response ->
-        if (!response.isSuccessful) {
-            val header = response.header("Retry-After").orEmpty()
-            val seconds = header.toLongOrNull() ?: try {
-                ZonedDateTime.parse(header, DateTimeFormatter.RFC_1123_DATE_TIME).toEpochSecond() - System.currentTimeMillis() / 1000
-            } catch (_: DateTimeParseException) { 0L }
-            throw HttpFailure(response.code, seconds.coerceIn(0, 86400) * 1000)
+internal suspend fun OkHttpClient.get(url: HttpUrl): String = kotlinx.coroutines.suspendCancellableCoroutine { continuation ->
+    val call = newCall(Request.Builder().url(url).build())
+    continuation.invokeOnCancellation { call.cancel() }
+    call.enqueue(object : okhttp3.Callback {
+        override fun onFailure(call: okhttp3.Call,error: IOException) {
+            continuation.resumeWith(Result.failure(error))
         }
-        response.body?.string() ?: throw IOException("Empty finance response")
+        override fun onResponse(call: okhttp3.Call,response: okhttp3.Response) {
+            val result = try { Result.success(response.use(::readBody)) }
+                catch (error: IOException) { Result.failure(error) }
+            continuation.resumeWith(result)
+        }
+    })
+}
+
+private fun readBody(response: okhttp3.Response): String {
+    if (!response.isSuccessful) {
+        val header = response.header("Retry-After").orEmpty()
+        val seconds = header.toLongOrNull() ?: try {
+            ZonedDateTime.parse(header, DateTimeFormatter.RFC_1123_DATE_TIME).toEpochSecond() - System.currentTimeMillis() / 1000
+        } catch (_: DateTimeParseException) { 0L }
+        throw HttpFailure(response.code, seconds.coerceIn(0, 86400) * 1000)
     }
+    return response.body?.string() ?: throw IOException("Empty finance response")
+}
 
 internal class YahooSession(
-    private val get: (HttpUrl) -> String,
+    private val get: suspend (HttpUrl) -> String,
     private val cookies: SessionCookies,
     private val clock: () -> Long,
     private val pause: suspend (Long) -> Unit,
 ) {
     private val lock = Mutex()
     private var crumb: String? = null
-    private var nextAttempt = 0L
+    @Volatile var nextAttempt = 0L
+        private set
     private val query = "https://query1.finance.yahoo.com/".toHttpUrl()
 
-    private fun open(): String {
+    private suspend fun open(): String {
         // fc.yahoo.com commonly sets its domain cookie on an HTTP 404.
         try { get("https://fc.yahoo.com/".toHttpUrl()) }
         catch (error: HttpFailure) { if (error.status != 404) throw error }

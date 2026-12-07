@@ -102,7 +102,7 @@ internal fun MarketState.headerSchedule(clock: Clock): MarketSchedule? {
         horizontalArrangement = Arrangement.spacedBy(5.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
         SessionChip(session,if (session.active) session.title(ctx) else ctx.getString(R.string.session_closed))
         if (!session.active) {
-            val reason = if (session == Session.PAUSED) "" else "${schedule.closedReason} · "
+            val reason = if (session == Session.PAUSED) "" else "${schedule.reason(ctx)} · "
             val wall = if (compact) schedule.now.format(schedule.compactTime) else schedule.timeLabel()
             Label(reason + wall,12,p.secondary)
         }
@@ -118,12 +118,12 @@ internal fun MarketState.headerSchedule(clock: Clock): MarketSchedule? {
     if (schedule.window.early && session in setOf(Session.PRE_MARKET,Session.REGULAR)) {
         val chip = RoundedCornerShape(6.dp)
         val gold = if (p.dark) 0xffffd60a.toInt() else 0xff8a5a00.toInt()
-        Label("Early close ${schedule.timeLabel(schedule.window.close,"h:mm a")}",11,gold,
+        Label(ctx.getString(R.string.session_early_close,schedule.timeLabel(schedule.window.close,"h:mm a")),11,gold,
             Modifier.padding(top = 4.dp).background(Color(if (p.dark) 0xff2c2210 else 0xfffff7e6),chip)
                 .border(.5.dp,Color(gold).copy(alpha = .25f),chip).padding(horizontal = 7.dp,vertical = 3.dp))
     }
     if (schedule.window.early && session in setOf(Session.PRE_MARKET,Session.REGULAR))
-        Label("Closes ${schedule.timeLabel(schedule.window.close,"h:mm a")} · Post ends ${schedule.timeLabel(schedule.window.end,"h:mm a")}",12,p.secondary)
+        Label(ctx.getString(R.string.session_early_close_detail,schedule.timeLabel(schedule.window.close,"h:mm a"),schedule.timeLabel(schedule.window.end,"h:mm a")),12,p.secondary)
     if (!landscape || session == Session.REGULAR) schedule.detailDayLine(compact, print?.time)?.let { text ->
         Row(Modifier.padding(top = 5.dp),verticalAlignment = Alignment.CenterVertically,horizontalArrangement = Arrangement.spacedBy(5.dp)) {
             Spacer(Modifier.size(5.dp).background(Color(session.tint(p)),CircleShape))

@@ -29,7 +29,7 @@ class ChartLayoutCapture {
         val pending = CompletableDeferred<ChartHistory?>()
         app.testSource = object : MarketData by app.yahoo {
             override suspend fun history(symbol: String, range: ChartRange) = if (hold) pending.await() else h
-            override suspend fun sessionQuotes(tickers: List<Ticker>, clock: Clock) = emptyMap<String, Quote>()
+            override suspend fun sessionQuotes(tickers: List<Ticker>, clock: Clock, liveOnly: Boolean) = emptyMap<String, Quote>()
         }
         val quote = Quote(h.price, h.previous, h.bars.takeLast(36).map { it.close }, app.clock.millis(),
             venue = h.venue, marketTime = h.marketTime, regularOpen = h.open, regularHigh = h.high, regularLow = h.low,

@@ -40,6 +40,7 @@ fun StockList(state: MarketState, list: LazyListState, openDetail: (Ticker) -> U
     val compact by remember(list, density, sidebar) { derivedStateOf { list.firstVisibleItemIndex > 0 || list.firstVisibleItemScrollOffset > with(density) { (if (sidebar > 0) 44.dp else 60.dp).toPx() } } }
     var points by rememberSaveable { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
+    val openTicker by rememberUpdatedState(openDetail)
     if (edit) {
         val first = (list.firstVisibleItemIndex - 1).coerceIn(0, state.tickers.lastIndex.coerceAtLeast(0))
         val editor = rememberLazyListState(first)
@@ -62,18 +63,21 @@ fun StockList(state: MarketState, list: LazyListState, openDetail: (Ticker) -> U
                     Column(Modifier.padding(start = 16.dp, top = 8.dp, bottom = 12.dp)) {
                         Label(ctx.getString(R.string.stocks), if (sidebar > 0) 26 else 34, p.text, weight = FontWeight.Bold, lineHeight = if (sidebar > 0) 29.sp else 38.sp, letterSpacing = (-.4).sp)
                         Label(LocalDate.now(clock.withZone(ZoneId.systemDefault())).format(locale.dateFormat("MMMM d")), if (sidebar > 0) 22 else 34, p.secondary, Modifier.offset(y = (-2).dp), FontWeight.SemiBold, lineHeight = if (sidebar > 0) 25.sp else 38.sp, letterSpacing = (-.4).sp)
-                        if (schedule != null) LiveStatus(schedule)
+                        if (schedule?.session == Session.REGULAR) LiveStatus(schedule,false,null)
                         if (schedule != null && (schedule.session != Session.REGULAR || schedule.window.early)) {
                             val tight = narrow || density.fontScale >= 1.2f
                             val early = schedule.window.early && schedule.session in setOf(Session.PRE_MARKET,Session.REGULAR)
-                            val chip = if (early) "Early close ${schedule.timeLabel(schedule.window.close,"h:mm a")}" else schedule.session.title(ctx)
+                            val chip = if (early) ctx.getString(R.string.session_early_close,schedule.timeLabel(schedule.window.close,"h:mm a")) else schedule.session.title(ctx)
                             Column(Modifier.fillMaxWidth().heightIn(min = 38.dp).padding(end = 16.dp)) {
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                     SessionChip(schedule.session, chip)
                                     Label(schedule.listStatus(tight),11,p.secondary, Modifier.weight(1f),lines = 3)
                                 }
                                 val close = state.closeLabel(schedule)
-                                Label(if (tight) close else ctx.getString(R.string.list_capsules_prefix, close),10,p.secondary)
+                                Row(Modifier.fillMaxWidth(),horizontalArrangement = Arrangement.SpaceBetween) {
+                                    Label(if (tight) close else ctx.getString(R.string.list_capsules_prefix,close),10,p.secondary)
+                                    LiveStatus(schedule,true,null)
+                                }
                             }
                         }
                     }
@@ -83,7 +87,7 @@ fun StockList(state: MarketState, list: LazyListState, openDetail: (Ticker) -> U
                     val last = state.snapshot.quotes.filterKeys { it in state.snapshot.failed }.values.minOfOrNull(Quote::fetched)
                     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp).clip(RoundedCornerShape(10.dp))
                         .background(if (last == null) Color(if (p.dark) 0xff2c1616 else 0xfffeeceb) else Color(if (p.dark) 0xff2c2210 else 0xfffff7e6)).padding(start = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Label(if (last == null) ctx.getString(R.string.list_error_load) else "Offline · Showing quotes from ${age(last)}",
+                        Label(if (last == null) ctx.getString(R.string.list_error_load) else ctx.getString(R.string.list_offline_age,ctx.age(last)),
                             13, if (last == null) (if (p.dark) 0xffff6961.toInt() else 0xffc62828.toInt()) else (if (p.dark) 0xffffd60a.toInt() else 0xff9a6700.toInt()), Modifier.weight(1f))
                         TextButton(onClick = refresh) { Text(ctx.getString(R.string.action_retry)) }
                     }
@@ -98,7 +102,7 @@ fun StockList(state: MarketState, list: LazyListState, openDetail: (Ticker) -> U
                                     snack.showSnackbar(ctx.getString(R.string.list_quote_unavailable_snack, ticker.symbol))
                                 }
                             }) {
-                            openDetail(ticker)
+                            openTicker(ticker)
                         }
                     }
                     val onRemove by rememberUpdatedState(remove)
@@ -154,7 +158,7 @@ fun StockList(state: MarketState, list: LazyListState, openDetail: (Ticker) -> U
                 for (option in listOf("Edit Watchlist", "Refresh Now", "Settings")) DropdownMenuItem(text = { Column {
                     Text(ctx.getString(when (option) { "Edit Watchlist" -> R.string.menu_edit_watchlist; "Settings" -> R.string.menu_settings; else -> R.string.menu_refresh_now }))
                     if (option == "Refresh Now" && state.snapshot.attempted > 0)
-                        Label(age(state.snapshot.attempted), 12, p.secondary)
+                        Label(ctx.age(state.snapshot.attempted), 12, p.secondary)
                 } }, leadingIcon = { Icon(when (option) {
                     "Edit Watchlist" -> Icons.Default.Edit
                     "Refresh Now" -> Icons.Default.Refresh
@@ -178,9 +182,14 @@ fun StockList(state: MarketState, list: LazyListState, openDetail: (Ticker) -> U
     }
 }
 
-fun age(time: Long): String {
+internal fun android.content.Context.age(time: Long): String {
     val minutes = ((System.currentTimeMillis() - time) / 60_000).coerceAtLeast(0)
-    return when { minutes < 1 -> "just now"; minutes < 60 -> "${minutes}m ago"; minutes < 1440 -> "${minutes / 60}h ago"; else -> "${minutes / 1440}d ago" }
+    return when {
+        minutes < 1 -> getString(R.string.age_just_now)
+        minutes < 60 -> getString(R.string.age_minutes,minutes)
+        minutes < 1440 -> getString(R.string.age_hours,minutes/60)
+        else -> getString(R.string.age_days,minutes/1440)
+    }
 }
 
 @Composable
@@ -229,9 +238,9 @@ private fun StockRow(ticker: Ticker, position: Position?, quote: Quote?, print: 
         if (position != null && extended == null) Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(18.dp).padding(horizontal = 16.dp)) {
             val value = quote?.price?.times(position.shares)
             val gain = value?.minus(position.totalCost)
-            Label(ctx.getString(R.string.pos_row_shares_short,decimal(position.shares)) + " · " + money(value,"",digits = 0),11,p.secondary,Modifier.weight(1f))
+            Label(ctx.getString(R.string.pos_row_shares_short,decimal(position.shares)) + " · " + money(value,quote?.currency.orEmpty(),digits = 0),11,p.secondary,Modifier.weight(1f))
             val percent = gain?.takeIf { position.totalCost > 0 }?.let { " (${formatChange(it/position.totalCost*100,true)})" }.orEmpty()
-            Label(money(gain,"",true,if (narrow) 0 else 2)+percent,11,p.market(gain,invert).stroke)
+            Label(money(gain,quote?.currency.orEmpty(),true,if (narrow) 0 else 2)+percent,11,p.market(gain,invert).stroke)
         }
         if (extended != null) Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(18.dp).padding(horizontal = 16.dp),
             verticalAlignment = Alignment.CenterVertically,horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -262,21 +271,32 @@ fun LoadingBar(modifier: Modifier) {
     })
 }
 
-@Composable internal fun LiveStatus(market: MarketSchedule) {
+@Composable internal fun LiveStatus(market: MarketSchedule, compact: Boolean, attribution: String?) {
     val ctx = androidx.compose.ui.platform.LocalContext.current
     val app = ctx.applicationContext as MarketApplication
     val status by app.pollStatus.collectAsState()
     val p = LocalPalette.current
     val last = status.success
-    if (last == 0L && status.failures == 0) return
+    if (last == 0L && status.failures == 0 && !status.updating && market.session.active && attribution == null) return
+    val delayed = status.failures > 0 || last > 0 && app.clock.millis()-last > (market.quoteCadence() ?: 30_000)*2
+    val time = market.timeLabel(last/1000,"h:mm:ss a")
     val text = when {
         !market.session.active -> ctx.getString(R.string.live_as_of,market.timeLabel(market.window.end))
-        status.failures > 0 -> ctx.getString(R.string.live_delayed_retry)
         status.updating -> ctx.getString(R.string.live_updating)
-        else -> ctx.getString(R.string.live_updated,market.timeLabel(last/1000,"h:mm:ss a"))
+        delayed -> ctx.getString(R.string.live_delayed_retry)
+        last == 0L -> ""
+        compact -> time
+        else -> ctx.getString(R.string.live_updated,time)
     }
+    val active = market.session.active && text.isNotEmpty()
     Row(verticalAlignment = Alignment.CenterVertically,horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-        if (market.session.active) Spacer(Modifier.size(5.dp).background(Color(if (status.failures > 0) Session.PAUSED.tint(p) else p.market(1.0,false).stroke),CircleShape))
-        Label(text,11,p.secondary)
+        if (active) {
+            val alpha = if (!delayed && !status.updating && android.animation.ValueAnimator.areAnimatorsEnabled()) {
+                rememberInfiniteTransition(label="Live").animateFloat(1f,.4f,
+                    infiniteRepeatable(tween(1200),RepeatMode.Reverse),label="Freshness").value
+            } else 1f
+            Spacer(Modifier.size(5.dp).alpha(alpha).background(Color(if (delayed) Session.PAUSED.tint(p) else p.market(1.0,false).stroke),CircleShape))
+        }
+        Label(listOfNotNull(text.takeIf(String::isNotBlank),attribution).joinToString(" · "),11,p.secondary,lines = 2)
     }
 }

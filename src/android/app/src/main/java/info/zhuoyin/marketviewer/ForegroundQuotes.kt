@@ -30,7 +30,19 @@ internal fun mergeQuote(old: Quote?, incoming: Quote, regular: Boolean): Quote {
         regular && incoming.price != old.price -> (old.closes + incoming.price).takeLast(390)
         else -> old.closes
     }
-    val merged = old.copy(price = incoming.price, previous = incoming.previous ?: old.previous,
+    val newDay = if (old.marketTime != null && incoming.marketTime != null && old.marketTime != incoming.marketTime) {
+        val zone = runCatching { java.time.ZoneId.of(old.venue.zone) }.getOrDefault(eastern)
+        java.time.Instant.ofEpochSecond(old.marketTime).atZone(zone).toLocalDate() !=
+            java.time.Instant.ofEpochSecond(incoming.marketTime).atZone(zone).toLocalDate()
+    } else false
+    val merged = old.copy(
+        regularOpen = if (newDay) incoming.regularOpen else old.regularOpen ?: incoming.regularOpen,
+        yearHigh = if (newDay) incoming.yearHigh ?: old.yearHigh else old.yearHigh ?: incoming.yearHigh,
+        yearLow = if (newDay) incoming.yearLow ?: old.yearLow else old.yearLow ?: incoming.yearLow,
+        currency = old.currency.ifBlank { incoming.currency },
+        venue = if (old.venue.exchange.isBlank() && incoming.venue.exchange.isNotBlank())
+            incoming.venue.copy(periods = old.venue.periods.ifEmpty { incoming.venue.periods }) else old.venue,
+        price = incoming.price, previous = incoming.previous ?: old.previous,
         print = print, marketTime = incoming.marketTime ?: old.marketTime, closes = closes,
         regularHigh = incoming.regularHigh ?: old.regularHigh, regularLow = incoming.regularLow ?: old.regularLow,
         regularVolume = incoming.regularVolume ?: old.regularVolume)
@@ -61,11 +73,20 @@ internal fun ChartHistory.mergeTick(quote: Quote, market: MarketSchedule): Chart
 
 internal data class PollStatus(val success: Long = 0, val failures: Int = 0, val updating: Boolean = false)
 
-internal class ForegroundPoller(private val clock: Clock) {
+internal class ForegroundPoller(
+    private val clock: Clock,
+    private val sleep: suspend (Long) -> Unit = { delay(it) }
+) {
     private val next = mutableMapOf<String,Long>()
     private val settled = mutableMapOf<String,Long>()
     private var retryAt = 0L
     private var failures = 0
+
+    fun reset() {
+        retryAt = 0
+        failures = 0
+        next.clear()
+    }
 
     suspend fun run(tickers: List<Ticker>, snapshot: () -> Snapshot,
                     fetch: suspend (List<Ticker>) -> Map<String,Quote>,
@@ -104,12 +125,27 @@ internal class ForegroundPoller(private val clock: Clock) {
                     val market = markets[ticker]
                     val deadline = completed + (market?.quoteCadence() ?: 60_000)
                     next[ticker.symbol] = deadline
-                    if (rows.isNotEmpty() && market != null && !market.session.active) settled[ticker.symbol] = completed
+                    if (ticker.symbol in rows && market != null && !market.session.active) settled[ticker.symbol] = completed
                     deadlines += deadline
                 }
             }
             val wake = if (retryAt > clock.millis()) retryAt else deadlines.minOrNull() ?: now + 60_000
-            delay((wake - clock.millis()).coerceAtLeast(100))
+            sleep((wake - clock.millis()).coerceAtLeast(100))
         }
+    }
+}
+
+internal class PriceScale {
+    private var current: ClosedFloatingPointRange<Double>? = null
+
+    fun bounds(data: ClosedFloatingPointRange<Double>?): ClosedFloatingPointRange<Double> {
+        if (data == null) return 0.0..1.0
+        val last = current
+        if (last != null) {
+            val margin = (last.endInclusive-last.start)*.01
+            if (data.start > last.start+margin && data.endInclusive < last.endInclusive-margin) return last
+        }
+        val pad = maxOf((data.endInclusive-data.start)*.05,data.endInclusive*.001,.00005)
+        return (data.start-pad..data.endInclusive+pad).also { current = it }
     }
 }

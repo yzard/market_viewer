@@ -48,3 +48,39 @@ internal fun Session.title(ctx: Context) = ctx.getString(when (this) {
     Session.PAUSED -> R.string.session_paused
     else -> R.string.session_closed
 })
+
+internal fun Venue.title(ctx: Context): String = when (kind) {
+    CalendarKind.US -> ctx.getString(R.string.venue_us_235,if (nasdaq) "Nasdaq" else "NYSE Arca")
+    CalendarKind.CRYPTO -> ctx.getString(R.string.venue_crypto)
+    CalendarKind.TORONTO -> ctx.getString(R.string.venue_tsx)
+    CalendarKind.CME -> ctx.getString(R.string.venue_cme)
+    CalendarKind.PROVIDER -> ctx.getString(R.string.venue_provider_suffix,name.substringBefore(" ·"))
+    else -> name
+}
+
+internal fun MarketSchedule.reason(ctx: Context) = when (closedReason) {
+    "New Year's Day" -> ctx.getString(R.string.holiday_new_year)
+    "MLK Day" -> ctx.getString(R.string.holiday_mlk)
+    "Presidents' Day" -> ctx.getString(R.string.holiday_presidents)
+    "Good Friday" -> ctx.getString(R.string.holiday_good_friday)
+    "Memorial Day" -> ctx.getString(R.string.holiday_memorial)
+    "Juneteenth" -> ctx.getString(R.string.holiday_juneteenth)
+    "Independence Day" -> ctx.getString(R.string.holiday_independence)
+    "Labor Day" -> ctx.getString(R.string.holiday_labor)
+    "Thanksgiving" -> ctx.getString(R.string.holiday_thanksgiving)
+    "Christmas" -> ctx.getString(R.string.holiday_christmas)
+    "Boxing Day" -> ctx.getString(R.string.holiday_boxing)
+    "Family Day" -> ctx.getString(R.string.holiday_family)
+    "Victoria Day" -> ctx.getString(R.string.holiday_victoria)
+    "Canada Day" -> ctx.getString(R.string.holiday_canada)
+    "Civic Holiday" -> ctx.getString(R.string.holiday_civic)
+    "Labour Day" -> ctx.getString(R.string.holiday_labour)
+    "Easter Monday" -> ctx.getString(R.string.holiday_easter_monday)
+    "Early May bank holiday" -> ctx.getString(R.string.holiday_early_may)
+    "Spring bank holiday" -> ctx.getString(R.string.holiday_spring_bank)
+    "Summer bank holiday" -> ctx.getString(R.string.holiday_summer_bank)
+    "Hong Kong public holiday" -> ctx.getString(R.string.holiday_hk_public)
+    "Holiday" -> ctx.getString(R.string.session_holiday)
+    "Paused" -> ctx.getString(R.string.session_paused)
+    else -> ctx.getString(R.string.session_weekend)
+}

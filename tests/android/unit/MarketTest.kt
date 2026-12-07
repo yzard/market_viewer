@@ -114,7 +114,8 @@ class MarketTest {
     }
     @Test fun settingsAndEmptyWatchlistSurviveReopeningDataStore() = runBlocking {
         val file = File(temp.root, "market.preferences_pb")
-        val wanted = Settings(Interval.Manual, true, Theme.Dark)
+        val wanted = Settings(Interval.Manual, true, Theme.Dark, Language.Chinese)
+        val position = Position(12.25,118.421,"2024-06-03")
         suspend fun openStore(action: suspend (MarketStore) -> Unit) {
             val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
             try { action(MarketStore(PreferenceDataStoreFactory.create(scope = scope) { file })) }
@@ -123,21 +124,35 @@ class MarketTest {
         openStore {
             assertEquals(defaults, it.state.first().tickers)
             it.changeSettings { wanted }
+            it.position("VOO") { position }
             it.move("QQQ", "VOO")
         }
         openStore {
             val reordered = listOf(defaults[1], defaults[0]) + defaults.drop(2)
             assertEquals(reordered, it.state.first().tickers)
             it.editList { list -> list - defaults[0] }
-            it.restore(defaults[0], 1, null, true)
+            it.addOrRestore(defaults[0], 1, null, true) { symbol -> assertEquals("VOO",symbol) }
             assertEquals("VOO", it.state.first().lastOpenedSymbol)
             assertEquals(reordered, it.state.first().tickers)
             val added = Ticker("TEST", "Test")
-            it.editList { list -> list + added }
+            val store = it
+            val requested = mutableListOf<String>()
+            suspend fun fetch(symbol: String) {
+                requested += symbol
+                store.saveSnapshot { snapshot -> snapshot.copy(quotes = snapshot.quotes +
+                    (symbol to Quote(99.25,98.0,listOf(98.0,99.25),1))) }
+            }
+            store.addOrRestore(added,Int.MAX_VALUE,null,false,::fetch)
+            store.editList { list -> list - defaults[0] }
+            store.addOrRestore(defaults[0],1,null,true,::fetch)
+            assertEquals(listOf("TEST","VOO"),requested)
+            assertEquals(99.25,store.state.first().snapshot.availableQuote("VOO")?.price)
+            assertEquals(99.25,store.state.first().snapshot.availableQuote("TEST")?.price)
             assertEquals(reordered + added, it.state.first().tickers)
             it.editList { emptyList() }
         }
         openStore {
+            assertEquals(position,it.state.first().positions["VOO"])
             assertEquals(wanted, it.state.first().settings)
             assertTrue(it.state.first().tickers.isEmpty())
         }
@@ -148,8 +163,8 @@ class MarketTest {
             val reference = Cell(if (size == WidgetSize.Small) 168 else 336, if (large) 346 else 162, size)
             val cover = Cell(if (size == WidgetSize.Small) 132 else 268, if (large) 292 else 140, size)
             assertEquals(if (large) 37f else 32.5f, reference.rowHeight(true))
-            assertEquals(if (large) 37f else 36.5f, reference.rowHeight(false))
-            assertEquals(if (large) 37f else 36f, cover.rowHeight(true))
+            assertEquals(if (large) 37.5f else 36.5f, reference.rowHeight(false))
+            assertEquals(if (large) 38.5f else 36f, cover.rowHeight(true))
             assertEquals(if (large) 37f else 40f, cover.rowHeight(false))
             assertEquals(if (large) 7 else 4, reference.visibleRows(true))
             assertEquals(if (large) 8 else 4, reference.visibleRows(false))

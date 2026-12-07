@@ -59,7 +59,7 @@ class MarketStore(private val data: DataStore<Preferences>) {
         if (from < 0 || to < 0 || from == to) tickers
         else tickers.toMutableList().apply { add(to, removeAt(from)) }
     }
-    suspend fun restore(ticker: Ticker, index: Int, quote: Quote?, reselect: Boolean) {
+    suspend fun addOrRestore(ticker: Ticker, index: Int, quote: Quote?, reselect: Boolean, request: suspend (String) -> Unit) {
         data.edit { prefs ->
             val tickers = prefs.read(watchlist, defaults)
             if (tickers.none { it.symbol == ticker.symbol }) {
@@ -72,6 +72,7 @@ class MarketStore(private val data: DataStore<Preferences>) {
             }
             if (reselect) prefs[selection] = ticker.symbol
         }
+        request(ticker.symbol)
     }
     suspend fun saveSnapshot(transform: (Snapshot) -> Snapshot) {
         data.edit { it[cache] = codec.encodeToString(transform(it.read(cache, Snapshot())).forList(it.read(watchlist, defaults))) }

@@ -37,7 +37,7 @@ private fun deltaText(change: Double, base: Double) =
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun StockDetail(app: MarketApplication, state: MarketState, ticker: Ticker, origin: String?, paneRemove: ((Ticker) -> Unit)?, back: () -> Unit) {
+fun StockDetail(app: MarketApplication, ticker: Ticker, quote: Quote?, member: Int, position: Position?, invert: Boolean, origin: String?, paneRemove: ((Ticker) -> Unit)?, back: () -> Unit) {
     val ctx = androidx.compose.ui.platform.LocalContext.current
     val locale = LocalAppLocale.current
     val p = LocalPalette.current
@@ -50,9 +50,10 @@ fun StockDetail(app: MarketApplication, state: MarketState, ticker: Ticker, orig
     var missing by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
     val clock = displayClock()
-    val saved = state.snapshot.quotes[symbol]
+    val saved = quote
     val venueInfo = saved?.venue ?: displayed?.venue ?: VenueInfo()
     val active = marketSchedule(ticker,venueInfo,clock)
+    val overnightSession by rememberUpdatedState(active?.session == Session.OVERNIGHT)
     val date = active?.tradeDate
     val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
     val visible = LocalQuotesVisible.current
@@ -65,61 +66,61 @@ fun StockDetail(app: MarketApplication, state: MarketState, ticker: Ticker, orig
             }
         }
     }
-    var directQuote by remember { mutableStateOf<Quote?>(null) }
-    LaunchedEffect(symbol,request,date,if (saved == null) state.snapshot.attempted else 0L) {
-        if (saved?.print == null || saved.regularOpen == null || saved.yearHigh == null || saved.yearLow == null || request > 0)
-            directQuote = app.yahoo.sessionQuotes(listOf(ticker),app.clock)[symbol]
-    }
     val latestSaved by rememberUpdatedState(saved)
     var initialHistory by remember { mutableStateOf(true) }
-    LaunchedEffect(symbol, range, request, date) {
-        // Finish an in-flight read. Coalesce updates for this ticker while it runs.
-        snapshotFlow { if (active?.session == Session.OVERNIGHT) 0 else reconcile }.collect {
-            val cached = cache[range]
-            if (cached != null) displayed = cached
-            loading = true
-            failed = false
-            try {
-                val raw = try { app.yahoo.history(symbol, range) } catch (error: IOException) {
+    LaunchedEffect(visible, symbol, range, request, date) {
+        if (!visible) return@LaunchedEffect
+        lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
+            // Finish an in-flight read. Coalesce updates for this ticker while it runs.
+            snapshotFlow { if (overnightSession) 0 else reconcile }.collect {
+                val cached = cache[range]
+                if (cached != null) displayed = cached
+                loading = true
+                failed = false
+                try {
+                    val raw = try { app.yahoo.history(symbol, range) } catch (error: IOException) {
+                        currentCoroutineContext().ensureActive()
+                        failed = true
+                        if (cached != null || range != ChartRange.Day) throw error
+                        null
+                    }
+                    currentCoroutineContext().ensureActive()
+                    initialHistory = false
+                    val chart = raw ?: if (range == ChartRange.Day) {
+                        val regular = latestSaved
+                        regular?.takeIf { it.marketTime != null }?.dayWithoutCandles(ticker)
+                    } else null
+                    currentCoroutineContext().ensureActive()
+                    missing = !failed && chart == null && range == ChartRange.Day
+                    if (chart != null) {
+                        val market = marketSchedule(ticker, chart.venue, app.clock)
+                        val retained = cache[range]?.sales.orEmpty().filter { market?.accepts(it.time, Session.OVERNIGHT) == true }
+                        displayed = chart.copy(sales = bestSeries(chart.sales, retained)).also { cache[range] = it }
+                    } else {
+                        cache.remove(range)
+                        displayed = null
+                    }
+                } catch (_: IOException) {
                     currentCoroutineContext().ensureActive()
                     failed = true
-                    if (cached != null || range != ChartRange.Day) throw error
-                    null
+                    displayed = cache[range]
                 }
-                currentCoroutineContext().ensureActive()
                 initialHistory = false
-                val chart = raw ?: if (range == ChartRange.Day) {
-                    val regular = directQuote ?: latestSaved ?: app.yahoo.sessionQuotes(listOf(ticker), app.clock)[symbol]
-                    regular?.takeIf { it.marketTime != null }?.dayWithoutCandles(ticker)
-                } else null
-                currentCoroutineContext().ensureActive()
-                missing = !failed && chart == null && range == ChartRange.Day
-                if (chart != null) {
-                    val market = marketSchedule(ticker, chart.venue, app.clock)
-                    val retained = cache[range]?.sales.orEmpty().filter { market?.accepts(it.time, Session.OVERNIGHT) == true }
-                    displayed = chart.copy(sales = bestSeries(chart.sales, retained)).also { cache[range] = it }
-                } else {
-                    cache.remove(range)
-                    displayed = null
-                }
-            } catch (_: IOException) {
-                currentCoroutineContext().ensureActive()
-                failed = true
-                displayed = cache[range]
+                loading = false
             }
-            initialHistory = false
-            loading = false
         }
     }
     val snack = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
-    val member = state.tickers.indexOfFirst { it.symbol == symbol }
     val current = cache[ChartRange.Day] ?: displayed
-    val quote = listOfNotNull(directQuote,saved).sortedByDescending { it.fetched }.let { candidates ->
-        candidates.firstOrNull()?.copy(yearHigh = candidates.firstNotNullOfOrNull { it.yearHigh },
-            yearLow = candidates.firstNotNullOfOrNull { it.yearLow })
+    LaunchedEffect(quote,displayed,active?.session) {
+        val chart = displayed ?: return@LaunchedEffect
+        if (quote != null && active != null && range == ChartRange.Day) {
+            val merged = chart.mergeTick(quote,active)
+            if (merged !== chart) { cache[ChartRange.Day] = merged; displayed = merged }
+        }
     }
-    val regular = if (missing) null else regularSession(current,quote,resolveVenue(ticker,venueInfo).zone,locale)
+    val regular = if (missing && quote == null) null else regularSession(current,quote,resolveVenue(ticker,venueInfo).zone,locale)
     val price = regular?.close
     val dayPrevious = regular?.previous
     val base = if (range == ChartRange.Day) dayPrevious else displayed?.takeIf { it.range == range }?.bars?.firstOrNull()?.open
@@ -130,25 +131,28 @@ fun StockDetail(app: MarketApplication, state: MarketState, ticker: Ticker, orig
         range == ChartRange.Day && displayed?.range == range && it.venue.kind == CalendarKind.US
     }
     var salesPending by remember(symbol, range, overnight?.window, request) { mutableStateOf(overnight != null) }
-    LaunchedEffect(symbol, range, overnight?.window, request, if (active?.session == Session.OVERNIGHT) reconcile else 0) {
-        if (overnight == null) return@LaunchedEffect
-        val day = cache[ChartRange.Day] ?: return@LaunchedEffect
-        try {
-            app.yahoo.lastSales(ticker, day.venue, overnight).collect { series ->
-                currentCoroutineContext().ensureActive()
-                val latest = cache[ChartRange.Day] ?: return@collect
-                val retained = latest.sales.filter { overnight.accepts(it.time, Session.OVERNIGHT) }
-                val best = bestSeries(retained, series)
-                if (best != latest.sales) {
-                    displayed = latest.copy(sales = best).also { cache[ChartRange.Day] = it }
+    LaunchedEffect(visible, symbol, range, overnight?.window, request, if (active?.session == Session.OVERNIGHT) reconcile else 0) {
+        if (!visible) return@LaunchedEffect
+        lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
+            if (overnight == null) return@repeatOnLifecycle
+            val day = cache[ChartRange.Day] ?: return@repeatOnLifecycle
+            try {
+                app.yahoo.lastSales(ticker, day.venue, overnight).collect { series ->
+                    currentCoroutineContext().ensureActive()
+                    val latest = cache[ChartRange.Day] ?: return@collect
+                    val retained = latest.sales.filter { overnight.accepts(it.time, Session.OVERNIGHT) }
+                    val best = bestSeries(retained, series)
+                    if (best != latest.sales) {
+                        displayed = latest.copy(sales = best).also { cache[ChartRange.Day] = it }
+                    }
                 }
+            } finally {
+                salesPending = false
             }
-        } finally {
-            salesPending = false
         }
     }
     val regularTime = regular?.time
-    val print = listOfNotNull(directQuote.activePrint(schedule),saved.activePrint(schedule)).maxByOrNull { it.time } ?: current?.extended?.let {
+    val print = saved.activePrint(schedule) ?: current?.extended?.let {
         val session = schedule?.session
         if (session != null && session.label == it.label && it.time != null && schedule.accepts(it.time,session))
             SessionPrint(session,it.price,it.time,"Yahoo Finance") else null
@@ -179,22 +183,21 @@ fun StockDetail(app: MarketApplication, state: MarketState, ticker: Ticker, orig
                         Label(symbol, 18, p.text, weight = FontWeight.Bold)
                         Label(tag, 12, p.secondary)
                         Label(ticker.name, 13, p.secondary, Modifier.weight(1f))
-                        if (showScheduleTag && !missing && schedule != null) Label(ctx.getString(R.string.detail_schedule_prefix, schedule.venue.label.replace("US 23/5", if (schedule.chinese) "美股 23/5" else "US 23/5")), 11, p.secondary)
+                        if (showScheduleTag && !missing && schedule != null) Label(ctx.getString(R.string.detail_schedule_prefix, schedule.venue.title(ctx)), 11, p.secondary)
                     }
                     Box(Modifier.height(48.dp).semantics { contentDescription = if (member < 0) ctx.getString(R.string.a11y_add_symbol, symbol) else ctx.getString(R.string.a11y_remove_watchlist, symbol) }
                         .clickable {
                             if (member >= 0 && paneRemove != null) { paneRemove(ticker); return@clickable }
                             scope.launch {
                                 val removing = member >= 0
-                                app.store.editList { list -> if (removing) list.filterNot { it.symbol == symbol } else list + ticker }
+                                if (removing) app.store.editList { list -> list.filterNot { it.symbol == symbol } }
                                 snack.currentSnackbarData?.dismiss()
                                 if (removing) {
                                     if (snack.undo(ctx,ctx.getString(R.string.detail_removed_snack, symbol),ctx.getString(R.string.action_undo)) == SnackbarResult.ActionPerformed) {
-                                        app.store.restore(ticker, member, saved, false)
-                                        app.refreshAdded(symbol)
+                                        app.addOrRestore(ticker,member,saved,false)
                                     }
                                 } else {
-                                    app.refreshAdded(symbol)
+                                    app.addOrRestore(ticker,Int.MAX_VALUE,saved,false)
                                     kotlinx.coroutines.withTimeoutOrNull(3000) { snack.showSnackbar(ctx.getString(R.string.detail_added_snack, symbol), duration = SnackbarDuration.Indefinite) }
                                 }
                             }
@@ -212,10 +215,18 @@ fun StockDetail(app: MarketApplication, state: MarketState, ticker: Ticker, orig
                 PullToRefreshBox(isRefreshing = loading && request > 0, onRefresh = { request++ }) {
                     DetailColumns(compact, stats = {
                         Statistics(if (missing) null else current, regular, compact)
-                        PositionCard(app,ticker,state.positions[symbol],quote,schedule,current?.currency.orEmpty(),state.settings.invert)
-                        Text(ctx.getString(R.string.detail_footer_pull, listOfNotNull(quote?.source ?: "Yahoo Finance",print?.source).distinct().joinToString(" · ")),
-                            Modifier.fillMaxWidth().padding(top = if (compact) 6.dp else 10.dp,bottom = if (compact) 16.dp else 24.dp),
-                            fontSize = 12.sp, color = Color(p.secondary), textAlign = TextAlign.Center)
+                        val positionQuote = regular?.let { reg ->
+                            (quote ?: Quote(reg.close,reg.previous,emptyList(),0)).copy(price = reg.close,
+                                previous = reg.previous,marketTime = reg.time,print = print)
+                        } ?: quote
+                        val currency = current?.currency?.takeIf(String::isNotBlank) ?: quote?.currency.orEmpty()
+                        PositionCard(app,ticker,position,positionQuote,schedule,currency,invert)
+                        val sources = listOfNotNull(quote?.source ?: "Yahoo Finance",print?.source).distinct().joinToString(" · ")
+                        val attribution = if (schedule?.session?.active == true) sources else ctx.getString(R.string.detail_footer_pull,sources)
+                        Box(Modifier.fillMaxWidth().testTag("attribution").padding(top = if (compact) 6.dp else 10.dp,
+                            bottom = if (compact) 16.dp else 24.dp),contentAlignment = Alignment.Center) {
+                            if (schedule != null) LiveStatus(schedule,false,attribution) else Label(attribution,11,p.secondary)
+                        }
                     }) {
                         Column(Modifier.testTag("detailHeader")) {
                             if (!compact) {
@@ -224,7 +235,7 @@ fun StockDetail(app: MarketApplication, state: MarketState, ticker: Ticker, orig
                                     Label(tag, 12, p.secondary, Modifier.alignByBaseline(), FontWeight.SemiBold, letterSpacing = .2.sp)
                                 }
                                 Label(ticker.name, 14, p.secondary, Modifier.padding(top = 2.dp), lines = 2, lineHeight = 18.sp)
-                                if (!missing && schedule != null) Label(ctx.getString(R.string.detail_schedule_prefix, schedule.venue.label.replace("US 23/5", if (schedule.chinese) "美股 23/5" else "US 23/5")),12,p.secondary,Modifier.padding(top = 3.dp))
+                                if (!missing && schedule != null) Label(ctx.getString(R.string.detail_schedule_prefix, schedule.venue.title(ctx)),12,p.secondary,Modifier.padding(top = 3.dp))
                                 HorizontalDivider(Modifier.padding(top = if (paired) 6.dp else 10.dp, bottom = if (paired) 6.dp else 12.dp), .5.dp, Color(p.divider))
                             }
                             val hero: @Composable (Modifier) -> Unit = { modifier ->
@@ -235,16 +246,16 @@ fun StockDetail(app: MarketApplication, state: MarketState, ticker: Ticker, orig
                             Row(Modifier.padding(top = if (compact || !inlinePrice) 4.dp else 0.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 if (inlinePrice) hero(Modifier.alignByBaseline())
                                 Label(if (missing) ctx.getString(R.string.detail_quote_unavailable) else if (change != null && base != null) deltaText(change,base) else "—",
-                                    15, if (change == null || missing) p.secondary else p.market(change, state.settings.invert).stroke,
+                                    15, if (change == null || missing) p.secondary else p.market(change, invert).stroke,
                                     Modifier.alignByBaseline(), FontWeight.SemiBold, lineHeight = 20.sp, letterSpacing = (-.1).sp)
                                 if (!missing) {
                                     val context = if (range == ChartRange.Day && schedule?.session != Session.REGULAR && regularTime != null)
-                                        (if (locale.language == "zh") "收盘 · " else "At close · ") + (schedule?.timeLabel(regularTime,"EEE MMM d") ?: current?.timeLabel(regularTime,"EEE MMM d").orEmpty())
+                                        (if (locale.language == "zh") "收盘 · " else "At close · ") + (schedule?.timeLabel(regularTime,"EEE MMM d") ?: current?.timeLabel(regularTime,"EEE MMM d",locale).orEmpty())
                                     else ctx.getString(listOf(R.string.ctx_today,R.string.ctx_past_week,R.string.ctx_past_month,R.string.ctx_past_3m,R.string.ctx_past_year,R.string.ctx_past_5y)[range.ordinal])
                                     Label(context,13,p.secondary,Modifier.alignByBaseline())
                                 }
                             }
-                            if (!missing && schedule != null) SessionHeader(schedule,print,price,state.settings.invert,compact)
+                            if (!missing && schedule != null) SessionHeader(schedule,print,price,invert,compact)
                         }
                         BoxWithConstraints(Modifier.fillMaxWidth().padding(top = if (compact) 2.dp else 6.dp, bottom = if (compact) 0.dp else 2.dp)) {
                             Row(Modifier.horizontalScroll(rememberScrollState()).widthIn(min = maxWidth), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -261,10 +272,7 @@ fun StockDetail(app: MarketApplication, state: MarketState, ticker: Ticker, orig
                                 }
                             }
                         }
-                        val chart = remember(displayed,quote,schedule?.session) {
-                            val data = displayed
-                            if (data != null && quote != null && schedule != null) data.mergeTick(quote,schedule) else data
-                        }
+                        val chart = displayed ?: quote?.takeIf { range == ChartRange.Day && !loading && it.marketTime != null }?.dayWithoutCandles(ticker)
                         if (failed && chart != null) TextButton(onClick = { request++ }) { Text(ctx.getString(R.string.chart_request_failed)) }
                         var coldSkeleton by remember { mutableStateOf(false) }
                         when {
@@ -280,8 +288,8 @@ fun StockDetail(app: MarketApplication, state: MarketState, ticker: Ticker, orig
                                     Crossfade(chart.range, Modifier.alpha(if (switching) .45f else 1f), animationSpec = tween(150), label = "Range") { target ->
                                         val data = if (target == chart.range) chart else cache[target]
                                         if (data?.range == ChartRange.Day && schedule != null)
-                                            DayChart(symbol,data,schedule,print,regular,state.settings.invert,salesPending)
-                                        else if (data != null && data.bars.isNotEmpty()) CandleChart(symbol,data,regular,state.settings.invert)
+                                            DayChart(symbol,data,schedule,print,regular,invert,salesPending)
+                                        else if (data != null && data.bars.isNotEmpty()) CandleChart(symbol,data,regular,invert)
                                     }
                                     if (switching) LinearProgressIndicator(Modifier.fillMaxWidth().height(2.dp))
                                 }
@@ -293,7 +301,7 @@ fun StockDetail(app: MarketApplication, state: MarketState, ticker: Ticker, orig
                             loading -> Spacer(Modifier.height(LocalChartHeight.current))
                             missing -> ChartNotice(ctx.getString(R.string.chart_unavailable_title), ctx.getString(R.string.chart_unavailable_body, symbol), ctx.getString(R.string.action_retry), true) { request++ }
                             failed -> ChartNotice(ctx.getString(R.string.chart_error_title), "", ctx.getString(R.string.action_retry), false) { request++ }
-                            range == ChartRange.Day -> ChartNotice("Market closed", ctx.getString(R.string.chart_closed_body), ctx.getString(R.string.chart_view_1w), false) { range = ChartRange.Week }
+                            range == ChartRange.Day -> ChartNotice(ctx.getString(R.string.chart_closed_title), ctx.getString(R.string.chart_closed_body), ctx.getString(R.string.chart_view_1w), false) { range = ChartRange.Week }
                             else -> ChartNotice(ctx.getString(R.string.chart_no_data_range, range.title(ctx)), "", if (range == ChartRange.Month) ctx.getString(R.string.chart_view_1w) else ctx.getString(R.string.chart_switch_1m), false) {
                                 range = if (range == ChartRange.Month) ChartRange.Week else ChartRange.Month
                             }
@@ -379,7 +387,7 @@ fun StockDetail(app: MarketApplication, state: MarketState, ticker: Ticker, orig
                     Label(ctx.getString(statResource(label)),13,p.secondary)
                     if (value == null) Spacer(Modifier.size(44.dp,9.dp)
                         .background(Color(p.secondary).copy(alpha = .18f), RoundedCornerShape(3.dp))
-                        .semantics { contentDescription = "$label unavailable" })
+                        .semantics { contentDescription = ctx.getString(R.string.a11y_stat_unavailable,ctx.getString(statResource(label))) })
                     else Label(value,13,if (value == "—") p.secondary else p.text,weight = FontWeight.SemiBold)
                 }
             }

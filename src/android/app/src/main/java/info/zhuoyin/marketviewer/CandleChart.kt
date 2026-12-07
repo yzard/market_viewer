@@ -31,10 +31,12 @@ internal fun ChartReadout(regular: RegularSession?, candle: Candle?, sale: LastS
     val locale = LocalAppLocale.current
     val ctx = androidx.compose.ui.platform.LocalContext.current
     val p = LocalPalette.current
-    val ohlc = readoutText(regular,candle,sale)
+    val ohlc = if (sale != null && candle == null) ctx.getString(R.string.chart_last_sale,formatPrice(sale.price))
+        else ctx.getString(R.string.chart_ohlc_fmt,formatPrice(candle?.open ?: regular?.open),formatPrice(candle?.high ?: regular?.high),
+            formatPrice(candle?.low ?: regular?.low),formatPrice(candle?.close ?: regular?.close))
     val readoutLabel = when {
-        candle != null -> "${if (locale.language == "zh") "K线" else "Candle"} · ${history.timeLabel(candle.time,if (history.range == ChartRange.Day) "h:mm a" else "MMM d h:mm a",locale)}"
-        sale != null -> "${if (locale.language == "zh") "成交" else "Sale"} · ${history.timeLabel(sale.time,"h:mm a",locale)} ET"
+        candle != null -> ctx.getString(R.string.chart_readout_candle,history.timeLabel(candle.time,if (history.range == ChartRange.Day) "h:mm a" else "MMM d h:mm a",locale))
+        sale != null -> ctx.getString(R.string.chart_readout_sale,history.timeLabel(sale.time,"h:mm a",locale))
         else -> regular?.label ?: ctx.getString(R.string.stats_unavailable)
     }
     BoxWithConstraints(Modifier.fillMaxWidth()) {
@@ -72,7 +74,7 @@ internal fun CandleChart(symbol: String, history: ChartHistory, regular: Regular
                 selected = null
             }
         }.semantics {
-            contentDescription = "Candlestick chart for $symbol, ${history.range.label} range, ${bars.size} candles"
+            contentDescription = if (locale.language == "zh") "$symbol ${history.range.title(ctx)}K线图，${bars.size} 根K线" else "Candlestick chart for $symbol, ${history.range.label} range, ${bars.size} candles"
         }) {
             val width = size.width - 48.dp.toPx()
             val volume = bars.maxOf(Candle::volume)

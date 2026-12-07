@@ -1,15 +1,10 @@
 package info.zhuoyin.marketviewer
 
 import java.time.*
-import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlinx.serialization.Serializable
 
 val eastern: ZoneId = ZoneId.of("America/New_York")
-val tradeDayFormat: DateTimeFormatter = DateTimeFormatter.ofPattern("EEE MMM d", Locale.US)
-internal val editorialDateFormat = DateTimeFormatter.ofPattern("MMMM d", Locale.US)
-internal val widgetTimeFormat = DateTimeFormatter.ofPattern("EEE h:mm a", Locale.US)
-private val hourFormat = DateTimeFormatter.ofPattern("h:mm a", Locale.US)
 enum class Session(val label: String, val active: Boolean = true) {
     OVERNIGHT("Overnight"), PRE_MARKET("Pre-Market"), REGULAR("Regular"), AFTER_HOURS("After Hours"),
     PAUSED("Paused",false), CLOSED_WEEKEND("Market closed",false), CLOSED_HOLIDAY("Market closed",false)
@@ -68,6 +63,7 @@ data class MarketSchedule(val venue: Venue, val now: ZonedDateTime, val session:
     val tradeDate: LocalDate, val window: TradeWindow, val nextOpen: Long?, val holiday: String?, val locale: Locale = Locale.US) {
     internal val chinese get() = locale.language == "zh"
     internal val dayFormat get() = locale.dateFormat("EEE MMM d")
+    internal val compactDay get() = if (chinese) locale.dateFormat("M/d E") else dayFormat
     internal val compactTime get() = locale.dateFormat("EEE h:mm a")
     val resume: String get() {
         val next = nextOpen?.let { Instant.ofEpochSecond(it).atZone(venue.zone) } ?: return if (chinese) "下次开盘时间未知" else "Next open unavailable"
@@ -114,7 +110,11 @@ data class MarketSchedule(val venue: Venue, val now: ZonedDateTime, val session:
     }
     private fun activeDayLine(compact: Boolean, stamp: Long): String {
         val day = tradeDate.format(dayFormat)
-        if (chinese) return "${day}交易日 · ${timeLabel(stamp,if (compact) "EEE h:mm a" else "EEE h:mm a z")}"
+        if (chinese) {
+            val date = if (compact) tradeDate.format(compactDay) else day
+            val ends = if (window.early && session == Session.AFTER_HOURS) " · ${timeLabel(window.end,"h:mm a")} 结束" else ""
+            return "${date}交易日 · ${timeLabel(stamp,if (compact) "EEE h:mm a" else "EEE h:mm a z")}$ends"
+        }
         if (compact) return "$day day · ${Instant.ofEpochSecond(stamp).atZone(venue.zone).format(compactTime)}"
         val ends = if (window.early && session == Session.AFTER_HOURS) " · Ends ${timeLabel(window.end,"h:mm a")}" else ""
         return "$day trading day · ${timeLabel(stamp)}$ends"
@@ -131,7 +131,7 @@ data class MarketSchedule(val venue: Venue, val now: ZonedDateTime, val session:
         if (chinese && !session.active) return "${reopenLine(compact)} · $wall"
         if (session.active) {
             if (compact && window.early && session in setOf(Session.REGULAR,Session.PRE_MARKET))
-                return "Closes ${timeLabel(window.close,"h:mm a")} · $wall"
+                return if (chinese) "${timeLabel(window.close,"h:mm a")} 收盘 · $wall" else "Closes ${timeLabel(window.close,"h:mm a")} · $wall"
             return activeDayLine(compact, now.toEpochSecond())
         }
         val reopen = when {

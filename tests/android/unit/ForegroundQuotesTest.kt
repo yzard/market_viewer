@@ -24,6 +24,47 @@ class ForegroundQuotesTest {
         job.cancelAndJoin()
         assertEquals(1,calls)
     }
+    @Test fun regularTicksMergeOnlyChangedQuotesIntoLoadedData() = runBlocking {
+        val start = clock("10:00")
+        var elapsed = 0L
+        val now = object : Clock() {
+            override fun instant(): Instant = start.instant().plusMillis(elapsed)
+            override fun getZone(): ZoneId = eastern
+            override fun withZone(zone: ZoneId): Clock = Clock.offset(start.withZone(zone), Duration.ofMillis(elapsed))
+        }
+        val baseline = Quote(90.0, 85.0, listOf(88.0, 90.0), start.millis(),
+            marketTime = start.instant().epochSecond, yearHigh = 100.0)
+        var row = baseline
+        val bar = Candle(start.instant().epochSecond, 88.0, 92.0, 87.0, 90.0, 100)
+        var chart = row.dayWithoutCandles(ticker).copy(bars = listOf(bar))
+        val calls = mutableListOf<Long>()
+        var changes = 0
+        val poller = ForegroundPoller(now) { duration ->
+            elapsed += duration
+            if (calls.size == 3) throw CancellationException("Test session ended")
+        }
+        try {
+            poller.run(listOf(ticker), { Snapshot(quotes = mapOf(ticker.symbol to row)) }, { due ->
+                assertEquals(listOf(ticker), due)
+                calls += elapsed
+                val incoming = if (calls.size == 1) baseline else baseline.copy(
+                    price = 91.0, marketTime = start.instant().epochSecond + 10, yearHigh = null)
+                mapOf(ticker.symbol to incoming.copy(fetched = now.millis()))
+            }, { batch ->
+                val merged = mergeQuote(row, batch.getValue(ticker.symbol), true)
+                if (merged !== row) {
+                    changes++
+                    row = merged
+                    chart = chart.mergeTick(row, marketSchedule(ticker, VenueInfo(), now)!!)
+                }
+            }, {})
+        } catch (_: CancellationException) { }
+        assertEquals(listOf(0L, 10_000L, 20_000L), calls)
+        assertEquals(1, changes)
+        assertEquals(100.0, row.yearHigh)
+        assertEquals(listOf(bar.copy(close = 91.0)), chart.bars)
+    }
+
     @Test fun unchangedQuoteReusesStateAndChangedQuoteKeepsStaticFields() {
         val old = Quote(90.0,85.0,listOf(87.0,90.0),1,yearHigh = 100.0)
         assertSame(old,mergeQuote(old,old.copy(fetched = 2),true))
@@ -31,6 +72,13 @@ class ForegroundQuotesTest {
         assertEquals(100.0,merged.yearHigh)
         assertEquals(listOf(87.0,90.0,91.0),merged.closes)
     }
+    @Test fun scaleReusesAxesInsideDomainAndExpandsForSpike() {
+        val scale = PriceScale()
+        val initial = scale.bounds(89.0..92.0)
+        assertSame(initial,scale.bounds(89.0..91.0))
+        assertTrue(scale.bounds(89.0..120.0).endInclusive > 120.0)
+    }
+
     @Test fun inScaleAndSpikeUpdateOnlyTailAndRespectSession() {
         val market = schedule("10:04")
         val time = clock("10:00").instant().epochSecond

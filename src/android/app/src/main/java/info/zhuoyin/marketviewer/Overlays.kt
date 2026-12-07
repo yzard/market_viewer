@@ -50,12 +50,21 @@ fun SettingsScreen(settings: Settings, back: () -> Unit, save: ((Settings) -> Se
                     verticalAlignment = Alignment.CenterVertically) {
                     Label(ctx.getString(R.string.settings_widget_refresh_row),16,p.text,Modifier.weight(1f))
                     Label(chosen,15,p.secondary)
-                    Label("⌃⌄",14,p.secondary,Modifier.padding(start = 6.dp))
+                    Canvas(Modifier.padding(start = 6.dp).size(12.dp,14.dp)) {
+                        val ink = Color(p.secondary)
+                        for ((y,tip) in listOf(.34f to .12f,.66f to .88f)) {
+                            drawLine(ink,Offset(size.width*.2f,size.height*y),Offset(size.width*.5f,size.height*tip),1.6.dp.toPx(),StrokeCap.Round)
+                            drawLine(ink,Offset(size.width*.5f,size.height*tip),Offset(size.width*.8f,size.height*y),1.6.dp.toPx(),StrokeCap.Round)
+                        }
+                    }
                 }
-                DropdownMenu(menu,{ menu = false },Modifier.width(248.dp),offset = DpOffset((-16).dp,4.dp),
+                Box(Modifier.align(Alignment.BottomEnd).padding(end = 16.dp)) {
+                DropdownMenu(menu,{ menu = false },Modifier.width(248.dp),offset = DpOffset(0.dp,4.dp),
                     shape = RoundedCornerShape(14.dp),containerColor = Color(p.surface)) {
                     Interval.entries.forEachIndexed { index, value ->
-                        DropdownMenuItem(text = { Column {
+                        val selected = value == settings.interval
+                        DropdownMenuItem(modifier = Modifier.background(if (selected) Color(p.accent).copy(alpha = .1f) else Color.Transparent)
+                            .semantics { this.selected = selected },text = { Column {
                             Label(ctx.getString(options[index]),15,p.text)
                             val hint = when (value) {
                                 Interval.One,Interval.Five -> R.string.interval_hint_scheduled
@@ -69,6 +78,7 @@ fun SettingsScreen(settings: Settings, back: () -> Unit, save: ((Settings) -> Se
                         if (index < Interval.entries.lastIndex) Rule()
                     }
                 }
+            }
             }
             Label(ctx.getString(R.string.settings_widget_refresh_footer),12,p.secondary,
                 Modifier.padding(start = 12.dp,end = 12.dp,top = 8.dp),lines = 8,lineHeight = 16.sp)
@@ -95,7 +105,7 @@ fun SettingsScreen(settings: Settings, back: () -> Unit, save: ((Settings) -> Se
                 }
             }
             SectionLabel(ctx.getString(R.string.settings_section_language), 20.dp)
-            Column(Modifier.clip(RoundedCornerShape(14.dp)).background(Color(p.surface))) {
+            Column(Modifier.border(.5.dp,Color(p.divider),RoundedCornerShape(14.dp)).clip(RoundedCornerShape(14.dp)).background(Color(p.surface))) {
                 Language.entries.forEachIndexed { index, language ->
                     val title = listOf(R.string.lang_system, R.string.lang_en, R.string.lang_zh)[index]
                     Option(ctx.getString(title), settings.language == language, "") { save { it.copy(language = language) } }
@@ -169,8 +179,7 @@ fun SearchScreen(app: MarketApplication, watchlist: List<Ticker>, close: () -> U
     val snack = remember { SnackbarHostState() }
     val add: (Ticker) -> Unit = { ticker ->
         scope.launch {
-            app.store.editList { it + ticker }
-            app.refreshAdded(ticker.symbol)
+            app.addOrRestore(ticker,Int.MAX_VALUE,null,false)
             snack.currentSnackbarData?.dismiss()
             if (snack.showSnackbar(ctx.getString(R.string.search_added_snack, ticker.symbol), ctx.getString(R.string.search_added_view), duration = SnackbarDuration.Short) == SnackbarResult.ActionPerformed)
                 view(ticker.symbol)
@@ -212,9 +221,8 @@ fun SearchScreen(app: MarketApplication, watchlist: List<Ticker>, close: () -> U
             item {
                 Text(buildAnnotatedString {
                     withStyle(SpanStyle(color = Color(p.text), fontWeight = FontWeight.SemiBold)) { append(ctx.getString(R.string.search_unlisted_bold)) }
-                    append(" Type any ticker (e.g. ")
-                    withStyle(SpanStyle(color = Color(p.text), fontWeight = FontWeight.SemiBold)) { append("SPCX") }
-                    append(") to add it manually—symbols without Yahoo quotes display a clean placeholder state.")
+                    append(ctx.getString(R.string.search_unlisted_body,"SPCX"))
+
                 }, Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 18.dp)
                     .background(Color(p.surface), RoundedCornerShape(12.dp)).border(.5.dp, Color(p.divider), RoundedCornerShape(12.dp))
                     .padding(horizontal = 14.dp, vertical = 12.dp), color = Color(p.secondary), fontSize = 13.sp, lineHeight = 17.sp)
@@ -235,7 +243,7 @@ fun SearchScreen(app: MarketApplication, watchlist: List<Ticker>, close: () -> U
     Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).clickable { detail(ticker) }.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Row {
-                Label(if (manual) "Add \"${ticker.symbol}\" anyway" else ticker.symbol, 17, p.text, Modifier.alignByBaseline(), FontWeight.Bold)
+                Label(if (manual) ctx.getString(R.string.search_add_anyway,ticker.symbol) else ticker.symbol, 17, p.text, Modifier.alignByBaseline(), FontWeight.Bold)
                 Label(ticker.exchange.uppercase(Locale.ROOT), 11, p.secondary, Modifier.alignByBaseline().padding(start = 8.dp), FontWeight.SemiBold, letterSpacing = .2.sp)
             }
             Label(if (manual) ctx.getString(R.string.search_manual_desc) else ticker.name, 13, p.secondary, lines = 2)

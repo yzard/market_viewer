@@ -62,7 +62,7 @@ class MainActivity : ComponentActivity() {
             val model = state ?: return@setContent
             val dark = model.settings.theme.dark(isSystemInDarkTheme())
             val p = remember(dark) { Palette(dark) }
-            SideEffect {
+            LaunchedEffect(dark) {
                 val style = if (dark) SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
                     else SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT)
                 enableEdgeToEdge(style, style)
@@ -94,7 +94,16 @@ private fun MarketScreen(app: MarketApplication, state: MarketState, fold: Foldi
     val snack = remember { SnackbarHostState() }
     val busy by app.busy.collectAsStateWithLifecycle()
     val lifecycle = LocalLifecycleOwner.current.lifecycle
-    val refresh: () -> Unit = { if (!app.busy.value) scope.launch { app.refresh() }; Unit }
+    val poller = remember(app.clock) { ForegroundPoller(app.clock) }
+    var manual by remember { mutableIntStateOf(0) }
+    val refresh: () -> Unit = {
+        if (!app.busy.value) scope.launch {
+            app.refresh()
+            poller.reset()
+            manual++
+        }
+        Unit
+    }
     var explicit by rememberSaveable { mutableStateOf(false) }
     var coverAnchor by rememberSaveable { mutableIntStateOf(-1) }
     var coverOffset by rememberSaveable { mutableIntStateOf(0) }
@@ -119,8 +128,7 @@ private fun MarketScreen(app: MarketApplication, state: MarketState, fold: Foldi
             app.store.editList { current -> current.filterNot { it.symbol == ticker.symbol } }
             snack.currentSnackbarData?.dismiss()
             if (snack.undo(ctx,ctx.getString(R.string.list_removed_snack, ticker.symbol),ctx.getString(R.string.action_undo)) == SnackbarResult.ActionPerformed) {
-                app.store.restore(ticker, index, state.snapshot.quotes[ticker.symbol], reselect)
-                app.refreshAdded(ticker.symbol)
+                app.addOrRestore(ticker,index,state.snapshot.quotes[ticker.symbol],reselect)
             }
         }
     }
@@ -144,9 +152,8 @@ private fun MarketScreen(app: MarketApplication, state: MarketState, fold: Foldi
         var searchDetail by rememberSaveable { mutableStateOf<Ticker?>(null) }
         val visible = searchDetail ?: ticker?.takeIf { showDetail && page == "Stocks" }
         val watching = !edit && (page == "Stocks" || searchDetail != null)
-        val liveSymbols = (listOfNotNull(visible) + state.tickers).distinctBy(Ticker::symbol)
-        val poller = remember(app.clock) { ForegroundPoller(app.clock) }
-        LaunchedEffect(lifecycle, watching, liveSymbols) {
+        val liveSymbols = remember(visible,state.tickers) { (listOfNotNull(visible) + state.tickers).distinctBy(Ticker::symbol) }
+        LaunchedEffect(lifecycle, watching, liveSymbols, manual) {
             if (watching) lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 app.poll(poller,liveSymbols)
             }
@@ -225,7 +232,7 @@ private fun MarketScreen(app: MarketApplication, state: MarketState, fold: Foldi
                     } else Modifier
                     val width = if (wide) Modifier.widthIn(max = 760.dp) else Modifier
                     Box(width.fillMaxSize().then(markRead)) {
-                        CompositionLocalProvider(LocalQuotesVisible provides (page == "Stocks" && !edit)) { StockDetail(app, state, ticker, if (wide) null else "Stocks", if (wide) remove else null, closeDetail) }
+                        CompositionLocalProvider(LocalQuotesVisible provides (page == "Stocks" && !edit)) { StockDetail(app, ticker, state.snapshot.quotes[ticker.symbol],state.tickers.indexOfFirst { it.symbol == ticker.symbol },state.positions[ticker.symbol],state.settings.invert, if (wide) null else "Stocks", if (wide) remove else null, closeDetail) }
                     }
                 } else Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
                     Label(ctx.getString(R.string.empty_watchlist_title), 20, p.text, weight = FontWeight.Bold)
@@ -260,7 +267,7 @@ private fun MarketScreen(app: MarketApplication, state: MarketState, fold: Foldi
                         }
                     }
                     searchDetail?.let { result -> key(result.symbol) {
-                        StockDetail(app, state, result, "Search", null) { searchDetail = null }
+                        StockDetail(app, result, state.snapshot.quotes[result.symbol],state.tickers.indexOfFirst { it.symbol == result.symbol },state.positions[result.symbol],state.settings.invert, "Search", null) { searchDetail = null }
                     } }
                 }
             }

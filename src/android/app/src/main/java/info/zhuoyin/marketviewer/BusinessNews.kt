@@ -70,7 +70,7 @@ fun articleTab(p: Palette): CustomTabsIntent {
 fun NewsScreen(state: MarketState, busy: Boolean, refresh: () -> Unit, close: () -> Unit) {
     val ctx = androidx.compose.ui.platform.LocalContext.current
     val p = LocalPalette.current
-    val context = LocalContext.current
+    val context = androidx.activity.compose.LocalActivity.current ?: ctx
     val snack = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     var selected by rememberSaveable { mutableStateOf("All") }
@@ -88,7 +88,7 @@ fun NewsScreen(state: MarketState, busy: Boolean, refresh: () -> Unit, close: ()
                         val active = filter == symbol
                         Box(Modifier.clip(CircleShape).background(Color(if (active) p.text else p.elevated)).clickable { selected = symbol }
                             .height(28.dp).padding(horizontal = 12.dp), contentAlignment = Alignment.Center) {
-                            Label(symbol, 13, if (active) p.canvas else p.secondary, weight = FontWeight.SemiBold)
+                            Label(if (symbol == "All") ctx.getString(R.string.news_filter_all) else symbol, 13, if (active) p.canvas else p.secondary, weight = FontWeight.SemiBold)
                         }
                     }
                 }
@@ -126,7 +126,7 @@ fun NewsScreen(state: MarketState, busy: Boolean, refresh: () -> Unit, close: ()
                             Column(Modifier.weight(1f)) {
                                 Text(buildAnnotatedString {
                                     withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) { append(article.publisher) }
-                                    if (article.time > 0) append(" · ${age(article.time * 1000)}")
+                                    if (article.time > 0) append(" · ${ctx.age(article.time * 1000)}")
                                 }, fontSize = 12.sp, lineHeight = 16.sp, color = Color(p.secondary))
                                 Label(article.title, 16, p.text, Modifier.padding(top = 4.dp), FontWeight.SemiBold, 3, lineHeight = 21.sp, letterSpacing = (-.1).sp)
                                 val symbols = article.symbols.filter { key -> state.tickers.any { it.symbol == key } }.take(2)

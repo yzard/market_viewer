@@ -64,7 +64,7 @@ internal fun batchQuotes(body: String, fetched: Long, clock: Clock): Map<String,
                 row.value(it+"Change"),row.value(it+"ChangePercent"))
         }
         symbol to Quote(price,row.value("regularMarketPreviousClose"),emptyList(),fetched,
-            venue = info, print = print, marketTime = row.str("regularMarketTime").toLongOrNull(),
+            venue = info, currency = row.str("currency"), print = print, marketTime = row.str("regularMarketTime").toLongOrNull(),
             regularOpen = row.value("regularMarketOpen"),regularHigh = row.value("regularMarketDayHigh"),
             regularLow = row.value("regularMarketDayLow"),regularVolume = row.str("regularMarketVolume").toLongOrNull(),
             yearHigh = row.value("fiftyTwoWeekHigh")?.takeIf { it > 0 },yearLow = row.value("fiftyTwoWeekLow")?.takeIf { it > 0 })

@@ -22,7 +22,7 @@ class HostedWidgetTest {
 
     @Test fun frameworkHostBindsServiceAndReceivesWatchlistEdits() {
         val activity = ui.activity
-        val app = activity.application as MarketApplication
+        val app = activity.application as FixtureApplication
         val manager = AppWidgetManager.getInstance(app)
         val host = AppWidgetHost(activity, 641)
         val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
@@ -63,7 +63,32 @@ class HostedWidgetTest {
                     symbol?.text == "QQQ" && symbol.currentTextColor == Palette(true).text
                 }
             }
+            val ticker = Ticker("TESTADD","Widget test")
+            val requests = java.util.concurrent.CopyOnWriteArrayList<String>()
+            val quote = Quote(87.65,84.0,listOf(84.0,86.0,87.65),app.clock.millis())
+            app.testSource = object : MarketData by app.yahoo {
+                override suspend fun sessionQuotes(tickers: List<Ticker>,clock: java.time.Clock, liveOnly: Boolean): Map<String,Quote> {
+                    requests.addAll(tickers.map { it.symbol })
+                    return mapOf(ticker.symbol to quote)
+                }
+                override suspend fun quote(ticker: Ticker) = quote
+            }
+            repeat(2) {
+                runBlocking {
+                    app.store.editList { old -> old.filterNot { it.symbol == ticker.symbol } }
+                    app.addOrRestore(ticker,0,if (it == 0) null else quote,false).join()
+                }
+                ui.waitUntil(15_000) {
+                    ui.runOnUiThread {
+                        val row = card.findViewById<ListView>(R.id.ticker_list)?.getChildAt(0)
+                        row?.findViewById<TextView>(R.id.symbol)?.text == ticker.symbol &&
+                            row.findViewById<TextView>(R.id.price)?.text == "87.65"
+                    }
+                }
+            }
+            assertTrue(requests.count { it == ticker.symbol } >= 2)
         } finally {
+            app.testSource = null
             host.stopListening()
             host.deleteHost()
             permission("revokebind")

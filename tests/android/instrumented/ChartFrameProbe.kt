@@ -106,7 +106,7 @@ class ChartFrameProbe {
                 }
             }
             app.testSource = object : MarketData by live {
-                override suspend fun sessionQuotes(tickers: List<Ticker>, clock: Clock) =
+                override suspend fun sessionQuotes(tickers: List<Ticker>, clock: Clock, liveOnly: Boolean) =
                     if (mode == "live") live.sessionQuotes(tickers, clock) else emptyMap()
                 override suspend fun history(symbol: String, range: ChartRange): ChartHistory? {
                     val result = if (mode == "live") live.history(symbol, range) else withContext(Dispatchers.IO) { parseHistory(yahooBody, range) }
