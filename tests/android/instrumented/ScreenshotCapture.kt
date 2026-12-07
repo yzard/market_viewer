@@ -393,9 +393,19 @@ class ScreenshotCapture {
             assertTrue(ids.isNotEmpty())
             Log.i("CaptureMarket","$size host=$launcher options=" + manager.getAppWidgetOptions(ids.last()).getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH) +
                 "dp width, list bounds=" + node(listSelector).visibleBounds)
-            if (overnight) {
-                node(By.res(pkg,"caption_left"))
-                screenshot("widget-$size-overnight-dark")
+            val round4 = InstrumentationRegistry.getArguments().getString("round4")
+            if (overnight || round4 == "regular") {
+                val session = if (overnight) "overnight" else "regular"
+                if (overnight) node(By.res(pkg, "caption_left")) else assertFalse(device.hasObject(By.res(pkg, "caption_left")))
+                screenshot("widget-$size-$session-dark")
+                if (round4 == "yes" || round4 == "regular") {
+                    val list = node(listSelector)
+                    val heights = list.findObjects(By.res(pkg, "item")).map { it.visibleBounds.height() }
+                    File(app.filesDir, "widget-measures.tsv").appendText("$size\t${list.visibleBounds}\t$heights\n")
+                    theme(Theme.Light)
+                    waitFor("Light widget") { hasColor(Palette(false).surface, list.visibleBounds) }
+                    screenshot("widget-$size-$session-light")
+                }
                 continue
             }
             for (value in listOf(Theme.Dark, Theme.Light)) {
@@ -413,7 +423,7 @@ class ScreenshotCapture {
                     .filter { !it.visibleBounds.isEmpty }.map { it.text }
                 if (symbols().firstOrNull() != "VOO") repeat(4) { swipe(false) }
                 assertEquals("VOO", symbols().firstOrNull())
-                assertEquals(if (index == 2) 6 else 3, symbols().size)
+                assertTrue("Expected visible dense rows: ${symbols()}", symbols().size >= if (index == 2) 7 else 4)
                 assertTrue("Widget theme $value", hasColor(Palette(value == Theme.Dark).surface,bounds,bounds.width()*bounds.height()/40))
                 screenshot(name)
                 if ((size == "2x2" && value == Theme.Light) || (size == "4x4" && value == Theme.Dark) || (size == "2x4" && value == Theme.Light)) {

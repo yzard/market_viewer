@@ -31,23 +31,34 @@ data class Cell(val width: Int, val height: Int, val size: WidgetSize) {
     val tier get() = when { width < 155 -> 0; width < 240 -> 1; width < 290 -> 2; else -> 3 }
     val header get() = size == WidgetSize.Large
     val compact get() = tier < 2
-    val horizontal get() = listOf(10, 12, 12, 14)[tier]
-    val top get() = if (header) 10 else if (tier == 0 || tier == 2 || height < 156) 8 else 9
-    val bottom get() = if (header) 8 else top
-    val headerHeight get() = if (header) 33 else 0
-    val captionHeight get() = when (size) { WidgetSize.Small -> 18; WidgetSize.Medium -> 17; WidgetSize.Large -> 16 }
-    val visibleRows get() = when (size) {
-        WidgetSize.Small -> if (height >= 280) 6 else 3
-        WidgetSize.Medium -> 3
-        WidgetSize.Large -> if (height < 310) 5 else 6
+    private val tight get() = if (header) height < 310 else height < 152
+    val horizontal get() = when (size) {
+        WidgetSize.Small -> if (tier == 0) 9 else 10
+        else -> if (tier == 2) 10 else 12
     }
-    fun rowHeight(caption: Int): Int {
-        val fit = ((height - top - bottom - headerHeight - caption) / visibleRows).coerceAtLeast(1)
-        if (size == WidgetSize.Small && height <= 162) return minOf(fit, if (height < 152) 40 else 46)
-        return fit
+    val top get() = if (header) { if (tight) 6 else 7 } else if (tight) 5 else 6
+    val bottom get() = if (header && !tight) 6 else 5
+    val headerHeight get() = if (header) 27.5f else 0f
+    fun rowHeight(extended: Boolean) = when {
+        header -> 37
+        tight -> 32
+        extended -> 33
+        else -> 35
     }
-    val chartWidth get() = listOf(0, 34, 52, 64)[tier]
-    val chartHeight get() = listOf(0, 20, 24, 26)[tier]
+    fun visibleRows(extended: Boolean): Int {
+        val available = height - top - bottom - headerHeight - if (extended) 16.5f else 0f
+        return ((available + .5f) / (rowHeight(extended) + .5f)).toInt().coerceAtLeast(0)
+    }
+    val chartWidth get() = when (size) {
+        WidgetSize.Small -> if (tier == 0) 0 else 30
+        WidgetSize.Medium -> if (tier == 2) 48 else 56
+        WidgetSize.Large -> if (tier == 2) 50 else 58
+    }
+    val chartHeight get() = when (size) {
+        WidgetSize.Small -> 17
+        WidgetSize.Medium -> if (tier == 2) 18 else 20
+        WidgetSize.Large -> if (tier == 2) 19 else 21
+    }
 }
 
 private fun Context.px(dp: Int) = (dp * resources.displayMetrics.density).roundToInt()
@@ -181,22 +192,19 @@ open class StockWidget : AppWidgetProvider() {
             val p = Palette(dark)
             return RemoteViews(context.packageName, R.layout.widget).apply {
                 setInt(R.id.card, "setBackgroundResource", if (dark) R.drawable.widget_dark else R.drawable.widget_light)
-                // Round once per rendered row, just as ListView does at fractional densities.
                 val clock = (context.applicationContext as MarketApplication).clock
                 val market = state.headerSchedule(clock)
-                val caption = if (market.showWidgetCaption) cell.captionHeight else 0
-                val visibility = if (caption > 0) View.VISIBLE else View.GONE
-                setViewVisibility(R.id.caption_bar,visibility)
-                setViewVisibility(R.id.caption_rule,visibility)
-                val top = context.px(cell.top)
-                val rowsHeight = cell.visibleRows * context.px(cell.rowHeight(caption))
-                val bottom = (context.px(cell.height) - top - context.px(cell.headerHeight) - context.px(caption) - (if (caption > 0) context.px(1) else 0) - rowsHeight).coerceAtLeast(0)
-                setViewPadding(R.id.content, context.px(cell.horizontal), top, context.px(cell.horizontal), bottom)
+                val extended = market.showWidgetCaption
+                val visibility = if (extended) View.VISIBLE else View.GONE
+                setViewVisibility(R.id.caption_bar, visibility)
+                setViewVisibility(R.id.caption_rule, visibility)
+                setViewPadding(R.id.content, context.px(cell.horizontal), context.px(cell.top),
+                    context.px(cell.horizontal), context.px(cell.bottom))
                 setViewVisibility(R.id.header, if (cell.header) View.VISIBLE else View.GONE)
                 setViewVisibility(R.id.header_rule, if (cell.header) View.VISIBLE else View.GONE)
                 setInt(R.id.header_rule, "setBackgroundColor", p.divider)
                 for (indicator in listOf(R.id.short_indicator, R.id.tall_indicator)) {
-                    val show = state.tickers.size > cell.visibleRows && ((indicator == R.id.tall_indicator) == cell.header)
+                    val show = state.tickers.size > cell.visibleRows(extended) && ((indicator == R.id.tall_indicator) == cell.header)
                     setViewVisibility(indicator, if (show) View.VISIBLE else View.GONE)
                     setImageViewResource(indicator, if (dark) R.drawable.thumb_dark else R.drawable.thumb_light)
                 }
@@ -206,7 +214,6 @@ open class StockWidget : AppWidgetProvider() {
                 setTextViewText(R.id.caption_right,right)
                 setTextColor(R.id.caption_left,if (cell.header || market == null) p.secondary else market.session.tint(p))
                 setTextColor(R.id.caption_right,if (cell.header && market != null) market.session.tint(p) else p.secondary)
-                setInt(R.id.caption_bar,"setMinimumHeight",context.px(cell.captionHeight))
                 setInt(R.id.caption_rule,"setBackgroundColor",p.divider)
                 setTextViewText(R.id.timestamp, if (cell.compact) "" else updated(state))
                 setTextColor(R.id.widget_title, p.text)
@@ -264,8 +271,12 @@ open class StockWidget : AppWidgetProvider() {
             }
             return RemoteViews(context.packageName, R.layout.widget_row).apply {
                 val clock = (context.applicationContext as MarketApplication).clock
-                val caption = if (state.headerSchedule(clock).showWidgetCaption) cell.captionHeight else 0
-                setInt(R.id.columns, "setMinimumHeight", context.px(cell.rowHeight(caption)) - (context.resources.displayMetrics.density * .5f).roundToInt().coerceAtLeast(1))
+                val density = context.resources.displayMetrics.density
+                val pitch = (cell.rowHeight(state.headerSchedule(clock).showWidgetCaption) + .5f) * density
+                // Round cumulative boundaries so fractional dividers do not consume an extra row on mdpi.
+                val height = ((position + 1) * pitch).roundToInt() - (position * pitch).roundToInt()
+                val divider = (.5f * density).roundToInt().coerceAtLeast(1)
+                setInt(R.id.columns, "setMinimumHeight", height - divider)
                 setInt(R.id.rule, "setBackgroundColor", p.divider)
                 setViewVisibility(R.id.rule, if (cell.header && position == state.tickers.lastIndex) View.INVISIBLE else View.VISIBLE)
                 val schedule = marketSchedule(ticker,quote?.venue ?: VenueInfo(),clock)
@@ -286,17 +297,18 @@ open class StockWidget : AppWidgetProvider() {
                 setTextColor(R.id.price, if (quote == null) p.secondary else p.text)
                 setTextColor(R.id.change, color.text)
                 setInt(R.id.change, "setBackgroundResource", cap)
-                val capWidth = listOf(50, 48, 60, 64)[cell.tier]
+                val capWidth = listOf(48, 46, 56, 60)[cell.tier]
                 setInt(R.id.change, "setWidth", context.px(capWidth))
-                setInt(R.id.change, "setHeight", context.px(if (cell.compact) 17 else 19))
+                setInt(R.id.change, "setHeight", ((if (cell.compact || cell.height < 152) 15f else if (cell.header) 16f else 15.5f) * context.resources.displayMetrics.density).roundToInt())
+                setViewPadding(R.id.price, 0, 0, 0, (1.5f * density).toInt())
                 setInt(R.id.price, "setMaxWidth", context.px(capWidth + 6))
                 val capPad = context.px(if (cell.compact) 4 else 5)
                 setViewPadding(R.id.change, capPad, 0, capPad, 0)
                 val gap = context.px(listOf(6, 6, 8, 10)[cell.tier])
                 setViewPadding(R.id.identity, 0, 0, if (cell.chartWidth > 0) gap else 0, 0)
                 setViewPadding(R.id.numbers, gap, 0, 0, 0)
-                listOf(R.id.symbol to if (cell.compact) 13f else 14f, R.id.company to if (cell.compact || extendedLine) 10f else 11f,
-                    R.id.price to if (cell.compact) 12f else 13f, R.id.change to if (cell.compact) 10.5f else 11f)
+                listOf(R.id.symbol to if (cell.compact) 12.5f else 13.5f, R.id.company to if (cell.compact || extendedLine) 9.5f else 10.5f,
+                    R.id.price to if (cell.compact || cell.height < 152) 11.5f else 12.5f, R.id.change to if (cell.compact) 9.5f else 10f)
                     .forEach { (id, size) -> setTextViewTextSize(id, TypedValue.COMPLEX_UNIT_DIP, size) }
                 setViewVisibility(R.id.chart, if (cell.chartWidth > 0) View.VISIBLE else View.GONE)
                 if (cell.chartWidth > 0) setImageViewBitmap(R.id.chart, Sparkline.bitmap(cell.chartWidth, cell.chartHeight,

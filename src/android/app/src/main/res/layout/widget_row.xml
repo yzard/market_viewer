@@ -10,7 +10,7 @@
         <ImageView android:id="@+id/chart" android:layout_width="wrap_content" android:layout_height="wrap_content" android:importantForAccessibility="no"/>
         <LinearLayout android:id="@+id/numbers" android:layout_width="wrap_content" android:layout_height="wrap_content" android:gravity="end" android:orientation="vertical">
             <TextView android:id="@+id/price" android:layout_width="wrap_content" android:layout_height="wrap_content" android:includeFontPadding="false" android:maxLines="1" android:ellipsize="end" android:fontFamily="sans-serif-medium" android:textFontWeight="600" android:fontFeatureSettings="tnum" android:gravity="end" />
-            <TextView android:id="@+id/change" android:layout_width="wrap_content" android:layout_height="wrap_content" android:includeFontPadding="false" android:maxLines="1" android:ellipsize="end" android:layout_marginTop="2dp" android:gravity="end|center_vertical" android:fontFamily="sans-serif-medium" android:textFontWeight="600" android:fontFeatureSettings="tnum" />
+            <TextView android:id="@+id/change" android:layout_width="wrap_content" android:layout_height="wrap_content" android:includeFontPadding="false" android:maxLines="1" android:ellipsize="end" android:gravity="end|center_vertical" android:fontFamily="sans-serif-medium" android:textFontWeight="600" android:fontFeatureSettings="tnum" />
         </LinearLayout>
     </LinearLayout>
     <ImageView android:id="@+id/rule" android:layout_width="match_parent" android:layout_height="0.5dp" android:importantForAccessibility="no"/>

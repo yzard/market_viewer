@@ -36,6 +36,56 @@ class WidgetPreviewTest {
         }
     }
 
+    @Test fun denseRowsFitReferenceAndCoverCellsAtMdpiAndXxhdpi() {
+        val app = ui.activity.application as FixtureApplication
+        val before = app.clock
+        val state = previewMarketState()
+        val measures = mutableListOf<String>()
+        try {
+            for (extended in listOf(false, true)) {
+                val hour = if (extended) "22:00" else "12:00"
+                val instant = java.time.LocalDateTime.parse("2026-12-07T$hour").atZone(eastern).toInstant()
+                app.clock = java.time.Clock.fixed(instant, eastern)
+                for (dpi in listOf(160, 480)) ui.runOnUiThread {
+                    val config = android.content.res.Configuration(app.resources.configuration).apply { densityDpi = dpi }
+                    val context = app.createConfigurationContext(config)
+                    val parent = android.widget.FrameLayout(context)
+                    for (cell in listOf(Cell(168,162,WidgetSize.Small), Cell(336,162,WidgetSize.Medium),
+                            Cell(336,346,WidgetSize.Large), Cell(132,140,WidgetSize.Small),
+                            Cell(268,140,WidgetSize.Medium), Cell(268,292,WidgetSize.Large))) {
+                        val card = StockWidget.frame(context, null, cell, state, true).apply(context, parent)
+                        fun exact(px: Int) = View.MeasureSpec.makeMeasureSpec(px, View.MeasureSpec.EXACTLY)
+                        card.measure(exact(cell.width * dpi / 160), exact(cell.height * dpi / 160))
+                        card.layout(0, 0, card.measuredWidth, card.measuredHeight)
+                        val list = card.findViewById<ListView>(R.id.ticker_list)
+                        var used = 0
+                        var count = 0
+                        val heights = mutableSetOf<Int>()
+                        for (index in state.tickers.indices) {
+                            val row = StockWidget.row(context, cell, state, true, index).apply(context, list)
+                            row.measure(exact(list.width), View.MeasureSpec.UNSPECIFIED)
+                            row.layout(0, 0, list.width, row.measuredHeight)
+                            if (used + row.height > list.height) break
+                            used += row.height
+                            heights += row.height
+                            count++
+                            for (id in listOf(R.id.symbol, R.id.company, R.id.price, R.id.change)) {
+                                val text = row.findViewById<TextView>(id)
+                                assertTrue("Text clipped: ${text.text}", text.height >= text.layout.height)
+                                if (id == R.id.change) assertEquals(0, text.layout.getEllipsisCount(0))
+                            }
+                        }
+                        measures += "$dpi $extended $cell $heights $count"
+                        assertEquals(measures.last(), cell.visibleRows(extended), count)
+                    }
+                }
+            }
+            InstrumentationRegistry.getArguments().getString("additionalTestOutputDir")?.let {
+                File(it, "dense-rows.txt").writeText(measures.joinToString("\n"))
+            }
+        } finally { app.clock = before }
+    }
+
     @Test fun overnightFramesKeepTradeDateAndRegularCapsuleAcrossMidnight() {
         val app = ui.activity.application as FixtureApplication
         val before = app.clock
