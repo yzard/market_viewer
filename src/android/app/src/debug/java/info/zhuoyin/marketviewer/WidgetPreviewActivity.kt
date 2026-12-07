@@ -23,8 +23,8 @@ class WidgetPreviewActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        val sizes = listOf(listOf(Cell(132,140), Cell(268,140), Cell(268,292)),
-            listOf(Cell(168,200), Cell(344,200), Cell(344,408)))
+        val sizes = listOf(listOf(Cell(132, 140, WidgetSize.Small), Cell(268, 140, WidgetSize.Medium), Cell(268, 292, WidgetSize.Large)),
+            listOf(Cell(168, 200, WidgetSize.Small), Cell(344, 200, WidgetSize.Medium), Cell(344, 408, WidgetSize.Large)))
         val names = listOf("2×2", "2×4", "4×4")
         val demo = previewMarketState()
         setContent {

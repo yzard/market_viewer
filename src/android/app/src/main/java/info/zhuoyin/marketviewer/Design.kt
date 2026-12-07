@@ -18,6 +18,7 @@ class Palette(val dark: Boolean) {
     val yahoo = tone(0xa277ff, 0x6001d2)
     val sheet = if (dark) 0xc71c1c1e.toInt() else 0xd6f9f9fb.toInt()
     val sheetFallback = if (dark) 0xf21e1e20.toInt() else 0xf5f8f8fa.toInt()
+    val border = if (dark) 0x14ffffff else 0x0f000000
     val baseline = if (dark) 0x59ffffff else 0x40000000
     fun market(change: Double?, invert: Boolean): MarketColor {
         if (change == null || change == 0.0) return MarketColor(tone(0x636366, 0xaeaeb2), tone(0x3a3a3c, 0xe5e5ea), tone(0xaeaeb2, 0x6c6c70), "neutral")
@@ -43,7 +44,7 @@ object Sparkline {
             paint.color = color
             paint.strokeWidth = density
             paint.pathEffect = DashPathEffect(floatArrayOf(dash * density, gap * density), 0f)
-            canvas.drawLine(density, y, width - density, y, paint)
+            canvas.drawLine(2 * density, y, width - 2 * density, y, paint)
             paint.pathEffect = null
         }
         val color = palette.market(quote?.percent, invert)
@@ -53,7 +54,8 @@ object Sparkline {
         }
         val low = values.min()
         val high = values.max()
-        val pad = 3 * density
+        val small = widget && !baseline
+        val pad = (if (small) 2 else 3) * density
         fun y(value: Double) = if (high == low) height / 2 else pad + ((high - value) / (high - low)).toFloat() * (height - 2 * pad)
         if (baseline) quote?.previous?.takeIf { it in low..high }?.let { dashed(y(it), palette.baseline, 1.5f, 2.5f) }
         val line = Path()
@@ -73,13 +75,13 @@ object Sparkline {
         }
         val area = Path(line).apply { lineTo(lastX, height); lineTo(firstX, height); close() }
         paint.style = Paint.Style.FILL
-        val top = (color.stroke and 0xffffff) or ((if (palette.dark) 66 else 51) shl 24)
+        val top = (color.stroke and 0xffffff) or ((if (palette.dark) 66 else if (color.family == "red") 46 else 51) shl 24)
         paint.shader = LinearGradient(0f, 0f, 0f, height, top, color.stroke and 0xffffff, Shader.TileMode.CLAMP)
         canvas.drawPath(area, paint)
         paint.shader = null
         paint.style = Paint.Style.STROKE
         paint.color = color.stroke
-        paint.strokeWidth = (if (widget) 1.3f else 1.5f) * density
+        paint.strokeWidth = (if (small) 1.2f else if (widget) 1.3f else 1.5f) * density
         if (values.size == 1) canvas.drawPoint(firstX, y(values.first()), paint) else canvas.drawPath(line, paint)
     }
 

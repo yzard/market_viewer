@@ -27,7 +27,7 @@ Each Yahoo URL below uses HTTPS and the session described above. For an ordinary
 | Fallback quote | `https://www.google.com/finance/quote/{SYMBOL}:{EXCHANGE}?hl=en` | The listing page includes a price, previous close, and optional regular-session history. |
 | Fallback news | `https://feeds.finance.yahoo.com/rss/2.0/headline?s=SPY&region=US&lang=en-US` | RSS item title, link, publication date, and optional source. The feed covers SPY and the broader market. |
 
-The Yahoo chart supplies intraday observations in `indicators.quote[0].close`. A missing price uses the last valid close. Null bars keep their positions on the time axis. The percentage change equals 100 × (price − previous close) / previous close. A missing or nonpositive baseline gives an unavailable change.
+The Yahoo chart supplies intraday observations in `indicators.quote[0].close`. A missing regular price leaves the quote unavailable. Null bars keep their positions on the time axis. The percentage change equals 100 × (price − previous close) / previous close. A missing or nonpositive baseline gives an unavailable change.
 
 ## Fallbacks and cache
 
@@ -50,3 +50,18 @@ A refresh saves quote and news results together. A failed request preserves the 
 | Host curl, Yahoo RSS | The SPY headline feed returned HTTP 200 with 20 items. The older news/rssindex URL returned HTTP 404. |
 
 The emulator used Yahoo for the captured watchlist and news. The fallback page and feed received host probes and parser tests. The emulator session did not need query2 or either fallback. The app uses v8 for quotes and omits v7.
+
+## Stock Detail history
+
+Stock Detail uses the same authenticated v8 chart endpoint and query2 retry as the watchlist. The range selector sends these parameters.
+
+| Chip | range | interval | includePrePost |
+| --- | --- | --- | --- |
+| 1D | 1d | 5m | true |
+| 1W | 5d | 30m | false |
+| 1M | 1mo | 1d | false |
+| 3M | 3mo | 1d | false |
+| 1Y | 1y | 1wk | false |
+| 5Y | 5y | 1mo | false |
+
+The parser pairs each timestamp with its open, high, low, close, and volume by index. It skips bars with no close. Above 80 intraday bars, each three consecutive bars form one candle. The combined candle retains the first open, last close, highest high, lowest low, and total volume. Axis labels use the exchange time zone. The current regular-session price stays separate from extended-hours trades.

@@ -26,6 +26,20 @@ class StockSmokeTest {
         ui.onNodeWithText("VOO", useUnmergedTree = true).assertIsDisplayed()
     }
 
+    @Test fun closedSessionKeepsPriceAndOffersWeeklyCandles() {
+        val app = ui.activity.application as MarketApplication
+        val original = runBlocking { app.store.state.first() }
+        val ticker = Ticker("TESTCLOSED", "Closed session fixture")
+        try {
+            runBlocking { app.store.editList { listOf(ticker) + it } }
+            ui.onNodeWithText(ticker.symbol, useUnmergedTree = true).performClick()
+            ui.waitUntil(5000) { ui.onAllNodesWithText("View 1W").fetchSemanticsNodes().isNotEmpty() }
+            ui.onNodeWithText("104.00", useUnmergedTree = true).assertIsDisplayed()
+            ui.onNodeWithText("View 1W").performClick()
+            ui.waitUntil(5000) { ui.onAllNodes(hasContentDescription("Candlestick chart for TESTCLOSED, 1W", substring = true)).fetchSemanticsNodes().isNotEmpty() }
+        } finally { runBlocking { app.store.editList { original.tickers } } }
+    }
+
     @Test fun savedQuotesRenderInBothThemesWithAnUnavailableRow() {
         val app = ui.activity.application as MarketApplication
         val previous = runBlocking { app.store.state.first() }

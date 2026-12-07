@@ -27,4 +27,8 @@ API 31 and later receive a size-to-layout map for the launcher's reported sizes.
 | 240–289 dp | 52 × 24 dp | Medium chart and company name |
 | At least 290 dp | 64 × 26 dp | Full chart and company name |
 
-A height of 240 dp or more adds a header with the date and refresh action. Each widget accepts horizontal and vertical resizing. The provider XML sets target cells and minimum and maximum resize bounds from the design. The debug preview and emulator tests cover three widget sizes on both Fold screen budgets in both themes. A framework-host test exercises real service binding and watchlist updates. Physical Samsung launcher placement and overnight refresh cadence need device testing.
+The 2×2 and 2×4 providers show three complete ticker rows on Pixel Launcher. The 4×4 shows six and includes a date and refresh header. A 4×4 below 310 dp shows five rows. A 2×2 stretched to 280 dp or taller shows six. The adapter still exposes the entire watchlist.
+
+Android sizes its native scroll thumb from the visible fraction of the list. RemoteViews cannot set a fixed thumb length and position for each provider. A noninteractive image in the card’s FrameLayout supplies the design cue. The pill is 28 dp tall on small and medium cards and 48 dp on large cards. It appears when the list contains more tickers than the card can show. The native list handles the scroll gesture.
+
+Each widget accepts horizontal and vertical resizing. The provider XML sets target cells and minimum and maximum resize bounds from the design. The debug preview and emulator tests cover three widget sizes on both Fold screen budgets in both themes. A framework-host test exercises real service binding and watchlist updates. Physical Samsung launcher placement and overnight refresh cadence need device testing.

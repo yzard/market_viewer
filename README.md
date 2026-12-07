@@ -1,6 +1,6 @@
 # Market Viewer
 
-Market Viewer is an Android watchlist with Yahoo Finance quotes, ticker search, and business news. Google Finance supplies fallback quotes for supported listings. Version 0.1.0 supports Android 8.0 and later and targets Android 15. The package name is `info.zhuoyin.marketviewer`.
+Market Viewer is an Android watchlist with Yahoo Finance quotes, ticker search, and business news. Google Finance supplies fallback quotes for supported listings. Version 0.1.1 supports Android 8.0 and later and targets Android 15. The package name is `info.zhuoyin.marketviewer`.
 
 ## Build on Linux
 
@@ -15,7 +15,7 @@ Run these commands from the repository root. Docker supplies JDK 17, the Android
 | Command | Result |
 | --- | --- |
 | `verify` | Compiles the app and instrumentation APKs, runs JVM unit tests, and runs Android lint. |
-| `assemble-debug` | Writes `dist/android/debug/market-viewer-0.1.0-debug.apk`. |
+| `assemble-debug` | Writes `dist/android/debug/market-viewer-0.1.1-debug.apk`. |
 | `screenshots` | Captures the app and pinned Pixel Launcher widgets on a disposable API 35 emulator. See the [screenshot manifest](docs/screenshots/MANIFEST.md). |
 | `instrumented-test` | Boots a disposable headless Android 15 emulator, runs the device tests, and stops the container. This command needs x86-64 Linux and an accessible `/dev/kvm`. |
 
@@ -25,7 +25,7 @@ Gradle keeps dependencies under `build/android/cache/`. Tests and lint write rep
 
 ## Use the app
 
-Search for a ticker with the magnifier. Tap a search result to add it. Swipe a row to the left or open **More → Edit Watchlist** to remove it. Tap **Undo** to restore a removed ticker. Tap a price row to switch between percentage and point changes.
+Search for a ticker with the magnifier. Tap a search result or watchlist row to open Stock Detail. Select a range from 1D through 5Y to see candlesticks and trading volume. Tap the plus button in Search to add a ticker. Swipe a row to the left or open **More → Edit Watchlist** to remove it. Tap **Undo** to restore a removed ticker. Tap a change capsule to switch between percentage and point changes.
 
 Pull down on the list or choose **More → Refresh Now** to update prices and news. Tap or drag **Business News** to open the article list. Open **More → Settings** to change the refresh interval, theme, or gain and loss colors.
 

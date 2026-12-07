@@ -4,6 +4,8 @@ import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Intent
 import android.graphics.Bitmap
+import android.graphics.Rect
+import androidx.browser.customtabs.CustomTabsIntent
 import android.os.SystemClock
 import android.util.Log
 import androidx.test.platform.app.InstrumentationRegistry
@@ -37,7 +39,10 @@ class ScreenshotCapture {
     }
 
     private fun node(selector: BySelector): UiObject2 = device.wait(Until.findObject(selector), timeout)
-        ?: throw AssertionError("Missing $selector in ${device.currentPackageName}")
+        ?: run {
+            screenshot("app-capture-failure")
+            throw AssertionError("Missing $selector in ${device.currentPackageName}")
+        }
 
     private fun settle() {
         device.waitForIdle()
@@ -76,35 +81,223 @@ class ScreenshotCapture {
         app.store.changeSettings { it.copy(theme = Theme.Dark, interval = Interval.Fifteen) }
     }
 
-    @Test fun appScreens() {
-        app.startActivity(Intent(app, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    private fun state() = runBlocking { app.store.state.first() }
+
+    private fun startApp() {
+        app.startActivity(Intent(app, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
         node(By.desc("More"))
-        screenshot("app-list-dark")
-        node(By.desc("Search")).click()
-        node(By.text("SUGGESTED TICKERS"))
-        val input = node(By.clazz("android.widget.EditText"))
-        input.click()
-        input.text = "NVDA"
-        node(By.text("YAHOO FINANCE RESULTS"))
-        node(By.text("NVIDIA Corporation"))
-        screenshot("app-search-dark")
-        node(By.text("Cancel")).click()
-        node(By.text("Business News")).click()
-        node(By.text(runBlocking { app.store.state.first().snapshot.news.first().title }))
-        screenshot("app-news-dark")
-        device.pressBack()
+    }
+
+    private fun settings() {
         node(By.desc("More")).click()
         node(By.text("Settings")).click()
         node(By.text("REFRESH INTERVAL"))
+    }
+
+    private fun option(label: String) {
+        if (!device.hasObject(By.text(label))) device.swipe(450, 1850, 450, 800, 24)
+        node(By.text(label)).click()
+        settle()
+    }
+
+    private fun waitFor(message: String, predicate: () -> Boolean) {
+        val deadline = SystemClock.uptimeMillis() + 90_000L
+        while (!predicate()) {
+            if (SystemClock.uptimeMillis() >= deadline) throw AssertionError(message)
+            SystemClock.sleep(150)
+        }
+    }
+
+    private fun hasColor(color: Int, area: Rect, required: Int = 3): Boolean {
+        val bitmap = instrumentation.uiAutomation.takeScreenshot()
+        try {
+            var matches = 0
+            for (x in area.left until area.right step 4) for (y in area.top until area.bottom step 4) {
+                if (bitmap.getPixel(x,y) == color && ++matches >= required) return true
+            }
+            return false
+        } finally { bitmap.recycle() }
+    }
+
+    @Test fun freshDefaults() {
+        assertEquals(Settings(Interval.Fifteen, false, Theme.System), state().settings)
+        startApp()
+        settings()
+        for (label in listOf("15 minutes", "Follow System")) {
+            if (!device.hasObject(By.text(label))) device.swipe(450,1850,450,800,24)
+            val item = node(By.text(label))
+            val y = item.visibleBounds.centerY()
+            assertTrue("$label checkmark", hasColor(Palette(true).accent, Rect(device.displayWidth*4/5,y-48,device.displayWidth,y+48)))
+        }
+    }
+
+    @Test fun appScreens() {
+        startApp()
+        screenshot("app-list-dark")
+        val before = state().snapshot.attempted
+        device.swipe(410,500,410,1550,46)
+        waitFor("Pull to refresh did not complete") { state().snapshot.attempted > before }
+        device.swipe(440,1800,440,650,24)
+        node(By.text("TSLA"))
+        device.swipe(440,600,440,1930,20)
+        node(By.text("VOO"))
+        settings()
+        for (interval in Interval.entries) {
+            option(interval.label)
+            assertEquals(interval, state().settings.interval)
+        }
+        option("15 minutes")
         screenshot("app-settings-dark")
-        // Select the actual Settings option. Scroll only when the display is too short.
-        if (!device.hasObject(By.text("Light"))) device.swipe(450, 1800, 450, 850, 20)
-        node(By.text("Light")).click()
-        device.swipe(450, 750, 450, 1800, 20)
+        option("Invert Gain / Loss Colors")
+        assertTrue(state().settings.invert)
+        node(By.desc("Back")).click()
+        val voo = node(By.descStartsWith("VOO,"))
+        val percent = state().snapshot.availableQuote("VOO")!!.percent!!
+        assertTrue(hasColor(Palette(true).market(percent,true).fill, voo.visibleBounds))
+        settings()
+        option("Invert Gain / Loss Colors")
+        option("Light")
+        assertTrue(hasColor(Palette(false).grouped, Rect(10,140,1060,2100)))
+        device.swipe(450,700,450,1900,20)
         screenshot("app-settings-light")
         node(By.desc("Back")).click()
-        node(By.desc("More"))
         screenshot("app-list-light")
+        settings()
+        option("Follow System")
+        assertEquals(Theme.System,state().settings.theme)
+        assertTrue(hasColor(Palette(true).canvas,Rect(10,140,1060,2100)))
+        device.executeShellCommand("cmd uimode night no")
+        settle()
+        assertTrue(hasColor(Palette(false).grouped,Rect(10,140,1060,2100)))
+        device.executeShellCommand("cmd uimode night yes")
+        settle()
+        option("Dark")
+        node(By.desc("Back")).click()
+        node(By.text("Business News")).click()
+        val headline = state().snapshot.news.first().title
+        node(By.text(headline))
+        node(By.text("Tap any headline to read in Chrome Custom Tabs"))
+        screenshot("app-news-dark")
+        for (dark in listOf(false,true)) {
+            val palette = Palette(dark)
+            val intent = articleTab(palette).intent
+            val scheme = if (dark) CustomTabsIntent.COLOR_SCHEME_DARK else CustomTabsIntent.COLOR_SCHEME_LIGHT
+            val colors = CustomTabsIntent.getColorSchemeParams(intent, scheme)
+            assertEquals(scheme, intent.getIntExtra(CustomTabsIntent.EXTRA_COLOR_SCHEME, -1))
+            assertEquals(palette.surface, colors.toolbarColor)
+            assertEquals(palette.surface, colors.secondaryToolbarColor)
+            assertEquals(palette.canvas, colors.navigationBarColor)
+            assertEquals(palette.divider, colors.navigationBarDividerColor)
+            assertTrue(intent.hasExtra(CustomTabsIntent.EXTRA_SESSION))
+        }
+        node(By.text(headline)).click()
+        settle()
+        val chrome = device.executeShellCommand("pm list packages com.android.chrome").contains("package:com.android.chrome")
+        if (chrome) {
+            node(By.pkg("com.android.chrome").depth(0))
+            device.wait(Until.findObject(By.text("Use without an account")), 4000)?.click()
+            device.wait(Until.findObject(By.text("No thanks")), 1500)?.click()
+            waitFor("Chrome did not open a custom tab") {
+                device.executeShellCommand("dumpsys activity activities").lineSequence().any {
+                    "CustomTabActivity" in it && ("mResumedActivity" in it || "topResumedActivity" in it || "ResumedActivity:" in it)
+                }
+            }
+        }
+        Log.i("CaptureMarket", "Article tap: chromeInstalled=$chrome foreground=${device.currentPackageName}, both CCT color schemes verified")
+        if (chrome) device.executeShellCommand("am force-stop com.android.chrome")
+        device.pressHome()
+    }
+
+    private fun plot(range: String) = node(By.descStartsWith("Candlestick chart for NVDA, $range range"))
+
+    @Test fun searchAndDetail() {
+        theme(Theme.Dark)
+        startApp()
+        node(By.desc("Search")).click()
+        node(By.text("SUGGESTED TICKERS"))
+        node(By.textStartsWith("Unlisted symbol?"))
+        for (symbol in listOf("MSFT","SPY","AVGO","BRK-B","NFLX","BTC-USD")) node(By.text(symbol))
+        val input = By.clazz("android.widget.EditText")
+        node(input).click()
+        node(input).text = "NVDA"
+        node(By.text("YAHOO FINANCE RESULTS"))
+        node(By.text("NVIDIA Corporation"))
+        node(By.text("SUGGESTED"))
+        screenshot("app-search-dark")
+        node(By.text("NVIDIA Corporation")).click()
+        plot("1D")
+        node(By.desc("Back to Search")).click()
+        assertEquals("NVDA",node(input).text)
+        node(By.text("NVIDIA Corporation"))
+        node(By.text("Cancel")).click()
+        node(By.descStartsWith("NVDA,")).click()
+        plot("1D")
+        screenshot("app-detail-1d-dark")
+        val plotBounds = plot("1D").visibleBounds
+        val normal = instrumentation.uiAutomation.takeScreenshot()
+        try {
+            runBlocking { app.store.changeSettings { it.copy(invert = true) } }
+            settle()
+            val inverted = instrumentation.uiAutomation.takeScreenshot()
+            try {
+                val green = Palette(true).market(1.0,false).stroke
+                val red = Palette(true).market(-1.0,false).stroke
+                var greenToRed = 0
+                var redToGreen = 0
+                for (x in plotBounds.left until plotBounds.right step 2) for (y in plotBounds.top until plotBounds.bottom step 2) {
+                    val before = normal.getPixel(x,y)
+                    val after = inverted.getPixel(x,y)
+                    if (before == green && after == red) greenToRed++
+                    if (before == red && after == green) redToGreen++
+                }
+                assertTrue("Bullish and bearish candles must swap colors", greenToRed > 5 && redToGreen > 5)
+            } finally { inverted.recycle() }
+        } finally {
+            normal.recycle()
+            runBlocking { app.store.changeSettings { it.copy(invert = false) } }
+        }
+        for (chip in listOf("1W","1M","3M","1Y","5Y")) {
+            node(By.text(chip)).click()
+            plot(chip)
+        }
+        node(By.text("1Y")).click()
+        plot("1Y")
+        screenshot("app-detail-1y-dark")
+        theme(Theme.Light)
+        screenshot("app-detail-1y-light")
+        node(By.text("1D")).click()
+        plot("1D")
+        screenshot("app-detail-1d-light")
+        theme(Theme.Dark)
+        node(By.desc("Back to Stocks")).click()
+        node(By.desc("Search")).click()
+        node(By.text("MSFT")).click()
+        node(By.desc("Add MSFT to watchlist")).click()
+        node(By.desc("Remove MSFT from watchlist")).click()
+        node(By.text("Removed MSFT from watchlist"))
+        assertFalse(state().tickers.any { it.symbol == "MSFT" })
+        node(By.desc("Back to Search")).click()
+        node(input).click()
+        node(input).text = UNLISTED
+        node(By.text("Add \"$UNLISTED\" anyway"))
+        node(By.desc("Add $UNLISTED to watchlist")).click()
+        node(By.text("Added $UNLISTED to your watchlist"))
+        node(By.text("View")).click()
+        val row = node(By.descStartsWith("$UNLISTED,"))
+        screenshot("app-unavailable-list-dark")
+        val y = row.visibleBounds.centerY()
+        row.click()
+        node(By.text("Chart Data Unavailable"))
+        node(By.text("Retry")).click()
+        node(By.text("Quote unavailable"))
+        screenshot("app-detail-unavailable-dark")
+        node(By.desc("Back to Stocks")).click()
+        assertEquals(y,node(By.descStartsWith("$UNLISTED,")).visibleBounds.centerY())
+        node(By.desc("More")).click()
+        node(By.text("Edit Watchlist")).click()
+        node(By.desc("Remove $UNLISTED")).click()
+        waitFor("Edit did not remove fixture") { state().tickers.none { it.symbol == UNLISTED } }
+        node(By.text("Done")).click()
     }
 
     @Test fun launcherWidgets() {
@@ -125,16 +318,27 @@ class ScreenshotCapture {
             node(By.text("Pin ${size.replace('x','×')} widget")).click()
             node(By.text(Pattern.compile("(?i)add( automatically| to home screen)?"))).click()
             settle()
-            device.pressHome()
-            node(By.pkg(launcher).depth(0))
             val listSelector = By.res(pkg, "ticker_list")
-            for (page in 0 until 3) {
-                if (device.wait(Until.hasObject(listSelector), 1500)) break
-                device.swipe(device.displayWidth * 9 / 10, device.displayHeight / 2,
-                    device.displayWidth / 10, device.displayHeight / 2, 20)
-                settle()
+            fun showPinnedWidget() {
+                device.pressHome()
+                node(By.pkg(launcher).depth(0))
+                for (page in 0 until 3) {
+                    if (device.wait(Until.hasObject(listSelector), 1500)) break
+                    device.swipe(device.displayWidth * 9 / 10, device.displayHeight / 2,
+                        device.displayWidth / 10, device.displayHeight / 2, 20)
+                    settle()
+                }
+                node(listSelector)
             }
-            node(listSelector)
+            fun selectWidgetTheme(value: Theme) {
+                if (index != 0) { theme(value); return }
+                startApp()
+                settings()
+                option(value.label)
+                assertEquals(value, state().settings.theme)
+                showPinnedWidget()
+            }
+            showPinnedWidget()
             node(By.text("VOO"))
             settle()
             val ids = manager.getAppWidgetIds(ComponentName(app, StockWidget.providers[index]))
@@ -142,7 +346,7 @@ class ScreenshotCapture {
             Log.i("CaptureMarket","$size host=$launcher options=" + manager.getAppWidgetOptions(ids.last()).getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH) +
                 "dp width, list bounds=" + node(listSelector).visibleBounds)
             for (value in listOf(Theme.Dark, Theme.Light)) {
-                theme(value)
+                selectWidgetTheme(value)
                 settle()
                 val name = "widget-$size-${value.name.lowercase()}"
                 val bounds = node(listSelector).visibleBounds
@@ -156,8 +360,10 @@ class ScreenshotCapture {
                     .filter { !it.visibleBounds.isEmpty }.map { it.text }
                 if (symbols().firstOrNull() != "VOO") repeat(4) { swipe(false) }
                 assertEquals("VOO", symbols().firstOrNull())
+                assertEquals(if (index == 2) 6 else 3, symbols().size)
+                assertTrue("Widget theme $value", hasColor(Palette(value == Theme.Dark).surface,bounds,bounds.width()*bounds.height()/40))
                 screenshot(name)
-                if ((size == "4x4" && value == Theme.Dark) || (size == "2x4" && value == Theme.Light)) {
+                if ((size == "2x2" && value == Theme.Light) || (size == "4x4" && value == Theme.Dark) || (size == "2x4" && value == Theme.Light)) {
                     val before = symbols()
                     swipe(true)
                     // Finish at the end of the native list so the captured rows are fully visible.
@@ -166,8 +372,17 @@ class ScreenshotCapture {
                     val after = symbols()
                     Log.i("CaptureMarket", "$name swipe $before -> $after")
                     assertNotEquals("Widget did not scroll", before, after)
-                    screenshot("$name-scrolled")
+                    if (size != "2x2") screenshot("$name-scrolled")
+                    val attempted = state().snapshot.attempted
+                    node(By.res(pkg, if (index == 2) "refresh" else "footer")).click()
+                    waitFor("Widget $size did not refresh") { state().snapshot.attempted > attempted }
+
                 }
+            }
+            selectWidgetTheme(Theme.System)
+            for ((mode, dark) in listOf("no" to false, "yes" to true)) {
+                device.executeShellCommand("cmd uimode night $mode")
+                waitFor("$size did not follow system $mode") { val area = node(listSelector).visibleBounds; hasColor(Palette(dark).surface, area, area.width()*area.height()/40) }
             }
         }
     }

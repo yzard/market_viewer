@@ -27,7 +27,7 @@ object YahooParser {
         val meta = result["meta"].obj() ?: return null
         val closes = result["indicators"].obj()?.get("quote").array()?.firstOrNull().obj()
             ?.get("close").array()?.map { it.number() }.orEmpty()
-        val price = meta["regularMarketPrice"].number() ?: closes.lastOrNull { it != null } ?: return null
+        val price = meta["regularMarketPrice"].number() ?: return null
         return Quote(price, meta["chartPreviousClose"].number() ?: meta["previousClose"].number(), closes, fetched)
     }
 
@@ -57,10 +57,17 @@ object YahooParser {
 
 private class MissingChart : IOException("Chart unavailable")
 
+interface MarketData {
+    suspend fun quote(ticker: Ticker): Quote?
+    suspend fun history(symbol: String, range: ChartRange): ChartHistory?
+    suspend fun search(query: String): List<Ticker>
+    suspend fun news(): List<Article>
+}
+
 class Yahoo internal constructor(
     private val session: YahooSession,
     private val fallbackGet: (HttpUrl) -> String,
-) {
+) : MarketData {
     constructor() : this(yahooSession(), marketHttp::get)
 
     private val search = "https://query1.finance.yahoo.com/v1/finance/search".toHttpUrl()
@@ -77,9 +84,19 @@ class Yahoo internal constructor(
         }
     }
 
-    suspend fun quote(ticker: Ticker): Quote? = withContext(Dispatchers.IO) {
-        val chart = "https://query1.finance.yahoo.com/v8/finance/chart/".toHttpUrl().newBuilder()
-            .addPathSegment(ticker.symbol).addQueryParameter("range", "1d").addQueryParameter("interval", "5m").build()
+    private fun chartUrl(symbol: String, range: ChartRange) =
+        "https://query1.finance.yahoo.com/v8/finance/chart/".toHttpUrl().newBuilder().addPathSegment(symbol)
+            .addQueryParameter("range", range.period).addQueryParameter("interval", range.interval)
+
+    override suspend fun history(symbol: String, range: ChartRange): ChartHistory? {
+        val url = chartUrl(symbol, range).addQueryParameter("includePrePost", (range == ChartRange.Day).toString()).build()
+        return try { fetch(url) { parseHistory(it, range) ?: throw MissingChart() } }
+        catch (_: MissingChart) { null }
+        catch (error: HttpFailure) { if (error.status == 404) null else throw error }
+    }
+
+    override suspend fun quote(ticker: Ticker): Quote? = withContext(Dispatchers.IO) {
+        val chart = chartUrl(ticker.symbol, ChartRange.Day).build()
         try {
             fetch(chart) { YahooParser.chart(it, System.currentTimeMillis()) ?: throw MissingChart() }
         } catch (error: IOException) {
@@ -91,10 +108,10 @@ class Yahoo internal constructor(
         }
     }
 
-    suspend fun search(query: String) = fetch(search.newBuilder().addQueryParameter("q", query)
+    override suspend fun search(query: String) = fetch(search.newBuilder().addQueryParameter("q", query)
         .addQueryParameter("quotesCount", "12").addQueryParameter("newsCount", "0").build(), YahooParser::search)
 
-    suspend fun news(): List<Article> = withContext(Dispatchers.IO) {
+    override suspend fun news(): List<Article> = withContext(Dispatchers.IO) {
         try { fetch(search.newBuilder().addQueryParameter("q","market").addQueryParameter("quotesCount","0")
             .addQueryParameter("newsCount","15").build(), YahooParser::news) }
         catch (_: IOException) {

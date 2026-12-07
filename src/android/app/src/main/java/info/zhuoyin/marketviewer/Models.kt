@@ -4,7 +4,7 @@ import kotlinx.serialization.Serializable
 import java.util.Locale
 
 @Serializable
-data class Ticker(val symbol: String, val name: String, val exchange: String = "")
+data class Ticker(val symbol: String, val name: String, val exchange: String = "") : java.io.Serializable
 
 val defaults = listOf(
     Ticker("VOO", "Vanguard S&P 500 ETF"), Ticker("QQQ", "Invesco QQQ Trust"),
@@ -49,6 +49,8 @@ data class Snapshot(
     val quotes: Map<String, Quote> = emptyMap(), val news: List<Article> = emptyList(),
     val failed: Set<String> = emptySet(), val newsFailed: Boolean = false, val attempted: Long = 0
 )
+fun Snapshot.availableQuote(symbol: String) = quotes[symbol]?.takeIf { it.percent?.isFinite() == true }
+
 data class MarketState(val tickers: List<Ticker> = defaults, val settings: Settings = Settings(), val snapshot: Snapshot = Snapshot())
 
 fun formatPrice(price: Double?) = price?.let { String.format(Locale.US, if (it < 1) "%.4f" else "%.2f", it) } ?: "—"

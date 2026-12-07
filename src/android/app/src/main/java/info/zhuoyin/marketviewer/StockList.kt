@@ -8,8 +8,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
 import androidx.compose.foundation.shape.*
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.*
@@ -31,10 +30,9 @@ import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun StockList(state: MarketState, busy: Boolean, edit: Boolean, snack: SnackbarHostState, refresh: () -> Unit,
+fun StockList(state: MarketState, list: LazyListState, openDetail: (Ticker) -> Unit, busy: Boolean, edit: Boolean, snack: SnackbarHostState, refresh: () -> Unit,
               open: (String) -> Unit, toggleEdit: () -> Unit, restore: () -> Unit, remove: (Ticker) -> Unit) {
     val p = LocalPalette.current
-    val list = rememberLazyListState()
     val density = LocalDensity.current
     val compact by remember { derivedStateOf { list.firstVisibleItemIndex > 0 || list.firstVisibleItemScrollOffset > with(density) { 68.dp.toPx() } } }
     var points by rememberSaveable { mutableStateOf(false) }
@@ -45,33 +43,35 @@ fun StockList(state: MarketState, busy: Boolean, edit: Boolean, snack: SnackbarH
         val narrow = maxWidth < 360.dp
         PullToRefreshBox(isRefreshing = busy, onRefresh = refresh,
             modifier = Modifier.fillMaxSize().drawWithContent { layer.record { this@drawWithContent.drawContent() }; drawLayer(layer) }) {
-            LazyColumn(state = list, contentPadding = PaddingValues(bottom = 112.dp), modifier = Modifier.fillMaxSize()) {
+            LazyColumn(state = list, contentPadding = PaddingValues(bottom = 112.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()), modifier = Modifier.fillMaxSize()) {
                 item(key = "header") {
                     Column(Modifier.padding(start = 16.dp, top = 8.dp, bottom = 12.dp)) {
-                        Label("Stocks", 34, p.text, weight = FontWeight.Bold)
-                        Label(LocalDate.now().format(DateTimeFormatter.ofPattern("MMMM d", Locale.getDefault())), 34, p.secondary, weight = FontWeight.SemiBold)
+                        Label("Stocks", 34, p.text, weight = FontWeight.Bold, lineHeight = 38.sp, letterSpacing = (-.4).sp)
+                        Label(LocalDate.now().format(DateTimeFormatter.ofPattern("MMMM d", Locale.getDefault())), 34, p.secondary, Modifier.offset(y = (-2).dp), FontWeight.SemiBold, lineHeight = 38.sp, letterSpacing = (-.4).sp)
                     }
+                    Rule()
                 }
                 if (state.snapshot.failed.any { symbol -> state.tickers.any { it.symbol == symbol } }) item(key = "status") {
                     val last = state.snapshot.quotes.filterKeys { it in state.snapshot.failed }.values.minOfOrNull(Quote::fetched)
                     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp).clip(RoundedCornerShape(10.dp))
-                        .background(if (p.dark) Color(0xff2c2210) else Color(0xfffff7e6)).padding(start = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Label(if (last == null) "Couldn’t load market data" else "Showing saved quotes · ${age(last)}",
-                            13, p.text, Modifier.weight(1f))
+                        .background(if (last == null) Color(if (p.dark) 0xff2c1616 else 0xfffeeceb) else Color(if (p.dark) 0xff2c2210 else 0xfffff7e6)).padding(start = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Label(if (last == null) "Couldn’t load market data" else "Offline · Showing quotes from ${age(last)}",
+                            13, if (last == null) (if (p.dark) 0xffff6961.toInt() else 0xffc62828.toInt()) else (if (p.dark) 0xffffd60a.toInt() else 0xff9a6700.toInt()), Modifier.weight(1f))
                         TextButton(onClick = refresh) { Text("Retry") }
                     }
                 }
                 if (edit) item { TextButton(onClick = restore) { Text("Restore Default List") } }
                 itemsIndexed(state.tickers, key = { _, ticker -> ticker.symbol }) { index, ticker ->
-                    val quote = state.snapshot.quotes[ticker.symbol]
+                    val quote = state.snapshot.availableQuote(ticker.symbol)
                     val row: @Composable () -> Unit = {
                         StockRow(ticker, quote, narrow, points, edit, state.settings.invert,
-                            busy && quote == null && state.snapshot.attempted == 0L, index < state.tickers.lastIndex) {
-                            if (edit) remove(ticker) else if (quote != null) points = !points
-                            else scope.launch {
-                                snack.currentSnackbarData?.dismiss()
-                                snack.showSnackbar("${ticker.symbol}: Quote currently unavailable")
-                            }
+                            busy && quote == null && state.snapshot.attempted == 0L, index < state.tickers.lastIndex, {
+                                if (quote != null) points = !points else scope.launch {
+                                    snack.currentSnackbarData?.dismiss()
+                                    snack.showSnackbar("${ticker.symbol}: Quote currently unavailable from Yahoo Finance")
+                                }
+                            }) {
+                            if (edit) remove(ticker) else openDetail(ticker)
                         }
                     }
                     if (edit) row() else {
@@ -84,7 +84,10 @@ fun StockList(state: MarketState, busy: Boolean, edit: Boolean, snack: SnackbarH
                             backgroundContent = {
                                 Box(Modifier.fillMaxSize().background(Color(if (p.dark) 0xffff453a else 0xffd70015))
                                     .padding(end = 18.dp), contentAlignment = Alignment.CenterEnd) {
-                                    Label("Delete", 14, -1, weight = FontWeight.SemiBold)
+                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        Icon(Icons.Default.Delete, null, Modifier.size(18.dp), tint = Color.White)
+                                        Label("Delete", 14, -1, weight = FontWeight.SemiBold)
+                                    }
                                 }
                             }) { Box(Modifier.background(Color(p.canvas))) { row() } }
                     }
@@ -92,6 +95,7 @@ fun StockList(state: MarketState, busy: Boolean, edit: Boolean, snack: SnackbarH
                 if (state.tickers.isEmpty()) item {
                     Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                         Label("Your watchlist is empty", 20, p.text, weight = FontWeight.Bold)
+                        Label("Search to add stocks or restore the default list.", 14, p.secondary)
                         TextButton(onClick = { open("Search") }) { Text("Search Stocks") }
                         TextButton(onClick = restore) { Text("Restore Defaults") }
                     }
@@ -103,26 +107,40 @@ fun StockList(state: MarketState, busy: Boolean, edit: Boolean, snack: SnackbarH
         }
         var menu by remember { mutableStateOf(false) }
         Box(Modifier.align(Alignment.TopEnd).padding(end = 16.dp, top = if (compact) 6.dp else 10.dp)) {
-            Row(Modifier.clip(CircleShape).background(Color(p.elevated)).height(36.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.height(48.dp).drawBehind {
+                val h = 36.dp.toPx(); val y = (size.height - h) / 2
+                val origin = androidx.compose.ui.geometry.Offset(0f, y); val bounds = androidx.compose.ui.geometry.Size(size.width, h)
+                val radius = androidx.compose.ui.geometry.CornerRadius(h / 2)
+                drawRoundRect(Color(p.elevated), origin, bounds, radius)
+                drawRoundRect(Color(p.border), origin, bounds, radius, style = Stroke(.5.dp.toPx()))
+            }, verticalAlignment = Alignment.CenterVertically) {
                 if (edit) TextButton(onClick = toggleEdit) { Text("Done") }
                 else {
                     IconButton(onClick = { menu = true }, modifier = Modifier.width(42.dp)) {
                         Icon(Icons.Default.MoreVert, "More", Modifier.size(20.dp).rotate(90f), tint = Color(p.text))
                     }
                     IconButton(onClick = { open("Search") }, modifier = Modifier.width(42.dp)) {
-                        Icon(Icons.Default.Search, "Search", Modifier.size(20.dp), tint = Color(p.text))
+                        Icon(Icons.Default.Search, "Search", Modifier.size(18.dp), tint = Color(if (p.dark) p.text else 0xff1c1c1e.toInt()))
                     }
                 }
             }
-            DropdownMenu(menu, { menu = false }, shape = RoundedCornerShape(14.dp)) {
-                for (option in listOf("Edit Watchlist", "Refresh Now", "Settings")) DropdownMenuItem(text = { Text(option) }, onClick = {
+            DropdownMenu(menu, { menu = false }, shape = RoundedCornerShape(14.dp), containerColor = Color(p.surface)) {
+                for (option in listOf("Edit Watchlist", "Refresh Now", "Settings")) DropdownMenuItem(text = { Column {
+                    Text(option)
+                    if (option == "Refresh Now" && state.snapshot.attempted > 0)
+                        Label(age(state.snapshot.attempted), 12, p.secondary)
+                } }, leadingIcon = { Icon(when (option) {
+                    "Edit Watchlist" -> Icons.Default.Edit
+                    "Refresh Now" -> Icons.Default.Refresh
+                    else -> Icons.Default.Settings
+                }, null) }, onClick = {
                     menu = false
                     when (option) { "Edit Watchlist" -> toggleEdit(); "Refresh Now" -> refresh(); else -> open("Settings") }
                 })
             }
         }
         val shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
-        Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(96.dp).clip(shape)
+        Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(96.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()).shadow(if (p.dark) 0.dp else 12.dp, shape).clip(shape)
             .pointerInput(Unit) { detectVerticalDragGestures { _, delta -> if (delta < -2f) open("News") } }
             .clickable { open("News") }) {
             if (Build.VERSION.SDK_INT >= 31) Spacer(Modifier.fillMaxSize().blur(24.dp).drawWithContent {
@@ -141,7 +159,7 @@ fun age(time: Long): String {
 
 @Composable
 private fun StockRow(ticker: Ticker, quote: Quote?, narrow: Boolean, points: Boolean, edit: Boolean, invert: Boolean,
-                     loading: Boolean, divider: Boolean, click: () -> Unit) {
+                     loading: Boolean, divider: Boolean, changeClick: () -> Unit, click: () -> Unit) {
     val p = LocalPalette.current
     val market = p.market(quote?.percent, invert)
     Box(Modifier.fillMaxWidth().height(if (edit) 60.dp else 68.dp).clickable(onClick = click)
@@ -151,21 +169,21 @@ private fun StockRow(ticker: Ticker, quote: Quote?, narrow: Boolean, points: Boo
             horizontalArrangement = Arrangement.spacedBy(if (narrow) 8.dp else 12.dp)) {
             if (edit) Box(Modifier.size(22.dp).background(Color(0xffe53830), CircleShape), contentAlignment = Alignment.Center) { Label("−", 18, -1) }
             Column(Modifier.weight(1f)) {
-                Label(ticker.symbol, 17, p.text, weight = FontWeight.Bold)
-                Label(ticker.name, 13, p.secondary, Modifier.padding(top = 2.dp))
+                Label(ticker.symbol, 17, p.text, weight = FontWeight.Bold, lineHeight = 21.sp, letterSpacing = (-.2).sp)
+                Label(ticker.name, 13, p.secondary, Modifier.padding(top = 2.dp), lineHeight = 16.sp)
             }
             if (!edit) {
                 val width = if (narrow) 60.dp else 76.dp
-                if (loading) LoadingBar(Modifier.size(width, 24.dp)) else Canvas(Modifier.size(width, 34.dp)) {
+                if (loading) LoadingBar(Modifier.size(width, 34.dp)) else Canvas(Modifier.size(width, 34.dp)) {
                     Sparkline.draw(drawContext.canvas.nativeCanvas, size.width, size.height, density, quote, p, invert, false, true)
                 }
                 Column(Modifier.width(if (narrow) 72.dp else 88.dp), horizontalAlignment = Alignment.End) {
                     if (loading) LoadingBar(Modifier.size(52.dp, 16.dp)) else Label(formatPrice(quote?.price), 16,
-                        if (quote == null) p.secondary else p.text, weight = FontWeight.SemiBold)
+                        if (quote == null) p.secondary else p.text, weight = FontWeight.SemiBold, lineHeight = 20.sp, letterSpacing = (-.1).sp)
                     Spacer(Modifier.height(4.dp))
                     val cap = Modifier.size(if (narrow) 68.dp else 74.dp, 24.dp)
-                    if (loading) LoadingBar(cap) else Box(cap.background(Color(market.fill), RoundedCornerShape(6.dp)).padding(end = 6.dp), contentAlignment = Alignment.CenterEnd) {
-                        Label(formatChange(if (points) quote?.change else quote?.percent, !points), 13, market.text, weight = FontWeight.SemiBold)
+                    if (loading) LoadingBar(cap) else Box(cap.clickable(onClick = changeClick).background(Color(market.fill), RoundedCornerShape(6.dp)).padding(horizontal = 6.dp), contentAlignment = Alignment.CenterEnd) {
+                        Label(formatChange(if (points) quote?.change else quote?.percent, !points), 13, market.text, weight = FontWeight.SemiBold, lineHeight = 16.sp, letterSpacing = (-.1).sp)
                     }
                 }
             }
@@ -177,7 +195,16 @@ private fun StockRow(ticker: Ticker, quote: Quote?, narrow: Boolean, points: Boo
 @Composable
 fun LoadingBar(modifier: Modifier) {
     val p = LocalPalette.current
-    val phase by rememberInfiniteTransition(label = "Loading").animateFloat(.38f, .86f,
-        infiniteRepeatable(tween(750), RepeatMode.Reverse), label = "Highlight")
-    Spacer(modifier.background(Brush.horizontalGradient(listOf(Color(p.elevated).copy(alpha = phase), Color(p.elevated))), RoundedCornerShape(5.dp)))
+    val base = Color(if (p.dark) 0xff1c1c1e else 0xffebebf0)
+    val highlight = Color(if (p.dark) 0xff2c2c2e else 0xfff7f7fa)
+    if (!android.animation.ValueAnimator.areAnimatorsEnabled()) {
+        Spacer(modifier.background(base, RoundedCornerShape(5.dp)))
+        return
+    }
+    val position by rememberInfiniteTransition(label = "Loading").animateFloat(-1f, 1f,
+        infiniteRepeatable(tween(1100), RepeatMode.Restart), label = "Sweep")
+    Spacer(modifier.clip(RoundedCornerShape(5.dp)).drawBehind {
+        val x = position * size.width
+        drawRect(Brush.horizontalGradient(listOf(base, highlight, base), x, x + size.width))
+    })
 }

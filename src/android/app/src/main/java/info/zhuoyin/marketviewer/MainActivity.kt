@@ -31,9 +31,10 @@ val LocalPalette = staticCompositionLocalOf { Palette(false) }
 
 @Composable
 fun Label(value: String, size: Int, color: Int, modifier: Modifier = Modifier,
-          weight: FontWeight = FontWeight.Normal, lines: Int = 1) {
+          weight: FontWeight = FontWeight.Normal, lines: Int = 1, lineHeight: TextUnit = (size * 1.2f).sp,
+          letterSpacing: TextUnit = 0.sp) {
     Text(value, modifier, color = Color(color), fontSize = size.sp, fontWeight = weight,
-        lineHeight = (size * 1.2f).sp, maxLines = lines, overflow = TextOverflow.Ellipsis,
+        lineHeight = lineHeight, letterSpacing = letterSpacing, maxLines = lines, overflow = TextOverflow.Ellipsis,
         style = TextStyle(fontFeatureSettings = "tnum"))
 }
 
@@ -82,12 +83,16 @@ private fun MarketScreen(app: MarketApplication, state: MarketState) {
         }
     }
     val refresh: () -> Unit = { if (!app.busy.value) scope.launch { app.refresh() }; Unit }
-    BackHandler(page != "Stocks" || edit) { if (page != "Stocks") page = "Stocks" else edit = false }
+    var detail by rememberSaveable { mutableStateOf<Ticker?>(null) }
+    val list = androidx.compose.foundation.lazy.rememberLazyListState()
+    val focus = androidx.compose.ui.platform.LocalFocusManager.current
+    val openDetail: (Ticker) -> Unit = { focus.clearFocus(); detail = it }
+    BackHandler(detail == null && (page != "Stocks" || edit)) { if (page != "Stocks") page = "Stocks" else edit = false }
     Box(Modifier.fillMaxSize().background(Color(if (page == "Settings") p.grouped else p.canvas))
-        .windowInsetsPadding(WindowInsets.safeDrawing), contentAlignment = Alignment.TopCenter) {
+        .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)), contentAlignment = Alignment.TopCenter) {
         Box(Modifier.widthIn(max = 600.dp).fillMaxSize()) {
-            Box(if (page == "Stocks") Modifier else Modifier.clearAndSetSemantics {}) {
-                StockList(state, busy, edit, snack, refresh, { page = it }, { edit = !edit }, { restore = true }) { ticker ->
+            Box(if (page == "Stocks" && detail == null) Modifier else Modifier.clearAndSetSemantics {}) {
+                StockList(state, list, openDetail, busy, edit, snack, refresh, { page = it }, { edit = !edit }, { restore = true }) { ticker ->
                     val index = state.tickers.indexOf(ticker)
                     scope.launch {
                         app.store.editList { list -> list.filterNot { it.symbol == ticker.symbol } }
@@ -97,12 +102,29 @@ private fun MarketScreen(app: MarketApplication, state: MarketState) {
                     }
                 }
             }
-            when (page) {
-                "Settings" -> SettingsScreen(state.settings, { page = "Stocks" }) { transform ->
-                    scope.launch { app.store.changeSettings(transform) }
+            val overlay = page == "Settings" || page == "Search" || detail != null
+            Box((if (overlay) Modifier.fillMaxSize().background(Color(if (page == "Settings") p.grouped else p.canvas)) else Modifier)
+                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom))) {
+                when (page) {
+                    "Settings" -> SettingsScreen(state.settings, { page = "Stocks" }) { transform ->
+                        scope.launch { app.store.changeSettings(transform) }
+                    }
+                    "Search" -> Box(if (detail == null) Modifier else Modifier.clearAndSetSemantics {}) {
+                        SearchScreen(app, state.tickers, { page = "Stocks" }, openDetail) { symbol ->
+                            page = "Stocks"
+                            scope.launch {
+                                val latest = app.store.state.first()
+                                val index = latest.tickers.indexOfFirst { it.symbol == symbol }
+                                if (index >= 0) list.scrollToItem(index + 1 + (if (latest.snapshot.failed.isEmpty()) 0 else 1) + (if (edit) 1 else 0))
+                            }
+                        }
+                    }
+                    "News" -> NewsScreen(state, busy, refresh) { page = "Stocks" }
                 }
-                "Search" -> SearchScreen(app, state.tickers, { page = "Stocks" })
-                "News" -> NewsScreen(state, busy, refresh) { page = "Stocks" }
+                detail?.let { ticker -> key(ticker.symbol) {
+                    BackHandler { detail = null }
+                    StockDetail(app, state, ticker, page) { detail = null }
+                } }
             }
         }
     }

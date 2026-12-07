@@ -1,0 +1,80 @@
+package info.zhuoyin.marketviewer
+
+import java.io.IOException
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+import kotlinx.serialization.json.*
+
+enum class ChartRange(val label: String, val period: String, val interval: String, val context: String, val axisPattern: String) {
+    Day("1D", "1d", "5m", "Today", "HH:mm"),
+    Week("1W", "5d", "30m", "Past Week", "EEE"),
+    Month("1M", "1mo", "1d", "Past Month", "MMM d"),
+    Quarter("3M", "3mo", "1d", "Past 3 Months", "MMM d"),
+    Year("1Y", "1y", "1wk", "Past Year", "MMM"),
+    FiveYears("5Y", "5y", "1mo", "Past 5 Years", "yyyy")
+}
+
+data class Candle(val time: Long, val open: Double, val high: Double, val low: Double, val close: Double, val volume: Long)
+data class ExtendedPrice(val label: String, val price: Double, val time: Long?)
+data class ChartHistory(
+    val range: ChartRange, val bars: List<Candle>, val interval: String,
+    val price: Double, val previous: Double?, val exchange: String, val currency: String,
+    val regular: LongRange?, val marketTime: Long?, val zone: ZoneId, val extended: ExtendedPrice?,
+    val open: Double?, val high: Double?, val low: Double?, val yearHigh: Double?, val yearLow: Double?, val volume: Long?
+) {
+    fun timeLabel(time: Long, pattern: String): String = Instant.ofEpochSecond(time).atZone(zone)
+        .format(DateTimeFormatter.ofPattern(pattern, Locale.US))
+}
+
+private fun JsonObject.num(key: String) = (get(key) as? JsonPrimitive)?.doubleOrNull?.takeIf { it.isFinite() && it > 0 }
+private fun JsonObject.long(key: String) = (get(key) as? JsonPrimitive)?.longOrNull
+private fun JsonObject.text(key: String) = (get(key) as? JsonPrimitive)?.contentOrNull
+
+fun parseHistory(body: String, range: ChartRange): ChartHistory? {
+    val chart = (Json.parseToJsonElement(body) as? JsonObject)?.get("chart") as? JsonObject ?: throw IOException("Missing chart")
+    val error = chart["error"] as? JsonObject
+    if (error != null && error.text("code") != "Not Found") throw IOException("Chart service error")
+    val row = (chart["result"] as? JsonArray)?.firstOrNull() as? JsonObject ?: return null
+    val meta = row["meta"] as? JsonObject ?: throw IOException("Missing chart metadata")
+    val price = meta.num("regularMarketPrice") ?: return null
+    val previous = meta.num("chartPreviousClose") ?: meta.num("previousClose")
+    val periods = meta["currentTradingPeriod"] as? JsonObject
+    val session = periods?.get("regular") as? JsonObject
+    val regular = session?.long("start")?.let { start -> session.long("end")?.let { start..it } }
+    val series = ((row["indicators"] as? JsonObject)?.get("quote") as? JsonArray)?.firstOrNull() as? JsonObject
+    fun point(key: String, index: Int) = (series?.get(key) as? JsonArray)?.getOrNull(index) as? JsonPrimitive
+    fun priceAt(key: String, index: Int) = point(key, index)?.doubleOrNull?.takeIf { it > 0 && it.isFinite() }
+    val bars = buildList<Candle> {
+        (row["timestamp"] as? JsonArray)?.forEachIndexed { index, stamp ->
+            val time = (stamp as? JsonPrimitive)?.longOrNull ?: return@forEachIndexed
+            val close = priceAt("close", index) ?: return@forEachIndexed
+            val open = priceAt("open", index) ?: lastOrNull()?.close ?: close
+            add(Candle(time, open, maxOf(open, close, priceAt("high", index) ?: close),
+                minOf(open, close, priceAt("low", index) ?: close), close,
+                point("volume", index)?.longOrNull?.coerceAtLeast(0) ?: 0))
+        }
+    }
+    val step = if (bars.size <= 80) 1 else if (range == ChartRange.Day) 3 else (bars.size + 63) / 64
+    val rolled = if (step == 1) bars else bars.chunked(step).map { group ->
+        Candle(group.first().time, group.first().open, group.maxOf(Candle::high), group.minOf(Candle::low),
+            group.last().close, group.sumOf(Candle::volume))
+    }
+    val day = if (range == ChartRange.Day) bars.filter { regular == null || it.time in regular } else emptyList()
+    val last = bars.lastOrNull()
+    val extended = when {
+        range != ChartRange.Day -> null
+        last != null && regular != null && last.time !in regular ->
+            ExtendedPrice(if (last.time < regular.first) "Pre-Market" else "After Hours", last.close, last.time)
+        meta.num("postMarketPrice") != null -> ExtendedPrice("After Hours", meta.num("postMarketPrice")!!, meta.long("postMarketTime"))
+        meta.num("preMarketPrice") != null -> ExtendedPrice("Pre-Market", meta.num("preMarketPrice")!!, meta.long("preMarketTime"))
+        else -> null
+    }
+    val zone = try { ZoneId.of(meta.text("exchangeTimezoneName") ?: "UTC") } catch (_: java.time.DateTimeException) { ZoneId.of("UTC") }
+    return ChartHistory(range, rolled, if (step == 1) range.interval else if (range == ChartRange.Day) "15m" else "${step}×${range.interval}",
+        price, previous, meta.text("fullExchangeName") ?: meta.text("exchangeName").orEmpty(), meta.text("currency").orEmpty(),
+        regular, meta.long("regularMarketTime"), zone, extended, meta.num("regularMarketOpen") ?: day.firstOrNull()?.open,
+        meta.num("regularMarketDayHigh") ?: day.maxOfOrNull(Candle::high), meta.num("regularMarketDayLow") ?: day.minOfOrNull(Candle::low),
+        meta.num("fiftyTwoWeekHigh"), meta.num("fiftyTwoWeekLow"), meta.long("regularMarketVolume"))
+}

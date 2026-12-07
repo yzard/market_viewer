@@ -10,9 +10,9 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 
-class MarketApplication : Application() {
+open class MarketApplication : Application() {
     val store by lazy { MarketStore(marketPreferences) }
-    val yahoo = Yahoo()
+    open val yahoo: MarketData = Yahoo()
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     val busy = MutableStateFlow(false)
     private val lock = Mutex()

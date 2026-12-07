@@ -13,15 +13,54 @@ class MarketTest {
     @get:Rule val temp = TemporaryFolder()
     private fun fixture(name: String) = javaClass.getResource("/$name.json")!!.readText()
 
+    @Test fun emptyStoreUsesFreshInstallDefaults() = runBlocking {
+        val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
+        try {
+            val store = MarketStore(PreferenceDataStoreFactory.create(scope = scope) { File(temp.root, "new.preferences_pb") })
+            assertEquals(Settings(Interval.Fifteen, false, Theme.System), store.state.first().settings)
+        } finally { scope.coroutineContext.job.cancelAndJoin() }
+    }
+
+    @Test fun unavailableSymbolNeverShowsAPartialQuote() {
+        assertNull(YahooParser.chart(fixture("unlisted"), 0))
+        assertNull(parseHistory(fixture("unlisted"), ChartRange.Day))
+        val snapshot = Snapshot(mapOf("TESTNA" to Quote(12.0, null, listOf(12.0), 0)))
+        assertNull(snapshot.availableQuote("TESTNA"))
+        assertEquals("—", formatPrice(snapshot.availableQuote("TESTNA")?.price))
+    }
+
+    @Test fun rangeRequestParameters() {
+        assertEquals(listOf("1d/5m", "5d/30m", "1mo/1d", "3mo/1d", "1y/1wk", "5y/1mo"),
+            ChartRange.entries.map { "${it.period}/${it.interval}" })
+    }
+
+    @Test fun historyDropsMissingCloseAndKeepsWicksAndVolumesAligned() {
+        val chart = parseHistory(fixture("history"), ChartRange.Day)!!
+        assertEquals(listOf(Candle(600,99.0,101.0,98.0,100.0,10), Candle(1200,100.0,102.0,100.0,102.0,0),
+            Candle(1800,103.0,104.0,100.0,101.0,19)), chart.bars)
+        assertEquals(ExtendedPrice("After Hours",101.0,1800), chart.extended)
+        assertEquals(99.0, chart.open!!, 0.0)
+        assertEquals(102.0, chart.high!!, 0.0)
+    }
+
+    @Test fun extendedDayRollupPreservesFirstLastExtremaAndVolume() {
+        val prices = (1..90).joinToString(",")
+        val body = """{"chart":{"result":[{"meta":{"regularMarketPrice":90},"timestamp":[$prices],"indicators":{"quote":[{"close":[$prices],"volume":[$prices]}]}}]}}"""
+        val chart = parseHistory(body, ChartRange.Day)!!
+        assertEquals("15m",chart.interval)
+        assertEquals(30,chart.bars.size)
+        assertEquals(Candle(1,1.0,3.0,1.0,3.0,6), chart.bars.first())
+        assertEquals(90.0,chart.bars.last().close,0.0)
+    }
     @Test fun chartPreservesNullBarsAndUsesSessionPreviousClose() {
         val quote = YahooParser.chart(fixture("chart"), 42)!!
         assertEquals(listOf(98.2, null, 100.3, 102.4), quote.closes)
         assertEquals(2.5, quote.percent!!, .00001)
         assertEquals(42L, quote.fetched)
     }
-    @Test fun lastCloseSuppliesMissingPrice() {
+    @Test fun missingRegularPriceLeavesQuoteUnavailable() {
         val body = fixture("chart").replace("102.5", "null")
-        assertEquals(102.4, YahooParser.chart(body, 0)!!.price, .00001)
+        assertNull(YahooParser.chart(body, 0))
     }
     @Test fun previousCloseFallback() {
         assertEquals(99.0, YahooParser.chart(fixture("chart").replace("100.0","null"), 0)!!.previous!!, 0.0)
@@ -92,18 +131,19 @@ class MarketTest {
         }
     }
     @Test fun pixelLauncherAllocatesWholeWatchlistRows() {
-        for (cell in listOf(Cell(172,224), Cell(360,224), Cell(360,464))) {
-            val free = cell.height - 2 * cell.vertical - cell.headerHeight - cell.rowHeight * cell.visibleRows
+        for (cell in listOf(Cell(172, 224, WidgetSize.Small), Cell(360, 224, WidgetSize.Medium), Cell(360, 464, WidgetSize.Large))) {
+            assertEquals(if (cell.header) 6 else 3, cell.visibleRows)
+            val free = cell.height - cell.top - cell.bottom - cell.headerHeight - cell.rowHeight * cell.visibleRows
             assertTrue(free in 0..12)
         }
     }
 
     @Test fun foldSizesAdaptHeaderRowsAndSparklines() {
-        assertEquals(0, Cell(132,140).chartWidth)
-        assertEquals(40, Cell(132,140).rowHeight)
-        assertEquals(34, Cell(168,200).chartWidth)
-        assertFalse(Cell(268,140).header)
-        assertTrue(Cell(268,292).header)
-        assertEquals(64, Cell(344,408).chartWidth)
+        assertEquals(0, Cell(132, 140, WidgetSize.Small).chartWidth)
+        assertEquals(40, Cell(132, 140, WidgetSize.Small).rowHeight)
+        assertEquals(34, Cell(168, 200, WidgetSize.Small).chartWidth)
+        assertFalse(Cell(268, 140, WidgetSize.Medium).header)
+        assertTrue(Cell(268, 292, WidgetSize.Large).header)
+        assertEquals(64, Cell(344, 408, WidgetSize.Large).chartWidth)
     }
 }

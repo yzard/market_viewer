@@ -20,22 +20,26 @@ import java.text.SimpleDateFormat
 import java.util.*
 import kotlin.math.roundToInt
 
-data class Cell(val width: Int, val height: Int) {
+enum class WidgetSize { Small, Medium, Large }
+
+data class Cell(val width: Int, val height: Int, val size: WidgetSize) {
     val tier get() = when { width < 155 -> 0; width < 240 -> 1; width < 290 -> 2; else -> 3 }
-    val header get() = height >= 240
+    val header get() = size == WidgetSize.Large
     val compact get() = tier < 2
-    private val nominalRowHeight get() = when {
-        header -> if (height >= 400) 50 else if (height >= 340) 49 else 48
-        height < 156 -> if (compact) 40 else 42
-        compact -> 46
-        else -> 48
-    }
     val horizontal get() = listOf(10, 12, 12, 14)[tier]
-    val vertical get() = if (height < 156) 7 else 9
-    val headerHeight get() = if (header) 32 else 0
-    private val listHeight get() = (height - 2 * vertical - headerHeight).coerceAtLeast(0)
-    val visibleRows get() = (listHeight / nominalRowHeight).coerceAtLeast(1)
-    val rowHeight get() = if (listHeight % nominalRowHeight <= 12) nominalRowHeight else listHeight / visibleRows
+    val top get() = if (header) 10 else if (tier == 0 || tier == 2 || height < 156) 8 else 9
+    val bottom get() = if (header) 8 else top
+    val headerHeight get() = if (header) 33 else 0
+    val visibleRows get() = when (size) {
+        WidgetSize.Small -> if (height >= 280) 6 else 3
+        WidgetSize.Medium -> 3
+        WidgetSize.Large -> if (height < 310) 5 else 6
+    }
+    val rowHeight: Int get() {
+        val fit = ((height - top - bottom - headerHeight) / visibleRows).coerceAtLeast(1)
+        if (size == WidgetSize.Small && height <= 162) return minOf(fit, if (height < 152) 40 else 46)
+        return fit
+    }
     val chartWidth get() = listOf(0, 34, 52, 64)[tier]
     val chartHeight get() = listOf(0, 20, 24, 26)[tier]
 }
@@ -75,11 +79,13 @@ open class StockWidget : AppWidgetProvider() {
                 val options = manager.getAppWidgetOptions(id)
                 val width = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 132)
                 val height = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 140)
-                val fallback = Cell(width, height)
+                val provider = manager.getAppWidgetInfo(id)?.provider ?: continue
+                val size = WidgetSize.entries[providers.indexOfFirst { it.name == provider.className }.takeIf { it >= 0 } ?: continue]
+                val fallback = Cell(width, height, size)
                 val views = if (Build.VERSION.SDK_INT >= 31) {
                     val sizes = options.getParcelableArrayList<SizeF>(AppWidgetManager.OPTION_APPWIDGET_SIZES).orEmpty()
                     if (sizes.isEmpty()) frame(context, id, fallback, state, dark)
-                    else RemoteViews(sizes.distinct().take(16).associateWith { frame(context, id, Cell(it.width.toInt(), it.height.toInt()), state, dark) })
+                    else RemoteViews(sizes.distinct().take(16).associateWith { frame(context, id, Cell(it.width.toInt(), it.height.toInt(), size), state, dark) })
                 } else frame(context, id, fallback, state, dark)
                 manager.updateAppWidget(id, views)
                 manager.notifyAppWidgetViewDataChanged(id, R.id.ticker_list)
@@ -91,20 +97,28 @@ open class StockWidget : AppWidgetProvider() {
             return RemoteViews(context.packageName, R.layout.widget).apply {
                 setInt(R.id.card, "setBackgroundResource", if (dark) R.drawable.widget_dark else R.drawable.widget_light)
                 // Round once per rendered row, just as ListView does at fractional densities.
-                val top = context.px(cell.vertical)
+                val top = context.px(cell.top)
                 val rowsHeight = cell.visibleRows * context.px(cell.rowHeight)
                 val bottom = (context.px(cell.height) - top - context.px(cell.headerHeight) - rowsHeight).coerceAtLeast(0)
-                setViewPadding(R.id.card, context.px(cell.horizontal), top, context.px(cell.horizontal), bottom)
+                setViewPadding(R.id.content, context.px(cell.horizontal), top, context.px(cell.horizontal), bottom)
                 setViewVisibility(R.id.header, if (cell.header) View.VISIBLE else View.GONE)
+                setViewVisibility(R.id.header_rule, if (cell.header) View.VISIBLE else View.GONE)
+                setInt(R.id.header_rule, "setBackgroundColor", p.divider)
+                for (indicator in listOf(R.id.short_indicator, R.id.tall_indicator)) {
+                    val show = state.tickers.size > cell.visibleRows && ((indicator == R.id.tall_indicator) == cell.header)
+                    setViewVisibility(indicator, if (show) View.VISIBLE else View.GONE)
+                    setImageViewResource(indicator, if (dark) R.drawable.thumb_dark else R.drawable.thumb_light)
+                }
                 setTextViewText(R.id.date, SimpleDateFormat("MMM d", Locale.getDefault()).format(Date()))
                 setTextViewText(R.id.timestamp, if (cell.compact) "" else updated(state))
                 setTextColor(R.id.widget_title, p.text)
-                listOf(R.id.date, R.id.timestamp, R.id.refresh).forEach { setTextColor(it, p.secondary) }
+                listOf(R.id.date, R.id.timestamp).forEach { setTextColor(it, p.secondary) }
+                setInt(R.id.refresh, "setColorFilter", p.secondary)
                 if (id == null) return@apply
                 setOnClickPendingIntent(R.id.refresh, WidgetRefresh.action(context, WidgetRefresh.MANUAL))
                 val adapter = Intent(context, TickerService::class.java).apply {
                     data = Uri.parse("marketviewer://widget/$id/${cell.width}/${cell.height}/$dark/${state.settings.invert}")
-                    putExtra("width", cell.width); putExtra("height", cell.height); putExtra("dark", dark)
+                    putExtra("size", cell.size.name); putExtra("width", cell.width); putExtra("height", cell.height); putExtra("dark", dark)
                 }
                 setRemoteAdapter(R.id.ticker_list, adapter)
                 val flags = PendingIntent.FLAG_UPDATE_CURRENT or (if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0)
@@ -116,21 +130,29 @@ open class StockWidget : AppWidgetProvider() {
             val p = Palette(dark)
             val ticker = state.tickers.getOrNull(position)
             if (ticker == null) return RemoteViews(context.packageName, R.layout.widget_footer).apply {
-                setInt(R.id.footer, "setMinimumHeight", context.px(cell.rowHeight))
+                setInt(R.id.footer, "setMinimumHeight", context.px(if (cell.compact) 28 else 30))
                 setTextColor(R.id.footer, p.secondary)
-                setTextViewText(R.id.footer, listOf(updated(state), "Refresh ↻").filter(String::isNotBlank).joinToString(" · "))
+                setTextViewText(R.id.footer, if (cell.compact) "${updated(state)} ↻" else "Updated ${updated(state)} · Tap to refresh ↻")
                 setOnClickFillInIntent(R.id.footer, Intent().putExtra("refresh", true))
             }
-            val quote = state.snapshot.quotes[ticker.symbol]
+            val quote = state.snapshot.availableQuote(ticker.symbol)
             val color = p.market(quote?.percent, state.settings.invert)
-            val cap = when (color.family) {
+            val regularCap = when (color.family) {
                 "green" -> if (dark) R.drawable.cap_dark_green else R.drawable.cap_light_green
                 "red" -> if (dark) R.drawable.cap_dark_red else R.drawable.cap_light_red
                 else -> if (dark) R.drawable.cap_dark_neutral else R.drawable.cap_light_neutral
             }
+            val cap = when {
+                !cell.compact -> regularCap
+                quote == null && cell.tier == 0 -> 0
+                color.family == "green" -> if (dark) R.drawable.small_dark_green else R.drawable.small_light_green
+                color.family == "red" -> if (dark) R.drawable.small_dark_red else R.drawable.small_light_red
+                else -> if (dark) R.drawable.small_dark_neutral else R.drawable.small_light_neutral
+            }
             return RemoteViews(context.packageName, R.layout.widget_row).apply {
                 setInt(R.id.columns, "setMinimumHeight", context.px(cell.rowHeight) - (context.resources.displayMetrics.density * .5f).roundToInt().coerceAtLeast(1))
                 setInt(R.id.rule, "setBackgroundColor", p.divider)
+                setViewVisibility(R.id.rule, if (cell.header && position == state.tickers.lastIndex) View.INVISIBLE else View.VISIBLE)
                 setTextViewText(R.id.symbol, ticker.symbol)
                 setTextViewText(R.id.company, ticker.name)
                 setTextViewText(R.id.price, formatPrice(quote?.price))
@@ -143,7 +165,10 @@ open class StockWidget : AppWidgetProvider() {
                 setInt(R.id.change, "setWidth", context.px(capWidth))
                 setInt(R.id.change, "setHeight", context.px(if (cell.compact) 17 else 19))
                 setInt(R.id.price, "setMaxWidth", context.px(capWidth + 6))
-                val gap = context.px(if (cell.compact) 4 else 8)
+                val capPad = context.px(if (cell.compact) 4 else 5)
+                setViewPadding(R.id.change, capPad, 0, capPad, 0)
+                val gap = context.px(listOf(6, 6, 8, 10)[cell.tier])
+                setViewPadding(R.id.identity, 0, 0, if (cell.chartWidth > 0) gap else 0, 0)
                 setViewPadding(R.id.numbers, gap, 0, 0, 0)
                 listOf(R.id.symbol to if (cell.compact) 13f else 14f, R.id.company to if (cell.compact) 10f else 11f,
                     R.id.price to if (cell.compact) 12f else 13f, R.id.change to if (cell.compact) 10.5f else 11f)
@@ -163,7 +188,7 @@ class LargeWidget : StockWidget()
 
 class TickerService : RemoteViewsService() {
     override fun onGetViewFactory(intent: Intent): RemoteViewsFactory {
-        val cell = Cell(intent.getIntExtra("width", 132), intent.getIntExtra("height", 140))
+        val cell = Cell(intent.getIntExtra("width", 132), intent.getIntExtra("height", 140), WidgetSize.valueOf(requireNotNull(intent.getStringExtra("size"))))
         val dark = intent.getBooleanExtra("dark", systemDark())
         return object : RemoteViewsFactory {
             @Volatile private var state = MarketState()

@@ -1,0 +1,221 @@
+package info.zhuoyin.marketviewer
+
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material3.*
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.*
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.*
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.*
+import kotlinx.coroutines.launch
+import java.io.IOException
+import java.util.Locale
+
+private fun deltaText(change: Double, base: Double) =
+    "${formatChange(change, false)} (${formatChange(100 * change / base, true)})"
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun StockDetail(app: MarketApplication, state: MarketState, ticker: Ticker, origin: String, back: () -> Unit) {
+    val p = LocalPalette.current
+    val symbol = ticker.symbol
+    var range by rememberSaveable { mutableStateOf(ChartRange.Day) }
+    var request by remember { mutableIntStateOf(0) }
+    val cache = remember { mutableStateMapOf<ChartRange, ChartHistory>() }
+    var displayed by remember { mutableStateOf<ChartHistory?>(null) }
+    var loading by remember { mutableStateOf(true) }
+    var missing by remember { mutableStateOf(false) }
+    var failed by remember { mutableStateOf(false) }
+    LaunchedEffect(range, request) {
+        val cached = cache[range]
+        if (cached != null) displayed = cached
+        loading = true
+        failed = false
+        try {
+            val chart = app.yahoo.history(symbol, range)
+            missing = chart == null && range == ChartRange.Day
+            if (chart != null) cache[range] = chart else cache.remove(range)
+            displayed = chart
+        } catch (_: IOException) {
+            failed = true
+            displayed = cached
+        } finally { loading = false }
+    }
+    val snack = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+    val member = state.tickers.indexOfFirst { it.symbol == symbol }
+    val current = cache[ChartRange.Day] ?: displayed
+    val quote = state.snapshot.availableQuote(symbol)
+    val price = if (missing) null else current?.price ?: quote?.price
+    val dayPrevious = cache[ChartRange.Day]?.previous ?: quote?.previous ?: current?.previous
+    val base = if (range == ChartRange.Day) dayPrevious else displayed?.takeIf { it.range == range }?.bars?.firstOrNull()?.open
+    val end = if (range == ChartRange.Day) price else displayed?.takeIf { it.range == range }?.bars?.lastOrNull()?.close
+    val change = if (base != null && end != null) end - base else null
+    val closed = current?.regular?.let { System.currentTimeMillis()/1000 !in it } == true
+    val extended = current?.extended?.takeIf { range == ChartRange.Day }
+    Box(Modifier.fillMaxSize().background(Color(p.canvas)).pointerInput(Unit) {}) {
+        Column {
+            Row(Modifier.fillMaxWidth().height(52.dp).padding(start = 8.dp, end = 16.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                Row(Modifier.height(48.dp).clickable(onClick = back).semantics { contentDescription = "Back to $origin" },
+                    verticalAlignment = Alignment.CenterVertically) {
+                    BackChevron()
+                    Label(origin, 16, p.accent)
+                }
+                Box(Modifier.height(48.dp).semantics { contentDescription = if (member < 0) "Add $symbol to watchlist" else "Remove $symbol from watchlist" }
+                    .clickable {
+                        scope.launch {
+                            val removing = member >= 0
+                            app.store.editList { list -> if (removing) list.filterNot { it.symbol == symbol } else list + ticker }
+                            snack.currentSnackbarData?.dismiss()
+                            if (removing) {
+                                if (snack.showSnackbar("Removed $symbol from watchlist", "Undo", duration = SnackbarDuration.Short) == SnackbarResult.ActionPerformed)
+                                    app.store.editList { list -> list.toMutableList().apply { add(member.coerceIn(0,size), ticker) } }
+                            } else {
+                                app.scope.launch { app.refresh(symbol) }
+                                kotlinx.coroutines.withTimeoutOrNull(3000) { snack.showSnackbar("Added $symbol to watchlist", duration = SnackbarDuration.Indefinite) }
+                            }
+                        }
+                    }, contentAlignment = Alignment.Center) {
+                    val added = member >= 0
+                    Row(Modifier.height(32.dp).background(Color(if (added) p.elevated else p.accent), CircleShape)
+                        .border(.5.dp, if (added) Color(p.border) else Color.Transparent, CircleShape).padding(horizontal = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Icon(if (added) Icons.Default.Check else Icons.Default.Add, null, Modifier.size(14.dp),
+                            tint = if (added) Color(p.market(1.0, false).stroke) else Color.White)
+                        Label("Watchlist", 13, if (added) p.text else -1, weight = FontWeight.SemiBold)
+                    }
+                }
+            }
+            PullToRefreshBox(isRefreshing = loading && request > 0, onRefresh = { request++ }) {
+                Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
+                    Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Label(symbol, 28, p.text, Modifier.alignByBaseline(), FontWeight.Bold, lineHeight = 32.sp, letterSpacing = (-.4).sp)
+                        val tag = if (missing) "" else listOf(current?.exchange ?: ticker.exchange.substringBefore(" ·"), current?.currency.orEmpty())
+                            .filter(String::isNotBlank).joinToString(" · ")
+                        Label(tag, 12, p.secondary, Modifier.alignByBaseline(), FontWeight.SemiBold, letterSpacing = .2.sp)
+                    }
+                    Label(ticker.name, 14, p.secondary, Modifier.padding(top = 2.dp), lines = 2, lineHeight = 18.sp)
+                    HorizontalDivider(Modifier.padding(top = 10.dp, bottom = 12.dp), .5.dp, Color(p.divider))
+                    Label(formatPrice(price), 36, if (price == null) p.secondary else p.text, weight = FontWeight.Bold, lineHeight = 40.sp, letterSpacing = (-.6).sp)
+                    Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Label(if (missing) "Quote unavailable" else if (change != null && base != null) deltaText(change,base) else "—",
+                            15, if (change == null || missing) p.secondary else p.market(change, state.settings.invert).stroke,
+                            Modifier.alignByBaseline(), FontWeight.SemiBold, lineHeight = 20.sp, letterSpacing = (-.1).sp)
+                        if (!missing) Label(if (range == ChartRange.Day && closed) "At close" else range.context, 13, p.secondary, Modifier.alignByBaseline())
+                    }
+                    if (!missing && extended != null && price != null) Row(Modifier.padding(top = 6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Label(extended.label, 11, if (p.dark) 0xffbf94ff.toInt() else p.yahoo,
+                            Modifier.background(Color(p.yahoo).copy(alpha = .08f), RoundedCornerShape(6.dp)).padding(horizontal = 7.dp, vertical = 3.dp), FontWeight.SemiBold)
+                        Label(formatPrice(extended.price), 13, p.text, weight = FontWeight.Medium)
+                        val delta = extended.price - price
+                        Label(deltaText(delta,price), 13, p.market(delta,state.settings.invert).stroke, weight = FontWeight.SemiBold)
+                        extended.time?.let { Label("· ${current.timeLabel(it,"h:mm a z")}", 12, p.secondary) }
+                    } else if (!missing && closed && current != null) {
+                        Label("Market closed" + (current.marketTime?.let { " · At close ${current.timeLabel(it, "h:mm a z")}" } ?: ""),
+                            12, p.secondary, Modifier.padding(top = 6.dp), FontWeight.Medium)
+                    }
+                    BoxWithConstraints(Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 6.dp)) {
+                        Row(Modifier.horizontalScroll(rememberScrollState()).widthIn(min = maxWidth), horizontalArrangement = Arrangement.SpaceBetween) {
+                            ChartRange.entries.forEach { choice ->
+                                val active = range == choice && !missing
+                                Box(Modifier.size(48.dp).clickable(enabled = !missing) { range = choice }.semantics { selected = active },
+                                    contentAlignment = Alignment.Center) {
+                                    Box(Modifier.size(44.dp,30.dp).background(if (active) Color(p.elevated) else Color.Transparent, RoundedCornerShape(8.dp))
+                                        .border(.5.dp, if (active) Color(p.border) else Color.Transparent, RoundedCornerShape(8.dp)), contentAlignment = Alignment.Center) {
+                                        Label(choice.label, 13, if (active) p.text else p.secondary, Modifier.alpha(if (missing) .55f else 1f),
+                                            if (active) FontWeight.Bold else FontWeight.SemiBold)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    val chart = displayed
+                    if (failed && chart != null) TextButton(onClick = { request++ }) { Text("Offline · Showing cached chart · Retry") }
+                    when {
+                        chart != null && chart.bars.isNotEmpty() -> Box {
+                            Crossfade(chart, Modifier.alpha(if (loading) .45f else 1f), animationSpec = tween(150), label = "Range") {
+                                CandleChart(symbol, it, state.settings.invert)
+                            }
+                            if (loading) LinearProgressIndicator(Modifier.fillMaxWidth().height(2.dp))
+                        }
+                        loading -> LoadingBar(Modifier.fillMaxWidth().height(256.dp))
+                        missing -> ChartNotice("Chart Data Unavailable", "Yahoo Finance does not provide market quotes or candlestick history for $symbol.", "Retry", true) { request++ }
+                        failed -> ChartNotice("Couldn’t load chart data", "", "Retry", false) { request++ }
+                        range == ChartRange.Day -> ChartNotice("Market closed", "No intraday candles yet. Switch to 1W or 1M to view recent sessions.", "View 1W", false) { range = ChartRange.Week }
+                        else -> ChartNotice("No candlestick data for ${range.label}", "", if (range == ChartRange.Month) "View 1W" else "Switch to 1M", false) {
+                            range = if (range == ChartRange.Month) ChartRange.Week else ChartRange.Month
+                        }
+                    }
+                    Statistics(if (missing) null else current)
+                    Text("Data via Yahoo Finance · Delayed up to 15 min · Pull to refresh", Modifier.fillMaxWidth().padding(top = 14.dp, bottom = 24.dp),
+                        fontSize = 12.sp, color = Color(p.secondary), textAlign = TextAlign.Center)
+                }
+            }
+        }
+        SnackbarHost(snack, Modifier.align(Alignment.BottomCenter).padding(16.dp))
+    }
+}
+
+@Composable private fun ChartNotice(title: String, message: String, action: String, unavailable: Boolean, click: () -> Unit) {
+    val p = LocalPalette.current
+    Column(Modifier.fillMaxWidth().height(256.dp).background(Color(p.surface), RoundedCornerShape(14.dp))
+        .border(.5.dp, Color(p.divider), RoundedCornerShape(14.dp)).padding(16.dp),
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+        if (unavailable) Canvas(Modifier.fillMaxWidth().height(36.dp)) {
+            val color = Color(p.secondary)
+            drawLine(color.copy(alpha = .6f), Offset(0f,center.y), Offset(size.width,center.y), 1.dp.toPx(),
+                pathEffect = PathEffect.dashPathEffect(floatArrayOf(3.dp.toPx(),3.dp.toPx())))
+            for (i in -1..1) {
+                val x = center.x + i * 8.dp.toPx()
+                val y = center.y - i * 3.dp.toPx()
+                drawLine(color, Offset(x,y-10.dp.toPx()), Offset(x,y+10.dp.toPx()), 1.5.dp.toPx())
+                drawLine(color, Offset(x,y-4.dp.toPx()), Offset(x,y+4.dp.toPx()), 5.dp.toPx())
+            }
+        }
+        Label(title, 15, p.text, weight = FontWeight.SemiBold)
+        if (message.isNotEmpty()) Text(message, Modifier.padding(vertical = 6.dp), fontSize = 13.sp, lineHeight = 17.sp,
+            color = Color(p.secondary), textAlign = TextAlign.Center)
+        TextButton(onClick = click, colors = ButtonDefaults.textButtonColors(containerColor = Color(p.elevated)),
+            contentPadding = PaddingValues(horizontal = 18.dp, vertical = 4.dp)) { Text(action) }
+    }
+}
+
+@Composable private fun Statistics(data: ChartHistory?) {
+    val p = LocalPalette.current
+    val volume = data?.volume?.let { n ->
+        val unit = listOf(1_000_000_000 to "B", 1_000_000 to "M", 1_000 to "K").firstOrNull { n >= it.first }
+        if (unit == null) n.toString() else String.format(Locale.US,"%.1f%s", n.toDouble()/unit.first, unit.second)
+    } ?: "—"
+    val values = listOf("Open" to formatPrice(data?.open), "Prev Close" to formatPrice(data?.previous),
+        "Day High" to formatPrice(data?.high), "Day Low" to formatPrice(data?.low),
+        "52W High" to formatPrice(data?.yearHigh), "52W Low" to formatPrice(data?.yearLow), "Volume" to volume, "Exchange" to data?.exchange.orEmpty().ifBlank { "—" })
+    Spacer(Modifier.height(14.dp))
+    values.chunked(2).forEach { pair ->
+        HorizontalDivider(thickness = .5.dp, color = Color(p.divider))
+        Row(Modifier.fillMaxWidth().height(36.dp), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+            pair.forEach { (label,value) ->
+                Row(Modifier.weight(1f).fillMaxHeight(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Label(label,13,p.secondary)
+                    Label(value,13,if (value == "—") p.secondary else p.text,weight = FontWeight.SemiBold)
+                }
+            }
+        }
+    }
+}

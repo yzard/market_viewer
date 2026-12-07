@@ -1,0 +1,98 @@
+package info.zhuoyin.marketviewer
+
+import android.graphics.Paint
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.*
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.*
+import androidx.compose.ui.graphics.*
+import androidx.compose.ui.semantics.*
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.*
+import kotlin.math.abs
+
+@Composable
+fun CandleChart(symbol: String, history: ChartHistory, invert: Boolean) {
+    val p = LocalPalette.current
+    val bars = history.bars
+    val last = bars.last()
+    val readout = "O ${formatPrice(last.open)}   H ${formatPrice(last.high)}   L ${formatPrice(last.low)}   C ${formatPrice(last.close)}"
+    Column {
+        Row(Modifier.fillMaxWidth().height(24.dp)) {
+            Label(readout, 11, p.secondary, Modifier.weight(1f), FontWeight.Medium)
+            Label("${history.range.label} · ${history.interval}", 11, p.secondary, weight = FontWeight.Medium)
+        }
+        Canvas(Modifier.fillMaxWidth().height(244.dp).semantics {
+            contentDescription = "Candlestick chart for $symbol, ${history.range.label} range, open ${last.open}, high ${last.high}, low ${last.low}, close ${last.close}"
+        }) {
+            val width = size.width - 48.dp.toPx()
+            val volume = bars.maxOf(Candle::volume)
+            val pane = (if (volume > 0) 188 else 224).dp.toPx()
+            val bottom = 224.dp.toPx()
+            val slot = width / bars.size
+            val body = (slot * .64f).coerceIn(2.dp.toPx(), 10.dp.toPx()).coerceAtMost((slot - 1.dp.toPx()).coerceAtLeast(1f))
+            val low = bars.minOf(Candle::low)
+            val high = bars.maxOf(Candle::high)
+            val span = (high - low).coerceAtLeast(high * .0001)
+            val mid = (high + low) / 2
+            fun y(value: Double) = pane / 2 - ((value - mid) / span).toFloat() * (pane - 16.dp.toPx())
+            val grid = Color(if (p.dark) 0xff1f1f22 else 0xffebebf0)
+            val dashed = PathEffect.dashPathEffect(floatArrayOf(2.dp.toPx(), 3.dp.toPx()))
+            val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = p.secondary; textSize = 11.sp.toPx() }
+            fun label(text: String, x: Float, baseline: Float, align: Paint.Align) {
+                paint.textAlign = align
+                drawContext.canvas.nativeCanvas.drawText(text, x, baseline, paint)
+            }
+            val base = history.previous?.takeIf { history.range == ChartRange.Day && it in low..high }
+            val session = history.regular
+            if (history.range == ChartRange.Day && session != null) {
+                val shade = Color(if (p.dark) 0x14a277ff else 0x0f6001d2)
+                listOf(0 to bars.takeWhile { it.time < session.first }.size,
+                    bars.indexOfFirst { it.time > session.last }.let { if (it < 0) bars.size else it } to bars.size).forEach { (a,b) ->
+                    if (a < b) {
+                        drawRect(shade, Offset(a*slot, 0f), Size((b-a)*slot, bottom))
+                        val edge = if (a == 0) b*slot else a*slot
+                        drawLine(Color(p.yahoo).copy(alpha = .25f), Offset(edge,0f), Offset(edge,bottom), .5.dp.toPx(), pathEffect = dashed)
+                    }
+                }
+            }
+            for (i in 0..3) {
+                val value = mid + span * (.5 - i / 3.0)
+                val level = y(value)
+                drawLine(grid, Offset(0f, level), Offset(width, level), .5.dp.toPx())
+                if (base == null || abs(level - y(base)) >= 16.dp.toPx())
+                    label(formatPrice(value), size.width, level + paint.textSize / 3, Paint.Align.RIGHT)
+                val index = bars.lastIndex * i / 3
+                val x = (index + .5f) * slot
+                drawLine(grid, Offset(x, 0f), Offset(x, bottom), .5.dp.toPx(), pathEffect = dashed)
+                label(history.timeLabel(bars[index].time, history.range.axisPattern), x, size.height - 3.dp.toPx(),
+                    when (i) { 0 -> Paint.Align.LEFT; 3 -> Paint.Align.RIGHT; else -> Paint.Align.CENTER })
+            }
+            if (base != null) {
+                val pos = y(base)
+                drawLine(Color(p.baseline), Offset(0f,pos), Offset(width,pos), 1.dp.toPx(), pathEffect = dashed)
+                drawRoundRect(Color(p.elevated), Offset(width,pos-8.dp.toPx()), Size(size.width-width,16.dp.toPx()), CornerRadius(4.dp.toPx()))
+                label(formatPrice(base), size.width - 2.dp.toPx(), pos + paint.textSize/3, Paint.Align.RIGHT)
+            }
+            if (volume > 0) drawLine(grid, Offset(0f,pane), Offset(width,pane), .5.dp.toPx())
+            bars.forEachIndexed { index, bar ->
+                val x = (index + .5f) * slot
+                val change = if (bar.open != bar.close) bar.close - bar.open
+                    else if (bar.close >= (bars.getOrNull(index-1)?.close ?: history.previous ?: bar.close)) 1.0 else 0.0
+                val color = Color(p.market(change, invert).stroke)
+                val wick = if (body < 3.dp.toPx()) 1.dp else 1.2.dp
+                drawLine(color, Offset(x,y(bar.high)), Offset(x,y(bar.low)), wick.toPx(), StrokeCap.Round)
+                val h = abs(y(bar.open)-y(bar.close)).coerceAtLeast(1.5.dp.toPx())
+                drawRoundRect(color, Offset(x-body/2,(y(bar.open)+y(bar.close)-h)/2), Size(body,h),
+                    CornerRadius((if (body < 4.dp.toPx()) .5.dp else 1.dp).toPx()))
+                if (bar.volume > 0) {
+                    val barHeight = (28.dp.toPx() * bar.volume.toDouble() / volume).toFloat().coerceAtLeast(2.dp.toPx())
+                    drawRect(color.copy(alpha = if (p.dark) .28f else .24f),
+                        Offset(x-body/2,bottom-2.dp.toPx()-barHeight), Size(body,barHeight))
+                }
+            }
+            if (volume > 0) label("VOL", 2.dp.toPx(), pane + 13.dp.toPx(), Paint.Align.LEFT)
+        }
+    }
+}
