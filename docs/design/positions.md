@@ -71,16 +71,20 @@ Following the unanimous industry convention ([positions-research.md](positions-r
      - zh-CN: `"用于自动按该日期之后的拆股或合股调整数量与成本。"`
    - Validation: must be `<= LocalDate.now(venue.zone)`. Error: `"Acquired date cannot be in the future"` / `"购入日期不能晚于今天"`.
 
-### 2.2 Entry / Edit Sheet Geometry (`dp` / `sp`)
-- **Compact / Phone (`< 600dp` or `H < 480dp`)**: `ModalBottomSheet` (`24dp` top radius, `color.bg.surface`, `36×5dp` grabber, `imePadding()` so keyboard never covers the Save button).
-- **Two-Pane (`>= 600dp` & `H >= 480dp`)**: Centered modal dialog card (`maxWidth = 440dp`, `20dp` radius, `0.5dp` `color.twoPane.modalBorder`, over `color.bg.scrim`).
-- **Header**: Title (`Add Position · NVDA` / `Edit Position · NVDA`, `19sp` Bold) + close `×` button (`30dp` elevated circle inside `48dp` target) + live reference price pill (`Current price: $138.81`, `12sp` Medium `tnum`, `color.text.secondary`).
+### 2.2 Entry / Edit Sheet Geometry & Landscape Keyboard Accessibility (`dp` / `sp`, Updated in v0.1.8)
+- **3-Part IME-Safe Structure (Shared by Both Hosts — see [round7-v018.md](round7-v018.md) §6)**:
+  1. **Fixed Top Header**: Title (`Add Position · NVDA` / `Edit Position · NVDA`, `19sp` Bold; `17sp` if height above IME `< 320dp`) + close `×` button (`30dp` elevated circle inside `48dp` target) + live reference price (`Current price: $138.81`, `12sp` Medium `tnum`, `color.text.secondary`).
+  2. **Scrollable Middle Form (`Modifier.weight(1f, fill = false).verticalScroll(scrollState)`)**: `Shares` (`ImeAction.Next`), `Average Cost` (`ImeAction.Done`), derived `Total Cost` summary strip, `Acquired Date` + `Today` + helper caption, and (Edit mode) `Split adjustments` history + destructive `Remove Position` text button (`48dp` height, `color.accent.destructive`).
+  3. **Pinned Sticky Save Bar (Outside Scroll, Directly Above IME)**: `0.5dp` top hairline divider + `color.bg.surface` container (`paddingHorizontal = 18dp`, `paddingVertical = 10dp`, or `8dp` in short landscape `< 480dp`) holding the full-width **`Save Position` / `保存持仓`** primary button (`height = 48dp`, `44dp` allowed if height above IME `< 260dp`, `radius = 12dp`, `color.accent.interactive`, `#FFFFFF` `16sp` SemiBold, disabled at `0.38` alpha while invalid). *Ultra-short fallback*: if visible height above IME `< 180dp`, collapse Save into the scrollable body with bottom `imePadding()` so the focused field keeps at least `64dp` of scroll room while Save remains scrollable into view.
+- **Host A — Compact / Phone (`< 600dp` or `H < 480dp`, including Phone Landscape)**:
+  - Set `android:windowSoftInputMode="adjustResize"` on `MainActivity`.
+  - `ModalBottomSheet` (`24dp` top radius, `color.bg.surface`, `36×5dp` grabber, `skipPartiallyExpanded = true`, `contentWindowInsets = { WindowInsets(0) }`) with `Modifier.fillMaxWidth().navigationBarsPadding().imePadding()` on the root sheet `Column` (wrapping Header + scrollable Body + sticky Save bar; max width `<= 560dp` in phone landscape).
+- **Host B — Two-Pane / Fold Inner (`>= 600dp` & `H >= 480dp`)**:
+  - `Dialog(onDismissRequest = close, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false))` wrapping a full-size scrim `Box(Modifier.fillMaxSize().safeDrawingPadding().imePadding().padding(horizontal = 24.dp, vertical = 16.dp), contentAlignment = Alignment.Center)` around the centered modal `Surface` (`maxWidth = 440dp`, `maxHeight = 640dp`, `20dp` radius, `0.5dp` `color.twoPane.modalBorder`), ensuring the dialog shrinks cleanly above the landscape keyboard with Save reachable in 1 tap.
 - **Inputs**: Rounded `10dp` containers (`color.bg.surfaceElevated`, `height = 48dp`, `paddingHorizontal = 14dp`, `16sp` Regular `tnum`, `1.5dp` `color.accent.interactive` focus border).
-- **Primary CTA**: Full-width `48dp` pill (`radius = 12dp`, `color.accent.interactive`, `#FFFFFF` `16sp` SemiBold): **`Save Position` / `保存持仓`** (disabled at `0.38` alpha while invalid).
 - **Edit Mode Only**:
   - If `splitHistory.isNotEmpty()`, show a compact read-only **`Split adjustments` / `拆股调整记录`** log above the destructive button.
-  - Destructive text button (`48dp` height, centered, `color.accent.destructive`, `15sp` SemiBold): **`Remove Position` / `清除持仓`**.
-  - Tapping `Remove Position` opens a confirmation `AlertDialog`:
+  - Tapping **`Remove Position` / `清除持仓`** opens a confirmation `AlertDialog`:
     - Title: `Remove NVDA position?` / `清除 NVDA 持仓？`
     - Body: `Your saved shares and average cost for NVDA will be deleted. NVDA will stay in your watchlist.` / `将删除 NVDA 已保存的持仓数量与平均成本，NVDA 仍会保留在自选股列表中。`
     - Actions: `Cancel` / `取消` · `Remove` / `清除` (`color.accent.destructive`).

@@ -142,8 +142,9 @@ Between 60–120s full `/v8/finance/chart` reconciliations, the active `1D` cand
   - Run the foreground poll loop strictly inside `lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED)` in `MainActivity`.
   - When the user presses Home, switches apps, or turns the screen off (`ON_STOP`), the coroutine cancels immediately—**0 network calls in the background**.
   - On return (`ON_START`), if `now - lastQuotePoll >= baseCadence` and any symbol is active, fire an immediate catch-up batch fetch (with `>= 3s` debounce to avoid rapid-toggle storms).
-- **Modal Overlay Throttling**:
-  - While full-screen/modal `Settings` or `Edit Watchlist` is open, pause the 10–15s foreground poll loop (the user isn't watching prices); resume immediately when closing the overlay.
+- **Modal Overlay Throttling (Updated in v0.1.8 — see [round7-v018.md](round7-v018.md) §4)**:
+  - **Keep foreground polling active while `Edit Watchlist` is open**: `Edit Watchlist` is an in-place mode on `Stocks` (and in Two-Pane keeps the right-hand `StockDetail` live and visible). Never pause foreground polling or flash `"Delayed · Retrying"` / `"行情延迟 · 重试中"` merely because `Edit Watchlist` was open.
+  - Pause the 10–15s foreground poll loop **only** while full modal overlays that completely leave the market screen (`Settings`, `News`, or `Search` without an opened `searchDetail`) are open; resume with an immediate catch-up fetch on close without falsely displaying `"Delayed · Retrying"`.
 - **Strict Widget Isolation**:
   - Foreground live polling **NEVER** calls `WidgetRefresh.configure()`, never cancels or resets `WorkManager` (`widget-periodic`), and never reschedules `AlarmManager` (`widget-short`).
   - `WidgetRefresh` and `QuoteWorker` read `settings.interval` exclusively.
@@ -160,10 +161,10 @@ With automatic 10–30s foreground updates, users need a quiet signal that price
 
 | State | Condition | Indicator Dot | `en` Copy | `zh-CN` Copy |
 |---|---|---|---|---|
-| **Live (Active & Fresh)** | `anyActiveSession && failures == 0 && age <= 2 × cadence` | `5dp` circle, `color.market.green.stroke` (`#30D158` D / `#248A3D` L); gentle `2400ms` opacity breath `1.0 → 0.40 → 1.0` (`static 1.0` when reduced motion enabled) | **`Live · Updated 9:41:05 PM`** | **`实时 · 更新于 21:41:05`** |
+| **Live (Active & Fresh)** | `anyActiveSession && failures == 0 && age <= 2 × cadence` | `5dp` circle, `color.market.green.stroke` (`#30D158` D / `#248A3D` L), **static `alpha = 1.0f`** *(v0.1.8 — zero infinite animation; optional bounded `360ms` one-shot `1.0 → 0.55 → 1.0` pulse strictly when displayed quote data changes, never on no-op ticks)* | **`Live · Updated 9:41:05 PM`** | **`实时 · 更新于 21:41:05`** |
 | **Updating** | Poll in flight > `1200ms` (rare; don't flash on fast `200ms` polls) | Same `5dp` dot (static) | `Updating…` | `更新中…` |
 | **Delayed / Backoff** | `consecutiveFailures >= 1` or `YahooSession` cooldown during active session | `5dp` circle, `color.chart.staleDot` (`#FFB340` D / `#8A5A00` L), static | **`Delayed · Retrying`** | **`行情延迟 · 重试中`** |
-| **Market Closed** | `PAUSED`, `CLOSED_WEEKEND`, or `CLOSED_HOLIDAY` (no active symbols) | **No dot** (never imply live streaming when closed) | **`As of Fri 8:00 PM EST`** | **`截至 周五 20:00 EST`** |
+| **Market Closed** | `PAUSED`, `CLOSED_WEEKEND`, or `CLOSED_HOLIDAY` (no active symbols) | **No dot** (never imply live streaming when closed) | **`As of Fri 8:00 PM EST`** | **`截至 周五 20:00 美东时间`** |
 
 ### 4.3 Placement (`dp` / `sp`)
 - **Stock List**:
@@ -172,7 +173,7 @@ With automatic 10–30s foreground updates, users need a quiet signal that price
 - **Stock Detail**:
   - Replace `"Yahoo Finance · Pull to refresh"` in the bottom attribution line with:
     - Active session: **`● Live · Updated 9:41:05 PM · Yahoo Finance`** (`● 实时 · 更新于 21:41:05 · Yahoo Finance`)
-    - Closed market: **`As of Fri 8:00 PM EST · Yahoo Finance · Pull to refresh`** (`截至 周五 20:00 EST · Yahoo Finance · 下拉刷新`)
+    - Closed market: **`As of Fri 8:00 PM EST · Yahoo Finance · Pull to refresh`** (`截至 周五 20:00 美东时间 · Yahoo Finance · 下拉刷新`)
   - Costs **`0 dp`** of above-the-fold vertical budget (preserves Round 4b layout untouched).
 - **Widgets**: Never show a pulsing `"Live"` dot on home-screen widgets (widgets are scheduled snapshots, not live streams; they keep their existing `Sun 10:48 PM ↻` timestamp).
 

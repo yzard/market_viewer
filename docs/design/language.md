@@ -82,7 +82,7 @@ Place the **`Language` (`语言`)** row inside the **`DISPLAY & LANGUAGE` (`显�
 - **`en` (`Locale.US`)**: Keeps the exact existing **12-hour (`h:mm a`)** patterns established in Round 3c (`Sun 10:48 PM EST`, `9:00 PM tonight`, `9 PM`, `4 AM`, `9:30`, `4 PM`, `8 PM`).
 - **`zh-CN` (`Locale.SIMPLIFIED_CHINESE`)**: Uses **24-hour (`HH:mm` / `H:mm`)** consistently across all prose, headers, charts, and widgets (`周日 22:48 EST`, `今晚 21:00`, `21:00`, `04:00`, `09:30`, `16:00`, `20:00`).
   - **Why 24-hour in `zh-CN`**: (1) Standard across Chinese US-stock platforms (Futu/moomoo, Tiger, Xueqiu, iOS zh-CN Stocks); (2) eliminates ambiguous Chinese period words across US overnight hours (`晚上9:00` vs `下午9:00` vs `凌晨3:55`); (3) saves `2–3` full-width CJK characters on tight `< 360dp` Fold Cover headers and `2×2` / `2×4` / `4×4` widget captions, preventing truncation!
-- **Timezone label**: All US market times stay in **`America/New_York`**. In `en`, show `EST` / `EDT` (full) or `ET` (chart axis). In `zh-CN`, keep `EST` / `EDT` in full wall-clock timestamps (`周日 22:48 EST`) and `美东` (or `ET`, `2` chars — use **`美东`** on chart axis & early close notices, **`EST`/`EDT`** when paired with wall-clock time so daylight-saving state remains unambiguous).
+- **Timezone label (Updated in v0.1.8 — see [round7-v018.md](round7-v018.md) §3)**: All US market times stay in **`America/New_York`**. In `en`, show `EST` / `EDT` (full headers & `As of` captions) or `ET` (chart axis & compact early-close widgets). In `zh-CN`, **never** rely on `java.time` pattern `z` for named market zones (which renders `GMT-05:00` / `GMT-04:00` under ICU `zh-CN`): map **`America/New_York`** and **`America/Toronto`** (both EST `-05:00` and EDT `-04:00`) to **`美东时间`** in full headers, Detail Line 3/4, List strips, and closed `LiveStatus` (`周日 22:48 美东时间`, `截至 周五 20:00 美东时间`), and **`美东`** in compact contexts (`1D` chart axis at all widths, scrub readout `成交 · 21:02 美东`, early-close widgets, TSX schedule). Map other built-in zones in `zh-CN` as `America/Chicago` → `美中时间` / `美中`, `Europe/London` → `伦敦时间` / `伦敦`, `Asia/Hong_Kong` → `香港时间` / `港时`, and `UTC` → `UTC`.
 
 ### 3.2 Complete Date & Time Format Matrix
 
@@ -91,21 +91,21 @@ Place the **`Language` (`语言`)** row inside the **`DISPLAY & LANGUAGE` (`显�
 | **Stock List editorial date** *(local device date)* | `MMMM d` → **`December 6`** | `M月d日` → **`12月6日`** |
 | **`4×4` Widget header date** *(active trade date)* | `MMM d` → **`Dec 7`** | `M月d日` → **`12月7日`** |
 | **Trade date (full)** | `EEE MMM d` → **`Mon Dec 7`** | `M月d日 E` → **`12月7日 周一`** |
-| **Wall-clock (full, Detail & List)** | `EEE h:mm a z` → **`Sun 10:48 PM EST`** | `E HH:mm z` → **`周日 22:48 EST`** |
+| **Wall-clock (full, Detail & List)** | `EEE h:mm a z` → **`Sun 10:48 PM EST`** | `E HH:mm` + `zoneLabel(full)` → **`周日 22:48 美东时间`** *(both EST `-05:00` & EDT `-04:00`; never `GMT-05:00`)* |
 | **Wall-clock (compact & Widgets)** | `EEE h:mm a` → **`Sun 10:48 PM`** | `E HH:mm` → **`周日 22:48`** |
 | **Time only (prose)** | `h:mm a` → **`9:00 PM`**, **`1:00 PM`** | `HH:mm` → **`21:00`**, **`13:00`** |
 | **Live refresh timestamp (seconds)** | `h:mm:ss a` → **`9:41:05 PM`** | `HH:mm:ss` → **`21:41:05`** |
 | **At close context (Detail)** | `At close · Fri Dec 4` | `收盘 · 12月4日 周五` |
 | **Regular-close baseline (List & Widgets `4×4`/`2×4`/`2×2` W2)** | `Close · Fri Dec 4` *(W1 `< 155dp`: `Fri Dec 4`)* | `收盘 · 12月4日 周五` *(W1 `< 155dp`: `12/4 周五`)* |
 | **Key Statistics session header** | `Regular session · Fri Dec 4` | `常规时段 · 12月4日 周五` |
-| **Active extended trade-date + wall-clock (Full)** | `Mon Dec 7 trading day · Sun 10:48 PM EST` | `12月7日 周一交易日 · 周日 22:48 EST` |
-| **Active extended trade-date + wall-clock (Compact `< 360dp`)** | `Mon Dec 7 day · Sun 10:48 PM` | `12/7 周一交易日 · 周日 22:48` |
+| **Active extended trade-date + wall-clock (Full)** | `Mon Dec 7 trading day · Sun 10:48 PM EST` | `12月7日 周一交易日 · 周日 22:48 美东时间` |
+| **Active extended trade-date + wall-clock (Compact `< 360dp`)** | `Mon Dec 7 trading day · Sun 10:48 PM` *(v0.1.8 unified — never `Mon Dec 7 day`)* | `12/7 周一交易日 · 周日 22:48` |
 | **Reopen — same evening (`D_open == today`)** | `Paused · Tue Dec 8 trading day starts 9:00 PM tonight` | `休市暂停 · 12月8日 周二交易日 今晚 21:00 开盘` |
 | **Reopen — later evening (`D_open > today`, Sun)** | `Mon Dec 7 trading day starts Sun 9:00 PM` | `12月7日 周一交易日 周日 21:00 开盘` |
 | **Reopen — holiday weekend (full)** | `Holiday weekend · Tue Jan 19 trading day starts Mon Jan 18, 9:00 PM` | `节假日周末 · 1月19日 周二交易日 1月18日 周一 21:00 开盘` |
 | **Reopen — compact (`< 360dp` / Widgets)** | `Starts 9 PM tonight` / `Starts Sun 9 PM` | `今晚 21:00 开盘` / `周日 21:00 开盘` |
 | **Reopen — `2×2` ultra-compact** | `Paused · 9 PM` / `Closed · Sun 9p` | `暂停 · 21:00` / `休市 · 周日21:00` |
-| **`1D` Chart X-Axis ticks (US 23/5)** | `9 PM`, `4 AM`, `9:30`, `4 PM`, `8 PM` + `ET` *(compact: `9p`, `4a`, `9:30`, `4p`, `8p`)* | `21:00`, `04:00`, `09:30`, `16:00`, `20:00` + `美东` *(compact `< 345dp`: `21`, `4`, `9:30`, `16`, `20` + `ET`)* |
+| **`1D` Chart X-Axis ticks (US 23/5)** | `9 PM`, `4 AM`, `9:30`, `4 PM`, `8 PM` + `ET` *(compact: `9p`, `4a`, `9:30`, `4p`, `8p`)* | `21:00`, `04:00`, `09:30`, `16:00`, `20:00` + `美东` *(compact `< 345dp`: `21`, `4`, `9:30`, `16`, `20` + `美东`)* |
 | **Multi-day Chart X-Axis (`1W` / `1M` / `3M` / `1Y` / `5Y`)** | `1W`: `EEE` (`Mon`) · `1M`/`3M`: `MMM d` (`Nov 12`) · `1Y`: `MMM` (`Dec`) · `5Y`: `yyyy` (`2024`) | `1W`: `E` (`周一`) · `1M`/`3M`: `M/d` (`11/12`) · `1Y`: `M月` (`12月`) · `5Y`: `yyyy` (`2024`) |
 | **OHLC Scrub Readout** | `Candle · 2:35 PM` / `Candle · Nov 12 2:30 PM` / `Sale · 9:02 PM ET` | `K线 · 14:35` / `K线 · 11月12日 14:30` / `成交 · 21:02 美东` |
 | **Under-chart overnight freshness** | `Nasdaq last sale · through 9:02 PM` | `Nasdaq 逐笔成交 · 截至 21:02` |
@@ -301,7 +301,8 @@ Every user-visible string across the entire application—audited from all 24 Ko
 | `a11y_stat_unavailable` | `%1$s unavailable` | `%1$s暂无数据` | Shimmer placeholder a11y |
 | `detail_footer_pull` | `%1$s · Pull to refresh` | `%1$s · 下拉刷新` | Footer when closed/manual |
 | `live_updated` | `Live · Updated %1$s` | `实时 · 更新于 %1$s` | Foreground live indicator |
-| `live_as_of` | `As of %1$s` | `截至 %1$s` | Closed-market freshness |
+| `live_updating` | `Updating…` | `更新中…` | Slow foreground poll (`> 1200ms`) |
+| `live_as_of` | `As of %1$s` | `截至 %1$s` | Closed-market freshness (`%1$s` uses `美东时间` in `zh-CN`) |
 | `live_delayed_retry` | `Delayed · Retrying` | `行情延迟 · 重试中` | Backoff / 429 indicator |
 
 ### 4.7 Sessions, Holidays & Widgets (`MarketSchedule.kt`, `TradingCalendar.kt`, `SessionDisplay.kt`, `StockWidget.kt`)
@@ -322,7 +323,16 @@ Every user-visible string across the entire application—audited from all 24 Ko
 | `session_holiday_weekend` | `Holiday weekend` | `节假日周末` | Reopen prefix |
 | `session_weekend` | `Weekend` | `周末` | Closed reason |
 | `session_no_overnight_trades` | `No overnight trades yet` | `暂无夜盘成交` | Detail header |
-| `session_awaiting_quote` | `Awaiting quote` | `等待报价` | Detail header |
+| `session_awaiting_quote` | `Awaiting quote` | `等待报价` | Detail header, List Pre/Post waiting row, `2×4`/`4×4` `W4` waiting subtitle (v0.1.8) |
+| `session_awaiting_short` | `Awaiting` | `等待报价` | Compact `2×4`/`4×4` `W3` (`240–289dp`) waiting subtitle (v0.1.8) |
+| `tz_us_eastern_full` | *(uses `EST`/`EDT` via `z`)* | `美东时间` | `America/New_York` & `America/Toronto` full wall-clock label in `zh-CN` (v0.1.8) |
+| `tz_us_eastern_short` | `ET` | `美东` | `1D` chart axis, scrub readout, compact early-close widgets (v0.1.8) |
+| `tz_us_central_full` | *(uses `CST`/`CDT` via `z`)* | `美中时间` | `America/Chicago` full wall-clock label in `zh-CN` (v0.1.8) |
+| `tz_us_central_short` | `CT` | `美中` | `America/Chicago` `1D` chart axis in `zh-CN` (v0.1.8) |
+| `tz_uk_london_full` | *(uses `GMT`/`BST` via `z`)* | `伦敦时间` | `Europe/London` full wall-clock label in `zh-CN` (v0.1.8) |
+| `tz_uk_london_short` | `GMT` / `BST` | `伦敦` | `Europe/London` `1D` chart axis in `zh-CN` (v0.1.8) |
+| `tz_hk_full` | `HKT` | `香港时间` | `Asia/Hong_Kong` full wall-clock label in `zh-CN` (v0.1.8) |
+| `tz_hk_short` | `HKT` | `港时` | `Asia/Hong_Kong` `1D` chart axis in `zh-CN` (v0.1.8) |
 | `session_early_close` | `Early close %1$s` | `提前收盘 %1$s` | Early-close chip |
 | `session_early_close_short` | `Early close` | `提前收盘` | `2×2` widget footer |
 | `session_early_close_detail` | `Closes %1$s · Post ends %2$s` | `%1$s 收盘 · 盘后至 %2$s` | Detail early-close line |
