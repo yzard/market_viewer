@@ -1,6 +1,6 @@
 # Market Viewer
 
-Market Viewer is an Android watchlist with Yahoo Finance quotes, ticker search, and business news. US stocks and ETFs use a venue-specific 23/5 schedule. Overnight quotes can come from Yahoo, Nasdaq or Google Finance. Version 0.1.4 supports Android 8.0 and later and targets Android 15. The package name is `info.zhuoyin.marketviewer`.
+Market Viewer is an Android watchlist with Yahoo Finance quotes, ticker search, and business news. US stocks and ETFs use a venue-specific 23/5 schedule. Overnight quotes can come from Yahoo, Nasdaq or Google Finance. Version 0.1.5 supports Android 8.0 and later and targets Android 15. The package name is `info.zhuoyin.marketviewer`.
 
 ## Build on Linux
 
@@ -15,7 +15,7 @@ Run these commands from the repository root. Docker supplies JDK 17, the Android
 | Command | Result |
 | --- | --- |
 | `verify` | Compiles the app and instrumentation APKs, runs JVM unit tests, and runs Android lint. |
-| `assemble-debug` | Writes `dist/android/debug/market-viewer-0.1.4-debug.apk`. |
+| `assemble-debug` | Writes `dist/android/debug/market-viewer-0.1.5-debug.apk`. |
 | `screenshots` | Captures the app and pinned Pixel Launcher widgets on a disposable API 35 emulator. See the [screenshot manifest](docs/screenshots/MANIFEST.md). |
 | `session-screenshots` | During a live US overnight session, captures NVDA and AAPL detail, the watchlist, all three pinned widget sizes and two clock-injected examples. Set `MARKET_SHOT_DIR` to choose the output directory. |
 | `instrumented-test` | Boots a disposable headless Android 15 emulator, runs the device tests, and stops the container. This command needs x86-64 Linux and an accessible `/dev/kvm`. |
@@ -26,13 +26,15 @@ Gradle keeps dependencies under `build/android/cache/`. Tests and lint write rep
 
 ## Use the app
 
-Search for a ticker with the magnifier. Tap a search result or watchlist row to open Stock Detail. Select a range from 1D through 5Y to see candlesticks and trading volume. Tap the plus button in Search to add a ticker. Swipe a row to the left or open **More → Edit Watchlist** to remove it. Tap **Undo** to restore a removed ticker. Tap a change capsule to switch between percentage and point changes.
+Search for a ticker with the magnifier. Tap a search result or watchlist row to open Stock Detail. Select a range from 1D through 5Y to see candlesticks and trading volume. Tap the plus button in Search to add a ticker. Swipe left to remove a row. Open More → Edit Watchlist to drag a handle or use the red minus button. Each change also updates the pinned widgets. Tap **Undo** to restore a removed ticker. Tap a change capsule to switch between percentage and point changes.
+
+Windows at least 600 dp wide and 480 dp tall show the watchlist beside the selected stock. The app remembers the last selected symbol. On the cover screen, Back returns from stock detail to the list.
 
 Pull down on the list or choose **More → Refresh Now** to update prices and news. Tap or drag **Business News** to open the article list. Open **More → Settings** to change the refresh interval, theme, or gain and loss colors.
 
 ## Widgets and preview
 
-Add **Stocks 2×2**, **Stocks 2×4**, or **Stocks 4×4** from the launcher's widget picker. The medium widget spans four columns and two rows. Scroll inside a widget to see more tickers. Short widgets have a refresh action after the last row. Tall widgets have a refresh action in the header.
+Add **Stocks 2×2**, **Stocks 2×4**, or **Stocks 4×4** from the launcher's widget picker. The medium widget spans four columns and two rows. Scroll inside a widget to see more tickers. The [0.1.5 capture manifest](docs/screenshots/v0.1.5/MANIFEST.md) lists measured row heights and visible counts. Short widgets have a refresh action after the last row. Tall widgets have a refresh action in the header.
 
 To open the preview on a device with the debug APK installed and ADB connected, run this command.
 
