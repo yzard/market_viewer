@@ -76,7 +76,7 @@ class WidgetPreviewTest {
                             }
                         }
                         measures += "$dpi $extended $cell $heights $count"
-                        assertEquals(measures.last(), cell.visibleRows(extended), count)
+                        assertEquals(measures.last(), cell.copy(radius = if (android.os.Build.VERSION.SDK_INT >= 31) (context.resources.getDimension(android.R.dimen.system_app_widget_background_radius)/context.resources.displayMetrics.density).coerceIn(16f,32f) else 24f).visibleRows(extended), count)
                     }
                 }
             }
@@ -111,7 +111,7 @@ class WidgetPreviewTest {
                         assertEquals(right,card.findViewById<TextView>(R.id.caption_right).text.toString())
                         val row = StockWidget.row(ui.activity,cell,data,true,0).apply(ui.activity,parent)
                         assertEquals("-7.81%",row.findViewById<TextView>(R.id.change).text.toString())
-                        assertEquals(if (size == WidgetSize.Small) "NVIDIA" else "☾ Overnight 138.07 -0.53%",
+                        assertEquals(if (size != WidgetSize.Large) "NVIDIA" else "☾ Overnight 138.07 -0.53%",
                             row.findViewById<TextView>(R.id.company).text.toString())
                     }
                 }

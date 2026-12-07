@@ -113,6 +113,11 @@ open class MarketApplication : Application() {
         }) }
     }
 
+    fun refreshAdded(symbol: String) = scope.launch {
+        refresh(symbol)
+        StockWidget.updateAll(this@MarketApplication,store.state.first())
+    }
+
     fun flushWidgets() { scope.launch { persistQuotes(); StockWidget.updateAll(this@MarketApplication,store.state.first()) } }
 
     override fun onCreate() {

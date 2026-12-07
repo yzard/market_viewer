@@ -37,7 +37,7 @@ fun StockList(state: MarketState, list: LazyListState, openDetail: (Ticker) -> U
     val locale = LocalAppLocale.current
     val schedule = state.headerSchedule(clock)?.copy(locale = locale)
     val density = LocalDensity.current
-    val compact by remember(list, density) { derivedStateOf { list.firstVisibleItemIndex > 0 || list.firstVisibleItemScrollOffset > with(density) { 68.dp.toPx() } } }
+    val compact by remember(list, density, sidebar) { derivedStateOf { list.firstVisibleItemIndex > 0 || list.firstVisibleItemScrollOffset > with(density) { (if (sidebar > 0) 44.dp else 60.dp).toPx() } } }
     var points by rememberSaveable { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     if (edit) {
@@ -127,8 +127,12 @@ fun StockList(state: MarketState, list: LazyListState, openDetail: (Ticker) -> U
                 }
             }
         }
-        if (compact) Box(Modifier.fillMaxWidth().height(52.dp).background(Color(p.canvas).copy(alpha = .97f)), contentAlignment = Alignment.Center) {
-            Label(ctx.getString(R.string.stocks), 17, p.text, weight = FontWeight.Bold)
+        if (compact) Box(Modifier.fillMaxWidth().height(56.dp)
+            .background(if (sidebar == 0) Color(p.canvas) else if (p.dark) Color(0xff161618) else Color(0xfff5f5f7))
+            .clickable(interactionSource = null,indication = null) {},
+            contentAlignment = if (sidebar > 0) Alignment.CenterStart else Alignment.Center) {
+            Label(ctx.getString(R.string.stocks),17,p.text,Modifier.padding(start = if (sidebar > 0) 16.dp else 0.dp),FontWeight.Bold)
+            HorizontalDivider(Modifier.align(Alignment.BottomCenter),.5.dp,Color(p.divider))
         }
         var menu by remember { mutableStateOf(false) }
         Box(Modifier.align(Alignment.TopEnd).padding(end = 16.dp, top = if (compact) 6.dp else 10.dp)) {

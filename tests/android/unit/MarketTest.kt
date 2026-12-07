@@ -147,20 +147,20 @@ class MarketTest {
             val large = size == WidgetSize.Large
             val reference = Cell(if (size == WidgetSize.Small) 168 else 336, if (large) 346 else 162, size)
             val cover = Cell(if (size == WidgetSize.Small) 132 else 268, if (large) 292 else 140, size)
-            assertEquals(if (large) 37 else 33, reference.rowHeight(true))
-            assertEquals(if (large) 37 else 35, reference.rowHeight(false))
-            assertEquals(if (large) 37 else 32, cover.rowHeight(true))
-            assertEquals(if (large) 37 else 32, cover.rowHeight(false))
+            assertEquals(if (large) 37f else 32.5f, reference.rowHeight(true))
+            assertEquals(if (large) 37f else 36.5f, reference.rowHeight(false))
+            assertEquals(if (large) 37f else 36f, cover.rowHeight(true))
+            assertEquals(if (large) 37f else 40f, cover.rowHeight(false))
             assertEquals(if (large) 7 else 4, reference.visibleRows(true))
             assertEquals(if (large) 8 else 4, reference.visibleRows(false))
             assertEquals(if (large) 6 else 3, cover.visibleRows(true))
-            assertEquals(if (large) 6 else 4, cover.visibleRows(false))
+            assertEquals(if (large) 6 else 3, cover.visibleRows(false))
         }
     }
     @Test fun foldSizesAdaptHeaderRowsAndSparklines() {
         assertEquals(0, Cell(132, 140, WidgetSize.Small).chartWidth)
-        assertEquals(32, Cell(132, 140, WidgetSize.Small).rowHeight(false))
-        assertEquals(30, Cell(168, 200, WidgetSize.Small).chartWidth)
+        assertEquals(40f, Cell(132, 140, WidgetSize.Small).rowHeight(false))
+        assertEquals(28, Cell(168, 200, WidgetSize.Small).chartWidth)
         assertFalse(Cell(268, 140, WidgetSize.Medium).header)
         assertTrue(Cell(268, 292, WidgetSize.Large).header)
         assertEquals(58, Cell(344, 408, WidgetSize.Large).chartWidth)

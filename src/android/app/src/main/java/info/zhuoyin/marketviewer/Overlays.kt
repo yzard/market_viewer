@@ -170,7 +170,7 @@ fun SearchScreen(app: MarketApplication, watchlist: List<Ticker>, close: () -> U
     val add: (Ticker) -> Unit = { ticker ->
         scope.launch {
             app.store.editList { it + ticker }
-            app.scope.launch { app.refresh(ticker.symbol) }
+            app.refreshAdded(ticker.symbol)
             snack.currentSnackbarData?.dismiss()
             if (snack.showSnackbar(ctx.getString(R.string.search_added_snack, ticker.symbol), ctx.getString(R.string.search_added_view), duration = SnackbarDuration.Short) == SnackbarResult.ActionPerformed)
                 view(ticker.symbol)

@@ -189,10 +189,12 @@ fun StockDetail(app: MarketApplication, state: MarketState, ticker: Ticker, orig
                                 app.store.editList { list -> if (removing) list.filterNot { it.symbol == symbol } else list + ticker }
                                 snack.currentSnackbarData?.dismiss()
                                 if (removing) {
-                                    if (snack.showSnackbar(ctx.getString(R.string.detail_removed_snack, symbol), ctx.getString(R.string.action_undo), duration = SnackbarDuration.Short) == SnackbarResult.ActionPerformed)
+                                    if (snack.undo(ctx,ctx.getString(R.string.detail_removed_snack, symbol),ctx.getString(R.string.action_undo)) == SnackbarResult.ActionPerformed) {
                                         app.store.restore(ticker, member, saved, false)
+                                        app.refreshAdded(symbol)
+                                    }
                                 } else {
-                                    app.scope.launch { app.refresh(symbol) }
+                                    app.refreshAdded(symbol)
                                     kotlinx.coroutines.withTimeoutOrNull(3000) { snack.showSnackbar(ctx.getString(R.string.detail_added_snack, symbol), duration = SnackbarDuration.Indefinite) }
                                 }
                             }
@@ -212,7 +214,7 @@ fun StockDetail(app: MarketApplication, state: MarketState, ticker: Ticker, orig
                         Statistics(if (missing) null else current, regular, compact)
                         PositionCard(app,ticker,state.positions[symbol],quote,schedule,current?.currency.orEmpty(),state.settings.invert)
                         Text(ctx.getString(R.string.detail_footer_pull, listOfNotNull(quote?.source ?: "Yahoo Finance",print?.source).distinct().joinToString(" · ")),
-                            Modifier.fillMaxWidth().padding(vertical = if (compact) 3.dp else 8.dp),
+                            Modifier.fillMaxWidth().padding(top = if (compact) 6.dp else 10.dp,bottom = if (compact) 16.dp else 24.dp),
                             fontSize = 12.sp, color = Color(p.secondary), textAlign = TextAlign.Center)
                     }) {
                         Column(Modifier.testTag("detailHeader")) {
@@ -310,6 +312,7 @@ fun StockDetail(app: MarketApplication, state: MarketState, ticker: Ticker, orig
         Column(Modifier.weight(if (compact) .64f else 1f).verticalScroll(rememberScrollState())
             .padding(horizontal = if (compact) 12.dp else 16.dp)) {
             chart()
+            if (compact) Spacer(Modifier.height(12.dp))
             if (!compact) stats()
         }
         if (compact) {

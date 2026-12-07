@@ -80,10 +80,12 @@ class SessionQuotesTest {
                 else -> error("Unexpected provider")
             }
         }
-        suspend fun one() = client.sessionQuotes(listOf(Ticker("NVDA","")),clock).getValue("NVDA")
+        var pollingClock = clock
+        suspend fun one() = client.sessionQuotes(listOf(Ticker("NVDA","")),pollingClock).getValue("NVDA")
         assertEquals("Nasdaq last sale",one().print?.source)
         assertEquals(listOf("api.nasdaq.com"),urls)
         nasdaq = nasdaq.replace("Global Trading Session","Closed")
+        pollingClock = java.time.Clock.offset(clock,java.time.Duration.ofMinutes(1))
         val google = one()
         assertEquals("Google Finance",google.print?.source)
         assertEquals(138.81,google.price,0.0)

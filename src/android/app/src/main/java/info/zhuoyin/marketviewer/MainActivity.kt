@@ -118,8 +118,9 @@ private fun MarketScreen(app: MarketApplication, state: MarketState, fold: Foldi
         scope.launch {
             app.store.editList { current -> current.filterNot { it.symbol == ticker.symbol } }
             snack.currentSnackbarData?.dismiss()
-            if (snack.showSnackbar(ctx.getString(R.string.list_removed_snack, ticker.symbol), ctx.getString(R.string.action_undo), duration = SnackbarDuration.Short) == SnackbarResult.ActionPerformed) {
+            if (snack.undo(ctx,ctx.getString(R.string.list_removed_snack, ticker.symbol),ctx.getString(R.string.action_undo)) == SnackbarResult.ActionPerformed) {
                 app.store.restore(ticker, index, state.snapshot.quotes[ticker.symbol], reselect)
+                app.refreshAdded(ticker.symbol)
             }
         }
     }
@@ -269,4 +270,13 @@ private fun MarketScreen(app: MarketApplication, state: MarketState, fold: Foldi
         text = { Text(ctx.getString(R.string.restore_dialog_body)) }, confirmButton = {
             TextButton(onClick = { restore = false; scope.launch { app.store.editList { defaults } } }) { Text(ctx.getString(R.string.action_restore)) }
         }, dismissButton = { TextButton(onClick = { restore = false }) { Text(ctx.getString(R.string.action_cancel)) } })
+}
+
+internal suspend fun SnackbarHostState.undo(ctx: android.content.Context, message: String, action: String): SnackbarResult? {
+    val manager = ctx.getSystemService(android.view.accessibility.AccessibilityManager::class.java)
+    val timeout = if (android.os.Build.VERSION.SDK_INT >= 29) manager.getRecommendedTimeoutMillis(7000,
+        android.view.accessibility.AccessibilityManager.FLAG_CONTENT_TEXT or android.view.accessibility.AccessibilityManager.FLAG_CONTENT_CONTROLS) else 7000
+    return kotlinx.coroutines.withTimeoutOrNull(timeout.coerceAtLeast(7000).toLong()) {
+        showSnackbar(message,action,duration = SnackbarDuration.Indefinite)
+    }
 }
