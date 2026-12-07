@@ -2,6 +2,8 @@ package info.zhuoyin.marketviewer
 
 import android.util.Log
 import java.io.IOException
+import java.net.UnknownHostException
+import javax.net.ssl.SSLException
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 import java.time.format.DateTimeParseException
@@ -80,6 +82,8 @@ internal class YahooSession(
         // fc.yahoo.com commonly sets its domain cookie on an HTTP 404.
         try { get("https://fc.yahoo.com/".toHttpUrl()) }
         catch (error: HttpFailure) { if (error.status != 404) throw error }
+        catch (_: UnknownHostException) { /* Try the landing page with the same jar. */ }
+        catch (_: SSLException) { /* The landing page uses a separate TLS endpoint. */ }
         if (cookies.loadForRequest(query).isEmpty()) get("https://finance.yahoo.com/".toHttpUrl())
         if (cookies.loadForRequest(query).isEmpty()) throw IOException("Yahoo session cookie unavailable")
         val value = get(query.resolve("v1/test/getcrumb")!!).trim()

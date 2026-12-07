@@ -49,7 +49,7 @@ A refresh saves quote and news results together. A failed request preserves the 
 | Host curl, Google Finance | The VOO listing on NYSE Arca returned HTTP 200. Its quote record contained 669.37 and 679.48. Its regular session contained 386 observations. |
 | Host curl, Yahoo RSS | The SPY headline feed returned HTTP 200 with 20 items. The older news/rssindex URL returned HTTP 404. |
 
-The emulator used Yahoo for the captured watchlist and news. The fallback page and feed received host probes and parser tests. The emulator session did not need query2 or either fallback. The app uses v8 for quotes and omits v7.
+The emulator used Yahoo for the captured watchlist and news. The fallback page and feed received host probes and parser tests. The emulator session did not need query2 or either fallback. These observations describe version 0.1.1.
 
 ## Stock Detail history
 
@@ -64,4 +64,24 @@ Stock Detail uses the same authenticated v8 chart endpoint and query2 retry as t
 | 1Y | 1y | 1wk | false |
 | 5Y | 5y | 1mo | false |
 
-The parser pairs each timestamp with its open, high, low, close, and volume by index. It skips bars with no close. Above 80 intraday bars, each three consecutive bars form one candle. The combined candle retains the first open, last close, highest high, lowest low, and total volume. Axis labels use the exchange time zone. The current regular-session price stays separate from extended-hours trades.
+The parser pairs each timestamp with its open, high, low, close, and volume by index. It skips incomplete or inconsistent OHLC records. For a 1D series above 80 bars, the app combines up to three bars within each session and trade date. The combined candle retains the first open, last close, highest high, lowest low, and total volume. Axis labels use the exchange time zone. The current regular-session price stays separate from extended-hours trades.
+
+## Overnight data in 0.1.2
+
+The app requests the watchlist in batches of up to 50 symbols. The quote’s listing, trade time and regular close travel with the cached price. A market clock resolves the session even when Yahoo reports CLOSED or supplies Friday’s chart metadata.
+
+| Priority and purpose | HTTPS endpoint | Accepted fields |
+| --- | --- | --- |
+| 1. Yahoo overnight quote | `query1.finance.yahoo.com/v7/finance/quote?symbols=…&overnightPrice=true` | `quoteResponse.result[].overnightMarketPrice`, `overnightMarketTime`, `overnightMarketChange`, `overnightMarketChangePercent` and `quoteSourceName`. Percent values use percentage points. |
+| 2. Nasdaq overnight quote | `api.nasdaq.com/api/quote/{symbol}/info?assetclass=stocks` or `etf` | Matching symbol, Global Trading Session, dated ET sale time and positive primary last sale. Secondary regular close supplies a same-source delta when available. |
+| 3. Google Finance overnight quote | `www.google.com/finance/quote/{symbol}:{listing}?hl=en` | Matching symbol and listing, extended price/change/percent in slot 16, Unix trade time in slot 18. The visible Overnight row must agree on price and minute. |
+| Regular prices and statistics | Yahoo v7 and v8 | `regularMarketPrice`, `regularMarketTime`, `regularMarketPreviousClose`, regular open, high, low and volume. The v8 regular-session candles supply missing statistics. |
+| Overnight line | `api.nasdaq.com/api/quote/{symbol}/chart?assetclass=stocks` or `etf` | Real `chart[].y` last sales, `x` wall times, `z.dateTime` ET labels and dated `timeAsOf`. Isolated observations appear as dots. |
+
+The app attempts an unauthenticated v8 chart request when Yahoo session setup fails. All fallback paths use the same chart window. Price fields such as Yahoo’s `fulldayPrice` and `fulldayChange` cannot establish candle values.
+
+On December 6, 2026, the reference probe saw the default Yahoo batch report CLOSED at 9:19:46 PM ET. The opted-in batch returned Blue Ocean ATS quotes at 9:21:01 and 9:37:01 PM. Nasdaq returned overnight sales between 9:19:58 and 9:25:11 PM. Google showed Overnight at 9:19:58 PM. Yahoo’s intraday bars still ended Friday during probes from 9:19:48 to 9:26:16 PM. [Endpoint observations and samples](round3-live-findings.md)
+
+At 9:20:38 PM, Nasdaq’s first NVDA chart point showed 9 PM ET and 136.05. Treating its numeric time as Unix milliseconds placed it at 4 PM ET. The parser reads the encoded date and time as New York wall time. It requires the visible minute to agree and rejects points outside the session or after the response time. A single price supplies one point. Missing minutes stay empty across gaps longer than five minutes. [Chart observations](round3-live-findings.md)
+
+These services have different venue coverage and display rights. Blue Ocean ATS and Nasdaq Last Sale identify their own feeds. The probes did not establish consolidated tape coverage. Public access does not grant redistribution rights. Google requires prior consent for reprocessing or redistribution. [Yahoo data terms](https://help.yahoo.com/kb/account/SLN2310.html) · [Nasdaq terms](https://www.nasdaq.com/legal) · [Google Finance disclaimer](https://www.google.com/intl/en/googlefinance/disclaimer/) · [UTP data policy](https://www.nasdaqtrader.com/TraderNews.aspx?id=UTP2026-33)

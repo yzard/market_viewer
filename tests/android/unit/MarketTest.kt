@@ -36,16 +36,16 @@ class MarketTest {
 
     @Test fun historyDropsMissingCloseAndKeepsWicksAndVolumesAligned() {
         val chart = parseHistory(fixture("history"), ChartRange.Day)!!
-        assertEquals(listOf(Candle(600,99.0,101.0,98.0,100.0,10), Candle(1200,100.0,102.0,100.0,102.0,0),
+        assertEquals(listOf(Candle(600,99.0,101.0,98.0,100.0,10),
             Candle(1800,103.0,104.0,100.0,101.0,19)), chart.bars)
         assertEquals(ExtendedPrice("After Hours",101.0,1800), chart.extended)
         assertEquals(99.0, chart.open!!, 0.0)
-        assertEquals(102.0, chart.high!!, 0.0)
+        assertEquals(101.0, chart.high!!, 0.0)
     }
 
     @Test fun extendedDayRollupPreservesFirstLastExtremaAndVolume() {
         val prices = (1..90).joinToString(",")
-        val body = """{"chart":{"result":[{"meta":{"regularMarketPrice":90},"timestamp":[$prices],"indicators":{"quote":[{"close":[$prices],"volume":[$prices]}]}}]}}"""
+        val body = """{"chart":{"result":[{"meta":{"regularMarketPrice":90},"timestamp":[$prices],"indicators":{"quote":[{"open":[$prices],"high":[$prices],"low":[$prices],"close":[$prices],"volume":[$prices]}]}}]}}"""
         val chart = parseHistory(body, ChartRange.Day)!!
         assertEquals("15m",chart.interval)
         assertEquals(30,chart.bars.size)

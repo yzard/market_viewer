@@ -1,0 +1,169 @@
+package info.zhuoyin.marketviewer
+
+import java.time.*
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+import kotlinx.serialization.Serializable
+
+val eastern: ZoneId = ZoneId.of("America/New_York")
+val tradeDayFormat: DateTimeFormatter = DateTimeFormatter.ofPattern("EEE MMM d", Locale.US)
+private val hourFormat = DateTimeFormatter.ofPattern("h:mm a", Locale.US)
+enum class Session(val label: String, val active: Boolean = true) {
+    OVERNIGHT("Overnight"), PRE_MARKET("Pre-Market"), REGULAR("Regular"), AFTER_HOURS("After Hours"),
+    PAUSED("Paused",false), CLOSED_WEEKEND("Market closed",false), CLOSED_HOLIDAY("Market closed",false)
+}
+
+@Serializable
+data class VenueInfo(val exchange: String = "", val type: String = "", val zone: String = "",
+    val periods: List<ProviderPeriod> = emptyList())
+
+@Serializable
+data class ProviderPeriod(val session: Session, val start: Long, val end: Long)
+
+data class Venue(val name: String, val kind: CalendarKind, val zone: ZoneId, val nasdaq: Boolean = false) {
+    val label get() = when (kind) {
+        CalendarKind.US -> "US 23/5 · " + (if (nasdaq) "Nasdaq" else "NYSE Arca")
+        CalendarKind.CRYPTO -> "Crypto · 24/7"
+        CalendarKind.TORONTO -> "TSX · 9:30 AM–4:00 PM ET"
+        else -> name
+    }
+}
+
+fun resolveVenue(ticker: Ticker, info: VenueInfo): Venue {
+    val code = info.exchange.ifBlank { ticker.exchangeCode }.ifBlank { ticker.exchange.substringBefore(" ·") }.uppercase(Locale.ROOT)
+    val type = info.type.ifBlank { ticker.assetType }.ifBlank { ticker.exchange.substringAfter(" · ","") }
+    val symbol = ticker.symbol
+    if (type == "CRYPTOCURRENCY" || code == "CCC" || (type.isBlank() && symbol.endsWith("-USD")))
+        return Venue("Crypto",CalendarKind.CRYPTO,ZoneOffset.UTC)
+    if (symbol.endsWith(".TO") || code in setOf("TOR","TSX","TORONTO"))
+        return Venue("TSX",CalendarKind.TORONTO,ZoneId.of("America/Toronto"))
+    if (symbol.endsWith(".HK") || code in setOf("HKG","HKEX"))
+        return Venue("HKEX",CalendarKind.HONG_KONG,ZoneId.of("Asia/Hong_Kong"))
+    if (symbol.endsWith(".L") || code in setOf("LSE","LONDON"))
+        return Venue("London Stock Exchange",CalendarKind.LONDON,ZoneId.of("Europe/London"))
+    if (symbol in setOf("ES=F","MES=F","NQ=F","MNQ=F","RTY=F","YM=F","MYM=F","M2K=F"))
+        return Venue("CME Globex · equity index",CalendarKind.CME,ZoneId.of("America/Chicago"))
+    if (type in setOf("","EQUITY","ETF") && !symbol.endsWith("=F")) {
+        val listing = when (code) {
+            "NMS","NGM","NCM","NASDAQ","NASDAQGS","NASDAQGM","NASDAQCM" -> "Nasdaq"
+            "NYQ","NYSE" -> "NYSE"
+            "PCX","ARCX","NYSE ARCA","NYSEARCA" -> "NYSE Arca"
+            "ASE","NYSEAMERICAN" -> "NYSE American"
+            "BTS","BATS","CBOE" -> "Cboe BZX"
+            "" -> defaults.find { it.symbol == symbol }?.let { if (symbol == "VOO") "NYSE Arca" else "Nasdaq" }
+            else -> null
+        }
+        if (listing != null) return Venue(listing,CalendarKind.US,eastern,listing == "Nasdaq")
+    }
+    val zone = try { ZoneId.of(info.zone) } catch (_: DateTimeException) { ZoneOffset.UTC }
+    return Venue(code.ifBlank { "Exchange" } + " · exchange periods",CalendarKind.PROVIDER,zone)
+}
+
+data class TradeWindow(val date: LocalDate, val start: Long, val overnightEnd: Long, val pre: Long,
+    val regular: Long, val close: Long, val end: Long, val early: Boolean, val axisEnd: Long = end)
+
+data class MarketSchedule(val venue: Venue, val now: ZonedDateTime, val session: Session,
+    val tradeDate: LocalDate, val window: TradeWindow, val nextOpen: Long?, val holiday: String?) {
+    val resume: String get() {
+        val next = nextOpen?.let { Instant.ofEpochSecond(it).atZone(venue.zone) } ?: return "Next open unavailable"
+        val day = if (next.toLocalDate() == now.toLocalDate()) "" else next.format(DateTimeFormatter.ofPattern("EEE ",Locale.US))
+        return day + next.format(hourFormat)
+    }
+    val status get() = when (session) {
+        Session.CLOSED_HOLIDAY -> "Holiday · resumes $resume"
+        Session.CLOSED_WEEKEND -> if (nextOpen == null) "Next open unavailable" else "Resumes $resume"
+        Session.PAUSED -> if (nextOpen == null) "Next open unavailable" else "Paused · resumes $resume"
+        else -> session.label
+    }
+    fun accepts(stamp: Long, kind: Session): Boolean = stamp <= now.toEpochSecond() && when (kind) {
+        Session.OVERNIGHT -> stamp in window.start until window.overnightEnd
+        Session.PRE_MARKET -> stamp in window.pre until window.regular
+        Session.AFTER_HOURS -> stamp in window.close until window.end
+        else -> false
+    }
+}
+
+fun Venue.tradeDate(stamp: Instant): LocalDate {
+    val local = stamp.atZone(zone)
+    val rolls = kind == CalendarKind.US && local.hour >= 21 || kind == CalendarKind.CME && local.hour >= 17
+    return local.toLocalDate().plusDays(if (rolls) 1 else 0)
+}
+
+private fun Venue.window(date: LocalDate): TradeWindow {
+    val early = earlyDay(kind,date)
+    fun at(hour: Int, minute: Int = 0, offset: Long = 0) =
+        date.plusDays(offset).atTime(hour,minute).atZone(zone).toEpochSecond()
+    if (kind == CalendarKind.US) {
+        // NYSE calendar footnote 8 gives a shortened late session before Christmas 2027.
+        val shortLate = early || (!nasdaq && date == LocalDate.of(2027,12,23))
+        return TradeWindow(date,at(21,offset=-1),if (nasdaq) at(3,55) else at(4),
+            at(4),at(9,30),at(if (early) 13 else 16),at(if (shortLate) 17 else 20),early,at(20))
+    }
+    val (start,end) = when (kind) {
+        CalendarKind.TORONTO -> at(9,30) to at(if (early) 13 else 16)
+        CalendarKind.LONDON -> at(8) to at(if (early) 12 else 16,30)
+        CalendarKind.HONG_KONG -> at(9,30) to at(if (early) 12 else 16)
+        CalendarKind.CME -> at(17,offset=-1) to at(16)
+        CalendarKind.CRYPTO -> at(0) to at(0,offset=1)
+        else -> error("Provider periods required")
+    }
+    return TradeWindow(date,start,start,start,start,end,end,early)
+}
+
+private fun providerSchedule(venue: Venue, now: ZonedDateTime, info: VenueInfo): MarketSchedule? {
+    val stamp = now.toEpochSecond()
+    val periods = info.periods.sortedBy { it.start }
+    val current = periods.firstOrNull { stamp in it.start until it.end }
+    fun dateOf(period: ProviderPeriod): LocalDate {
+        val time = if (period.session == Session.PRE_MARKET) period.end else period.end-1
+        return Instant.ofEpochSecond(time).atZone(venue.zone).toLocalDate()
+    }
+    val regulars = periods.filter { it.session == Session.REGULAR }
+    val reference = current ?: periods.lastOrNull { it.start <= stamp } ?: periods.firstOrNull() ?: return null
+    val date = dateOf(reference)
+    val reg = regulars.firstOrNull { dateOf(it) == date } ?: return null
+    val sameDay = periods.filter { dateOf(it) == date }
+    val start = sameDay.minOf { it.start }
+    val end = sameDay.maxOf { it.end }
+    val window = TradeWindow(date,start,start,start,reg.start,reg.end,end,false)
+    val session = current?.session ?: if (now.dayOfWeek.value >= 6) Session.CLOSED_WEEKEND else Session.PAUSED
+    val next = periods.firstOrNull { it.start > stamp && (current == null || it.start >= end) }
+    return MarketSchedule(venue,now,session,current?.let(::dateOf) ?: now.toLocalDate(),window,next?.start,null)
+}
+
+fun marketSchedule(ticker: Ticker, info: VenueInfo, clock: Clock): MarketSchedule? {
+    val venue = resolveVenue(ticker,info)
+    val now = clock.instant().atZone(venue.zone)
+    val stamp = now.toEpochSecond()
+    val today = now.toLocalDate()
+    val date = venue.tradeDate(now.toInstant())
+    val kind = venue.kind
+    if (kind == CalendarKind.PROVIDER || kind == CalendarKind.HONG_KONG && date.year !in 2026..2027 ||
+        kind == CalendarKind.CME && (date in holidays(CalendarKind.US,date.year) || earlyDay(CalendarKind.US,date))) {
+        return providerSchedule(venue,now,info)
+    }
+    fun trading(d: LocalDate) = businessDay(kind,d)
+    val candidate = venue.window(date)
+    val lunch = kind == CalendarKind.HONG_KONG && trading(date) && !candidate.early && now.hour == 12
+    val session = when {
+        lunch -> Session.PAUSED
+        trading(date) && stamp in candidate.start until candidate.end -> when {
+            stamp < candidate.pre -> Session.OVERNIGHT // Nasdaq handoff retains the overnight label until pre-market.
+            stamp < candidate.regular -> Session.PRE_MARKET
+            stamp < candidate.close -> Session.REGULAR
+            else -> Session.AFTER_HOURS
+        }
+        date in holidays(kind,date.year) || today in holidays(kind,today.year) -> Session.CLOSED_HOLIDAY
+        today.dayOfWeek.value >= 6 || today.dayOfWeek == DayOfWeek.FRIDAY && stamp >= venue.window(today).end -> Session.CLOSED_WEEKEND
+        kind == CalendarKind.US && !trading(today.plusDays(1)) -> Session.CLOSED_HOLIDAY
+        else -> Session.PAUSED
+    }
+    var display = date
+    while (!trading(display) || venue.window(display).start > stamp) display = display.minusDays(1)
+    var next = date
+    while (!trading(next) || venue.window(next).start <= stamp) next = next.plusDays(1)
+    val nextOpen = if (kind == CalendarKind.HONG_KONG && trading(today) && !candidate.early && stamp >= candidate.start && now.hour < 13)
+        today.atTime(13,0).atZone(venue.zone).toEpochSecond() else venue.window(next).start
+    return MarketSchedule(venue,now,session,date,venue.window(display),nextOpen,
+        holidays(kind,date.year)[date] ?: holidays(kind,today.year)[today])
+}

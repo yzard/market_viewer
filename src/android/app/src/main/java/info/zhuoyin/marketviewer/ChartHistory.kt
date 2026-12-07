@@ -22,10 +22,26 @@ data class ChartHistory(
     val range: ChartRange, val bars: List<Candle>, val interval: String,
     val price: Double, val previous: Double?, val exchange: String, val currency: String,
     val regular: LongRange?, val marketTime: Long?, val zone: ZoneId, val extended: ExtendedPrice?,
-    val open: Double?, val high: Double?, val low: Double?, val yearHigh: Double?, val yearLow: Double?, val volume: Long?
+    val open: Double?, val high: Double?, val low: Double?, val yearHigh: Double?, val yearLow: Double?, val volume: Long?,
+    val venue: VenueInfo = VenueInfo(), val sales: List<LastSale> = emptyList()
 ) {
+    fun barsIn(market: MarketSchedule): List<Candle> = bars.filter {
+        it.time in market.window.start until market.window.end && it.time <= market.now.toEpochSecond()
+    }
+
+    fun axisLabel(symbol: String,time: Long): String = if (range == ChartRange.Week) {
+        resolveVenue(Ticker(symbol,""),venue).tradeDate(Instant.ofEpochSecond(time))
+            .format(DateTimeFormatter.ofPattern(range.axisPattern,Locale.US))
+    } else timeLabel(time,range.axisPattern)
+
     fun timeLabel(time: Long, pattern: String): String = Instant.ofEpochSecond(time).atZone(zone)
         .format(DateTimeFormatter.ofPattern(pattern, Locale.US))
+}
+
+internal fun Quote.dayWithoutCandles(ticker: Ticker): ChartHistory {
+    val listing = resolveVenue(ticker,venue)
+    return ChartHistory(ChartRange.Day,emptyList(),ChartRange.Day.interval,price,previous,listing.name,"",
+        null,marketTime,listing.zone,null,regularOpen,regularHigh,regularLow,null,null,regularVolume,venue)
 }
 
 private fun JsonObject.num(key: String) = (get(key) as? JsonPrimitive)?.doubleOrNull?.takeIf { it.isFinite() && it > 0 }
@@ -42,7 +58,7 @@ fun parseHistory(body: String, range: ChartRange): ChartHistory? {
     val previous = meta.num("chartPreviousClose") ?: meta.num("previousClose")
     val periods = meta["currentTradingPeriod"] as? JsonObject
     val session = periods?.get("regular") as? JsonObject
-    val regular = session?.long("start")?.let { start -> session.long("end")?.let { start..it } }
+    val regular = session?.long("start")?.let { start -> session.long("end")?.let { start until it } }
     val series = ((row["indicators"] as? JsonObject)?.get("quote") as? JsonArray)?.firstOrNull() as? JsonObject
     fun point(key: String, index: Int) = (series?.get(key) as? JsonArray)?.getOrNull(index) as? JsonPrimitive
     fun priceAt(key: String, index: Int) = point(key, index)?.doubleOrNull?.takeIf { it > 0 && it.isFinite() }
@@ -50,18 +66,29 @@ fun parseHistory(body: String, range: ChartRange): ChartHistory? {
         (row["timestamp"] as? JsonArray)?.forEachIndexed { index, stamp ->
             val time = (stamp as? JsonPrimitive)?.longOrNull ?: return@forEachIndexed
             val close = priceAt("close", index) ?: return@forEachIndexed
-            val open = priceAt("open", index) ?: lastOrNull()?.close ?: close
-            add(Candle(time, open, maxOf(open, close, priceAt("high", index) ?: close),
-                minOf(open, close, priceAt("low", index) ?: close), close,
+            val open = priceAt("open", index) ?: return@forEachIndexed
+            val high = priceAt("high", index) ?: return@forEachIndexed
+            val low = priceAt("low", index) ?: return@forEachIndexed
+            if (high < maxOf(open,close) || low > minOf(open,close)) return@forEachIndexed
+            add(Candle(time,open,high,low,close,
                 point("volume", index)?.longOrNull?.coerceAtLeast(0) ?: 0))
         }
     }
     val step = if (bars.size <= 80) 1 else if (range == ChartRange.Day) 3 else (bars.size + 63) / 64
-    val rolled = if (step == 1) bars else bars.chunked(step).map { group ->
+    val info = venueInfo(meta)
+    val ticker = Ticker(meta.text("symbol").orEmpty(),"")
+    val venue = resolveVenue(ticker,info)
+    // Never roll an intraday candle across a trade date or regular-session edge.
+    val groups = if (range == ChartRange.Week || range == ChartRange.Day) bars.groupBy {
+        val stamp = Instant.ofEpochSecond(it.time)
+        val schedule = marketSchedule(ticker,info,java.time.Clock.fixed(stamp,venue.zone))
+        venue.tradeDate(stamp) to schedule?.session
+    }.values else listOf(bars)
+    val rolled = if (step == 1) bars else groups.flatMap { it.chunked(step) }.map { group ->
         Candle(group.first().time, group.first().open, group.maxOf(Candle::high), group.minOf(Candle::low),
             group.last().close, group.sumOf(Candle::volume))
     }
-    val day = if (range == ChartRange.Day) bars.filter { regular == null || it.time in regular } else emptyList()
+    val day = if (range == ChartRange.Day) bars.filter { regular != null && it.time in regular } else emptyList()
     val last = bars.lastOrNull()
     val extended = when {
         range != ChartRange.Day -> null
@@ -76,5 +103,5 @@ fun parseHistory(body: String, range: ChartRange): ChartHistory? {
         price, previous, meta.text("fullExchangeName") ?: meta.text("exchangeName").orEmpty(), meta.text("currency").orEmpty(),
         regular, meta.long("regularMarketTime"), zone, extended, meta.num("regularMarketOpen") ?: day.firstOrNull()?.open,
         meta.num("regularMarketDayHigh") ?: day.maxOfOrNull(Candle::high), meta.num("regularMarketDayLow") ?: day.minOfOrNull(Candle::low),
-        meta.num("fiftyTwoWeekHigh"), meta.num("fiftyTwoWeekLow"), meta.long("regularMarketVolume"))
+        meta.num("fiftyTwoWeekHigh"), meta.num("fiftyTwoWeekLow"), meta.long("regularMarketVolume"),info)
 }

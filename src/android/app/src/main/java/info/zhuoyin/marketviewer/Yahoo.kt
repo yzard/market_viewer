@@ -1,6 +1,7 @@
 package info.zhuoyin.marketviewer
 
 import java.io.IOException
+import java.time.Clock
 import java.net.URI
 import java.util.Locale
 import kotlinx.coroutines.Dispatchers
@@ -28,7 +29,7 @@ object YahooParser {
         val closes = result["indicators"].obj()?.get("quote").array()?.firstOrNull().obj()
             ?.get("close").array()?.map { it.number() }.orEmpty()
         val price = meta["regularMarketPrice"].number() ?: return null
-        return Quote(price, meta["chartPreviousClose"].number() ?: meta["previousClose"].number(), closes, fetched)
+        return Quote(price, meta["chartPreviousClose"].number() ?: meta["previousClose"].number(), closes, fetched, venue = venueInfo(meta), marketTime = meta.str("regularMarketTime").toLongOrNull())
     }
 
     fun search(body: String): List<Ticker> {
@@ -38,7 +39,8 @@ object YahooParser {
             val symbol = row["symbol"].string().trim().uppercase(Locale.ROOT)
             if (symbol.isEmpty()) return@mapNotNull null
             Ticker(symbol, row["longname"].string().ifBlank { row["shortname"].string().ifBlank { symbol } },
-                listOf(row["exchDisp"].string(), row["quoteType"].string()).filter { part -> part.isNotBlank() }.joinToString(" · "))
+                listOf(row["exchDisp"].string(), row["quoteType"].string()).filter { part -> part.isNotBlank() }.joinToString(" · "),
+                row["exchange"].string(),row["quoteType"].string())
         }.distinctBy { it.symbol }
     }
 
@@ -58,6 +60,8 @@ object YahooParser {
 private class MissingChart : IOException("Chart unavailable")
 
 interface MarketData {
+    suspend fun sessionQuotes(tickers: List<Ticker>, clock: Clock): Map<String,Quote> = emptyMap()
+    suspend fun lastSales(ticker: Ticker, info: VenueInfo, schedule: MarketSchedule): List<LastSale> = emptyList()
     suspend fun quote(ticker: Ticker): Quote?
     suspend fun history(symbol: String, range: ChartRange): ChartHistory?
     suspend fun search(query: String): List<Ticker>
@@ -84,13 +88,58 @@ class Yahoo internal constructor(
         }
     }
 
+    // The public v8 endpoint also serves charts without a Yahoo session.
+    private suspend fun <T> fetchChart(url: HttpUrl, parse: (String) -> T): T = try { fetch(url,parse) }
+        catch (_: YahooSessionUnavailable) {
+            withContext(Dispatchers.IO) {
+                try { parse(fallbackGet(url)) }
+                catch (_: SerializationException) { throw IOException("Invalid public chart") }
+            }
+        }
+
     private fun chartUrl(symbol: String, range: ChartRange) =
         "https://query1.finance.yahoo.com/v8/finance/chart/".toHttpUrl().newBuilder().addPathSegment(symbol)
             .addQueryParameter("range", range.period).addQueryParameter("interval", range.interval)
 
+    private fun nasdaqUrl(ticker: Ticker, type: String, route: String) =
+        "https://api.nasdaq.com/api/quote/".toHttpUrl().newBuilder().addPathSegment(ticker.symbol).addPathSegment(route)
+            .addQueryParameter("assetclass", if (type == "ETF" || ticker.assetType == "ETF" || ticker.symbol in setOf("VOO","QQQ","SPY")) "etf" else "stocks").build()
+
+    override suspend fun lastSales(ticker: Ticker, info: VenueInfo, schedule: MarketSchedule) = withContext(Dispatchers.IO) {
+        optional { NasdaqSales.chart(fallbackGet(nasdaqUrl(ticker,info.type,"chart")),ticker.symbol,schedule) }.orEmpty()
+    }
+
+    private inline fun <T> optional(read: () -> T): T? = try { read() }
+        catch (_: IOException) { null } catch (_: SerializationException) { null }
+
+    override suspend fun sessionQuotes(tickers: List<Ticker>, clock: Clock): Map<String,Quote> = withContext(Dispatchers.IO) {
+        val result = mutableMapOf<String,Quote>()
+        for (batch in tickers.chunked(50)) {
+            val url = "https://query1.finance.yahoo.com/v7/finance/quote".toHttpUrl().newBuilder()
+                .addQueryParameter("symbols",batch.joinToString(",") { it.symbol }).addQueryParameter("overnightPrice","true").build()
+            result.putAll(optional { fetch(url) { batchQuotes(it,clock.millis(),clock) } }.orEmpty())
+            for (ticker in batch) {
+                val row = result[ticker.symbol]
+                val info = row?.venue ?: VenueInfo(ticker.exchangeCode,ticker.assetType)
+                val schedule = marketSchedule(ticker,info,clock) ?: continue
+                if (schedule.session != Session.OVERNIGHT || row?.print != null) continue
+                val print = optional { NasdaqSales.quote(fallbackGet(nasdaqUrl(ticker,info.type,"info")),ticker.symbol,schedule) }
+                    ?: GoogleFinance.listing(ticker.copy(exchange = info.exchange.ifBlank { ticker.exchange }))?.let { listing ->
+                        optional { GoogleFinance.overnight(fallbackGet(googleUrl(listing)),listing,schedule) }
+                    } ?: continue
+                val regular = row ?: optional { quote(ticker) } ?: continue
+                result[ticker.symbol] = regular.copy(print = print)
+            }
+        }
+        result
+    }
+
+    private fun googleUrl(listing: String) = "https://www.google.com/finance/quote/".toHttpUrl().newBuilder()
+        .addPathSegment(listing).addQueryParameter("hl","en").build()
+
     override suspend fun history(symbol: String, range: ChartRange): ChartHistory? {
         val url = chartUrl(symbol, range).addQueryParameter("includePrePost", (range == ChartRange.Day).toString()).build()
-        return try { fetch(url) { parseHistory(it, range) ?: throw MissingChart() } }
+        return try { fetchChart(url) { parseHistory(it, range) ?: throw MissingChart() } }
         catch (_: MissingChart) { null }
         catch (error: HttpFailure) { if (error.status == 404) null else throw error }
     }
@@ -98,13 +147,11 @@ class Yahoo internal constructor(
     override suspend fun quote(ticker: Ticker): Quote? = withContext(Dispatchers.IO) {
         val chart = chartUrl(ticker.symbol, ChartRange.Day).build()
         try {
-            fetch(chart) { YahooParser.chart(it, System.currentTimeMillis()) ?: throw MissingChart() }
+            fetchChart(chart) { YahooParser.chart(it, System.currentTimeMillis()) ?: throw MissingChart() }
         } catch (error: IOException) {
             if (error is MissingChart || (error is HttpFailure && error.status == 404)) return@withContext null
             val listing = GoogleFinance.listing(ticker) ?: throw error
-            val url = "https://www.google.com/finance/quote/".toHttpUrl().newBuilder()
-                .addPathSegment(listing).addQueryParameter("hl", "en").build()
-            GoogleFinance.quote(fallbackGet(url), listing, System.currentTimeMillis())
+            GoogleFinance.quote(fallbackGet(googleUrl(listing)),listing,System.currentTimeMillis())
         }
     }
 

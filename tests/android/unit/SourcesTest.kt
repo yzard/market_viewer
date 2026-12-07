@@ -62,6 +62,7 @@ class SourcesTest {
         }, jar, { 0 }, { fail("Long Retry-After must defer refresh") })
         val client = Yahoo(session) { url ->
             when (url.host) {
+                "query1.finance.yahoo.com" -> throw HttpFailure(429,60_000)
                 "www.google.com" -> javaClass.getResource("/google.html")!!.readText()
                 "feeds.finance.yahoo.com" -> "<rss><channel><item><title>Markets</title>" +
                     "<link>https://example.org/markets</link></item></channel></rss>"

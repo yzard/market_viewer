@@ -14,10 +14,13 @@ import org.xml.sax.SAXException
 
 internal object GoogleFinance {
     fun listing(ticker: Ticker): String? {
-        val exchange = when (val market = ticker.exchange.substringBefore(" · ").uppercase()) {
-            "NASDAQ", "NASDAQGS", "NASDAQGM", "NASDAQCM" -> "NASDAQ"
+        val exchange = when (val market = ticker.exchangeCode.ifBlank { ticker.exchange.substringBefore(" · ") }.uppercase()) {
+            "NMS", "NGM", "NCM", "NASDAQ", "NASDAQGS", "NASDAQGM", "NASDAQCM" -> "NASDAQ"
             "NYSE", "NYSEARCA" -> market
-            "NYSE ARCA" -> "NYSEARCA"
+            "NYQ" -> "NYSE"
+            "ASE", "NYSEAMERICAN" -> "NYSEAMERICAN"
+            "BATS", "BTS" -> "BATS"
+            "PCX", "ARCX", "NYSE ARCA" -> "NYSEARCA"
             "" -> when (ticker.symbol) {
                 "VOO", "SPY" -> "NYSEARCA"
                 "BRK-B" -> "NYSE"
@@ -46,6 +49,25 @@ internal object GoogleFinance {
         catch (_: SerializationException) { null }
     }
 
+    fun overnight(html: String, listing: String, schedule: MarketSchedule): SessionPrint? {
+        val meta = payload(html,"ds:2").at(0)
+        if (meta.at(1).listing() != listing || schedule.session != Session.OVERNIGHT) return null
+        val values = meta.at(16)
+        val price = values.at(0).price() ?: return null
+        val stamp = meta.at(18).at(0).text()?.toLongOrNull() ?: return null
+        if (!schedule.accepts(stamp,Session.OVERNIGHT)) return null
+        val time = java.time.Instant.ofEpochSecond(stamp).atZone(eastern)
+            .format(DateTimeFormatter.ofPattern("h:mm a",java.util.Locale.US))
+        val visible = html.substringBeforeLast("</body>").replace('\u00a0',' ').replace('\u202f',' ')
+        val marker = Regex("""Overnight\s*·\s*${Regex.escape(time)}\s*<""").find(visible) ?: return null
+        val rowStart = visible.lastIndexOf("class=\"B0rt4b\"",marker.range.first)
+        if (rowStart < 0 || marker.range.first-rowStart > 2000) return null
+        val printed = Regex("""<span>[$]([0-9,.]+)</span>""").find(visible.substring(rowStart,marker.range.first))
+            ?.groupValues?.get(1)?.replace(",","")?.toDoubleOrNull() ?: return null
+        if (kotlin.math.abs(printed-price) >= 0.0051) return null
+        return SessionPrint(Session.OVERNIGHT,price,stamp,"Google Finance",values.at(1).text()?.toDoubleOrNull(),values.at(2).text()?.toDoubleOrNull())
+    }
+
     fun quote(html: String, listing: String, fetched: Long): Quote {
         val meta = payload(html, "ds:2").at(0)
         if (meta.at(1).listing() != listing) throw IOException("Google Finance listing unavailable")
@@ -54,7 +76,9 @@ internal object GoogleFinance {
         val sessions = history.takeIf { it.at(0).listing() == listing }.at(3) as? JsonArray
         val regular = sessions?.firstOrNull { it.at(0).at(0).text() == "1" }
         val bars = (regular.at(1) as? JsonArray).orEmpty().map { it.at(1).at(0).price() }
-        return Quote(price, meta.at(7).price(), bars, fetched, "Google Finance")
+        return Quote(price, meta.at(7).price(), bars, fetched, "Google Finance",
+            venue = VenueInfo(listing.substringAfterLast(':'), zone = meta.at(12).text().orEmpty()),
+            marketTime = meta.at(17).at(0).text()?.toLongOrNull())
     }
 }
 
