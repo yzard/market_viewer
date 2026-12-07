@@ -73,11 +73,12 @@
     <string name="settings_section_colors">"COLORS"</string>
     <string name="settings_invert_title">"Invert Gain / Loss Colors"</string>
     <string name="settings_invert_subtitle">"Show gains in red and losses in green"</string>
-    <string name="settings_section_theme">"THEME"</string>
+    <string name="settings_section_display">"DISPLAY &amp; LANGUAGE"</string>
+    <string name="settings_theme_row">"Theme"</string>
     <string name="theme_light">"Light"</string>
     <string name="theme_dark">"Dark"</string>
     <string name="theme_system">"Follow System"</string>
-    <string name="settings_section_language">"LANGUAGE"</string>
+    <string name="settings_language_row">"Language"</string>
     <string name="lang_system">"Follow System"</string>
     <string name="lang_en">"English"</string>
     <string name="lang_zh">"简体中文"</string>

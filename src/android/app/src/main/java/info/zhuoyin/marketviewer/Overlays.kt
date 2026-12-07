@@ -40,50 +40,26 @@ fun SettingsScreen(settings: Settings, back: () -> Unit, save: ((Settings) -> Se
         }
         Column(Modifier.padding(horizontal = 16.dp)) {
             SectionLabel(ctx.getString(R.string.settings_section_widget_refresh), 4.dp)
-            var menu by remember { mutableStateOf(false) }
-            val options = listOf(R.string.interval_1m,R.string.interval_5m,R.string.interval_15m,
-                R.string.interval_30m,R.string.interval_1h,R.string.interval_manual)
-            val chosen = ctx.getString(options[settings.interval.ordinal])
-            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopEnd) {
-                Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).background(Color(p.surface),RoundedCornerShape(14.dp))
-                    .clickable { menu = true }.semantics { stateDescription = chosen }.padding(horizontal = 16.dp),
-                    verticalAlignment = Alignment.CenterVertically) {
-                    Label(ctx.getString(R.string.settings_widget_refresh_row),16,p.text,Modifier.weight(1f))
-                    Label(chosen,15,p.secondary)
-                    Canvas(Modifier.padding(start = 6.dp).size(12.dp,14.dp)) {
-                        val ink = Color(p.secondary)
-                        for ((y,tip) in listOf(.34f to .12f,.66f to .88f)) {
-                            drawLine(ink,Offset(size.width*.2f,size.height*y),Offset(size.width*.5f,size.height*tip),1.6.dp.toPx(),StrokeCap.Round)
-                            drawLine(ink,Offset(size.width*.5f,size.height*tip),Offset(size.width*.8f,size.height*y),1.6.dp.toPx(),StrokeCap.Round)
+            val shape = RoundedCornerShape(14.dp)
+            val card = Modifier.fillMaxWidth()
+                .border(.5.dp, Color(if (p.dark) 0x0fffffff else 0x0a000000), shape)
+                .clip(shape).background(Color(p.surface))
+            Column(card) {
+                SettingsDropdownRow(ctx.getString(R.string.settings_widget_refresh_row), Interval.entries,
+                    settings.interval, 248.dp, { ctx.getString(it.labelResource) },
+                    hint = { value ->
+                        when (value) {
+                            Interval.One, Interval.Five -> ctx.getString(R.string.interval_hint_scheduled)
+                            Interval.Fifteen -> ctx.getString(R.string.interval_hint_default)
+                            Interval.Manual -> ctx.getString(R.string.interval_hint_manual)
+                            else -> null
                         }
-                    }
-                }
-                Box(Modifier.align(Alignment.BottomEnd).padding(end = 16.dp)) {
-                DropdownMenu(menu,{ menu = false },Modifier.width(248.dp),offset = DpOffset(0.dp,4.dp),
-                    shape = RoundedCornerShape(14.dp),containerColor = Color(p.surface)) {
-                    Interval.entries.forEachIndexed { index, value ->
-                        val selected = value == settings.interval
-                        DropdownMenuItem(modifier = Modifier.background(if (selected) Color(p.accent).copy(alpha = .1f) else Color.Transparent)
-                            .semantics { this.selected = selected },text = { Column {
-                            Label(ctx.getString(options[index]),15,p.text)
-                            val hint = when (value) {
-                                Interval.One,Interval.Five -> R.string.interval_hint_scheduled
-                                Interval.Fifteen -> R.string.interval_hint_default
-                                Interval.Manual -> R.string.interval_hint_manual
-                                else -> null
-                            }
-                            hint?.let { Label(ctx.getString(it),12,p.secondary) }
-                        } },trailingIcon = { if (value == settings.interval) Icon(Icons.Default.Check,null,tint = Color(p.accent)) },
-                            onClick = { menu = false; save { it.copy(interval = value) } })
-                        if (index < Interval.entries.lastIndex) Rule()
-                    }
-                }
-            }
+                    }) { value -> save { it.copy(interval = value) } }
             }
             Label(ctx.getString(R.string.settings_widget_refresh_footer),12,p.secondary,
                 Modifier.padding(start = 12.dp,end = 12.dp,top = 8.dp),lines = 8,lineHeight = 16.sp)
             SectionLabel(ctx.getString(R.string.settings_section_colors), 20.dp)
-            Row(Modifier.fillMaxWidth().border(.5.dp, Color(if (p.dark) 0x0fffffff else 0x0a000000), RoundedCornerShape(14.dp)).clip(RoundedCornerShape(14.dp)).background(Color(p.surface)).clickable { save { it.copy(invert = !it.invert) } }
+            Row(card.clickable { save { it.copy(invert = !it.invert) } }
                 .heightIn(min = 64.dp).padding(start = 16.dp, end = 14.dp, top = 12.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Label(ctx.getString(R.string.settings_invert_title), 16, p.text)
@@ -97,22 +73,15 @@ fun SettingsScreen(settings: Settings, back: () -> Unit, save: ((Settings) -> Se
                 }
                 Switch(settings.invert, null, colors = SwitchDefaults.colors(checkedTrackColor = Color(p.accent), uncheckedTrackColor = Color(if (p.dark) 0xff39393d else 0xffe5e5ea), uncheckedThumbColor = Color.White, uncheckedBorderColor = Color.Transparent))
             }
-            SectionLabel(ctx.getString(R.string.settings_section_theme), 20.dp)
-            Column(Modifier.border(.5.dp, Color(if (p.dark) 0x0fffffff else 0x0a000000), RoundedCornerShape(14.dp)).clip(RoundedCornerShape(14.dp)).background(Color(p.surface))) {
-                Theme.entries.forEachIndexed { i, theme ->
-                    Option(ctx.getString(listOf(R.string.theme_light,R.string.theme_dark,R.string.theme_system)[i]), settings.theme == theme, "") { save { it.copy(theme = theme) } }
-                    if (i < Theme.entries.lastIndex) Rule()
-                }
+            SectionLabel(ctx.getString(R.string.settings_section_display), 20.dp)
+            Column(card) {
+                SettingsDropdownRow(ctx.getString(R.string.settings_theme_row), Theme.entries, settings.theme, 220.dp,
+                    { ctx.getString(it.labelResource) }) { value -> save { it.copy(theme = value) } }
+                Rule()
+                SettingsDropdownRow(ctx.getString(R.string.settings_language_row), Language.entries, settings.language, 220.dp,
+                    { ctx.getString(it.labelResource) }) { value -> save { it.copy(language = value) } }
             }
-            SectionLabel(ctx.getString(R.string.settings_section_language), 20.dp)
-            Column(Modifier.border(.5.dp,Color(p.divider),RoundedCornerShape(14.dp)).clip(RoundedCornerShape(14.dp)).background(Color(p.surface))) {
-                Language.entries.forEachIndexed { index, language ->
-                    val title = listOf(R.string.lang_system, R.string.lang_en, R.string.lang_zh)[index]
-                    Option(ctx.getString(title), settings.language == language, "") { save { it.copy(language = language) } }
-                    if (index != Language.entries.lastIndex) Rule()
-                }
-            }
-            Text(ctx.getString(R.string.settings_global_footer), Modifier.fillMaxWidth().padding(12.dp), fontSize = 12.sp, lineHeight = 16.sp, color = Color(p.secondary), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+            Text(ctx.getString(R.string.settings_global_footer), Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 16.dp), fontSize = 12.sp, lineHeight = 16.sp, color = Color(p.secondary), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
         }
     }
 }
@@ -134,13 +103,74 @@ fun SettingsScreen(settings: Settings, back: () -> Unit, save: ((Settings) -> Se
         FontWeight.SemiBold, lineHeight = 16.sp, letterSpacing = .4.sp)
 }
 
-@Composable private fun Option(title: String, selected: Boolean, detail: String, choose: () -> Unit) {
+private val Interval.labelResource get() = when (this) {
+    Interval.One -> R.string.interval_1m
+    Interval.Five -> R.string.interval_5m
+    Interval.Fifteen -> R.string.interval_15m
+    Interval.Thirty -> R.string.interval_30m
+    Interval.Hour -> R.string.interval_1h
+    Interval.Manual -> R.string.interval_manual
+}
+
+private val Theme.labelResource get() = when (this) {
+    Theme.Light -> R.string.theme_light
+    Theme.Dark -> R.string.theme_dark
+    Theme.System -> R.string.theme_system
+}
+
+private val Language.labelResource get() = when (this) {
+    Language.System -> R.string.lang_system
+    Language.English -> R.string.lang_en
+    Language.Chinese -> R.string.lang_zh
+}
+
+@Composable private fun <T> SettingsDropdownRow(
+    title: String, choices: List<T>, current: T, menuWidth: Dp, label: (T) -> String,
+    hint: (T) -> String? = { null }, choose: (T) -> Unit
+) {
     val p = LocalPalette.current
-    Row(Modifier.fillMaxWidth().clickable(onClick = choose).semantics { this.selected = selected }.heightIn(min = 56.dp)
-        .padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-        Label(title, 16, p.text, Modifier.weight(1f))
-        Label(detail, 13, p.secondary, Modifier.padding(end = 8.dp))
-        Box(Modifier.width(24.dp), contentAlignment = Alignment.CenterEnd) { if (selected) Icon(Icons.Default.Check, null, Modifier.size(20.dp), tint = Color(p.accent)) }
+    var expanded by remember { mutableStateOf(false) }
+    val selectedLabel = label(current)
+    val valueColor = if (expanded) p.accent else p.secondary
+    Box(Modifier.fillMaxWidth()) {
+        Row(Modifier.fillMaxWidth().heightIn(min = 56.dp)
+            .background(if (expanded) Color(p.text).copy(alpha = .035f) else Color.Transparent)
+            .clickable(role = Role.DropdownList) { expanded = true }
+            .semantics { stateDescription = selectedLabel }.padding(horizontal = 16.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            Label(title, 16, p.text, Modifier.weight(1f).padding(end = 12.dp), lines = 2, lineHeight = 21.sp)
+            Label(selectedLabel, 15, valueColor, weight = if (expanded) FontWeight.Medium else FontWeight.Normal, lineHeight = 20.sp)
+            Canvas(Modifier.padding(start = 6.dp).size(12.dp, 14.dp)) {
+                val ink = Color(valueColor)
+                for ((y, tip) in listOf(.34f to .12f, .66f to .88f)) {
+                    drawLine(ink, Offset(size.width*.2f,size.height*y), Offset(size.width*.5f,size.height*tip), 1.6.dp.toPx(), StrokeCap.Round)
+                    drawLine(ink, Offset(size.width*.5f,size.height*tip), Offset(size.width*.8f,size.height*y), 1.6.dp.toPx(), StrokeCap.Round)
+                }
+            }
+        }
+        Box(Modifier.align(Alignment.BottomEnd).padding(end = 16.dp).width(menuWidth)) {
+            DropdownMenu(expanded, { expanded = false }, Modifier.width(menuWidth), offset = DpOffset(0.dp, 4.dp),
+                shape = RoundedCornerShape(14.dp), containerColor = Color(p.surface), shadowElevation = 12.dp,
+                border = BorderStroke(.5.dp, Color(if (p.dark) 0x1fffffff else 0x17000000))) {
+                choices.forEachIndexed { index, value ->
+                    val chosen = value == current
+                    DropdownMenuItem(
+                        modifier = Modifier.heightIn(min = 46.dp)
+                            .background(if (chosen) Color(p.accent).copy(alpha = if (p.dark) .1f else .08f) else Color.Transparent)
+                            .semantics { selected = chosen },
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                        text = { Column {
+                            Label(label(value), 15, if (chosen) p.accent else p.text,
+                                weight = if (chosen) FontWeight.SemiBold else FontWeight.Normal, lineHeight = 19.sp)
+                            hint(value)?.let { Label(it, 12, p.secondary, Modifier.padding(top = 1.dp)) }
+                        } },
+                        trailingIcon = { if (chosen) Icon(Icons.Default.Check, null, Modifier.size(18.dp), tint = Color(p.accent)) },
+                        onClick = { expanded = false; choose(value) }
+                    )
+                    if (index < choices.lastIndex) HorizontalDivider(Modifier.padding(start = 14.dp), .5.dp, Color(p.divider))
+                }
+            }
+        }
     }
 }
 

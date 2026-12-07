@@ -73,11 +73,12 @@
     <string name="settings_section_colors">"颜色"</string>
     <string name="settings_invert_title">"涨跌颜色反转"</string>
     <string name="settings_invert_subtitle">"红涨绿跌显示"</string>
-    <string name="settings_section_theme">"外观主题"</string>
+    <string name="settings_section_display">"显示与语言"</string>
+    <string name="settings_theme_row">"外观主题"</string>
     <string name="theme_light">"浅色"</string>
     <string name="theme_dark">"深色"</string>
     <string name="theme_system">"跟随系统"</string>
-    <string name="settings_section_language">"语言"</string>
+    <string name="settings_language_row">"语言"</string>
     <string name="lang_system">"跟随系统"</string>
     <string name="lang_en">"English"</string>
     <string name="lang_zh">"简体中文"</string>

@@ -96,6 +96,12 @@ class ScreenshotCapture {
     }
 
     private fun option(label: String) {
+        val trigger = when (label) {
+            in Interval.entries.map { it.label } -> "Widget refresh interval"
+            in Theme.entries.map { it.label } -> "Theme"
+            else -> null
+        }
+        if (trigger != null) node(By.text(trigger)).click()
         if (!device.hasObject(By.text(label))) device.swipe(450, 1850, 450, 800, 24)
         node(By.text(label)).click()
         settle()
@@ -124,12 +130,11 @@ class ScreenshotCapture {
         assertEquals(Settings(Interval.Fifteen, false, Theme.System), state().settings)
         startApp()
         settings()
-        for (label in listOf("15 minutes", "Follow System")) {
-            if (!device.hasObject(By.text(label))) device.swipe(450,1850,450,800,24)
-            val item = node(By.text(label))
-            val y = item.visibleBounds.centerY()
-            assertTrue("$label checkmark", hasColor(Palette(true).accent, Rect(device.displayWidth*4/5,y-48,device.displayWidth,y+48)))
-        }
+        node(By.text("Widget refresh interval"))
+        node(By.text("15 minutes"))
+        node(By.text("Theme"))
+        node(By.text("Language"))
+        assertEquals(2, device.findObjects(By.text("Follow System")).size)
     }
 
     @Test fun appScreens() {
