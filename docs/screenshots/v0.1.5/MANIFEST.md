@@ -1,5 +1,35 @@
 # Market Viewer 0.1.5 capture manifest
 
+## Round 4b chart amendment
+
+Version 0.1.5 (code 6) now publishes Yahoo history immediately. The first usable Nasdaq response adds the overnight line while the second request continues.
+
+| Nasdaq condition | Before, Pixel 6 (ms) | After, Pixel 6 (ms) | After, unfolded foldable (ms) |
+| --- | ---: | ---: | ---: |
+| Immediate replay | 145–289 | 70–215 | 69–220 |
+| 2,000 ms added per Nasdaq response | 4,017–4,315 | 56–200 | 65–227 |
+| Both Nasdaq connections blocked | 20,103–20,246 | 59–203 | 62–209 |
+| Live NVDA overnight | 4,724–5,918 | 73–236 | 31–176 |
+
+Times bound the first screenshot with chart pixels after parsed Yahoo history returned. The baseline and final Pixel 6 runs used the same display size, density and replay. Both blocked connections timed out after the base chart appeared. The live runs reached both providers.
+
+An earlier fold run recorded upper bounds of 1,109 and 1,252 ms during device testing. That probe did not enforce landscape orientation. The table uses the final APK with a fixed, measured landscape window.
+
+The unfolded landscape chart measured 248 dp at 2200 × 1768 and 320 dpi. At 2448 × 1848 it measured 194, 185 and 176 dp at 420, 440 and 460 dpi. The statistics header and first row fit without scrolling in all four cases. Complete row counts were 5, 5, 4 and 3.
+
+The 2160 × 1080 landscape phone showed all eight rows beside a 160 dp chart. The 1800 × 750 window showed five of eight beside the same chart. The portrait skeleton occupied 241 dp while the test held Yahoo.
+
+| Full-screen capture | Dimensions (px) | Evidence |
+| --- | --- | --- |
+| [Unfolded landscape, dark](chart/landscape-two-pane-stats-visible-dark.png) | 2200 × 1768 | Header and all five paired rows |
+| [Unfolded landscape, light](chart/landscape-two-pane-stats-visible-light.png) | 2200 × 1768 | Same layout and zero scroll |
+| [Single-pane landscape, dark](chart/landscape-single-pane-stats-dark.png) | 2160 × 1080 | Header and eight individual rows |
+| [Cold chart skeleton, dark](chart/chart-skeleton-dark.png) | 1080 × 2343 | Held Yahoo response, cached price and regular-session statistics |
+
+The captures use the December 4 NVDA replay, a fixture extended-hours quote and the saved watchlist. The Docker build passed 61 JVM tests and 24 instrumented tests, with zero skipped. Android lint reported zero errors and 43 warnings. The final debug APK is `dist/android/debug/market-viewer-0.1.5-debug.apk` (12,301,919 bytes). SHA-256 is `fdc78b3e2d49a4e0421fc0a1a8050877c661959763a3af2575c41187327dfd76`.
+
+The timing report gives capture bounds and the exploratory cold-start outliers. [Full measurements](../../round4b-chart-timing.md)
+
 ## Capture method
 
 The before shots use the existing 0.1.4 debug APK at commit `68c8e28` (version code 5). The capture installed this file directly. Its SHA-256 is `9abcb3519f46a2d33a7fb45419a8e6aa7638c51bfc6132f169c190adfc64e652`.
@@ -90,7 +120,7 @@ All times use EST. The device time column uses the replay clock. The file time c
 | [after/widget-4x4-regular-dark.png](after/widget-4x4-regular-dark.png) | 1080 × 2400 | Dec 07 12:00:28 | 01:07:14 |
 | [after/widget-4x4-reordered-dark.png](after/widget-4x4-reordered-dark.png) | 1080 × 2400 | Dec 06 22:48:27 | 01:06:43 |
 
-## Build and test results
+## Original 0.1.5 build and test results
 
 The Docker entrypoint passed `verify`, `assemble-debug` and `instrumented-test`. Gradle reported 59 passing JVM tests and 20 passing device tests with zero skipped. Android lint reported zero errors and 43 warnings.
 
