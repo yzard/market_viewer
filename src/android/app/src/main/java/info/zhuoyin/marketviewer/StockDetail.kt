@@ -32,7 +32,7 @@ private fun deltaText(change: Double, base: Double) =
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun StockDetail(app: MarketApplication, state: MarketState, ticker: Ticker, origin: String, back: () -> Unit) {
+fun StockDetail(app: MarketApplication, state: MarketState, ticker: Ticker, origin: String?, paneRemove: ((Ticker) -> Unit)?, back: () -> Unit) {
     val p = LocalPalette.current
     val symbol = ticker.symbol
     var range by rememberSaveable { mutableStateOf(ChartRange.Day) }
@@ -108,20 +108,22 @@ fun StockDetail(app: MarketApplication, state: MarketState, ticker: Ticker, orig
         Column {
             Row(Modifier.fillMaxWidth().height(52.dp).padding(start = 8.dp, end = 16.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                Row(Modifier.height(48.dp).clickable(onClick = back).semantics { contentDescription = "Back to $origin" },
+                if (origin != null) Row(Modifier.height(48.dp).clickable(onClick = back).semantics { contentDescription = "Back to $origin" },
                     verticalAlignment = Alignment.CenterVertically) {
                     BackChevron()
                     Label(origin, 16, p.accent)
                 }
+                else Label(symbol, 28, p.text, Modifier.padding(start = 12.dp), FontWeight.Bold)
                 Box(Modifier.height(48.dp).semantics { contentDescription = if (member < 0) "Add $symbol to watchlist" else "Remove $symbol from watchlist" }
                     .clickable {
+                        if (member >= 0 && paneRemove != null) { paneRemove(ticker); return@clickable }
                         scope.launch {
                             val removing = member >= 0
                             app.store.editList { list -> if (removing) list.filterNot { it.symbol == symbol } else list + ticker }
                             snack.currentSnackbarData?.dismiss()
                             if (removing) {
                                 if (snack.showSnackbar("Removed $symbol from watchlist", "Undo", duration = SnackbarDuration.Short) == SnackbarResult.ActionPerformed)
-                                    app.store.restore(ticker, member)
+                                    app.store.restore(ticker, member, saved, false)
                             } else {
                                 app.scope.launch { app.refresh(symbol) }
                                 kotlinx.coroutines.withTimeoutOrNull(3000) { snack.showSnackbar("Added $symbol to watchlist", duration = SnackbarDuration.Indefinite) }
@@ -142,7 +144,7 @@ fun StockDetail(app: MarketApplication, state: MarketState, ticker: Ticker, orig
                 Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
                     Column(Modifier.testTag("detailHeader")) {
                         Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Label(symbol, 28, p.text, Modifier.alignByBaseline(), FontWeight.Bold, lineHeight = 32.sp, letterSpacing = (-.4).sp)
+                            if (origin != null) Label(symbol, 28, p.text, Modifier.alignByBaseline(), FontWeight.Bold, lineHeight = 32.sp, letterSpacing = (-.4).sp)
                             val tag = if (missing) "" else listOf(current?.exchange ?: ticker.exchange.substringBefore(" ·"), current?.currency.orEmpty())
                                 .filter(String::isNotBlank).joinToString(" · ")
                             Label(tag, 12, p.secondary, Modifier.alignByBaseline(), FontWeight.SemiBold, letterSpacing = .2.sp)

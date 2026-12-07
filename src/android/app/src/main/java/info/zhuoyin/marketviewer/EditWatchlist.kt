@@ -23,7 +23,7 @@ import androidx.compose.ui.unit.*
 import kotlin.math.roundToInt
 
 @Composable
-internal fun EditWatchlist(tickers: List<Ticker>, list: LazyListState, done: () -> Unit,
+internal fun EditWatchlist(tickers: List<Ticker>, list: LazyListState, selected: String?, done: () -> Unit,
                            move: (Ticker, Ticker) -> Unit, remove: (Ticker) -> Unit, restore: () -> Unit) {
     val p = LocalPalette.current
     val haptic = LocalHapticFeedback.current
@@ -119,6 +119,8 @@ internal fun EditWatchlist(tickers: List<Ticker>, list: LazyListState, done: () 
                     Box(Modifier.animateItem(placementSpec = tween(180)).alpha(if (picked == ticker) 0f else 1f)
                         .semantics { customActions = actions }) {
                         EditRow(ticker, false) { remove(ticker) }
+                        if (selected == ticker.symbol) Spacer(Modifier.align(Alignment.CenterStart).size(3.dp, 36.dp)
+                            .background(Color(p.accent), CircleShape))
                     }
                 }
                 item("restore") { TextButton(onClick = restore, modifier = Modifier.fillMaxWidth()) { Text("Restore Default List") } }

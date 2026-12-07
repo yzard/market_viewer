@@ -49,7 +49,7 @@ internal fun DayChart(symbol: String, history: ChartHistory, market: MarketSched
         ChartReadout(regular,candle,sale,history)
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             val compact = maxWidth < 345.dp
-            Canvas(Modifier.fillMaxWidth().height(244.dp).pointerInput(bars,points,day) {
+            Canvas(Modifier.fillMaxWidth().height(LocalChartHeight.current).pointerInput(bars,points,day) {
                 val stamps = (bars.map { it.time } + points.map { it.time }).sorted()
                 if (stamps.isEmpty()) return@pointerInput
                 val width = size.width - 44.dp.toPx()

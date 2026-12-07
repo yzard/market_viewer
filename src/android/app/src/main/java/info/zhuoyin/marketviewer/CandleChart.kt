@@ -54,7 +54,7 @@ internal fun CandleChart(symbol: String, history: ChartHistory, regular: Regular
     var selected by remember(history) { mutableStateOf<Int?>(null) }
     Column {
         ChartReadout(regular,selected?.let { bars[it] },null,history)
-        Canvas(Modifier.fillMaxWidth().height(244.dp).pointerInput(bars) {
+        Canvas(Modifier.fillMaxWidth().height(LocalChartHeight.current).pointerInput(bars) {
             val width = size.width - 48.dp.toPx()
             fun select(x: Float) { selected = if (x in 0f..width) (x / width * bars.size).toInt().coerceIn(bars.indices) else null }
             awaitEachGesture {

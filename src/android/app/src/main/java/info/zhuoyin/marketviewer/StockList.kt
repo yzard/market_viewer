@@ -30,34 +30,36 @@ import kotlinx.coroutines.launch
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun StockList(state: MarketState, list: LazyListState, openDetail: (Ticker) -> Unit, busy: Boolean, edit: Boolean, snack: SnackbarHostState, refresh: () -> Unit,
-              open: (String) -> Unit, toggleEdit: () -> Unit, restore: () -> Unit, move: (Ticker, Ticker) -> Unit, remove: (Ticker) -> Unit) {
+              open: (String) -> Unit, toggleEdit: () -> Unit, restore: () -> Unit, move: (Ticker, Ticker) -> Unit, sidebar: Int, selected: String?, remove: (Ticker) -> Unit) {
     val p = LocalPalette.current
     val clock = displayClock()
     val schedule = state.headerSchedule(clock)
     val density = LocalDensity.current
-    val compact by remember { derivedStateOf { list.firstVisibleItemIndex > 0 || list.firstVisibleItemScrollOffset > with(density) { 68.dp.toPx() } } }
+    val compact by remember(list, density) { derivedStateOf { list.firstVisibleItemIndex > 0 || list.firstVisibleItemScrollOffset > with(density) { 68.dp.toPx() } } }
     var points by rememberSaveable { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     if (edit) {
         val first = (list.firstVisibleItemIndex - 1).coerceIn(0, state.tickers.lastIndex.coerceAtLeast(0))
         val editor = rememberLazyListState(first)
         Box {
-            EditWatchlist(state.tickers, editor, toggleEdit, move, remove, restore)
+            EditWatchlist(state.tickers, editor, selected.takeIf { sidebar > 0 }, toggleEdit, move, remove, restore)
             SnackbarHost(snack, Modifier.align(Alignment.BottomCenter).navigationBarsPadding())
         }
         return
     }
+    val canvas = Color(if (sidebar == 0) p.canvas else if (p.dark) 0xff0e0e10.toInt() else 0xfff5f5f7.toInt())
     val layer = rememberGraphicsLayer()
-    BoxWithConstraints(Modifier.fillMaxSize().background(Color(p.canvas))) {
+    BoxWithConstraints(Modifier.fillMaxSize().background(canvas)) {
         val availableHeight = constraints.maxHeight.toFloat()
+        val dockHeight = if (sidebar > 0) 72.dp else 96.dp
         val narrow = maxWidth < 360.dp
         PullToRefreshBox(isRefreshing = busy, onRefresh = refresh,
             modifier = Modifier.fillMaxSize().drawWithContent { layer.record { this@drawWithContent.drawContent() }; drawLayer(layer) }) {
-            LazyColumn(state = list, contentPadding = PaddingValues(bottom = 112.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()), modifier = Modifier.fillMaxSize()) {
+            LazyColumn(state = list, contentPadding = PaddingValues(bottom = dockHeight + 16.dp), modifier = Modifier.fillMaxSize()) {
                 item(key = "header") {
                     Column(Modifier.padding(start = 16.dp, top = 8.dp, bottom = 12.dp)) {
-                        Label("Stocks", 34, p.text, weight = FontWeight.Bold, lineHeight = 38.sp, letterSpacing = (-.4).sp)
-                        Label(LocalDate.now(clock.withZone(ZoneId.systemDefault())).format(editorialDateFormat), 34, p.secondary, Modifier.offset(y = (-2).dp), FontWeight.SemiBold, lineHeight = 38.sp, letterSpacing = (-.4).sp)
+                        Label("Stocks", if (sidebar > 0) 26 else 34, p.text, weight = FontWeight.Bold, lineHeight = if (sidebar > 0) 29.sp else 38.sp, letterSpacing = (-.4).sp)
+                        Label(LocalDate.now(clock.withZone(ZoneId.systemDefault())).format(editorialDateFormat), if (sidebar > 0) 22 else 34, p.secondary, Modifier.offset(y = (-2).dp), FontWeight.SemiBold, lineHeight = if (sidebar > 0) 25.sp else 38.sp, letterSpacing = (-.4).sp)
                         if (schedule != null && (schedule.session != Session.REGULAR || schedule.window.early)) {
                             val tight = narrow || density.fontScale >= 1.2f
                             val early = schedule.window.early && schedule.session in setOf(Session.PRE_MARKET,Session.REGULAR)
@@ -86,8 +88,8 @@ fun StockList(state: MarketState, list: LazyListState, openDetail: (Ticker) -> U
                 itemsIndexed(state.tickers, key = { _, ticker -> ticker.symbol }) { index, ticker ->
                     val quote = state.snapshot.availableQuote(ticker.symbol)
                     val row: @Composable () -> Unit = {
-                        StockRow(ticker, quote, quote.activePrint(marketSchedule(ticker,quote?.venue ?: VenueInfo(),clock)), narrow, points, state.settings.invert,
-                            busy && quote == null && state.snapshot.attempted == 0L, index < state.tickers.lastIndex, {
+                        StockRow(ticker, quote, quote.activePrint(marketSchedule(ticker,quote?.venue ?: VenueInfo(),clock)), narrow, sidebar, sidebar > 0 && ticker.symbol == selected, points, state.settings.invert,
+                            busy && quote == null && state.snapshot.attempted == 0L, index < state.tickers.lastIndex && (sidebar == 0 || (ticker.symbol != selected && state.tickers[index + 1].symbol != selected)), {
                                 if (quote != null) points = !points else scope.launch {
                                     snack.currentSnackbarData?.dismiss()
                                     snack.showSnackbar("${ticker.symbol}: Quote currently unavailable from Yahoo Finance")
@@ -96,23 +98,21 @@ fun StockList(state: MarketState, list: LazyListState, openDetail: (Ticker) -> U
                             openDetail(ticker)
                         }
                     }
-                    run {
-                        val onRemove by rememberUpdatedState(remove)
-                        val swipe = rememberSwipeToDismissBoxState(confirmValueChange = { target ->
-                            if (target == SwipeToDismissBoxValue.EndToStart) onRemove(ticker)
-                            false
-                        }, positionalThreshold = { distance -> distance * .4f })
-                        SwipeToDismissBox(state = swipe, enableDismissFromStartToEnd = false,
-                            backgroundContent = {
-                                Box(Modifier.fillMaxSize().background(Color(if (p.dark) 0xffff453a else 0xffd70015))
-                                    .padding(end = 18.dp), contentAlignment = Alignment.CenterEnd) {
-                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                        Icon(Icons.Default.Delete, null, Modifier.size(18.dp), tint = Color.White)
-                                        Label("Delete", 14, -1, weight = FontWeight.SemiBold)
-                                    }
+                    val onRemove by rememberUpdatedState(remove)
+                    val swipe = rememberSwipeToDismissBoxState(confirmValueChange = { target ->
+                        if (target == SwipeToDismissBoxValue.EndToStart) onRemove(ticker)
+                        false
+                    }, positionalThreshold = { distance -> distance * .4f })
+                    SwipeToDismissBox(state = swipe, enableDismissFromStartToEnd = false,
+                        backgroundContent = {
+                            Box(Modifier.fillMaxSize().background(Color(if (p.dark) 0xffff453a else 0xffd70015))
+                                .padding(end = 18.dp), contentAlignment = Alignment.CenterEnd) {
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Icon(Icons.Default.Delete, null, Modifier.size(18.dp), tint = Color.White)
+                                    Label("Delete", 14, -1, weight = FontWeight.SemiBold)
                                 }
-                            }) { Box(Modifier.background(Color(p.canvas))) { row() } }
-                    }
+                            }
+                        }) { Box(Modifier.background(canvas)) { row() } }
                 }
                 if (state.tickers.isEmpty()) item {
                     Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -136,13 +136,11 @@ fun StockList(state: MarketState, list: LazyListState, openDetail: (Ticker) -> U
                 drawRoundRect(Color(p.elevated), origin, bounds, radius)
                 drawRoundRect(Color(p.border), origin, bounds, radius, style = Stroke(.5.dp.toPx()))
             }, verticalAlignment = Alignment.CenterVertically) {
-                run {
-                    IconButton(onClick = { menu = true }, modifier = Modifier.width(42.dp)) {
-                        Icon(Icons.Default.MoreVert, "More", Modifier.size(20.dp).rotate(90f), tint = Color(p.text))
-                    }
-                    IconButton(onClick = { open("Search") }, modifier = Modifier.width(42.dp)) {
-                        Icon(Icons.Default.Search, "Search", Modifier.size(18.dp), tint = Color(if (p.dark) p.text else 0xff1c1c1e.toInt()))
-                    }
+                IconButton(onClick = { menu = true }, modifier = Modifier.width(42.dp)) {
+                    Icon(Icons.Default.MoreVert, "More", Modifier.size(20.dp).rotate(90f), tint = Color(p.text))
+                }
+                IconButton(onClick = { open("Search") }, modifier = Modifier.width(42.dp)) {
+                    Icon(Icons.Default.Search, "Search", Modifier.size(18.dp), tint = Color(if (p.dark) p.text else 0xff1c1c1e.toInt()))
                 }
             }
             DropdownMenu(menu, { menu = false }, modifier = Modifier.width(216.dp), shape = RoundedCornerShape(14.dp), containerColor = Color(p.surface)) {
@@ -161,7 +159,7 @@ fun StockList(state: MarketState, list: LazyListState, openDetail: (Ticker) -> U
             }
         }
         val shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
-        Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(96.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()).shadow(if (p.dark) 0.dp else 12.dp, shape).clip(shape)
+        Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(dockHeight).shadow(if (p.dark) 0.dp else 12.dp, shape).clip(shape)
             .pointerInput(Unit) { detectVerticalDragGestures { _, delta -> if (delta < -2f) open("News") } }
             .clickable { open("News") }) {
             if (Build.VERSION.SDK_INT >= 31) Spacer(Modifier.fillMaxSize().blur(24.dp).drawWithContent {
@@ -179,14 +177,23 @@ fun age(time: Long): String {
 }
 
 @Composable
-private fun StockRow(ticker: Ticker, quote: Quote?, print: SessionPrint?, narrow: Boolean, points: Boolean, invert: Boolean,
+private fun StockRow(ticker: Ticker, quote: Quote?, print: SessionPrint?, narrow: Boolean, sidebar: Int, active: Boolean, points: Boolean, invert: Boolean,
                      loading: Boolean, divider: Boolean, changeClick: () -> Unit, click: () -> Unit) {
     val p = LocalPalette.current
     val market = p.market(quote?.percent, invert)
     val extended = print
-    Box(Modifier.fillMaxWidth().height(if (extended != null) 74.dp else 68.dp).clickable(onClick = click)
+    Box(Modifier.fillMaxWidth().height(if (extended != null) 74.dp else if (sidebar > 0) 66.dp else 68.dp)
+        .clickable(onClick = click)
         .semantics { contentDescription = "${ticker.symbol}, ${ticker.name}, " +
             (quote?.let { formatPrice(it.price) + ", " + formatChange(it.percent, true) } ?: "quote unavailable") }) {
+        if (active) {
+            val shape = RoundedCornerShape(12.dp)
+            Spacer(Modifier.fillMaxSize().padding(horizontal = 8.dp, vertical = 2.dp)
+                .shadow(if (p.dark) 0.dp else 1.dp, shape)
+                .background(if (p.dark) Color(0xff242428) else Color.White, shape)
+                .border(.5.dp, Color(p.border), shape))
+            Spacer(Modifier.align(Alignment.CenterStart).padding(start = 12.dp).size(3.dp, 28.dp).background(Color(p.accent), CircleShape))
+        }
         Row(Modifier.fillMaxSize().padding(bottom = if (extended == null) 0.dp else 16.dp).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(if (narrow) 8.dp else 12.dp)) {
             Column(Modifier.weight(1f)) {
@@ -195,19 +202,17 @@ private fun StockRow(ticker: Ticker, quote: Quote?, print: SessionPrint?, narrow
                 }
                 Label(ticker.name, 13, p.secondary, Modifier.padding(top = 2.dp), lineHeight = 16.sp)
             }
-            run {
-                val width = if (narrow) 60.dp else 76.dp
-                if (loading) LoadingBar(Modifier.size(width, 34.dp)) else Canvas(Modifier.size(width, 34.dp)) {
-                    Sparkline.draw(drawContext.canvas.nativeCanvas, size.width, size.height, density, quote, p, invert, false, true)
-                }
-                Column(Modifier.width(if (narrow) 72.dp else 88.dp), horizontalAlignment = Alignment.End) {
-                    if (loading) LoadingBar(Modifier.size(52.dp, 16.dp)) else Label(formatPrice(quote?.price), 16,
-                        if (quote == null) p.secondary else p.text, weight = FontWeight.SemiBold, lineHeight = 20.sp, letterSpacing = (-.1).sp)
-                    Spacer(Modifier.height(4.dp))
-                    val cap = Modifier.size(if (narrow) 68.dp else 74.dp, 24.dp)
-                    if (loading) LoadingBar(cap) else Box(cap.clickable(onClick = changeClick).background(Color(market.fill), RoundedCornerShape(6.dp)).padding(horizontal = 6.dp), contentAlignment = Alignment.CenterEnd) {
-                        Label(formatChange(if (points) quote?.change else quote?.percent, !points), 13, market.text, weight = FontWeight.SemiBold, lineHeight = 16.sp, letterSpacing = (-.1).sp)
-                    }
+            val width = when (sidebar) { 264 -> 0.dp; 304 -> 54.dp; 324 -> 60.dp; 360 -> 72.dp; else -> if (narrow) 60.dp else 76.dp }
+            if (loading) LoadingBar(Modifier.size(width, if (sidebar > 0) 30.dp else 34.dp)) else Canvas(Modifier.size(width, if (sidebar > 0) 30.dp else 34.dp)) {
+                Sparkline.draw(drawContext.canvas.nativeCanvas, size.width, size.height, density, quote, p, invert, false, true)
+            }
+            Column(Modifier.width(if (narrow) 72.dp else 88.dp), horizontalAlignment = Alignment.End) {
+                if (loading) LoadingBar(Modifier.size(52.dp, 16.dp)) else Label(formatPrice(quote?.price), 16,
+                    if (quote == null) p.secondary else p.text, weight = FontWeight.SemiBold, lineHeight = 20.sp, letterSpacing = (-.1).sp)
+                Spacer(Modifier.height(4.dp))
+                val cap = Modifier.size(if (narrow) 68.dp else 74.dp, 24.dp)
+                if (loading) LoadingBar(cap) else Box(cap.clickable(onClick = changeClick).background(Color(market.fill), RoundedCornerShape(6.dp)).padding(horizontal = 6.dp), contentAlignment = Alignment.CenterEnd) {
+                    Label(formatChange(if (points) quote?.change else quote?.percent, !points), 13, market.text, weight = FontWeight.SemiBold, lineHeight = 16.sp, letterSpacing = (-.1).sp)
                 }
             }
         }

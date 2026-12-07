@@ -7,6 +7,15 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalDensity
+import androidx.window.layout.WindowInfoTracker
+import androidx.window.layout.FoldingFeature
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -55,7 +64,9 @@ class MainActivity : ComponentActivity() {
             CompositionLocalProvider(LocalPalette provides p, LocalMarketClock provides app.clock) {
                 MaterialTheme(colorScheme = if (dark) darkColorScheme(primary = Color(p.accent), surface = Color(p.surface))
                     else lightColorScheme(primary = Color(p.accent), surface = Color(p.surface))) {
-                    MarketScreen(app, model)
+                    val layout by remember { WindowInfoTracker.getOrCreate(this).windowLayoutInfo(this) }
+                        .collectAsStateWithLifecycle(initialValue = null)
+                    MarketScreen(app, model, layout?.displayFeatures?.filterIsInstance<FoldingFeature>()?.firstOrNull())
                 }
             }
         }
@@ -63,7 +74,7 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun MarketScreen(app: MarketApplication, state: MarketState) {
+private fun MarketScreen(app: MarketApplication, state: MarketState, fold: FoldingFeature?) {
     val p = LocalPalette.current
     var page by rememberSaveable { mutableStateOf("Stocks") }
     var edit by rememberSaveable { mutableStateOf(false) }
@@ -83,49 +94,164 @@ private fun MarketScreen(app: MarketApplication, state: MarketState) {
         }
     }
     val refresh: () -> Unit = { if (!app.busy.value) scope.launch { app.refresh() }; Unit }
-    var detail by rememberSaveable { mutableStateOf<Ticker?>(null) }
-    val list = androidx.compose.foundation.lazy.rememberLazyListState()
+    var explicit by rememberSaveable { mutableStateOf(false) }
+    var coverAnchor by rememberSaveable { mutableIntStateOf(-1) }
+    var coverOffset by rememberSaveable { mutableIntStateOf(0) }
+    var opened by rememberSaveable { mutableStateOf<Ticker?>(null) }
+    var preview by rememberSaveable { mutableStateOf<Ticker?>(null) }
+    val selected = state.tickers.find { it.symbol == state.lastOpenedSymbol } ?: state.tickers.firstOrNull()
+    val compactList = androidx.compose.foundation.lazy.rememberLazyListState()
+    val portraitList = androidx.compose.foundation.lazy.rememberLazyListState()
+    val landscapeList = androidx.compose.foundation.lazy.rememberLazyListState()
     val focus = androidx.compose.ui.platform.LocalFocusManager.current
-    val openDetail: (Ticker) -> Unit = { focus.clearFocus(); detail = it }
-    BackHandler(detail == null && (page != "Stocks" || edit)) { if (page != "Stocks") page = "Stocks" else edit = false }
-    Box(Modifier.fillMaxSize().background(Color(if (page == "Settings") p.grouped else p.canvas))
-        .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)), contentAlignment = Alignment.TopCenter) {
-        Box(Modifier.widthIn(max = 600.dp).fillMaxSize()) {
-            Box(if (page == "Stocks" && detail == null) Modifier else Modifier.clearAndSetSemantics {}) {
-                StockList(state, list, openDetail, busy, edit, snack, refresh, { page = it }, { edit = !edit }, { restore = true },
-                    { ticker, target -> scope.launch { app.store.move(ticker.symbol, target.symbol) } }) { ticker ->
-                    val index = state.tickers.indexOf(ticker)
-                    scope.launch {
-                        app.store.editList { list -> list.filterNot { it.symbol == ticker.symbol } }
-                        snack.currentSnackbarData?.dismiss()
-                        if (snack.showSnackbar("Removed ${ticker.symbol}", "Undo", duration = SnackbarDuration.Short) == SnackbarResult.ActionPerformed)
-                            app.store.restore(ticker, index)
-                    }
+    val openDetail: (Ticker) -> Unit = { ticker ->
+        focus.clearFocus()
+        explicit = true
+        opened = ticker
+        preview = ticker.takeUnless { candidate -> state.tickers.any { it.symbol == candidate.symbol } }
+        if (preview == null) scope.launch { app.store.select(ticker.symbol) }
+    }
+    val remove: (Ticker) -> Unit = { ticker ->
+        val index = state.tickers.indexOfFirst { it.symbol == ticker.symbol }
+        val reselect = selected?.symbol == ticker.symbol
+        scope.launch {
+            app.store.editList { current -> current.filterNot { it.symbol == ticker.symbol } }
+            snack.currentSnackbarData?.dismiss()
+            if (snack.showSnackbar("Removed ${ticker.symbol}", "Undo", duration = SnackbarDuration.Short) == SnackbarResult.ActionPerformed) {
+                app.store.restore(ticker, index, state.snapshot.quotes[ticker.symbol], reselect)
+            }
+        }
+    }
+    BoxWithConstraints(Modifier.fillMaxSize().background(Color(p.canvas))) {
+        val tier = sidebarWidth(maxWidth.value.toInt(), maxHeight.value.toInt(), fold?.state)
+        val wide = tier > 0
+        val density = LocalDensity.current
+        val hinge = fold?.takeIf { it.isSeparating && it.orientation == FoldingFeature.Orientation.VERTICAL }
+        val hingeStart = hinge?.let { with(density) { it.bounds.left.toDp() } }?.takeIf { it in 280.dp..440.dp }
+        val sidebar = hingeStart ?: tier.dp
+        val gutter = if (hingeStart != null && hinge != null) with(density) { hinge.bounds.width().toDp().coerceAtLeast(1.dp) } else 1.dp
+        val showDetail = wide || (explicit && !edit)
+        val ticker = if (!wide && explicit) opened ?: selected else preview ?: selected
+        LaunchedEffect(wide, ticker) {
+            if (wide && explicit) opened = ticker
+        }
+        LaunchedEffect(preview, state.tickers) {
+            val added = preview?.takeIf { candidate -> state.tickers.any { it.symbol == candidate.symbol } }
+            if (added != null) { app.store.select(added.symbol); preview = null }
+        }
+        var searchDetail by rememberSaveable { mutableStateOf<Ticker?>(null) }
+        val closePage = { page = "Stocks"; searchDetail = null }
+        val closeDetail = {
+            if (coverAnchor >= 0) {
+                compactList.requestScrollToItem(coverAnchor.coerceAtMost(state.tickers.size), coverOffset)
+                coverAnchor = -1
+            }
+            explicit = false
+            preview = null
+        }
+        BackHandler(page != "Stocks" || edit || (!wide && explicit)) {
+            when {
+                searchDetail != null -> searchDetail = null
+                page != "Stocks" -> closePage()
+                edit -> edit = false
+                else -> closeDetail()
+            }
+        }
+        // A tall inner display can fit every row. Keep the cover's scroll state intact
+        // until the reader actually scrolls a different pane.
+        val mode = if (!wide) 0 else if (maxWidth < maxHeight) 1 else 2
+        val lists = listOf(compactList, portraitList, landscapeList)
+        val list = lists[mode]
+        var lastScrolledMode by rememberSaveable { mutableIntStateOf(-1) }
+        LaunchedEffect(mode) {
+            if (lastScrolledMode >= 0 && lastScrolledMode != mode) {
+                val source = lists[lastScrolledMode]
+                list.requestScrollToItem(source.firstVisibleItemIndex, source.firstVisibleItemScrollOffset)
+            }
+            snapshotFlow { list.isScrollInProgress }.collect { scrolling ->
+                if (scrolling) {
+                    lastScrolledMode = mode
+                    if (wide) coverAnchor = -1
                 }
             }
-            val overlay = page == "Settings" || page == "Search" || detail != null
-            Box((if (overlay) Modifier.fillMaxSize().background(Color(if (page == "Settings") p.grouped else p.canvas)) else Modifier)
-                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom))) {
-                when (page) {
-                    "Settings" -> SettingsScreen(state.settings, { page = "Stocks" }) { transform ->
-                        scope.launch { app.store.changeSettings(transform) }
+        }
+        var aligned by rememberSaveable { mutableStateOf(false) }
+        LaunchedEffect(wide) {
+            if (wide && !aligned) {
+                aligned = true
+                val index = state.tickers.indexOfFirst { it.symbol == state.lastOpenedSymbol }
+                if (!explicit && lastScrolledMode < 0 && list.firstVisibleItemIndex == 0 && index > 0) list.scrollToItem(index + 1)
+            }
+        }
+        Box(Modifier.fillMaxSize().safeDrawingPadding()) {
+            val covered = page != "Stocks"
+            val hideList = covered || (!wide && showDetail && ticker != null)
+            Box((if (wide) Modifier.width(sidebar) else Modifier.fillMaxWidth()).fillMaxHeight()
+                .then(if (hideList) Modifier.clearAndSetSemantics {} else Modifier)) {
+                StockList(state, list, { next ->
+                    if (!wide) {
+                        coverAnchor = list.firstVisibleItemIndex
+                        coverOffset = list.firstVisibleItemScrollOffset
                     }
-                    "Search" -> Box(if (detail == null) Modifier else Modifier.clearAndSetSemantics {}) {
-                        SearchScreen(app, state.tickers, { page = "Stocks" }, openDetail) { symbol ->
-                            page = "Stocks"
-                            scope.launch {
-                                val latest = app.store.state.first()
-                                val index = latest.tickers.indexOfFirst { it.symbol == symbol }
-                                if (index >= 0) list.scrollToItem(index + 1 + (if (latest.snapshot.failed.isEmpty()) 0 else 1) + (if (edit) 1 else 0))
+                    openDetail(next)
+                }, busy, edit, snack, refresh, { page = it }, { edit = !edit },
+                    { restore = true }, { from, to -> scope.launch { app.store.move(from.symbol, to.symbol) } },
+                    tier, ticker?.symbol, remove)
+            }
+            if (wide) Spacer(Modifier.padding(start = sidebar).width(gutter).fillMaxHeight().background(Color(p.divider)))
+            if (showDetail && (wide || ticker != null)) Box(Modifier.fillMaxSize()
+                .padding(start = if (wide) sidebar + gutter else 0.dp).background(Color(p.canvas))
+                .then(if (covered) Modifier.clearAndSetSemantics {} else Modifier), contentAlignment = Alignment.TopCenter) {
+                if (ticker != null) key(ticker.symbol) {
+                    val markRead = if (wide && !explicit) Modifier.pointerInput(ticker) {
+                        awaitEachGesture {
+                            awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                            explicit = true
+                            opened = ticker
+                            scope.launch { app.store.select(ticker.symbol) }
+                        }
+                    } else Modifier
+                    CompositionLocalProvider(LocalChartHeight provides when (tier) { 324 -> 274.dp; 360 -> 230.dp; else -> 244.dp }) {
+                        Box(Modifier.widthIn(max = 760.dp).fillMaxSize().then(markRead)) {
+                            StockDetail(app, state, ticker, if (wide) null else "Stocks", if (wide) remove else null, closeDetail)
+                        }
+                    }
+                } else Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Label("Your watchlist is empty", 20, p.text, weight = FontWeight.Bold)
+                    Label("Search to add stocks or restore the default list.", 14, p.secondary)
+                    TextButton(onClick = { page = "Search" }) { Text("Search Stocks") }
+                    TextButton(onClick = { restore = true }) { Text("Restore Defaults") }
+                }
+            }
+            if (covered) {
+                Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = .55f))
+                    .clickable(interactionSource = null, indication = null, onClick = closePage))
+                val card = if (wide) Modifier.align(Alignment.Center).padding(24.dp).widthIn(max = 560.dp)
+                    .heightIn(max = 720.dp).fillMaxHeight(.88f).clip(RoundedCornerShape(20.dp)) else Modifier
+                Box(card.fillMaxSize().background(Color(if (page == "Settings") p.grouped else p.canvas))) {
+                    when (page) {
+                        "Settings" -> SettingsScreen(state.settings, closePage) { change -> scope.launch { app.store.changeSettings(change) } }
+                        "News" -> NewsScreen(state, busy, refresh, closePage)
+                        "Search" -> Box(if (searchDetail != null) Modifier.clearAndSetSemantics {} else Modifier) {
+                            SearchScreen(app, state.tickers, closePage, { result ->
+                                if (wide) { closePage(); openDetail(result) } else searchDetail = result
+                            }) { symbol ->
+                                closePage()
+                                scope.launch {
+                                    val latest = app.store.state.first()
+                                    val index = latest.tickers.indexOfFirst { it.symbol == symbol }
+                                    if (index >= 0) {
+                                        if (wide) openDetail(latest.tickers[index])
+                                        list.scrollToItem(index + 1 + if (latest.snapshot.failed.isEmpty()) 0 else 1)
+                                    }
+                                }
                             }
                         }
                     }
-                    "News" -> NewsScreen(state, busy, refresh) { page = "Stocks" }
+                    searchDetail?.let { result -> key(result.symbol) {
+                        StockDetail(app, state, result, "Search", null) { searchDetail = null }
+                    } }
                 }
-                detail?.let { ticker -> key(ticker.symbol) {
-                    BackHandler { detail = null }
-                    StockDetail(app, state, ticker, page) { detail = null }
-                } }
             }
         }
     }

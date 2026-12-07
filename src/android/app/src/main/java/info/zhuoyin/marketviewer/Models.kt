@@ -55,7 +55,8 @@ data class Snapshot(
 )
 fun Snapshot.availableQuote(symbol: String) = quotes[symbol]?.takeIf { it.percent?.isFinite() == true }
 
-data class MarketState(val tickers: List<Ticker> = defaults, val settings: Settings = Settings(), val snapshot: Snapshot = Snapshot())
+data class MarketState(val tickers: List<Ticker> = defaults, val settings: Settings = Settings(), val snapshot: Snapshot = Snapshot(),
+    val lastOpenedSymbol: String? = null)
 
 internal fun MarketState.closeLabel(market: MarketSchedule): String {
     val stamp = tickers.mapNotNull { ticker ->
