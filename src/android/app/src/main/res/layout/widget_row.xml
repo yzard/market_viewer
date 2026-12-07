@@ -5,7 +5,7 @@
                 <TextView android:id="@+id/symbol" android:layout_width="wrap_content" android:layout_height="wrap_content" android:includeFontPadding="false" android:maxLines="1" android:ellipsize="end" android:textStyle="bold" android:letterSpacing="-0.014" />
                 <ImageView android:id="@+id/session_glyph" android:layout_width="10dp" android:layout_height="10dp" android:layout_marginStart="4dp" android:importantForAccessibility="no"/>
             </LinearLayout>
-            <TextView android:id="@+id/company" android:layout_width="wrap_content" android:layout_height="wrap_content" android:includeFontPadding="false" android:maxLines="1" android:ellipsize="end" android:layout_marginTop="1dp" />
+            <TextView android:id="@+id/company" android:fontFeatureSettings="tnum" android:layout_width="wrap_content" android:layout_height="wrap_content" android:includeFontPadding="false" android:maxLines="1" android:ellipsize="end" android:layout_marginTop="1dp" />
         </LinearLayout>
         <ImageView android:id="@+id/chart" android:layout_width="wrap_content" android:layout_height="wrap_content" android:importantForAccessibility="no"/>
         <LinearLayout android:id="@+id/numbers" android:layout_width="wrap_content" android:layout_height="wrap_content" android:gravity="end" android:orientation="vertical">

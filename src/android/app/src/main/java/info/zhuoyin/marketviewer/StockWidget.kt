@@ -99,18 +99,33 @@ private fun Session.widgetLabel(short: Boolean) = when (this) {
 private val MarketSchedule?.showWidgetCaption get() =
     this != null && (session != Session.REGULAR || window.early)
 
-private fun extendedWidgetLine(print: SessionPrint, quote: Quote?, cell: Cell, p: Palette, invert: Boolean, context: Context): CharSequence {
-    val tag = if (context.resources.configuration.locales[0].language == "zh") "${print.session.glyph} ${print.session.title(context)}" else print.session.widgetLabel(cell.tier < 3)
-    val price = formatPrice(print.price)
-    val percent = print.percentFrom(quote)
-    val change = formatChange(percent,true)
-    return SpannableString("$tag $price $change").apply {
-        val flags = Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
-        setSpan(ForegroundColorSpan(print.session.tint(p)),0,tag.length,flags)
-        setSpan(ForegroundColorSpan(p.market(percent,invert).stroke),length-change.length,length,flags)
-        setSpan(StyleSpan(Typeface.BOLD),0,length,flags)
-    }
+internal data class WidgetSessionLine(val tag: String, val price: String, val change: String?) {
+    val text = listOfNotNull(tag, price, change).joinToString(" ")
 }
+
+internal fun Cell.sessionLine(quote: Quote?, schedule: MarketSchedule?, chinese: Boolean): WidgetSessionLine? {
+    val print = quote.activePrint(schedule) ?: return null
+    val session = print.session
+    val tag = when {
+        !header && (size == WidgetSize.Small || width < 260) -> session.glyph
+        chinese -> "${session.glyph} ${session.chineseTitle()}"
+        else -> session.widgetLabel(tier < 3)
+    }
+    val percent = print.percentFrom(quote)
+    val showChange = size != WidgetSize.Small || width >= 188
+    val change = if (showChange && (header || percent?.isFinite() == true)) formatChange(percent, true) else null
+    return WidgetSessionLine(tag, formatPrice(print.price), change)
+}
+
+private fun WidgetSessionLine.styled(context: Context, cell: Cell, palette: Palette, session: Session, changeColor: Int) =
+    // Request the monochrome sun so the launcher can draw it in the session color.
+    SpannableString(if (!cell.header && session == Session.PRE_MARKET) text.replaceFirst("☀", "☀\uFE0E") else text).apply {
+        val flags = Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
+        if (cell.header) setSpan(StyleSpan(Typeface.BOLD), 0, length, flags)
+        else setSpan(android.text.style.TextAppearanceSpan(context, R.style.WidgetSessionSubtitle), 0, length, flags)
+        setSpan(ForegroundColorSpan(session.tint(palette)), 0, indexOf(price) - 1, flags)
+        change?.let { setSpan(ForegroundColorSpan(changeColor), length - it.length, length, flags) }
+    }
 
 internal fun widgetCaption(cell: Cell, market: MarketSchedule?, close: String, updated: String): Pair<String,String> {
     if (market == null) return close to updated
@@ -325,20 +340,24 @@ open class StockWidget : AppWidgetProvider() {
                 setInt(R.id.rule, "setBackgroundColor", p.divider)
                 setViewVisibility(R.id.rule, if (!rows.peek && (position+1) % rows.count == 0) View.GONE else View.VISIBLE)
                 val schedule = marketSchedule(ticker,quote?.venue ?: VenueInfo(),clock)
-                val print = quote.activePrint(schedule)
-                val session = print?.session
-                val extendedLine = print != null && cell.header
-                setViewVisibility(R.id.session_glyph,View.GONE)
-                session?.icon?.let { icon ->
-                    setImageViewResource(R.id.session_glyph,icon)
-                    setInt(R.id.session_glyph,"setColorFilter",session.tint(p))
-                }
+                val line = cell.sessionLine(quote, schedule, locale.language == "zh")
+                val print = quote?.print
+                val subtitle = if (line != null && print != null) {
+                    val percent = print.percentFrom(quote)
+                    val ink = p.market(percent, state.settings.invert)
+                    line.styled(context, cell, p, print.session, if (!cell.header && percent == 0.0) ink.text else ink.stroke)
+                } else if (cell.header) ticker.name else null
+                setViewVisibility(R.id.session_glyph, View.GONE)
                 setTextViewText(R.id.symbol, ticker.symbol)
-                setTextViewText(R.id.company, if (print != null && extendedLine)
-                    extendedWidgetLine(print,quote,cell,p,state.settings.invert,context) else ticker.name)
+                setTextViewText(R.id.company, subtitle)
+                setViewVisibility(R.id.company, if (subtitle == null) View.GONE else View.VISIBLE)
+                if (!cell.header) {
+                    val lineHeight = if (cell.size == WidgetSize.Small) 11.5f else 12f
+                    setInt(R.id.company, "setMinimumHeight", (lineHeight * density).roundToInt())
+                }
                 setTextViewText(R.id.price, formatPrice(quote?.price))
                 setTextViewText(R.id.change, if (cell.compact && quote?.percent == null) "—" else formatChange(quote?.percent, true))
-                setTextColor(R.id.symbol, p.text); setTextColor(R.id.company, if (extendedLine) p.text else p.secondary)
+                setTextColor(R.id.symbol, p.text); setTextColor(R.id.company, if (cell.header && line != null) p.text else p.secondary)
                 setTextColor(R.id.price, if (quote == null) p.secondary else p.text)
                 setTextColor(R.id.change, color.text)
                 setInt(R.id.change, "setBackgroundResource", cap)
@@ -352,7 +371,7 @@ open class StockWidget : AppWidgetProvider() {
                 val gap = context.px(listOf(6, 6, 8, 10)[cell.tier])
                 setViewPadding(R.id.identity, 0, 0, if (cell.chartWidth == 0) 0 else if (cell.size == WidgetSize.Small) context.px(4) else gap, 0)
                 setViewPadding(R.id.numbers, gap, 0, 0, 0)
-                listOf(R.id.symbol to if (cell.compact) 12.5f else 13.5f, R.id.company to if (cell.compact || extendedLine) 9.5f else 10.5f,
+                listOf(R.id.symbol to if (cell.compact) 12.5f else 13.5f, R.id.company to if (!cell.header || cell.compact || line != null) 9.5f else 10.5f,
                     R.id.price to if (cell.compact || cell.height < 152) 11.5f else 12.5f, R.id.change to if (cell.compact) 9.5f else 10f)
                     .forEach { (id, size) -> setTextViewTextSize(id, TypedValue.COMPLEX_UNIT_DIP, size) }
                 setViewVisibility(R.id.chart, if (cell.chartWidth > 0) View.VISIBLE else View.GONE)

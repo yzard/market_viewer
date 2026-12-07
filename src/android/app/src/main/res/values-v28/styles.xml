@@ -1,0 +1,5 @@
+<resources>
+    <style name="WidgetSessionSubtitle" parent="WidgetSessionSubtitleBase">
+        <item name="android:textFontWeight">600</item>
+    </style>
+</resources>

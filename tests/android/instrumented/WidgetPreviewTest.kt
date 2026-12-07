@@ -25,6 +25,9 @@ class WidgetPreviewTest {
             ui.runOnUiThread {
                 val parent = android.widget.FrameLayout(ui.activity)
                 val row = StockWidget.row(ui.activity,cell,data,true,0).apply(ui.activity,parent)
+                val subtitle = row.findViewById<TextView>(R.id.company)
+                assertEquals(if (cell.header) View.VISIBLE else View.GONE, subtitle.visibility)
+                assertEquals(if (cell.header) ticker.name else "", subtitle.text.toString())
                 assertEquals("—", row.findViewById<TextView>(R.id.price).text)
                 val badge = row.findViewById<TextView>(R.id.change)
                 assertEquals(if (cell.compact) "—" else "N/A", badge.text)
@@ -39,13 +42,18 @@ class WidgetPreviewTest {
     @Test fun denseRowsFitReferenceAndCoverCellsAtMdpiAndXxhdpi() {
         val app = ui.activity.application as FixtureApplication
         val before = app.clock
-        val state = previewMarketState()
+        val preview = previewMarketState()
         val measures = mutableListOf<String>()
         try {
             for (extended in listOf(false, true)) {
                 val hour = if (extended) "22:00" else "12:00"
                 val instant = java.time.LocalDateTime.parse("2026-12-07T$hour").atZone(eastern).toInstant()
                 app.clock = java.time.Clock.fixed(instant, eastern)
+                val quotes = preview.snapshot.quotes.mapValues { (_, quote) ->
+                    quote.copy(venue = VenueInfo("NMS"), print = SessionPrint(Session.OVERNIGHT,
+                        quote.price * .995, instant.epochSecond, "fixture"))
+                }
+                val state = preview.copy(snapshot = Snapshot(quotes = quotes))
                 for (dpi in listOf(160, 480)) ui.runOnUiThread {
                     val config = android.content.res.Configuration(app.resources.configuration).apply { densityDpi = dpi }
                     val context = app.createConfigurationContext(config)
@@ -71,8 +79,9 @@ class WidgetPreviewTest {
                             count++
                             for (id in listOf(R.id.symbol, R.id.company, R.id.price, R.id.change)) {
                                 val text = row.findViewById<TextView>(id)
+                                if (text.visibility == View.GONE) continue
                                 assertTrue("Text clipped: ${text.text}", text.height >= text.layout.height)
-                                if (id == R.id.change) assertEquals(0, text.layout.getEllipsisCount(0))
+                                if (id == R.id.change || (id == R.id.company && !cell.header)) assertEquals(0, text.layout.getEllipsisCount(0))
                             }
                         }
                         measures += "$dpi $extended $cell $heights $count"
@@ -111,12 +120,45 @@ class WidgetPreviewTest {
                         assertEquals(right,card.findViewById<TextView>(R.id.caption_right).text.toString())
                         val row = StockWidget.row(ui.activity,cell,data,true,0).apply(ui.activity,parent)
                         assertEquals("-7.81%",row.findViewById<TextView>(R.id.change).text.toString())
-                        assertEquals(if (size != WidgetSize.Large) "NVIDIA" else "☾ Overnight 138.07 -0.53%",
+                        assertEquals(if (size == WidgetSize.Small) "☾ 138.07" else "☾ Overnight 138.07 -0.53%",
                             row.findViewById<TextView>(R.id.company).text.toString())
                     }
                 }
             }
         } finally { app.clock = before }
+    }
+
+    @Test fun recycledRowsFollowTheCurrentSessionAndRestoreTheRegularLayout() {
+        val app = ui.activity.application as FixtureApplication
+        val originalClock = app.clock
+        val ticker = Ticker("NVDA", "NVIDIA Corporation")
+        try {
+            for (size in WidgetSize.entries) ui.runOnUiThread {
+                val cell = Cell(if (size == WidgetSize.Small) 168 else 336, if (size == WidgetSize.Large) 346 else 162, size)
+                var row: View? = null
+                for ((at, session) in listOf("08:00" to Session.PRE_MARKET, "12:00" to Session.REGULAR,
+                        "17:30" to Session.AFTER_HOURS, "20:15" to Session.PAUSED)) {
+                    val now = java.time.LocalDateTime.parse("2026-12-07T$at").atZone(eastern).toInstant()
+                    app.clock = java.time.Clock.fixed(now, eastern)
+                    val quote = Quote(100.0, 97.0, emptyList(), app.clock.millis(), venue = VenueInfo("NMS"),
+                        print = SessionPrint(session, 101.0, now.epochSecond, "fixture"))
+                    val state = MarketState(tickers = listOf(ticker), settings = Settings(language = Language.Chinese),
+                        snapshot = Snapshot(quotes = mapOf(ticker.symbol to quote)))
+                    val views = StockWidget.row(ui.activity, cell, state, true, 0)
+                    val view = row?.also { views.reapply(ui.activity, it) } ?: views.apply(ui.activity, null)
+                    row = view
+                    val subtitle = view.findViewById<TextView>(R.id.company)
+                    val expected = when (session) {
+                        Session.PRE_MARKET -> if (size == WidgetSize.Small) "☀ 101.00" else "☀ 盘前 101.00 +1.00%"
+                        Session.AFTER_HOURS -> if (size == WidgetSize.Small) "◐ 101.00" else "◐ 盘后 101.00 +1.00%"
+                        else -> if (cell.header) ticker.name else ""
+                    }
+                    assertEquals(expected, subtitle.text.toString().replace("\uFE0E", ""))
+                    assertEquals(if (expected.isEmpty()) View.GONE else View.VISIBLE, subtitle.visibility)
+                    assertEquals("100.00", view.findViewById<TextView>(R.id.price).text.toString())
+                }
+            }
+        } finally { app.clock = originalClock }
     }
 
     @Test fun previewRendersAndScrollsEverySizeInBothThemes() {

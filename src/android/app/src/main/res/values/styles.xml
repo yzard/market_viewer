@@ -1,0 +1,8 @@
+<resources>
+    <style name="WidgetSessionSubtitleBase">
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:letterSpacing">-0.01</item>
+        <item name="android:fontFeatureSettings">tnum</item>
+    </style>
+    <style name="WidgetSessionSubtitle" parent="WidgetSessionSubtitleBase" />
+</resources>
