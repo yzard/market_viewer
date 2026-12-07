@@ -18,7 +18,8 @@ val defaults = listOf(
 @Serializable
 data class Quote(val price: Double, val previous: Double?, val closes: List<Double?>, val fetched: Long, val source: String = "Yahoo Finance",
     val venue: VenueInfo = VenueInfo(), val print: SessionPrint? = null, val marketTime: Long? = null,
-    val regularOpen: Double? = null, val regularHigh: Double? = null, val regularLow: Double? = null, val regularVolume: Long? = null) {
+    val regularOpen: Double? = null, val regularHigh: Double? = null, val regularLow: Double? = null, val regularVolume: Long? = null,
+    val yearHigh: Double? = null, val yearLow: Double? = null) {
     val change get() = previous?.let { price - it }
     val percent get() = previous?.takeIf { it > 0 }?.let { (price - it) / it * 100 }
 }

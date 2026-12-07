@@ -52,7 +52,7 @@ fun StockDetail(app: MarketApplication, state: MarketState, ticker: Ticker, orig
     val quoteUpdate = if (refreshChart) state.snapshot.attempted else 0L
     var directQuote by remember { mutableStateOf<Quote?>(null) }
     LaunchedEffect(symbol,request,date,if (saved == null) state.snapshot.attempted else 0L) {
-        if (saved?.print == null || saved.regularOpen == null || request > 0)
+        if (saved?.print == null || saved.regularOpen == null || saved.yearHigh == null || saved.yearLow == null || request > 0)
             directQuote = app.yahoo.sessionQuotes(listOf(ticker),app.clock)[symbol]
     }
     LaunchedEffect(range, request, date, active?.session, quoteUpdate) {
@@ -66,7 +66,7 @@ fun StockDetail(app: MarketApplication, state: MarketState, ticker: Ticker, orig
                 if (cached != null || range != ChartRange.Day) throw error
                 null
             } ?: if (range == ChartRange.Day) {
-                val fallback = directQuote ?: if (failed) saved else null
+                val fallback = directQuote ?: saved
                 val regular = fallback ?: app.yahoo.sessionQuotes(listOf(ticker),app.clock)[symbol]
                 regular?.takeIf { it.marketTime != null }?.dayWithoutCandles(ticker)
             } else null
@@ -87,7 +87,10 @@ fun StockDetail(app: MarketApplication, state: MarketState, ticker: Ticker, orig
     val scope = rememberCoroutineScope()
     val member = state.tickers.indexOfFirst { it.symbol == symbol }
     val current = cache[ChartRange.Day] ?: displayed
-    val quote = listOfNotNull(directQuote,saved).maxByOrNull { it.fetched }
+    val quote = listOfNotNull(directQuote,saved).sortedByDescending { it.fetched }.let { candidates ->
+        candidates.firstOrNull()?.copy(yearHigh = candidates.firstNotNullOfOrNull { it.yearHigh },
+            yearLow = candidates.firstNotNullOfOrNull { it.yearLow })
+    }
     val regular = if (missing) null else regularSession(current,quote,resolveVenue(ticker,venueInfo).zone)
     val price = regular?.close
     val dayPrevious = regular?.previous
@@ -238,7 +241,7 @@ fun StockDetail(app: MarketApplication, state: MarketState, ticker: Ticker, orig
     } ?: "—"
     val values = listOf("Open" to formatPrice(regular?.open), "Prev Close" to formatPrice(regular?.previous),
         "Day High" to formatPrice(regular?.high), "Day Low" to formatPrice(regular?.low),
-        "52W High" to formatPrice(data?.yearHigh), "52W Low" to formatPrice(data?.yearLow), "Volume" to volume, "Close" to formatPrice(regular?.close), "Exchange" to data?.exchange.orEmpty().ifBlank { "—" })
+        "52W High" to regular?.yearHigh?.let(::formatPrice), "52W Low" to regular?.yearLow?.let(::formatPrice), "Volume" to volume, "Close" to formatPrice(regular?.close), "Exchange" to data?.exchange.orEmpty().ifBlank { "—" })
     Spacer(Modifier.height(8.dp))
     HorizontalDivider(thickness = .5.dp,color = Color(p.divider))
     BoxWithConstraints(Modifier.fillMaxWidth()) {
@@ -255,7 +258,10 @@ fun StockDetail(app: MarketApplication, state: MarketState, ticker: Ticker, orig
             pair.forEach { (label,value) ->
                 Row(Modifier.weight(1f).fillMaxHeight(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     Label(label,13,p.secondary)
-                    Label(value,13,if (value == "—") p.secondary else p.text,weight = FontWeight.SemiBold)
+                    if (value == null) Spacer(Modifier.size(44.dp,9.dp)
+                        .background(Color(p.secondary).copy(alpha = .18f), RoundedCornerShape(3.dp))
+                        .semantics { contentDescription = "$label unavailable" })
+                    else Label(value,13,if (value == "—") p.secondary else p.text,weight = FontWeight.SemiBold)
                 }
             }
         }

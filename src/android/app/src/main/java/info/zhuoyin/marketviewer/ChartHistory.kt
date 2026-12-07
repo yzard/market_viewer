@@ -42,7 +42,7 @@ data class ChartHistory(
 internal fun Quote.dayWithoutCandles(ticker: Ticker): ChartHistory {
     val listing = resolveVenue(ticker,venue)
     return ChartHistory(ChartRange.Day,emptyList(),ChartRange.Day.interval,price,previous,listing.name,"",
-        null,marketTime,listing.zone,null,regularOpen,regularHigh,regularLow,null,null,regularVolume,venue)
+        null,marketTime,listing.zone,null,regularOpen,regularHigh,regularLow,yearHigh,yearLow,regularVolume,venue)
 }
 
 private fun JsonObject.num(key: String) = (get(key) as? JsonPrimitive)?.doubleOrNull?.takeIf { it.isFinite() && it > 0 }
@@ -111,7 +111,8 @@ fun parseHistory(body: String, range: ChartRange): ChartHistory? {
 }
 
 internal data class RegularSession(val time: Long?, val label: String, val open: Double?, val high: Double?,
-    val low: Double?, val close: Double, val previous: Double?, val volume: Long?, val firstBarOpen: Boolean)
+    val low: Double?, val close: Double, val previous: Double?, val volume: Long?, val firstBarOpen: Boolean,
+    val yearHigh: Double?, val yearLow: Double?)
 
 internal fun regularSession(history: ChartHistory?, quote: Quote?, zone: ZoneId): RegularSession? {
     val time = listOfNotNull(history?.marketTime,quote?.marketTime).maxOrNull()
@@ -126,5 +127,6 @@ internal fun regularSession(history: ChartHistory?, quote: Quote?, zone: ZoneId)
     return RegularSession(time,label,officialOpen ?: chart?.open,
         live?.regularHigh ?: chart?.high, live?.regularLow ?: chart?.low, close,
         sameDayQuote?.previous ?: chart?.previous,live?.regularVolume ?: chart?.volume,
-        officialOpen == null && chart?.firstBarOpen == true)
+        officialOpen == null && chart?.firstBarOpen == true,
+        live?.yearHigh ?: history?.yearHigh ?: quote?.yearHigh,live?.yearLow ?: history?.yearLow ?: quote?.yearLow)
 }

@@ -32,7 +32,8 @@ object YahooParser {
         return Quote(price, meta["chartPreviousClose"].number() ?: meta["previousClose"].number(), closes, fetched,
             venue = venueInfo(meta), marketTime = meta.str("regularMarketTime").toLongOrNull(),
             regularOpen = meta["regularMarketOpen"].number(), regularHigh = meta["regularMarketDayHigh"].number(),
-            regularLow = meta["regularMarketDayLow"].number(), regularVolume = meta.str("regularMarketVolume").toLongOrNull())
+            regularLow = meta["regularMarketDayLow"].number(), regularVolume = meta.str("regularMarketVolume").toLongOrNull(),
+            yearHigh = meta["fiftyTwoWeekHigh"].number(),yearLow = meta["fiftyTwoWeekLow"].number())
     }
 
     fun search(body: String): List<Ticker> {

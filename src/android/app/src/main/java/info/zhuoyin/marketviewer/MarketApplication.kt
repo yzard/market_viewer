@@ -68,6 +68,7 @@ open class MarketApplication : Application() {
                             }
                             val quote = official?.copy(closes = chart?.closes.orEmpty(),
                                 previous = official.previous ?: chart?.previous,
+                                yearHigh = official.yearHigh ?: chart?.yearHigh, yearLow = official.yearLow ?: chart?.yearLow,
                                 venue = official.venue.copy(periods = chart?.venue?.periods.orEmpty())) ?: chart
                             ticker.symbol to Result.success(quote)
                         }
@@ -84,7 +85,11 @@ open class MarketApplication : Application() {
                     updates.forEach { (symbol, result) ->
                         result.onSuccess { quote ->
                             failed.remove(symbol)
-                            if (quote == null) quotes.remove(symbol) else quotes[symbol] = quote
+                            if (quote == null) quotes.remove(symbol) else {
+                                val cached = old.quotes[symbol]
+                                quotes[symbol] = quote.copy(yearHigh = quote.yearHigh ?: cached?.yearHigh,
+                                    yearLow = quote.yearLow ?: cached?.yearLow)
+                            }
                         }.onFailure { failed.add(symbol) }
                     }
                     Snapshot(quotes, news ?: old.news, failed, if (headlines != null) news == null else old.newsFailed,
