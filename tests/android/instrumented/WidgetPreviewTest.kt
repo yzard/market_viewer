@@ -111,7 +111,7 @@ class WidgetPreviewTest {
                     val parent = android.widget.FrameLayout(ui.activity)
                     for ((size,left,right) in listOf(
                         Triple(WidgetSize.Small,"☾ Overnight","Close · Fri Dec 4"),
-                        Triple(WidgetSize.Medium,"☾ Mon Dec 7 day · Close · Fri Dec 4","Sun 9:00 PM ↻"),
+                        Triple(WidgetSize.Medium,"☾ Mon Dec 7 trading day · Close · Fri Dec 4","Sun 9:00 PM ↻"),
                         Triple(WidgetSize.Large,"Close · Fri Dec 4","☾ Mon Dec 7 trading day"))) {
                         val cell = Cell(if (size == WidgetSize.Small) 168 else 336,if (size == WidgetSize.Large) 346 else 162,size)
                         val card = StockWidget.frame(ui.activity,null,cell,data,true).apply(ui.activity,parent)
@@ -136,12 +136,14 @@ class WidgetPreviewTest {
             for (size in WidgetSize.entries) ui.runOnUiThread {
                 val cell = Cell(if (size == WidgetSize.Small) 168 else 336, if (size == WidgetSize.Large) 346 else 162, size)
                 var row: View? = null
-                for ((at, session) in listOf("08:00" to Session.PRE_MARKET, "12:00" to Session.REGULAR,
+                for ((at, session) in listOf("03:54" to Session.OVERNIGHT, "04:00:03" to Session.PRE_MARKET,
+                        "04:00:36" to Session.PRE_MARKET, "12:00" to Session.REGULAR,
                         "17:30" to Session.AFTER_HOURS, "20:15" to Session.PAUSED)) {
                     val now = java.time.LocalDateTime.parse("2026-12-07T$at").atZone(eastern).toInstant()
                     app.clock = java.time.Clock.fixed(now, eastern)
                     val quote = Quote(100.0, 97.0, emptyList(), app.clock.millis(), venue = VenueInfo("NMS"),
-                        print = SessionPrint(session, 101.0, now.epochSecond, "fixture"))
+                        print = if (at == "04:00:03") SessionPrint(Session.OVERNIGHT, 101.0, now.epochSecond - 363, "fixture")
+                            else SessionPrint(session, 101.0, now.epochSecond, "fixture"))
                     val state = MarketState(tickers = listOf(ticker), settings = Settings(language = Language.Chinese),
                         snapshot = Snapshot(quotes = mapOf(ticker.symbol to quote)))
                     val views = StockWidget.row(ui.activity, cell, state, true, 0)
@@ -149,7 +151,12 @@ class WidgetPreviewTest {
                     row = view
                     val subtitle = view.findViewById<TextView>(R.id.company)
                     val expected = when (session) {
-                        Session.PRE_MARKET -> if (size == WidgetSize.Small) "☀ 101.00" else "☀ 盘前 101.00 +1.00%"
+                        Session.OVERNIGHT -> if (size == WidgetSize.Small) "☾ 101.00" else "☾ 夜盘 101.00 +1.00%"
+                        Session.PRE_MARKET -> when {
+                            at == "04:00:03" -> if (size == WidgetSize.Small) "" else "☀ 盘前 · 等待报价"
+                            size == WidgetSize.Small -> "☀ 101.00"
+                            else -> "☀ 盘前 101.00 +1.00%"
+                        }
                         Session.AFTER_HOURS -> if (size == WidgetSize.Small) "◐ 101.00" else "◐ 盘后 101.00 +1.00%"
                         else -> if (cell.header) ticker.name else ""
                     }

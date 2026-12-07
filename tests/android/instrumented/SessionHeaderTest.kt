@@ -13,13 +13,13 @@ import org.junit.Test
 class SessionHeaderTest {
     @get:Rule val ui = createEmptyComposeRule()
 
-    private fun detail(at: String, vararg labels: String, inspect: () -> Unit = {}) {
+    private fun detail(at: String, vararg labels: String, language: Language = Language.English, inspect: () -> Unit = {}) {
         val app = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as FixtureApplication
         val before = runBlocking { app.store.state.first() }
         try {
             app.useReplay(at)
             runBlocking {
-                app.store.changeSettings { it.copy(interval = Interval.Manual) }
+                app.store.changeSettings { it.copy(interval = Interval.Manual, language = language) }
                 app.store.editList { listOf(Ticker("NVDA","NVIDIA Corporation")) }
                 app.store.saveSnapshot { Snapshot() }
             }
@@ -55,6 +55,12 @@ class SessionHeaderTest {
         }
     }
 
+    @Test fun chineseSessionHeaderChangesFromMissingOvernightToWaitingPre() {
+        detail("2026-12-07T03:56", "夜盘", "暂无夜盘成交", language = Language.Chinese)
+        detail("2026-12-07T04:00:03", "盘前", "等待报价", language = Language.Chinese) {
+            ui.onNodeWithText("暂无夜盘成交").assertDoesNotExist()
+        }
+    }
     @Test fun sundayNightBeginsMonday() = detail("2026-12-06T21:10","Overnight","Mon Dec 7 trading day · Sun 9:10 PM EST","Schedule: US 23/5 · Nasdaq","At close · Fri Dec 4")
     @Test fun mondayPauseShowsResume() = detail("2026-12-07T20:30","Market closed","Mon 8:30 PM EST","Paused · Tue Dec 8 trading day starts 9:00 PM tonight")
     @Test fun mlkHolidayShowsResume() = detail("2027-01-18T14:00","Market closed","MLK Day · Mon 2:00 PM EST","Holiday · Tue Jan 19 trading day starts 9:00 PM tonight")

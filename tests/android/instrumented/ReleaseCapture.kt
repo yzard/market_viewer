@@ -107,9 +107,9 @@ class ReleaseCapture {
             if (ui.onAllNodesWithTag("positionShares").fetchSemanticsNodes().isEmpty()) click("Add position")
             ui.onNodeWithTag("positionShares").performTextReplacement("100")
             ui.onNodeWithTag("positionCost").performTextReplacement("118.4")
-            ui.onNodeWithText("Save Position").performScrollTo()
+            ui.onNodeWithText("Save Position").assertIsDisplayed()
             shot("position-entry-dark")
-            click("Save Position")
+            ui.onNodeWithText("Save Position").performClick()
             fun card(name: String, label: String) { awaitText(label).performScrollTo(); shot(name) }
             card("detail-position-dark","Day P&L vs. cost (opened today)")
             settings(Theme.Light,Language.English)

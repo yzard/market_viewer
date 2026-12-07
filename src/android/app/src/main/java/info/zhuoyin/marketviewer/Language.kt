@@ -25,7 +25,6 @@ internal fun Locale.dateFormat(pattern: String): DateTimeFormatter {
     val selected = if (language != "zh") pattern else when (pattern) {
         "MMMM d", "MMM d" -> "M月d日"
         "EEE MMM d" -> "M月d日 E"
-        "EEE h:mm a z" -> "E HH:mm z"
         "EEE h:mm a" -> "E HH:mm"
         "h:mm:ss a" -> "HH:mm:ss"
         "h:mm a", "h a", "h:mm" -> "HH:mm"

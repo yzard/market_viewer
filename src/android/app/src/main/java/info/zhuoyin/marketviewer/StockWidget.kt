@@ -139,7 +139,7 @@ internal fun widgetCaption(cell: Cell, market: MarketSchedule?, close: String, u
     val session = market.session
     val small = cell.size == WidgetSize.Small
     val large = cell.size == WidgetSize.Large
-    val baseline = if (small && cell.tier == 0) close.removePrefix("Close · ") else close
+    val baseline = if (small && cell.tier == 0) close.removePrefix("Close · ").removePrefix("收盘 · ") else close
     val clock = "$updated ↻".trim()
     if (!session.active) {
         if (market.chinese) return market.reopenLine(true) to if (small) baseline else clock
@@ -170,7 +170,7 @@ internal fun widgetCaption(cell: Cell, market: MarketSchedule?, close: String, u
             WidgetSize.Large -> "Early close · Regular ends $end" to ""
         }
     }
-    val day = market.tradeDate.format(market.dayFormat)
+    val day = market.tradeDate.format(if (market.chinese && cell.tier < 3) market.compactDay else market.dayFormat)
     if (market.chinese) {
         val title = session.chineseTitle()
         return when (cell.size) {
@@ -192,11 +192,12 @@ internal fun widgetCaption(cell: Cell, market: MarketSchedule?, close: String, u
             tag to baseline
         }
         WidgetSize.Medium -> {
-            val tag = if (post) "◐ Post" else "${session.glyph} ${if (cell.tier < 3) market.widgetDate else day} day"
-            "$tag · $baseline" to clock
+            val tag = if (post) "◐ Post" else "${session.glyph} ${if (cell.tier < 3) market.widgetDate else day} trading day"
+            val closeDate = if (!post && cell.tier < 3) baseline.removePrefix("Close · ") else baseline
+            "$tag · $closeDate" to clock
         }
         WidgetSize.Large -> baseline to if (earlyPost) "◐ Ends $end ET"
-            else "${session.glyph} $day ${if (cell.tier < 3) "day" else "trading day"}"
+            else "${session.glyph} $day trading day"
     }
 }
 
@@ -271,7 +272,7 @@ open class StockWidget : AppWidgetProvider() {
                     setImageViewResource(indicator, if (dark) R.drawable.thumb_dark else R.drawable.thumb_light)
                 }
                 setTextViewText(R.id.date,market?.widgetDate ?: clock.instant().atZone(eastern).format(locale.dateFormat("MMM d")))
-                val (left,right) = widgetCaption(cell,market,market?.let(state::closeLabel) ?: "Close",updated(state,locale))
+                val (left,right) = widgetCaption(cell,market,market?.let { state.closeLabel(it, compact = cell.tier < 3) } ?: "Close",updated(state,locale))
                 setTextViewText(R.id.caption_left,left)
                 setTextViewText(R.id.caption_right,right)
                 setTextColor(R.id.caption_left,if (cell.header || market == null) p.secondary else market.session.tint(p))

@@ -36,10 +36,10 @@ class PositionFlowTest {
                 click("Add position")
                 ui.onNodeWithTag("positionShares").performTextInput("10")
                 ui.onNodeWithTag("positionCost").performTextInput("1184")
-                click("Save Position")
+                ui.onNodeWithText("Save Position").performClick()
                 click("Edit")
                 ui.onNodeWithTag("positionShares").performTextReplacement("12")
-                click("Save Position")
+                ui.onNodeWithText("Save Position").performClick()
                 ui.waitUntil { runBlocking { app.store.state.first().positions["NVDA"]?.shares == 12.0 } }
                 runBlocking { app.store.position("NVDA") { it!!.copy(entryDate = "2024-06-03",checkedDate = null) }; app.checkSplits() }
                 ui.onNodeWithText("Adjusted for 10-for-1 split on Jun 10, 2024").performScrollTo().assertIsDisplayed()

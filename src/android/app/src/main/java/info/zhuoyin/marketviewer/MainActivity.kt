@@ -151,11 +151,14 @@ private fun MarketScreen(app: MarketApplication, state: MarketState, fold: Foldi
         }
         var searchDetail by rememberSaveable { mutableStateOf<Ticker?>(null) }
         val visible = searchDetail ?: ticker?.takeIf { showDetail && page == "Stocks" }
-        val watching = !edit && (page == "Stocks" || searchDetail != null)
+        val watching = page == "Stocks" || searchDetail != null
         val liveSymbols = remember(visible,state.tickers) { (listOfNotNull(visible) + state.tickers).distinctBy(Ticker::symbol) }
         LaunchedEffect(lifecycle, watching, liveSymbols, manual) {
             if (watching) lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 app.poll(poller,liveSymbols)
+            } else {
+                poller.reset()
+                app.pollStatus.value = PollStatus()
             }
         }
         LaunchedEffect(page) { if (page == "News") app.refreshNewsIfDue() }
@@ -222,17 +225,19 @@ private fun MarketScreen(app: MarketApplication, state: MarketState, fold: Foldi
                 .padding(start = if (wide) sidebar + gutter else 0.dp).background(Color(p.canvas))
                 .then(if (covered) Modifier.clearAndSetSemantics {} else Modifier), contentAlignment = Alignment.TopCenter) {
                 if (ticker != null) key(ticker.symbol) {
-                    val markRead = if (wide && !explicit) Modifier.pointerInput(ticker) {
+                    val markRead = if (wide) Modifier.pointerInput(ticker) {
                         awaitEachGesture {
                             awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-                            explicit = true
-                            opened = ticker
-                            scope.launch { app.store.select(ticker.symbol) }
+                            if (!explicit) {
+                                explicit = true
+                                opened = ticker
+                                scope.launch { app.store.select(ticker.symbol) }
+                            }
                         }
                     } else Modifier
                     val width = if (wide) Modifier.widthIn(max = 760.dp) else Modifier
                     Box(width.fillMaxSize().then(markRead)) {
-                        CompositionLocalProvider(LocalQuotesVisible provides (page == "Stocks" && !edit)) { StockDetail(app, ticker, state.snapshot.quotes[ticker.symbol],state.tickers.indexOfFirst { it.symbol == ticker.symbol },state.positions[ticker.symbol],state.settings.invert, if (wide) null else "Stocks", if (wide) remove else null, closeDetail) }
+                        CompositionLocalProvider(LocalQuotesVisible provides (page == "Stocks")) { StockDetail(app, ticker, state.snapshot.quotes[ticker.symbol],state.tickers.indexOfFirst { it.symbol == ticker.symbol },state.positions[ticker.symbol],state.settings.invert, if (wide) null else "Stocks", if (wide) remove else null, closeDetail) }
                     }
                 } else Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
                     Label(ctx.getString(R.string.empty_watchlist_title), 20, p.text, weight = FontWeight.Bold)

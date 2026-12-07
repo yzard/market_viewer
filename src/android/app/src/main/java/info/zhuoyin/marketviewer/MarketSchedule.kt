@@ -115,7 +115,7 @@ data class MarketSchedule(val venue: Venue, val now: ZonedDateTime, val session:
             val ends = if (window.early && session == Session.AFTER_HOURS) " · ${timeLabel(window.end,"h:mm a")} 结束" else ""
             return "${date}交易日 · ${timeLabel(stamp,if (compact) "EEE h:mm a" else "EEE h:mm a z")}$ends"
         }
-        if (compact) return "$day day · ${Instant.ofEpochSecond(stamp).atZone(venue.zone).format(compactTime)}"
+        if (compact) return "$day trading day · ${Instant.ofEpochSecond(stamp).atZone(venue.zone).format(compactTime)}"
         val ends = if (window.early && session == Session.AFTER_HOURS) " · Ends ${timeLabel(window.end,"h:mm a")}" else ""
         return "$day trading day · ${timeLabel(stamp)}$ends"
     }
@@ -152,8 +152,27 @@ data class MarketSchedule(val venue: Venue, val now: ZonedDateTime, val session:
     }
 }
 
-internal fun MarketSchedule.timeLabel(time: Long = now.toEpochSecond(), pattern: String = "EEE h:mm a z") =
-    Instant.ofEpochSecond(time).atZone(venue.zone).format(locale.dateFormat(pattern))
+internal fun MarketSchedule.zoneLabel(time: Long, compact: Boolean): String {
+    val zone = venue.zone.id
+    if (chinese) when (zone) {
+        "America/New_York", "America/Toronto" -> return if (compact) "美东" else "美东时间"
+        "America/Chicago" -> return if (compact) "美中" else "美中时间"
+        "Europe/London" -> return if (compact) "伦敦" else "伦敦时间"
+        "Asia/Hong_Kong" -> return if (compact) "港时" else "香港时间"
+        "UTC", "Etc/UTC", "Z" -> return "UTC"
+    }
+    if (compact && zone in setOf("America/New_York", "America/Toronto")) return "ET"
+    return Instant.ofEpochSecond(time).atZone(venue.zone).format(locale.dateFormat("z"))
+}
+
+internal fun MarketSchedule.timeLabel(time: Long = now.toEpochSecond(), pattern: String = "EEE h:mm a z"): String {
+    val stamp = Instant.ofEpochSecond(time).atZone(venue.zone)
+    return when (pattern) {
+        "z" -> zoneLabel(time, false)
+        "EEE h:mm a z" -> stamp.format(compactTime) + " " + zoneLabel(time, false)
+        else -> stamp.format(locale.dateFormat(pattern))
+    }
+}
 
 fun Venue.tradeDate(stamp: Instant): LocalDate {
     val local = stamp.atZone(zone)

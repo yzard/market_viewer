@@ -195,7 +195,7 @@ internal fun DayChart(symbol: String, history: ChartHistory, market: MarketSched
                             label(time,x(t),size.height-3.dp.toPx(),p.secondary,10,
                                 when(i) { 0 -> Paint.Align.LEFT; ticks.lastIndex -> Paint.Align.RIGHT; else -> Paint.Align.CENTER })
                         }
-                        label(if (us && market.chinese && !compact) "美东" else if (us) "ET" else market.timeLabel(now,"z"),size.width,size.height-3.dp.toPx(),p.secondary,10,Paint.Align.RIGHT)
+                        label(market.zoneLabel(now, true),size.width,size.height-3.dp.toPx(),p.secondary,10,Paint.Align.RIGHT)
                     } finally { drawContext.canvas = original }
                 }
                 clipRect(right = width,bottom = bottom) {

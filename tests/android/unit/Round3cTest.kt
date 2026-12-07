@@ -17,9 +17,22 @@ class Round3cTest {
         assertEquals("December 6", market.now.format(english.dateFormat("MMMM d")))
         assertEquals("12月6日", market.now.format(chinese.dateFormat("MMMM d")))
         assertEquals("Mon Dec 7 trading day · Sun 10:48 PM EST", market.copy(locale = english).listStatus(false))
-        assertEquals("12月7日 周一交易日 · 周日 22:48 EST", market.copy(locale = chinese).listStatus(false))
+        assertEquals("12月7日 周一交易日 · 周日 22:48 美东时间", market.copy(locale = chinese).listStatus(false))
         assertEquals(chinese, Language.System.resolve(Locale.TAIWAN))
         assertEquals(english, Language.System.resolve(Locale.GERMANY))
+    }
+
+    @Test fun winterAndSummerUseTheSameChineseZoneName() {
+        for ((date, abbreviation) in listOf("2026-07-06" to "EDT", "2026-12-07" to "EST")) {
+            val instant = LocalDateTime.parse("${date}T04:00").atZone(eastern).toInstant()
+            val en = requireNotNull(marketSchedule(ticker, VenueInfo("NMS"), Clock.fixed(instant,eastern)))
+            val zh = en.copy(locale = Locale.SIMPLIFIED_CHINESE)
+            assertTrue(en.timeLabel().endsWith(abbreviation))
+            assertTrue(zh.listStatus(false).endsWith("04:00 美东时间"))
+            assertEquals("美东", zh.zoneLabel(instant.epochSecond,true))
+            assertTrue(en.listStatus(true).contains(" trading day · "))
+            assertTrue(zh.listStatus(true).contains("交易日 · "))
+        }
     }
 
     @Test fun closedFramesIdentifyTheNextTradingDayAndTheActualEvening() {

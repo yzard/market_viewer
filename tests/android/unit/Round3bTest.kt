@@ -158,8 +158,13 @@ class Round3bTest {
             fun footer(width: Int,size: WidgetSize) = widgetCaption(Cell(width,162,size),m,close,"Sun 10:01 PM")
             assertEquals("☾ Overnight" to "Close · Fri Dec 4",footer(168,WidgetSize.Small))
             assertEquals("☾ Night" to "Fri Dec 4",footer(132,WidgetSize.Small))
-            assertEquals("☾ Mon Dec 7 day · Close · Fri Dec 4" to "Sun 10:01 PM ↻",footer(336,WidgetSize.Medium))
-            assertEquals("Close · Fri Dec 4" to "☾ Mon Dec 7 trading day",footer(336,WidgetSize.Large))
+            assertEquals("☾ Mon Dec 7 trading day · Close · Fri Dec 4" to "Sun 10:01 PM ↻",footer(336,WidgetSize.Medium))
+            assertEquals("☾ Dec 7 trading day · Fri Dec 4" to "Sun 10:01 PM ↻",footer(268,WidgetSize.Medium))
+            for (width in listOf(268,336))
+                assertEquals("Close · Fri Dec 4" to "☾ Mon Dec 7 trading day",footer(width,WidgetSize.Large))
+            val zh = m.copy(locale = java.util.Locale.SIMPLIFIED_CHINESE)
+            assertEquals("☾ 12/7 周一交易日 · 收盘 · 12/4 周五",
+                widgetCaption(Cell(268,162,WidgetSize.Medium),zh,"收盘 · 12/4 周五","周日 22:01").first)
         }
         assertEquals("Jan 18",market("2027-01-18T14:00").widgetDate)
     }
