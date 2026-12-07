@@ -91,7 +91,7 @@ fun StockList(state: MarketState, list: LazyListState, openDetail: (Ticker) -> U
                 itemsIndexed(state.tickers, key = { _, ticker -> ticker.symbol }) { index, ticker ->
                     val quote = state.snapshot.availableQuote(ticker.symbol)
                     val row: @Composable () -> Unit = {
-                        StockRow(ticker, quote, quote.activePrint(marketSchedule(ticker,quote?.venue ?: VenueInfo(),clock)), narrow, sidebar, sidebar > 0 && ticker.symbol == selected, points, state.settings.invert,
+                        StockRow(ticker, state.positions[ticker.symbol], quote, quote.activePrint(marketSchedule(ticker,quote?.venue ?: VenueInfo(),clock)), narrow, sidebar, sidebar > 0 && ticker.symbol == selected, points, state.settings.invert,
                             busy && quote == null && state.snapshot.attempted == 0L, index < state.tickers.lastIndex && (sidebar == 0 || (ticker.symbol != selected && state.tickers[index + 1].symbol != selected)), {
                                 if (quote != null) points = !points else scope.launch {
                                     snack.currentSnackbarData?.dismiss()
@@ -180,13 +180,13 @@ fun age(time: Long): String {
 }
 
 @Composable
-private fun StockRow(ticker: Ticker, quote: Quote?, print: SessionPrint?, narrow: Boolean, sidebar: Int, active: Boolean, points: Boolean, invert: Boolean,
+private fun StockRow(ticker: Ticker, position: Position?, quote: Quote?, print: SessionPrint?, narrow: Boolean, sidebar: Int, active: Boolean, points: Boolean, invert: Boolean,
                      loading: Boolean, divider: Boolean, changeClick: () -> Unit, click: () -> Unit) {
     val ctx = androidx.compose.ui.platform.LocalContext.current
     val p = LocalPalette.current
     val market = p.market(quote?.percent, invert)
     val extended = print
-    Box(Modifier.fillMaxWidth().height(if (extended != null) 74.dp else if (sidebar > 0) 66.dp else 68.dp)
+    Box(Modifier.fillMaxWidth().height(if (extended != null || position != null) 74.dp else if (sidebar > 0) 66.dp else 68.dp)
         .clickable(onClick = click)
         .semantics { contentDescription = "${ticker.symbol}, ${ticker.name}, " +
             (quote?.let { formatPrice(it.price) + ", " + formatChange(it.percent, true) } ?: ctx.getString(R.string.a11y_stock_row_unavailable)) }) {
@@ -198,11 +198,13 @@ private fun StockRow(ticker: Ticker, quote: Quote?, print: SessionPrint?, narrow
                 .border(.5.dp, Color(p.border), shape))
             Spacer(Modifier.align(Alignment.CenterStart).padding(start = 12.dp).size(3.dp, 28.dp).background(Color(p.accent), CircleShape))
         }
-        Row(Modifier.fillMaxSize().padding(bottom = if (extended == null) 0.dp else 16.dp).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically,
+        Row(Modifier.fillMaxSize().padding(bottom = if (extended == null && position == null) 0.dp else 16.dp).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(if (narrow) 8.dp else 12.dp)) {
             Column(Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically,horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                     Label(ticker.symbol, 17, p.text, weight = FontWeight.Bold, lineHeight = 21.sp, letterSpacing = (-.2).sp)
+                    if (extended != null && position != null) Label(ctx.getString(R.string.pos_row_shares_short,decimal(position.shares)),10,p.secondary,
+                        Modifier.background(Color(p.elevated),RoundedCornerShape(4.dp)).padding(horizontal = 5.dp))
                 }
                 Label(ticker.name, 13, p.secondary, Modifier.padding(top = 2.dp), lineHeight = 16.sp)
             }
@@ -219,6 +221,13 @@ private fun StockRow(ticker: Ticker, quote: Quote?, print: SessionPrint?, narrow
                     Label(formatChange(if (points) quote?.change else quote?.percent, !points), 13, market.text, weight = FontWeight.SemiBold, lineHeight = 16.sp, letterSpacing = (-.1).sp)
                 }
             }
+        }
+        if (position != null && extended == null) Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(18.dp).padding(horizontal = 16.dp)) {
+            val value = quote?.price?.times(position.shares)
+            val gain = value?.minus(position.totalCost)
+            Label(ctx.getString(R.string.pos_row_shares_short,decimal(position.shares)) + " · " + money(value,"",digits = 0),11,p.secondary,Modifier.weight(1f))
+            val percent = gain?.takeIf { position.totalCost > 0 }?.let { " (${formatChange(it/position.totalCost*100,true)})" }.orEmpty()
+            Label(money(gain,"",true,if (narrow) 0 else 2)+percent,11,p.market(gain,invert).stroke)
         }
         if (extended != null) Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(18.dp).padding(horizontal = 16.dp),
             verticalAlignment = Alignment.CenterVertically,horizontalArrangement = Arrangement.spacedBy(4.dp)) {

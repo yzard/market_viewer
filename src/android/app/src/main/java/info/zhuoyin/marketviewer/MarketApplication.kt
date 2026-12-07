@@ -27,6 +27,26 @@ open class MarketApplication : Application() {
         val quotes = state.snapshot.quotes + latest.filter { (symbol,q) -> q.fetched >= (state.snapshot.quotes[symbol]?.fetched ?: 0) }
         state.copy(snapshot = state.snapshot.copy(quotes = quotes))
     } }
+    private val splitLock = Mutex()
+    private val splitAttempts = mutableMapOf<String,Pair<String,Position>>()
+    internal suspend fun checkSplits() = splitLock.withLock {
+        val state = store.state.first()
+        for ((symbol,position) in state.positions) {
+            val ticker = state.tickers.find { it.symbol == symbol } ?: Ticker(symbol,"")
+            val venue = resolveVenue(ticker,state.snapshot.quotes[symbol]?.venue ?: VenueInfo())
+            val date = venue.tradeDate(clock.instant())
+            if (position.entryDate >= date.toString() || position.checkedDate == date.toString()) continue
+            val attempt = date.toString() to position
+            if (splitAttempts[symbol] == attempt) continue
+            splitAttempts[symbol] = attempt
+            val events = try { yahoo.splits(symbol,java.time.LocalDate.parse(position.entryDate),venue.zone,clock) }
+                catch (_: IOException) { continue }
+            store.position(symbol) { current ->
+                if (current != position) current else position.adjust(symbol,events,date).copy(checkedDate = date.toString())
+            }
+        }
+    }
+
     private var lastWidgetSync = 0L
     private val sparkSync = mutableMapOf<String,Long>()
     private var newsAttempt = 0L
@@ -59,6 +79,7 @@ open class MarketApplication : Application() {
           }
         }
         val headlines = launch { refreshNewsIfDue() }
+        launch { checkSplits() }
         try {
             poller.run(symbols, { cache.value }, { yahoo.sessionQuotes(it,clock) }, { rows ->
                 val snapshot = cache.value

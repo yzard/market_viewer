@@ -18,8 +18,18 @@ class MarketStore(private val data: DataStore<Preferences>) {
     private inline fun <reified T> Preferences.read(key: Preferences.Key<String>, initial: T): T =
         this[key]?.let { codec.decodeFromString<T>(it) } ?: initial
 
+    private val positions = stringPreferencesKey("positions.v1")
+    suspend fun position(symbol: String, transform: (Position?) -> Position?) {
+        data.edit { prefs ->
+            val book = prefs.read(positions,PositionBook())
+            val old = book.positions[symbol]
+            val next = transform(old)
+            if (next != old) prefs[positions] = codec.encodeToString(book.copy(positions =
+                if (next == null) book.positions - symbol else book.positions + (symbol to next)))
+        }
+    }
     val state = data.data.map {
-        MarketState(it.read(watchlist, defaults), it.read(settings, Settings()), it.read(cache, Snapshot()), it[selection])
+        MarketState(it.read(watchlist, defaults), it.read(settings, Settings()), it.read(cache, Snapshot()), it[selection],it.read(positions,PositionBook()).positions)
     }
 
     suspend fun select(symbol: String) {

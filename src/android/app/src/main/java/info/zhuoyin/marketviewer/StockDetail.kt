@@ -210,6 +210,7 @@ fun StockDetail(app: MarketApplication, state: MarketState, ticker: Ticker, orig
                 PullToRefreshBox(isRefreshing = loading && request > 0, onRefresh = { request++ }) {
                     DetailColumns(compact, stats = {
                         Statistics(if (missing) null else current, regular, compact)
+                        PositionCard(app,ticker,state.positions[symbol],quote,schedule,current?.currency.orEmpty(),state.settings.invert)
                         Text(ctx.getString(R.string.detail_footer_pull, listOfNotNull(quote?.source ?: "Yahoo Finance",print?.source).distinct().joinToString(" · ")),
                             Modifier.fillMaxWidth().padding(vertical = if (compact) 3.dp else 8.dp),
                             fontSize = 12.sp, color = Color(p.secondary), textAlign = TextAlign.Center)

@@ -93,3 +93,7 @@ The 1D chart compares the default Nasdaq series with the series from `charttype=
 The idle chart readout and Key Statistics use the same dated regular session. When Yahoo omits the official Open, the app uses the first regular bar open and labels that fallback. Holding a candle shows its own values and time. Holding an overnight sale shows its price.
 
 The list and widgets use the regular price, regular percent change and regular sparkline. Extended quotes have a separate label. The small widget pairs its moon with a fixed close-date caption. The other two sizes show the extended price and percent. During overnight trading, the large widget header shows the next trading date.
+
+## Stock splits
+
+For a held symbol the app requests Yahoo Finance v8 chart with `interval=1d&events=split` from the entry date through the current time. It reads the event date in the listing’s timezone. For example, the NVDA fixture for June 10, 2024 has numerator 10 and denominator 1. Ten shares at $1,184 become 100 shares at $118.40. The stored event ID is `NVDA:2024-06-10:10:1`. A missing response leaves the holding intact. The app ignores events on or before entry, future events and recorded IDs.

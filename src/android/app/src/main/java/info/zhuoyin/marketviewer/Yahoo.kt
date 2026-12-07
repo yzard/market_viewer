@@ -74,6 +74,7 @@ interface MarketData {
     fun lastSales(ticker: Ticker, info: VenueInfo, schedule: MarketSchedule): Flow<List<LastSale>> = flowOf(emptyList())
     suspend fun quote(ticker: Ticker): Quote?
     suspend fun history(symbol: String, range: ChartRange): ChartHistory?
+    suspend fun splits(symbol: String, from: java.time.LocalDate, zone: java.time.ZoneId, clock: Clock): List<SplitEvent> = emptyList()
     suspend fun search(query: String): List<Ticker>
     suspend fun news(): List<Article>
 }
@@ -204,6 +205,14 @@ class Yahoo internal constructor(
             val listing = GoogleFinance.listing(ticker) ?: throw error
             GoogleFinance.quote(fallbackGet(googleUrl(listing)),listing,System.currentTimeMillis())
         }
+    }
+
+    override suspend fun splits(symbol: String, from: java.time.LocalDate, zone: java.time.ZoneId, clock: Clock): List<SplitEvent> {
+        val url = "https://query1.finance.yahoo.com/v8/finance/chart/".toHttpUrl().newBuilder().addPathSegment(symbol)
+            .addQueryParameter("period1", from.atStartOfDay(zone).toEpochSecond().toString())
+            .addQueryParameter("period2", (clock.instant().epochSecond + 1).toString())
+            .addQueryParameter("interval","1d").addQueryParameter("events","split").build()
+        return fetchChart(url) { parseSplits(it,symbol,zone) }
     }
 
     override suspend fun search(query: String) = fetch(search.newBuilder().addQueryParameter("q", query)
