@@ -26,6 +26,7 @@ import kotlinx.coroutines.launch
 
 @Composable
 fun NewsHeader(modifier: Modifier, close: (() -> Unit)?) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
     val p = LocalPalette.current
     Column(modifier) {
         Spacer(Modifier.fillMaxWidth().height(.5.dp).background(Color(p.text).copy(alpha = if (p.dark) .14f else .08f)))
@@ -33,13 +34,13 @@ fun NewsHeader(modifier: Modifier, close: (() -> Unit)?) {
             .background(Color(p.text).copy(alpha = if (p.dark) .28f else .22f), CircleShape))
         Row(Modifier.fillMaxWidth().padding(start = 16.dp, top = 8.dp, end = 16.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Label("Business News", 22, p.text, weight = FontWeight.Bold)
+                Label(ctx.getString(R.string.news_title), 22, p.text, weight = FontWeight.Bold)
                 Row(Modifier.padding(top = 2.dp), verticalAlignment = Alignment.Bottom) {
-                    Label("From Yahoo Finance", 13, p.secondary, weight = FontWeight.Medium)
+                    Label(ctx.getString(R.string.news_from_yahoo), 13, p.secondary, weight = FontWeight.Medium)
                     if (close != null) Brand(Modifier.padding(start = 8.dp))
                 }
             }
-            if (close == null) Brand(Modifier.align(Alignment.Bottom)) else IconButton(onClick = close, modifier = Modifier.semantics { contentDescription = "Close news" }) {
+            if (close == null) Brand(Modifier.align(Alignment.Bottom)) else IconButton(onClick = close, modifier = Modifier.semantics { contentDescription = ctx.getString(R.string.news_close) }) {
                 Box(Modifier.size(30.dp).background(Color(p.elevated), CircleShape), contentAlignment = Alignment.Center) {
                     Label("×", 17, p.secondary, weight = FontWeight.SemiBold)
                 }
@@ -67,6 +68,7 @@ fun articleTab(p: Palette): CustomTabsIntent {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun NewsScreen(state: MarketState, busy: Boolean, refresh: () -> Unit, close: () -> Unit) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
     val p = LocalPalette.current
     val context = LocalContext.current
     val snack = remember { SnackbarHostState() }
@@ -93,8 +95,8 @@ fun NewsScreen(state: MarketState, busy: Boolean, refresh: () -> Unit, close: ()
                 HorizontalDivider(thickness = .5.dp, color = Color(p.divider))
                 if (state.snapshot.newsFailed || (!busy && state.snapshot.news.isEmpty())) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                        Label(if (state.snapshot.news.isEmpty()) "Unable to load Business News" else "Showing saved news", 14, p.secondary)
-                        TextButton(onClick = refresh) { Text("Retry") }
+                        Label(if (state.snapshot.news.isEmpty()) ctx.getString(R.string.news_unable_load) else ctx.getString(R.string.news_showing_saved), 14, p.secondary)
+                        TextButton(onClick = refresh) { Text(ctx.getString(R.string.action_retry)) }
                     }
                 }
                 LazyColumn(Modifier.weight(1f)) {
@@ -116,7 +118,7 @@ fun NewsScreen(state: MarketState, busy: Boolean, refresh: () -> Unit, close: ()
                             } catch (_: ActivityNotFoundException) {
                                 try { context.startActivity(Intent(Intent.ACTION_VIEW, uri)) }
                                 catch (_: ActivityNotFoundException) { scope.launch {
-                                    if (snack.showSnackbar("No browser app found", "Copy Link") == SnackbarResult.ActionPerformed)
+                                    if (snack.showSnackbar(ctx.getString(R.string.news_no_browser), ctx.getString(R.string.news_copy_link)) == SnackbarResult.ActionPerformed)
                                         context.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("Article", article.link))
                                 } }
                             }
@@ -150,7 +152,7 @@ fun NewsScreen(state: MarketState, busy: Boolean, refresh: () -> Unit, close: ()
                 Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 12.dp),
                     horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
                     ExternalLink(Color(p.secondary))
-                    Label("Tap any headline to read in Chrome Custom Tabs", 12, p.secondary)
+                    Label(ctx.getString(R.string.news_footer_hint), 12, p.secondary)
                 }
             }
             SnackbarHost(snack, Modifier.align(Alignment.BottomCenter))

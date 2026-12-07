@@ -28,12 +28,14 @@ internal fun readoutText(regular: RegularSession?, candle: Candle?, sale: LastSa
 
 @Composable
 internal fun ChartReadout(regular: RegularSession?, candle: Candle?, sale: LastSale?, history: ChartHistory) {
+    val locale = LocalAppLocale.current
+    val ctx = androidx.compose.ui.platform.LocalContext.current
     val p = LocalPalette.current
     val ohlc = readoutText(regular,candle,sale)
     val readoutLabel = when {
-        candle != null -> "Candle · ${history.timeLabel(candle.time,if (history.range == ChartRange.Day) "h:mm a" else "MMM d h:mm a")}"
-        sale != null -> "Sale · ${history.timeLabel(sale.time,"h:mm a")} ET"
-        else -> regular?.label ?: "Session stats unavailable"
+        candle != null -> "${if (locale.language == "zh") "K线" else "Candle"} · ${history.timeLabel(candle.time,if (history.range == ChartRange.Day) "h:mm a" else "MMM d h:mm a",locale)}"
+        sale != null -> "${if (locale.language == "zh") "成交" else "Sale"} · ${history.timeLabel(sale.time,"h:mm a",locale)} ET"
+        else -> regular?.label ?: ctx.getString(R.string.stats_unavailable)
     }
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         if (maxWidth < 350.dp || LocalDensity.current.fontScale >= 1.2f) Column {
@@ -49,6 +51,8 @@ internal fun ChartReadout(regular: RegularSession?, candle: Candle?, sale: LastS
 
 @Composable
 internal fun CandleChart(symbol: String, history: ChartHistory, regular: RegularSession?, invert: Boolean) {
+    val locale = LocalAppLocale.current
+    val ctx = androidx.compose.ui.platform.LocalContext.current
     val p = LocalPalette.current
     val bars = history.bars
     var selected by remember(history) { mutableStateOf<Int?>(null) }
@@ -110,7 +114,7 @@ internal fun CandleChart(symbol: String, history: ChartHistory, regular: Regular
                 val index = bars.lastIndex * i / 3
                 val x = (index + .5f) * slot
                 drawLine(grid, Offset(x, 0f), Offset(x, bottom), .5.dp.toPx(), pathEffect = dashed)
-                label(history.axisLabel(symbol,bars[index].time), x, size.height - 3.dp.toPx(),
+                label(history.axisLabel(symbol,bars[index].time,locale), x, size.height - 3.dp.toPx(),
                     when (i) { 0 -> Paint.Align.LEFT; 3 -> Paint.Align.RIGHT; else -> Paint.Align.CENTER })
             }
             if (base != null) {
@@ -140,7 +144,7 @@ internal fun CandleChart(symbol: String, history: ChartHistory, regular: Regular
                 val x = (i+.5f)*slot
                 drawLine(Color(p.secondary),Offset(x,0f),Offset(x,bottom),.75.dp.toPx(),pathEffect = dashed)
             }
-            if (volume > 0) label("VOL", 2.dp.toPx(), pane + 13.dp.toPx(), Paint.Align.LEFT)
+            if (volume > 0) label(ctx.getString(R.string.chart_vol), 2.dp.toPx(), pane + 13.dp.toPx(), Paint.Align.LEFT)
         }
     }
 }

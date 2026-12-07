@@ -31,9 +31,11 @@ import kotlinx.coroutines.launch
 @Composable
 fun StockList(state: MarketState, list: LazyListState, openDetail: (Ticker) -> Unit, busy: Boolean, edit: Boolean, snack: SnackbarHostState, refresh: () -> Unit,
               open: (String) -> Unit, toggleEdit: () -> Unit, restore: () -> Unit, move: (Ticker, Ticker) -> Unit, sidebar: Int, selected: String?, remove: (Ticker) -> Unit) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
     val p = LocalPalette.current
     val clock = displayClock()
-    val schedule = state.headerSchedule(clock)
+    val locale = LocalAppLocale.current
+    val schedule = state.headerSchedule(clock)?.copy(locale = locale)
     val density = LocalDensity.current
     val compact by remember(list, density) { derivedStateOf { list.firstVisibleItemIndex > 0 || list.firstVisibleItemScrollOffset > with(density) { 68.dp.toPx() } } }
     var points by rememberSaveable { mutableStateOf(false) }
@@ -58,19 +60,19 @@ fun StockList(state: MarketState, list: LazyListState, openDetail: (Ticker) -> U
             LazyColumn(state = list, contentPadding = PaddingValues(bottom = dockHeight + 16.dp), modifier = Modifier.fillMaxSize()) {
                 item(key = "header") {
                     Column(Modifier.padding(start = 16.dp, top = 8.dp, bottom = 12.dp)) {
-                        Label("Stocks", if (sidebar > 0) 26 else 34, p.text, weight = FontWeight.Bold, lineHeight = if (sidebar > 0) 29.sp else 38.sp, letterSpacing = (-.4).sp)
-                        Label(LocalDate.now(clock.withZone(ZoneId.systemDefault())).format(editorialDateFormat), if (sidebar > 0) 22 else 34, p.secondary, Modifier.offset(y = (-2).dp), FontWeight.SemiBold, lineHeight = if (sidebar > 0) 25.sp else 38.sp, letterSpacing = (-.4).sp)
+                        Label(ctx.getString(R.string.stocks), if (sidebar > 0) 26 else 34, p.text, weight = FontWeight.Bold, lineHeight = if (sidebar > 0) 29.sp else 38.sp, letterSpacing = (-.4).sp)
+                        Label(LocalDate.now(clock.withZone(ZoneId.systemDefault())).format(locale.dateFormat("MMMM d")), if (sidebar > 0) 22 else 34, p.secondary, Modifier.offset(y = (-2).dp), FontWeight.SemiBold, lineHeight = if (sidebar > 0) 25.sp else 38.sp, letterSpacing = (-.4).sp)
                         if (schedule != null && (schedule.session != Session.REGULAR || schedule.window.early)) {
                             val tight = narrow || density.fontScale >= 1.2f
                             val early = schedule.window.early && schedule.session in setOf(Session.PRE_MARKET,Session.REGULAR)
-                            val chip = if (early) "Early close ${schedule.timeLabel(schedule.window.close,"h:mm a")}" else schedule.session.label
+                            val chip = if (early) "Early close ${schedule.timeLabel(schedule.window.close,"h:mm a")}" else schedule.session.title(ctx)
                             Column(Modifier.fillMaxWidth().heightIn(min = 38.dp).padding(end = 16.dp)) {
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                     SessionChip(schedule.session, chip)
                                     Label(schedule.listStatus(tight),11,p.secondary, Modifier.weight(1f),lines = 3)
                                 }
                                 val close = state.closeLabel(schedule)
-                                Label(if (tight) close else "Capsules: $close",10,p.secondary)
+                                Label(if (tight) close else ctx.getString(R.string.list_capsules_prefix, close),10,p.secondary)
                             }
                         }
                     }
@@ -80,9 +82,9 @@ fun StockList(state: MarketState, list: LazyListState, openDetail: (Ticker) -> U
                     val last = state.snapshot.quotes.filterKeys { it in state.snapshot.failed }.values.minOfOrNull(Quote::fetched)
                     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp).clip(RoundedCornerShape(10.dp))
                         .background(if (last == null) Color(if (p.dark) 0xff2c1616 else 0xfffeeceb) else Color(if (p.dark) 0xff2c2210 else 0xfffff7e6)).padding(start = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Label(if (last == null) "Couldn’t load market data" else "Offline · Showing quotes from ${age(last)}",
+                        Label(if (last == null) ctx.getString(R.string.list_error_load) else "Offline · Showing quotes from ${age(last)}",
                             13, if (last == null) (if (p.dark) 0xffff6961.toInt() else 0xffc62828.toInt()) else (if (p.dark) 0xffffd60a.toInt() else 0xff9a6700.toInt()), Modifier.weight(1f))
-                        TextButton(onClick = refresh) { Text("Retry") }
+                        TextButton(onClick = refresh) { Text(ctx.getString(R.string.action_retry)) }
                     }
                 }
                 itemsIndexed(state.tickers, key = { _, ticker -> ticker.symbol }) { index, ticker ->
@@ -92,7 +94,7 @@ fun StockList(state: MarketState, list: LazyListState, openDetail: (Ticker) -> U
                             busy && quote == null && state.snapshot.attempted == 0L, index < state.tickers.lastIndex && (sidebar == 0 || (ticker.symbol != selected && state.tickers[index + 1].symbol != selected)), {
                                 if (quote != null) points = !points else scope.launch {
                                     snack.currentSnackbarData?.dismiss()
-                                    snack.showSnackbar("${ticker.symbol}: Quote currently unavailable from Yahoo Finance")
+                                    snack.showSnackbar(ctx.getString(R.string.list_quote_unavailable_snack, ticker.symbol))
                                 }
                             }) {
                             openDetail(ticker)
@@ -109,23 +111,23 @@ fun StockList(state: MarketState, list: LazyListState, openDetail: (Ticker) -> U
                                 .padding(end = 18.dp), contentAlignment = Alignment.CenterEnd) {
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                                     Icon(Icons.Default.Delete, null, Modifier.size(18.dp), tint = Color.White)
-                                    Label("Delete", 14, -1, weight = FontWeight.SemiBold)
+                                    Label(ctx.getString(R.string.action_delete), 14, -1, weight = FontWeight.SemiBold)
                                 }
                             }
                         }) { Box(Modifier.background(canvas)) { row() } }
                 }
                 if (state.tickers.isEmpty()) item {
                     Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Label("Your watchlist is empty", 20, p.text, weight = FontWeight.Bold)
-                        Label("Search to add stocks or restore the default list.", 14, p.secondary)
-                        TextButton(onClick = { open("Search") }) { Text("Search Stocks") }
-                        TextButton(onClick = restore) { Text("Restore Defaults") }
+                        Label(ctx.getString(R.string.empty_watchlist_title), 20, p.text, weight = FontWeight.Bold)
+                        Label(ctx.getString(R.string.empty_watchlist_body), 14, p.secondary)
+                        TextButton(onClick = { open("Search") }) { Text(ctx.getString(R.string.empty_search_cta)) }
+                        TextButton(onClick = restore) { Text(ctx.getString(R.string.empty_restore_cta)) }
                     }
                 }
             }
         }
         if (compact) Box(Modifier.fillMaxWidth().height(52.dp).background(Color(p.canvas).copy(alpha = .97f)), contentAlignment = Alignment.Center) {
-            Label("Stocks", 17, p.text, weight = FontWeight.Bold)
+            Label(ctx.getString(R.string.stocks), 17, p.text, weight = FontWeight.Bold)
         }
         var menu by remember { mutableStateOf(false) }
         Box(Modifier.align(Alignment.TopEnd).padding(end = 16.dp, top = if (compact) 6.dp else 10.dp)) {
@@ -137,15 +139,15 @@ fun StockList(state: MarketState, list: LazyListState, openDetail: (Ticker) -> U
                 drawRoundRect(Color(p.border), origin, bounds, radius, style = Stroke(.5.dp.toPx()))
             }, verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = { menu = true }, modifier = Modifier.width(42.dp)) {
-                    Icon(Icons.Default.MoreVert, "More", Modifier.size(20.dp).rotate(90f), tint = Color(p.text))
+                    Icon(Icons.Default.MoreVert, ctx.getString(R.string.action_more), Modifier.size(20.dp).rotate(90f), tint = Color(p.text))
                 }
                 IconButton(onClick = { open("Search") }, modifier = Modifier.width(42.dp)) {
-                    Icon(Icons.Default.Search, "Search", Modifier.size(18.dp), tint = Color(if (p.dark) p.text else 0xff1c1c1e.toInt()))
+                    Icon(Icons.Default.Search, ctx.getString(R.string.action_search), Modifier.size(18.dp), tint = Color(if (p.dark) p.text else 0xff1c1c1e.toInt()))
                 }
             }
             DropdownMenu(menu, { menu = false }, modifier = Modifier.width(216.dp), shape = RoundedCornerShape(14.dp), containerColor = Color(p.surface)) {
                 for (option in listOf("Edit Watchlist", "Refresh Now", "Settings")) DropdownMenuItem(text = { Column {
-                    Text(option)
+                    Text(ctx.getString(when (option) { "Edit Watchlist" -> R.string.menu_edit_watchlist; "Settings" -> R.string.menu_settings; else -> R.string.menu_refresh_now }))
                     if (option == "Refresh Now" && state.snapshot.attempted > 0)
                         Label(age(state.snapshot.attempted), 12, p.secondary)
                 } }, leadingIcon = { Icon(when (option) {
@@ -179,13 +181,14 @@ fun age(time: Long): String {
 @Composable
 private fun StockRow(ticker: Ticker, quote: Quote?, print: SessionPrint?, narrow: Boolean, sidebar: Int, active: Boolean, points: Boolean, invert: Boolean,
                      loading: Boolean, divider: Boolean, changeClick: () -> Unit, click: () -> Unit) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
     val p = LocalPalette.current
     val market = p.market(quote?.percent, invert)
     val extended = print
     Box(Modifier.fillMaxWidth().height(if (extended != null) 74.dp else if (sidebar > 0) 66.dp else 68.dp)
         .clickable(onClick = click)
         .semantics { contentDescription = "${ticker.symbol}, ${ticker.name}, " +
-            (quote?.let { formatPrice(it.price) + ", " + formatChange(it.percent, true) } ?: "quote unavailable") }) {
+            (quote?.let { formatPrice(it.price) + ", " + formatChange(it.percent, true) } ?: ctx.getString(R.string.a11y_stock_row_unavailable)) }) {
         if (active) {
             val shape = RoundedCornerShape(12.dp)
             Spacer(Modifier.fillMaxSize().padding(horizontal = 8.dp, vertical = 2.dp)
@@ -219,7 +222,7 @@ private fun StockRow(ticker: Ticker, quote: Quote?, print: SessionPrint?, narrow
         if (extended != null) Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(18.dp).padding(horizontal = 16.dp),
             verticalAlignment = Alignment.CenterVertically,horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             SessionIcon(extended.session,10.dp)
-            Label(extended.session.label,11,extended.session.tint(p),Modifier.weight(1f),FontWeight.SemiBold)
+            Label(extended.session.title(ctx),11,extended.session.tint(p),Modifier.weight(1f),FontWeight.SemiBold)
             Label(formatPrice(extended.price),11,p.text,weight = FontWeight.SemiBold)
             val percent = extended.percentFrom(quote)
             Label(formatChange(percent,true),11,p.market(percent,invert).stroke,weight = FontWeight.SemiBold)

@@ -31,11 +31,12 @@ import kotlinx.coroutines.launch
 
 @Composable
 fun SettingsScreen(settings: Settings, back: () -> Unit, save: ((Settings) -> Settings) -> Unit) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
     val p = LocalPalette.current
     Column(Modifier.fillMaxSize().background(Color(p.grouped)).pointerInput(Unit) {}.verticalScroll(rememberScrollState())) {
         Row(Modifier.height(56.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = back, modifier = Modifier.semantics { contentDescription = "Back" }) { BackChevron() }
-            Label("Settings", 20, p.text, weight = FontWeight.Bold, lineHeight = 24.sp, letterSpacing = (-.2).sp)
+            IconButton(onClick = back, modifier = Modifier.semantics { contentDescription = ctx.getString(R.string.nav_back) }) { BackChevron() }
+            Label(ctx.getString(R.string.menu_settings), 20, p.text, weight = FontWeight.Bold, lineHeight = 24.sp, letterSpacing = (-.2).sp)
         }
         Column(Modifier.padding(horizontal = 16.dp)) {
             SectionLabel("REFRESH INTERVAL", 4.dp)
@@ -53,12 +54,12 @@ fun SettingsScreen(settings: Settings, back: () -> Unit, save: ((Settings) -> Se
             }
             Label("One- and five-minute refreshes follow each market’s trading hours. US stocks update overnight and pause after close until the next session. Widgets use five-minute alarms overnight. Android can delay alarms to save battery.",
                 12, p.secondary, Modifier.padding(start = 12.dp, end = 12.dp, top = 8.dp), lines = 8, lineHeight = 16.sp)
-            SectionLabel("COLORS", 20.dp)
+            SectionLabel(ctx.getString(R.string.settings_section_colors), 20.dp)
             Row(Modifier.fillMaxWidth().border(.5.dp, Color(if (p.dark) 0x0fffffff else 0x0a000000), RoundedCornerShape(14.dp)).clip(RoundedCornerShape(14.dp)).background(Color(p.surface)).clickable { save { it.copy(invert = !it.invert) } }
                 .heightIn(min = 64.dp).padding(start = 16.dp, end = 14.dp, top = 12.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Label("Invert Gain / Loss Colors", 16, p.text)
-                    Label("Show gains in red and losses in green", 13, p.secondary, lines = 2)
+                    Label(ctx.getString(R.string.settings_invert_title), 16, p.text)
+                    Label(ctx.getString(R.string.settings_invert_subtitle), 13, p.secondary, lines = 2)
                     Row(Modifier.padding(top = 7.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         listOf(2.76, -1.49).forEach { value ->
                             Label(formatChange(value, true), 11, -1, Modifier.background(Color(p.market(value, settings.invert).fill), RoundedCornerShape(4.dp))
@@ -68,14 +69,22 @@ fun SettingsScreen(settings: Settings, back: () -> Unit, save: ((Settings) -> Se
                 }
                 Switch(settings.invert, null, colors = SwitchDefaults.colors(checkedTrackColor = Color(p.accent), uncheckedTrackColor = Color(if (p.dark) 0xff39393d else 0xffe5e5ea), uncheckedThumbColor = Color.White, uncheckedBorderColor = Color.Transparent))
             }
-            SectionLabel("THEME", 20.dp)
+            SectionLabel(ctx.getString(R.string.settings_section_theme), 20.dp)
             Column(Modifier.border(.5.dp, Color(if (p.dark) 0x0fffffff else 0x0a000000), RoundedCornerShape(14.dp)).clip(RoundedCornerShape(14.dp)).background(Color(p.surface))) {
                 Theme.entries.forEachIndexed { i, theme ->
-                    Option(theme.label, settings.theme == theme, "") { save { it.copy(theme = theme) } }
+                    Option(ctx.getString(listOf(R.string.theme_light,R.string.theme_dark,R.string.theme_system)[i]), settings.theme == theme, "") { save { it.copy(theme = theme) } }
                     if (i < Theme.entries.lastIndex) Rule()
                 }
             }
-            Text("All settings apply immediately to both the app and your home-screen widgets.", Modifier.fillMaxWidth().padding(12.dp), fontSize = 12.sp, lineHeight = 16.sp, color = Color(p.secondary), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+            SectionLabel(ctx.getString(R.string.settings_section_language), 20.dp)
+            Column(Modifier.clip(RoundedCornerShape(14.dp)).background(Color(p.surface))) {
+                Language.entries.forEachIndexed { index, language ->
+                    val title = listOf(R.string.lang_system, R.string.lang_en, R.string.lang_zh)[index]
+                    Option(ctx.getString(title), settings.language == language, "") { save { it.copy(language = language) } }
+                    if (index != Language.entries.lastIndex) Rule()
+                }
+            }
+            Text(ctx.getString(R.string.settings_global_footer), Modifier.fillMaxWidth().padding(12.dp), fontSize = 12.sp, lineHeight = 16.sp, color = Color(p.secondary), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
         }
     }
 }
@@ -92,7 +101,8 @@ fun SettingsScreen(settings: Settings, back: () -> Unit, save: ((Settings) -> Se
 }
 
 @Composable private fun SectionLabel(title: String, top: Dp) {
-    Label(title, 12, LocalPalette.current.secondary, Modifier.padding(start = if (title.startsWith("SUGGESTED") || title.startsWith("YAHOO")) 16.dp else 12.dp, top = top, bottom = 8.dp),
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    Label(title, 12, LocalPalette.current.secondary, Modifier.padding(start = if (title.startsWith(ctx.getString(R.string.search_section_suggested)) || title.startsWith("YAHOO")) 16.dp else 12.dp, top = top, bottom = 8.dp),
         FontWeight.SemiBold, lineHeight = 16.sp, letterSpacing = .4.sp)
 }
 
@@ -106,7 +116,8 @@ fun SettingsScreen(settings: Settings, back: () -> Unit, save: ((Settings) -> Se
     }
 }
 
-@Composable fun Rule() { HorizontalDivider(Modifier.padding(start = 16.dp), .5.dp, Color(LocalPalette.current.divider)) }
+@Composable fun Rule() {
+    HorizontalDivider(Modifier.padding(start = 16.dp), .5.dp, Color(LocalPalette.current.divider)) }
 
 private val suggestions = listOf(
     Ticker("MSFT", "Microsoft Corporation", "NASDAQ · EQUITY"),
@@ -119,6 +130,7 @@ private val suggestions = listOf(
 
 @Composable
 fun SearchScreen(app: MarketApplication, watchlist: List<Ticker>, close: () -> Unit, detail: (Ticker) -> Unit, view: (String) -> Unit) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
     val p = LocalPalette.current
     var query by rememberSaveable { mutableStateOf("") }
     var rows by remember { mutableStateOf(emptyList<Ticker>()) }
@@ -142,7 +154,7 @@ fun SearchScreen(app: MarketApplication, watchlist: List<Ticker>, close: () -> U
             app.store.editList { it + ticker }
             app.scope.launch { app.refresh(ticker.symbol) }
             snack.currentSnackbarData?.dismiss()
-            if (snack.showSnackbar("Added ${ticker.symbol} to your watchlist", "View", duration = SnackbarDuration.Short) == SnackbarResult.ActionPerformed)
+            if (snack.showSnackbar(ctx.getString(R.string.search_added_snack, ticker.symbol), ctx.getString(R.string.search_added_view), duration = SnackbarDuration.Short) == SnackbarResult.ActionPerformed)
                 view(ticker.symbol)
         }
     }
@@ -153,35 +165,35 @@ fun SearchScreen(app: MarketApplication, watchlist: List<Ticker>, close: () -> U
                 verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Default.Search, null, Modifier.size(18.dp), tint = Color(p.secondary))
                 BasicTextField(query, { query = it }, modifier = Modifier.weight(1f).padding(start = 6.dp).focusRequester(focus)
-                    .semantics { contentDescription = "Search symbols or companies" }, singleLine = true, textStyle = TextStyle(color = Color(p.text), fontSize = 16.sp),
+                    .semantics { contentDescription = ctx.getString(R.string.search_placeholder) }, singleLine = true, textStyle = TextStyle(color = Color(p.text), fontSize = 16.sp),
                     cursorBrush = SolidColor(Color(p.accent)), decorationBox = { inner -> Box {
-                        if (query.isEmpty()) Label("Search symbols or companies", 16, p.secondary)
+                        if (query.isEmpty()) Label(ctx.getString(R.string.search_placeholder), 16, p.secondary)
                         inner()
                     } })
-                if (query.isNotEmpty()) IconButton(onClick = { query = "" }, modifier = Modifier.width(40.dp).semantics { contentDescription = "Clear search" }) {
+                if (query.isNotEmpty()) IconButton(onClick = { query = "" }, modifier = Modifier.width(40.dp).semantics { contentDescription = ctx.getString(R.string.search_clear) }) {
                     Box(Modifier.size(18.dp).background(Color(if (p.dark) 0xff636366 else 0xff8e8e93), CircleShape), contentAlignment = Alignment.Center) {
                         Label("×", 12, p.canvas, weight = FontWeight.Bold)
                     }
                 }
             }
-            TextButton(onClick = close, contentPadding = PaddingValues(0.dp)) { Label("Cancel", 16, p.accent, weight = FontWeight.Medium) }
+            TextButton(onClick = close, contentPadding = PaddingValues(0.dp)) { Label(ctx.getString(R.string.action_cancel), 16, p.accent, weight = FontWeight.Medium) }
         }
         if (loading) LinearProgressIndicator(Modifier.fillMaxWidth().height(2.dp), color = Color(p.accent), trackColor = Color.Transparent)
         LazyColumn {
-            if (term.isNotEmpty()) item { SectionLabel("YAHOO FINANCE RESULTS", 14.dp) }
-            if (failed) item { TextButton(onClick = { retry++ }) { Text("Search unavailable · Retry") } }
+            if (term.isNotEmpty()) item { SectionLabel(ctx.getString(R.string.search_section_yahoo), 14.dp) }
+            if (failed) item { TextButton(onClick = { retry++ }) { Text(ctx.getString(R.string.search_unavailable_retry)) } }
             val custom = term.uppercase(Locale.ROOT).takeIf { !loading && rows.isEmpty() && it.matches(Regex("[A-Z0-9.^=-]{1,15}")) }
             items(rows, key = { "found-" + it.symbol }) { ticker -> SearchRow(ticker, watchlist, add, detail, false) }
             if (custom != null) item {
                 SearchRow(Ticker(custom, custom), watchlist, add, detail, true)
             } else if (!loading && !failed && term.isNotEmpty() && rows.isEmpty()) item {
-                Label("No matching symbols", 14, p.secondary, Modifier.padding(16.dp))
+                Label(ctx.getString(R.string.search_no_matches), 14, p.secondary, Modifier.padding(16.dp))
             }
-            item { SectionLabel(if (term.isEmpty()) "SUGGESTED TICKERS" else "SUGGESTED", 14.dp) }
+            item { SectionLabel(if (term.isEmpty()) ctx.getString(R.string.search_section_suggested_all) else ctx.getString(R.string.search_section_suggested), 14.dp) }
             items(suggestions.filter { choice -> rows.none { it.symbol == choice.symbol } }) { SearchRow(it, watchlist, add, detail, false) }
             item {
                 Text(buildAnnotatedString {
-                    withStyle(SpanStyle(color = Color(p.text), fontWeight = FontWeight.SemiBold)) { append("Unlisted symbol?") }
+                    withStyle(SpanStyle(color = Color(p.text), fontWeight = FontWeight.SemiBold)) { append(ctx.getString(R.string.search_unlisted_bold)) }
                     append(" Type any ticker (e.g. ")
                     withStyle(SpanStyle(color = Color(p.text), fontWeight = FontWeight.SemiBold)) { append("SPCX") }
                     append(") to add it manually—symbols without Yahoo quotes display a clean placeholder state.")
@@ -199,6 +211,7 @@ fun SearchScreen(app: MarketApplication, watchlist: List<Ticker>, close: () -> U
 }
 
 @Composable private fun SearchRow(ticker: Ticker, list: List<Ticker>, add: (Ticker) -> Unit, detail: (Ticker) -> Unit, manual: Boolean) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
     val p = LocalPalette.current
     val added = list.any { it.symbol == ticker.symbol }
     Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).clickable { detail(ticker) }.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -207,14 +220,14 @@ fun SearchScreen(app: MarketApplication, watchlist: List<Ticker>, close: () -> U
                 Label(if (manual) "Add \"${ticker.symbol}\" anyway" else ticker.symbol, 17, p.text, Modifier.alignByBaseline(), FontWeight.Bold)
                 Label(ticker.exchange.uppercase(Locale.ROOT), 11, p.secondary, Modifier.alignByBaseline().padding(start = 8.dp), FontWeight.SemiBold, letterSpacing = .2.sp)
             }
-            Label(if (manual) "No Yahoo Finance quote found — will display placeholder state" else ticker.name, 13, p.secondary, lines = 2)
+            Label(if (manual) ctx.getString(R.string.search_manual_desc) else ticker.name, 13, p.secondary, lines = 2)
         }
         if (added) Row(Modifier.height(26.dp).background(Color(p.surface), CircleShape).border(.5.dp, Color(p.divider), CircleShape)
             .padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             val green = p.market(1.0, false).stroke
             Icon(Icons.Default.Check, null, Modifier.size(13.dp), tint = Color(green))
-            Label("Added", 12, green, weight = FontWeight.SemiBold)
-        } else IconButton(onClick = { add(ticker) }, modifier = Modifier.semantics { contentDescription = "Add ${ticker.symbol} to watchlist" }) {
+            Label(ctx.getString(R.string.search_added_badge), 12, green, weight = FontWeight.SemiBold)
+        } else IconButton(onClick = { add(ticker) }, modifier = Modifier.semantics { contentDescription = ctx.getString(R.string.a11y_add_symbol, ticker.symbol) }) {
             Box(Modifier.size(30.dp).background(Color(p.accent), CircleShape), contentAlignment = Alignment.Center) { Label("+", 22, -1) }
         }
     }

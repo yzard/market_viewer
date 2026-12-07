@@ -61,7 +61,11 @@ class MainActivity : ComponentActivity() {
                     else SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT)
                 enableEdgeToEdge(style, style)
             }
-            CompositionLocalProvider(LocalPalette provides p, LocalMarketClock provides app.clock) {
+            val config = androidx.compose.ui.platform.LocalConfiguration.current
+            val context = remember(model.settings.language, config) { localized(model.settings.language) }
+            CompositionLocalProvider(androidx.compose.ui.platform.LocalContext provides context,
+                androidx.compose.ui.platform.LocalConfiguration provides context.resources.configuration,
+                LocalAppLocale provides context.resources.configuration.locales[0], LocalPalette provides p, LocalMarketClock provides app.clock) {
                 MaterialTheme(colorScheme = if (dark) darkColorScheme(primary = Color(p.accent), surface = Color(p.surface))
                     else lightColorScheme(primary = Color(p.accent), surface = Color(p.surface))) {
                     val layout by remember { WindowInfoTracker.getOrCreate(this).windowLayoutInfo(this) }
@@ -75,6 +79,7 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 private fun MarketScreen(app: MarketApplication, state: MarketState, fold: FoldingFeature?) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
     val p = LocalPalette.current
     var page by rememberSaveable { mutableStateOf("Stocks") }
     var edit by rememberSaveable { mutableStateOf(false) }
@@ -117,7 +122,7 @@ private fun MarketScreen(app: MarketApplication, state: MarketState, fold: Foldi
         scope.launch {
             app.store.editList { current -> current.filterNot { it.symbol == ticker.symbol } }
             snack.currentSnackbarData?.dismiss()
-            if (snack.showSnackbar("Removed ${ticker.symbol}", "Undo", duration = SnackbarDuration.Short) == SnackbarResult.ActionPerformed) {
+            if (snack.showSnackbar(ctx.getString(R.string.list_removed_snack, ticker.symbol), ctx.getString(R.string.action_undo), duration = SnackbarDuration.Short) == SnackbarResult.ActionPerformed) {
                 app.store.restore(ticker, index, state.snapshot.quotes[ticker.symbol], reselect)
             }
         }
@@ -216,10 +221,10 @@ private fun MarketScreen(app: MarketApplication, state: MarketState, fold: Foldi
                         StockDetail(app, state, ticker, if (wide) null else "Stocks", if (wide) remove else null, closeDetail)
                     }
                 } else Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Label("Your watchlist is empty", 20, p.text, weight = FontWeight.Bold)
-                    Label("Search to add stocks or restore the default list.", 14, p.secondary)
-                    TextButton(onClick = { page = "Search" }) { Text("Search Stocks") }
-                    TextButton(onClick = { restore = true }) { Text("Restore Defaults") }
+                    Label(ctx.getString(R.string.empty_watchlist_title), 20, p.text, weight = FontWeight.Bold)
+                    Label(ctx.getString(R.string.empty_watchlist_body), 14, p.secondary)
+                    TextButton(onClick = { page = "Search" }) { Text(ctx.getString(R.string.empty_search_cta)) }
+                    TextButton(onClick = { restore = true }) { Text(ctx.getString(R.string.empty_restore_cta)) }
                 }
             }
             if (covered) {
@@ -254,8 +259,8 @@ private fun MarketScreen(app: MarketApplication, state: MarketState, fold: Foldi
             }
         }
     }
-    if (restore) AlertDialog(onDismissRequest = { restore = false }, title = { Text("Restore default 11 tickers?") },
-        text = { Text("Your current list order will be replaced.") }, confirmButton = {
-            TextButton(onClick = { restore = false; scope.launch { app.store.editList { defaults } } }) { Text("Restore") }
-        }, dismissButton = { TextButton(onClick = { restore = false }) { Text("Cancel") } })
+    if (restore) AlertDialog(onDismissRequest = { restore = false }, title = { Text(ctx.getString(R.string.restore_dialog_title)) },
+        text = { Text(ctx.getString(R.string.restore_dialog_body)) }, confirmButton = {
+            TextButton(onClick = { restore = false; scope.launch { app.store.editList { defaults } } }) { Text(ctx.getString(R.string.action_restore)) }
+        }, dismissButton = { TextButton(onClick = { restore = false }) { Text(ctx.getString(R.string.action_cancel)) } })
 }

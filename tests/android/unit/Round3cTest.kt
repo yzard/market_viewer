@@ -10,22 +10,16 @@ class Round3cTest {
     private val ticker = Ticker("NVDA", "NVIDIA")
     private val clock = Clock.fixed(LocalDateTime.parse("2026-12-06T22:48").atZone(eastern).toInstant(), eastern)
 
-    @Test fun chineseDefaultKeepsEnglishEditorialTradeAndWallDates() {
-        val before = Locale.getDefault()
-        try {
-            Locale.setDefault(Locale.CHINA)
-            val market = requireNotNull(marketSchedule(ticker, VenueInfo("NMS"), clock))
-            assertEquals("December 6", market.now.format(editorialDateFormat))
-            assertEquals("Mon Dec 7", market.tradeDate.format(tradeDayFormat))
-            assertEquals("Sun 10:48 PM", market.now.format(widgetTimeFormat))
-            assertEquals("Mon Dec 7 trading day · Sun 10:48 PM EST", market.listStatus(false))
-            assertEquals("Mon Dec 7 day · Sun 10:48 PM", market.listStatus(true))
-            assertEquals(market.listStatus(false), market.detailDayLine(false, null))
-            val printTime = clock.instant().minusSeconds(120).epochSecond
-            assertEquals("Mon Dec 7 trading day · Sun 10:46 PM EST", market.detailDayLine(false, printTime))
-        } finally {
-            Locale.setDefault(before)
-        }
+    @Test fun appLanguageControlsMarketDates() {
+        val market = requireNotNull(marketSchedule(ticker, VenueInfo("NMS"), clock))
+        val english = Language.English.resolve(Locale.CHINA)
+        val chinese = Language.Chinese.resolve(Locale.US)
+        assertEquals("December 6", market.now.format(english.dateFormat("MMMM d")))
+        assertEquals("12月6日", market.now.format(chinese.dateFormat("MMMM d")))
+        assertEquals("Mon Dec 7 trading day · Sun 10:48 PM EST", market.copy(locale = english).listStatus(false))
+        assertEquals("12月7日 周一交易日 · 周日 22:48 EST", market.copy(locale = chinese).listStatus(false))
+        assertEquals(chinese, Language.System.resolve(Locale.TAIWAN))
+        assertEquals(english, Language.System.resolve(Locale.GERMANY))
     }
 
     @Test fun closedFramesIdentifyTheNextTradingDayAndTheActualEvening() {

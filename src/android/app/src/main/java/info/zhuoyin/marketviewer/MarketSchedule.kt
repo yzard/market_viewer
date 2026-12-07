@@ -65,11 +65,14 @@ data class TradeWindow(val date: LocalDate, val start: Long, val overnightEnd: L
     val regular: Long, val close: Long, val end: Long, val early: Boolean)
 
 data class MarketSchedule(val venue: Venue, val now: ZonedDateTime, val session: Session,
-    val tradeDate: LocalDate, val window: TradeWindow, val nextOpen: Long?, val holiday: String?) {
+    val tradeDate: LocalDate, val window: TradeWindow, val nextOpen: Long?, val holiday: String?, val locale: Locale = Locale.US) {
+    internal val chinese get() = locale.language == "zh"
+    internal val dayFormat get() = locale.dateFormat("EEE MMM d")
+    internal val compactTime get() = locale.dateFormat("EEE h:mm a")
     val resume: String get() {
-        val next = nextOpen?.let { Instant.ofEpochSecond(it).atZone(venue.zone) } ?: return "Next open unavailable"
-        val day = if (next.toLocalDate() == now.toLocalDate()) "" else next.format(DateTimeFormatter.ofPattern("EEE ",Locale.US))
-        return day + next.format(hourFormat)
+        val next = nextOpen?.let { Instant.ofEpochSecond(it).atZone(venue.zone) } ?: return if (chinese) "下次开盘时间未知" else "Next open unavailable"
+        val day = if (next.toLocalDate() == now.toLocalDate()) "" else next.format(locale.dateFormat("EEE "))
+        return day + next.format(locale.dateFormat("h:mm a"))
     }
     val closedReason get() = when (session) {
         Session.PAUSED -> "Paused"
@@ -81,13 +84,18 @@ data class MarketSchedule(val venue: Venue, val now: ZonedDateTime, val session:
         nextEvening?.toLocalDate() != now.toLocalDate() && now.dayOfWeek in setOf(DayOfWeek.FRIDAY,DayOfWeek.SATURDAY,DayOfWeek.SUNDAY)
     val holidayClosure get() = session == Session.CLOSED_HOLIDAY || holidayWeekend
     val compactStart get(): String {
-        val open = nextEvening ?: return "Next open unavailable"
+        val open = nextEvening ?: return if (chinese) "下次开盘时间未知" else "Next open unavailable"
         val tonight = open.toLocalDate() == now.toLocalDate() && open.hour >= 17
+        if (chinese) return (if (tonight) "今晚 " else "") + resume
         return resume.replace(":00", "") + if (tonight) " tonight" else ""
     }
     fun reopenLine(compact: Boolean): String {
-        val open = nextEvening ?: return "Next open unavailable"
-        val next = venue.tradeDate(open.toInstant()).format(tradeDayFormat)
+        val open = nextEvening ?: return if (chinese) "下次开盘时间未知" else "Next open unavailable"
+        val next = venue.tradeDate(open.toInstant()).format(dayFormat)
+        if (chinese) {
+            val prefix = when { holidayWeekend -> "节假日周末 · "; session == Session.CLOSED_HOLIDAY -> "节假日 · "; session == Session.PAUSED -> "休市暂停 · "; else -> "" }
+            return "$prefix${next}交易日 ${compactStart} 开盘"
+        }
         if (venue.kind != CalendarKind.US) return "$next trading day starts $resume"
         val same = open.toLocalDate() == now.toLocalDate()
         val prefix = when {
@@ -98,15 +106,16 @@ data class MarketSchedule(val venue: Venue, val now: ZonedDateTime, val session:
         }
         if (compact) return "$prefix$next starts $compactStart"
         val time = when {
-            same -> "${open.format(hourFormat)} tonight"
+            same -> "${open.format(locale.dateFormat("h:mm a"))} tonight"
             open.dayOfWeek == DayOfWeek.SUNDAY && (session != Session.CLOSED_HOLIDAY || now.dayOfWeek == DayOfWeek.FRIDAY) -> resume
-            else -> "${open.format(tradeDayFormat)}, ${open.format(hourFormat)}"
+            else -> "${open.format(dayFormat)}, ${open.format(locale.dateFormat("h:mm a"))}"
         }
         return "$prefix$next trading day starts $time"
     }
     private fun activeDayLine(compact: Boolean, stamp: Long): String {
-        val day = tradeDate.format(tradeDayFormat)
-        if (compact) return "$day day · ${Instant.ofEpochSecond(stamp).atZone(venue.zone).format(widgetTimeFormat)}"
+        val day = tradeDate.format(dayFormat)
+        if (chinese) return "${day}交易日 · ${timeLabel(stamp,if (compact) "EEE h:mm a" else "EEE h:mm a z")}"
+        if (compact) return "$day day · ${Instant.ofEpochSecond(stamp).atZone(venue.zone).format(compactTime)}"
         val ends = if (window.early && session == Session.AFTER_HOURS) " · Ends ${timeLabel(window.end,"h:mm a")}" else ""
         return "$day trading day · ${timeLabel(stamp)}$ends"
     }
@@ -118,7 +127,8 @@ data class MarketSchedule(val venue: Venue, val now: ZonedDateTime, val session:
     }
 
     fun listStatus(compact: Boolean): String {
-        val wall = if (compact) now.format(widgetTimeFormat) else timeLabel()
+        val wall = if (compact) now.format(compactTime) else timeLabel()
+        if (chinese && !session.active) return "${reopenLine(compact)} · $wall"
         if (session.active) {
             if (compact && window.early && session in setOf(Session.REGULAR,Session.PRE_MARKET))
                 return "Closes ${timeLabel(window.close,"h:mm a")} · $wall"
@@ -143,7 +153,7 @@ data class MarketSchedule(val venue: Venue, val now: ZonedDateTime, val session:
 }
 
 internal fun MarketSchedule.timeLabel(time: Long = now.toEpochSecond(), pattern: String = "EEE h:mm a z") =
-    Instant.ofEpochSecond(time).atZone(venue.zone).format(DateTimeFormatter.ofPattern(pattern,Locale.US))
+    Instant.ofEpochSecond(time).atZone(venue.zone).format(locale.dateFormat(pattern))
 
 fun Venue.tradeDate(stamp: Instant): LocalDate {
     val local = stamp.atZone(zone)

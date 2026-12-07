@@ -410,3 +410,5 @@ Every user-visible string across the entire application—audited from all 24 Ko
 - **Letter spacing**: Set `letterSpacing = 0.sp` on CJK section headers (`语言`, `颜色`, `核心指标`) where English uses `+0.4sp` uppercase tracking.
 - **Line height & clipping safety**: CJK glyphs have fuller vertical ink boxes than Latin lowercase. Keep `lineHeight >= fontSize × 1.25` in Compose (`Label()`) and `includeFontPadding = false` with tested `dp` margins in `RemoteViews` widget rows (`33–37dp`).
 - **Compact `2×2` & Fold Cover checks**: Verify `夜盘`, `盘前`, `盘后`, `收盘 · 12月4日 周五`, and `12/4 周五` never clip or wrap inside `132dp` (`W1`) widgets or `345dp` Fold Cover screens at `1.2×` font scale.
+
+The app stores the language in the existing DataStore settings record. It creates a configuration context with the resolved locale for Compose and for each widget frame and row. The widget adapter URI includes the resolved language tag. Locale changes preserve the current activity and its navigation state.

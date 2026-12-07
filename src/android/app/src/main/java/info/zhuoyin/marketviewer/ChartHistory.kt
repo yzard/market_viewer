@@ -30,13 +30,13 @@ data class ChartHistory(
         it.time in market.window.start until market.window.end && it.time <= market.now.toEpochSecond()
     }
 
-    fun axisLabel(symbol: String,time: Long): String = if (range == ChartRange.Week) {
+    fun axisLabel(symbol: String,time: Long, locale: Locale = Locale.US): String = if (range == ChartRange.Week) {
         resolveVenue(Ticker(symbol,""),venue).tradeDate(Instant.ofEpochSecond(time))
-            .format(DateTimeFormatter.ofPattern(range.axisPattern,Locale.US))
-    } else timeLabel(time,range.axisPattern)
+            .format(locale.dateFormat(range.axisPattern))
+    } else timeLabel(time,if (locale.language == "zh" && range.axisPattern == "MMM d") "M/d" else range.axisPattern,locale)
 
-    fun timeLabel(time: Long, pattern: String): String = Instant.ofEpochSecond(time).atZone(zone)
-        .format(DateTimeFormatter.ofPattern(pattern, Locale.US))
+    fun timeLabel(time: Long, pattern: String, locale: Locale = Locale.US): String = Instant.ofEpochSecond(time).atZone(zone)
+        .format(locale.dateFormat(pattern))
 }
 
 internal fun Quote.dayWithoutCandles(ticker: Ticker): ChartHistory {
@@ -114,7 +114,7 @@ internal data class RegularSession(val time: Long?, val label: String, val open:
     val low: Double?, val close: Double, val previous: Double?, val volume: Long?, val firstBarOpen: Boolean,
     val yearHigh: Double?, val yearLow: Double?)
 
-internal fun regularSession(history: ChartHistory?, quote: Quote?, zone: ZoneId): RegularSession? {
+internal fun regularSession(history: ChartHistory?, quote: Quote?, zone: ZoneId, locale: Locale = Locale.US): RegularSession? {
     val time = listOfNotNull(history?.marketTime,quote?.marketTime).maxOrNull()
     fun date(stamp: Long?) = stamp?.let { Instant.ofEpochSecond(it).atZone(zone).toLocalDate() }
     val day = date(time)
@@ -123,7 +123,7 @@ internal fun regularSession(history: ChartHistory?, quote: Quote?, zone: ZoneId)
     val live = sameDayQuote?.takeIf { (it.marketTime ?: 0) >= (chart?.marketTime ?: 0) }
     val close = live?.price ?: chart?.price ?: return null
     val officialOpen = sameDayQuote?.regularOpen
-    val label = day?.let { "Regular session · ${it.format(tradeDayFormat)}" } ?: "Session stats unavailable"
+    val label = day?.let { "${if (locale.language == "zh") "常规时段" else "Regular session"} · ${it.format(locale.dateFormat("EEE MMM d"))}" } ?: "Session stats unavailable"
     return RegularSession(time,label,officialOpen ?: chart?.open,
         live?.regularHigh ?: chart?.high, live?.regularLow ?: chart?.low, close,
         sameDayQuote?.previous ?: chart?.previous,live?.regularVolume ?: chart?.volume,

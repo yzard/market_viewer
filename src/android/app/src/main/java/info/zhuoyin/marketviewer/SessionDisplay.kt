@@ -93,16 +93,17 @@ internal fun MarketState.headerSchedule(clock: Clock): MarketSchedule? {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable internal fun SessionHeader(schedule: MarketSchedule, print: SessionPrint?, price: Double?, invert: Boolean, landscape: Boolean) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
     val p = LocalPalette.current
     val session = schedule.session
     val configuration = androidx.compose.ui.platform.LocalConfiguration.current
     val compact = configuration.screenWidthDp < 360 || configuration.fontScale >= 1.2f
     if (session != Session.REGULAR) FlowRow(Modifier.padding(top = if (landscape) 2.dp else 7.dp),
         horizontalArrangement = Arrangement.spacedBy(5.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-        SessionChip(session,if (session.active) session.label else "Market closed")
+        SessionChip(session,if (session.active) session.title(ctx) else ctx.getString(R.string.session_closed))
         if (!session.active) {
             val reason = if (session == Session.PAUSED) "" else "${schedule.closedReason} · "
-            val wall = if (compact) schedule.now.format(widgetTimeFormat) else schedule.timeLabel()
+            val wall = if (compact) schedule.now.format(schedule.compactTime) else schedule.timeLabel()
             Label(reason + wall,12,p.secondary)
         }
         else if (print != null) {
@@ -111,7 +112,7 @@ internal fun MarketState.headerSchedule(clock: Clock): MarketSchedule? {
             val percent = price?.takeIf { it > 0 }?.let { 100*(print.price-it)/it } ?: print.percent
             if (delta != null && percent != null) Label("${formatChange(delta,false)} (${formatChange(percent,true)})",
                 13,p.market(delta,invert).stroke,weight = FontWeight.SemiBold)
-        } else Label(if (session == Session.OVERNIGHT) "No overnight trades yet" else "Awaiting quote",12,p.secondary)
+        } else Label(if (session == Session.OVERNIGHT) ctx.getString(R.string.session_no_overnight_trades) else ctx.getString(R.string.session_awaiting_quote),12,p.secondary)
         if (landscape) schedule.detailDayLine(true, print?.time)?.let { Label(it, 11, p.secondary) }
     }
     if (schedule.window.early && session in setOf(Session.PRE_MARKET,Session.REGULAR)) {

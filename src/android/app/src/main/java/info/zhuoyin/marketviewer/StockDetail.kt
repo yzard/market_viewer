@@ -37,6 +37,8 @@ private fun deltaText(change: Double, base: Double) =
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun StockDetail(app: MarketApplication, state: MarketState, ticker: Ticker, origin: String?, paneRemove: ((Ticker) -> Unit)?, back: () -> Unit) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val locale = LocalAppLocale.current
     val p = LocalPalette.current
     val symbol = ticker.symbol
     var range by rememberSaveable { mutableStateOf(ChartRange.Day) }
@@ -108,13 +110,13 @@ fun StockDetail(app: MarketApplication, state: MarketState, ticker: Ticker, orig
         candidates.firstOrNull()?.copy(yearHigh = candidates.firstNotNullOfOrNull { it.yearHigh },
             yearLow = candidates.firstNotNullOfOrNull { it.yearLow })
     }
-    val regular = if (missing) null else regularSession(current,quote,resolveVenue(ticker,venueInfo).zone)
+    val regular = if (missing) null else regularSession(current,quote,resolveVenue(ticker,venueInfo).zone,locale)
     val price = regular?.close
     val dayPrevious = regular?.previous
     val base = if (range == ChartRange.Day) dayPrevious else displayed?.takeIf { it.range == range }?.bars?.firstOrNull()?.open
     val end = if (range == ChartRange.Day) price else displayed?.takeIf { it.range == range }?.bars?.lastOrNull()?.close
     val change = if (base != null && end != null) end - base else null
-    val schedule = marketSchedule(ticker,current?.venue ?: quote?.venue ?: VenueInfo(),clock)
+    val schedule = marketSchedule(ticker,current?.venue ?: quote?.venue ?: VenueInfo(),clock)?.copy(locale = locale)
     val overnight = schedule?.takeIf {
         range == ChartRange.Day && displayed?.range == range && it.venue.kind == CalendarKind.US
     }
@@ -154,10 +156,10 @@ fun StockDetail(app: MarketApplication, state: MarketState, ticker: Ticker, orig
             Column {
                 Row(Modifier.fillMaxWidth().height(when { compact -> 44.dp; paired -> 40.dp; else -> 52.dp }).padding(start = 8.dp, end = 16.dp),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                    if (origin != null) Row(Modifier.height(48.dp).clickable(onClick = back).semantics { contentDescription = "Back to $origin" },
+                    if (origin != null) Row(Modifier.height(48.dp).clickable(onClick = back).semantics { contentDescription = ctx.getString(R.string.nav_back_to, if (origin == "Stocks") ctx.getString(R.string.stocks) else ctx.getString(R.string.action_search)) },
                         verticalAlignment = Alignment.CenterVertically) {
                         BackChevron()
-                        Label(origin, 16, p.accent)
+                        Label(ctx.getString(if (origin == "Stocks") R.string.stocks else R.string.action_search), 16, p.accent)
                     }
                     else Row(Modifier.weight(1f).padding(start = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Label(symbol, 28, p.text, Modifier.alignByBaseline(), FontWeight.Bold)
@@ -168,9 +170,9 @@ fun StockDetail(app: MarketApplication, state: MarketState, ticker: Ticker, orig
                         Label(symbol, 18, p.text, weight = FontWeight.Bold)
                         Label(tag, 12, p.secondary)
                         Label(ticker.name, 13, p.secondary, Modifier.weight(1f))
-                        if (showScheduleTag && !missing && schedule != null) Label("Schedule: ${schedule.venue.label}", 11, p.secondary)
+                        if (showScheduleTag && !missing && schedule != null) Label(ctx.getString(R.string.detail_schedule_prefix, schedule.venue.label.replace("US 23/5", if (schedule.chinese) "美股 23/5" else "US 23/5")), 11, p.secondary)
                     }
-                    Box(Modifier.height(48.dp).semantics { contentDescription = if (member < 0) "Add $symbol to watchlist" else "Remove $symbol from watchlist" }
+                    Box(Modifier.height(48.dp).semantics { contentDescription = if (member < 0) ctx.getString(R.string.a11y_add_symbol, symbol) else ctx.getString(R.string.a11y_remove_watchlist, symbol) }
                         .clickable {
                             if (member >= 0 && paneRemove != null) { paneRemove(ticker); return@clickable }
                             scope.launch {
@@ -178,11 +180,11 @@ fun StockDetail(app: MarketApplication, state: MarketState, ticker: Ticker, orig
                                 app.store.editList { list -> if (removing) list.filterNot { it.symbol == symbol } else list + ticker }
                                 snack.currentSnackbarData?.dismiss()
                                 if (removing) {
-                                    if (snack.showSnackbar("Removed $symbol from watchlist", "Undo", duration = SnackbarDuration.Short) == SnackbarResult.ActionPerformed)
+                                    if (snack.showSnackbar(ctx.getString(R.string.detail_removed_snack, symbol), ctx.getString(R.string.action_undo), duration = SnackbarDuration.Short) == SnackbarResult.ActionPerformed)
                                         app.store.restore(ticker, member, saved, false)
                                 } else {
                                     app.scope.launch { app.refresh(symbol) }
-                                    kotlinx.coroutines.withTimeoutOrNull(3000) { snack.showSnackbar("Added $symbol to watchlist", duration = SnackbarDuration.Indefinite) }
+                                    kotlinx.coroutines.withTimeoutOrNull(3000) { snack.showSnackbar(ctx.getString(R.string.detail_added_snack, symbol), duration = SnackbarDuration.Indefinite) }
                                 }
                             }
                         }, contentAlignment = Alignment.Center) {
@@ -192,14 +194,14 @@ fun StockDetail(app: MarketApplication, state: MarketState, ticker: Ticker, orig
                             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                             Icon(if (added) Icons.Default.Check else Icons.Default.Add, null, Modifier.size(14.dp),
                                 tint = if (added) Color(p.market(1.0, false).stroke) else Color.White)
-                            Label("Watchlist", 13, if (added) p.text else -1, weight = FontWeight.SemiBold)
+                            Label(ctx.getString(R.string.detail_watchlist_pill), 13, if (added) p.text else -1, weight = FontWeight.SemiBold)
                         }
                     }
                 }
                 PullToRefreshBox(isRefreshing = loading && request > 0, onRefresh = { request++ }) {
                     DetailColumns(compact, stats = {
                         Statistics(if (missing) null else current, regular, compact)
-                        Text(listOfNotNull(quote?.source ?: "Yahoo Finance",print?.source).distinct().joinToString(" · ") + " · Pull to refresh",
+                        Text(ctx.getString(R.string.detail_footer_pull, listOfNotNull(quote?.source ?: "Yahoo Finance",print?.source).distinct().joinToString(" · ")),
                             Modifier.fillMaxWidth().padding(vertical = if (compact) 3.dp else 8.dp),
                             fontSize = 12.sp, color = Color(p.secondary), textAlign = TextAlign.Center)
                     }) {
@@ -210,7 +212,7 @@ fun StockDetail(app: MarketApplication, state: MarketState, ticker: Ticker, orig
                                     Label(tag, 12, p.secondary, Modifier.alignByBaseline(), FontWeight.SemiBold, letterSpacing = .2.sp)
                                 }
                                 Label(ticker.name, 14, p.secondary, Modifier.padding(top = 2.dp), lines = 2, lineHeight = 18.sp)
-                                if (!missing && schedule != null) Label("Schedule: ${schedule.venue.label}",12,p.secondary,Modifier.padding(top = 3.dp))
+                                if (!missing && schedule != null) Label(ctx.getString(R.string.detail_schedule_prefix, schedule.venue.label.replace("US 23/5", if (schedule.chinese) "美股 23/5" else "US 23/5")),12,p.secondary,Modifier.padding(top = 3.dp))
                                 HorizontalDivider(Modifier.padding(top = if (paired) 6.dp else 10.dp, bottom = if (paired) 6.dp else 12.dp), .5.dp, Color(p.divider))
                             }
                             val hero: @Composable (Modifier) -> Unit = { modifier ->
@@ -220,13 +222,13 @@ fun StockDetail(app: MarketApplication, state: MarketState, ticker: Ticker, orig
                             if (!inlinePrice) hero(Modifier)
                             Row(Modifier.padding(top = if (compact || !inlinePrice) 4.dp else 0.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 if (inlinePrice) hero(Modifier.alignByBaseline())
-                                Label(if (missing) "Quote unavailable" else if (change != null && base != null) deltaText(change,base) else "—",
+                                Label(if (missing) ctx.getString(R.string.detail_quote_unavailable) else if (change != null && base != null) deltaText(change,base) else "—",
                                     15, if (change == null || missing) p.secondary else p.market(change, state.settings.invert).stroke,
                                     Modifier.alignByBaseline(), FontWeight.SemiBold, lineHeight = 20.sp, letterSpacing = (-.1).sp)
                                 if (!missing) {
                                     val context = if (range == ChartRange.Day && schedule?.session != Session.REGULAR && regularTime != null)
-                                        "At close · " + (schedule?.timeLabel(regularTime,"EEE MMM d") ?: current?.timeLabel(regularTime,"EEE MMM d").orEmpty())
-                                    else range.context
+                                        (if (locale.language == "zh") "收盘 · " else "At close · ") + (schedule?.timeLabel(regularTime,"EEE MMM d") ?: current?.timeLabel(regularTime,"EEE MMM d").orEmpty())
+                                    else ctx.getString(listOf(R.string.ctx_today,R.string.ctx_past_week,R.string.ctx_past_month,R.string.ctx_past_3m,R.string.ctx_past_year,R.string.ctx_past_5y)[range.ordinal])
                                     Label(context,13,p.secondary,Modifier.alignByBaseline())
                                 }
                             }
@@ -240,7 +242,7 @@ fun StockDetail(app: MarketApplication, state: MarketState, ticker: Ticker, orig
                                         contentAlignment = Alignment.Center) {
                                         Box(Modifier.size(44.dp,30.dp).background(if (active) Color(p.elevated) else Color.Transparent, RoundedCornerShape(8.dp))
                                             .border(.5.dp, if (active) Color(p.border) else Color.Transparent, RoundedCornerShape(8.dp)), contentAlignment = Alignment.Center) {
-                                            Label(choice.label, 13, if (active) p.text else p.secondary, Modifier.alpha(if (missing) .55f else 1f),
+                                            Label(choice.title(ctx), 13, if (active) p.text else p.secondary, Modifier.alpha(if (missing) .55f else 1f),
                                                 if (active) FontWeight.Bold else FontWeight.SemiBold)
                                         }
                                     }
@@ -248,7 +250,7 @@ fun StockDetail(app: MarketApplication, state: MarketState, ticker: Ticker, orig
                             }
                         }
                         val chart = displayed
-                        if (failed && chart != null) TextButton(onClick = { request++ }) { Text("Chart request failed · Retry") }
+                        if (failed && chart != null) TextButton(onClick = { request++ }) { Text(ctx.getString(R.string.chart_request_failed)) }
                         var coldSkeleton by remember { mutableStateOf(false) }
                         when {
                             chart != null && (chart.bars.isNotEmpty() || (chart.range == ChartRange.Day &&
@@ -274,10 +276,10 @@ fun StockDetail(app: MarketApplication, state: MarketState, ticker: Ticker, orig
                                 ChartSkeleton()
                             }
                             loading -> Spacer(Modifier.height(LocalChartHeight.current))
-                            missing -> ChartNotice("Chart Data Unavailable", "Yahoo Finance does not provide market quotes or candlestick history for $symbol.", "Retry", true) { request++ }
-                            failed -> ChartNotice("Couldn’t load chart data", "", "Retry", false) { request++ }
-                            range == ChartRange.Day -> ChartNotice("Market closed", "No intraday candles yet. Switch to 1W or 1M to view recent sessions.", "View 1W", false) { range = ChartRange.Week }
-                            else -> ChartNotice("No candlestick data for ${range.label}", "", if (range == ChartRange.Month) "View 1W" else "Switch to 1M", false) {
+                            missing -> ChartNotice(ctx.getString(R.string.chart_unavailable_title), ctx.getString(R.string.chart_unavailable_body, symbol), ctx.getString(R.string.action_retry), true) { request++ }
+                            failed -> ChartNotice(ctx.getString(R.string.chart_error_title), "", ctx.getString(R.string.action_retry), false) { request++ }
+                            range == ChartRange.Day -> ChartNotice("Market closed", ctx.getString(R.string.chart_closed_body), ctx.getString(R.string.chart_view_1w), false) { range = ChartRange.Week }
+                            else -> ChartNotice(ctx.getString(R.string.chart_no_data_range, range.title(ctx)), "", if (range == ChartRange.Month) ctx.getString(R.string.chart_view_1w) else ctx.getString(R.string.chart_switch_1m), false) {
                                 range = if (range == ChartRange.Month) ChartRange.Week else ChartRange.Month
                             }
                         }
@@ -329,8 +331,14 @@ fun StockDetail(app: MarketApplication, state: MarketState, ticker: Ticker, orig
 }
 
 @Composable private fun Statistics(data: ChartHistory?, regular: RegularSession?, compact: Boolean) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
     val p = LocalPalette.current
     val volume = regular?.volume?.let { n ->
+        if (ctx.resources.configuration.locales[0].language == "zh") return@let when {
+            n >= 100_000_000 -> String.format(Locale.ROOT,"%.2f亿", n / 1e8)
+            n >= 10_000 -> String.format(Locale.ROOT,"%.1f", n / 1e4).removeSuffix(".0") + "万"
+            else -> n.toString()
+        }
         val unit = listOf(1_000_000_000 to "B", 1_000_000 to "M", 1_000 to "K").firstOrNull { n >= it.first }
         if (unit == null) n.toString() else String.format(Locale.US,"%.1f%s", n.toDouble()/unit.first, unit.second)
     } ?: "—"
@@ -342,17 +350,17 @@ fun StockDetail(app: MarketApplication, state: MarketState, ticker: Ticker, orig
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth().testTag("statsHeader").heightIn(min = 20.dp),horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically) {
-            Label(if (!compact && this@BoxWithConstraints.maxWidth < 345.dp) "STATS" else "KEY STATISTICS",11,p.secondary,weight = FontWeight.SemiBold)
-            Label(regular?.label ?: "Session stats unavailable",12,p.secondary)
+            Label(if (!compact && this@BoxWithConstraints.maxWidth < 345.dp) ctx.getString(R.string.stats_header_compact) else ctx.getString(R.string.stats_header),11,p.secondary,weight = FontWeight.SemiBold)
+            Label(regular?.label ?: ctx.getString(R.string.stats_unavailable),12,p.secondary)
         }
     }
-    if (regular?.firstBarOpen == true) Label("Open from first regular bar",11,p.secondary)
+    if (regular?.firstBarOpen == true) Label(ctx.getString(R.string.stats_first_bar_open),11,p.secondary)
     values.filter { !compact || it.first != "Close" }.chunked(if (compact) 1 else 2).forEach { pair ->
         HorizontalDivider(thickness = .5.dp, color = Color(p.divider))
         Row(Modifier.fillMaxWidth().testTag("statsRow-${pair.first().first}").height(30.dp), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
             pair.forEach { (label,value) ->
                 Row(Modifier.weight(1f).fillMaxHeight(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Label(label,13,p.secondary)
+                    Label(ctx.getString(statResource(label)),13,p.secondary)
                     if (value == null) Spacer(Modifier.size(44.dp,9.dp)
                         .background(Color(p.secondary).copy(alpha = .18f), RoundedCornerShape(3.dp))
                         .semantics { contentDescription = "$label unavailable" })
@@ -361,4 +369,17 @@ fun StockDetail(app: MarketApplication, state: MarketState, ticker: Ticker, orig
             }
         }
     }
+}
+
+private fun statResource(label: String) = when (label) {
+    "Open" -> R.string.stat_open
+    "Prev Close" -> R.string.stat_prev_close
+    "Day High" -> R.string.stat_day_high
+    "Day Low" -> R.string.stat_day_low
+    "52W High" -> R.string.stat_52w_high
+    "52W Low" -> R.string.stat_52w_low
+    "Volume" -> R.string.stat_volume
+    "Close" -> R.string.stat_close
+    "Exchange" -> R.string.stat_exchange
+    else -> error("Unknown statistic")
 }

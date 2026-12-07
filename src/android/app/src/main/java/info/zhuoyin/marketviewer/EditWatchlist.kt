@@ -25,6 +25,7 @@ import kotlin.math.roundToInt
 @Composable
 internal fun EditWatchlist(tickers: List<Ticker>, list: LazyListState, selected: String?, done: () -> Unit,
                            move: (Ticker, Ticker) -> Unit, remove: (Ticker) -> Unit, restore: () -> Unit) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
     val p = LocalPalette.current
     val haptic = LocalHapticFeedback.current
     val density = LocalDensity.current
@@ -63,12 +64,12 @@ internal fun EditWatchlist(tickers: List<Ticker>, list: LazyListState, selected:
     Column(Modifier.fillMaxSize().background(Color(p.canvas)).navigationBarsPadding()) {
         Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Label("Edit Watchlist", 20, p.text, weight = FontWeight.Bold)
-                Label("Drag to reorder · Tap − to remove", 12, p.secondary, lines = 2)
+                Label(ctx.getString(R.string.menu_edit_watchlist), 20, p.text, weight = FontWeight.Bold)
+                Label(ctx.getString(R.string.edit_subtitle), 12, p.secondary, lines = 2)
             }
             Box(Modifier.height(48.dp).clickable(onClick = done), contentAlignment = Alignment.Center) {
                 Box(Modifier.widthIn(min = 68.dp).height(34.dp).background(Color(p.accent), CircleShape), contentAlignment = Alignment.Center) {
-                    Label("Done", 14, -1, weight = FontWeight.SemiBold)
+                    Label(ctx.getString(R.string.action_done), 14, -1, weight = FontWeight.SemiBold)
                 }
             }
         }
@@ -112,9 +113,9 @@ internal fun EditWatchlist(tickers: List<Ticker>, list: LazyListState, selected:
                         fun action(label: String, to: Int) {
                             add(CustomAccessibilityAction(label) { move(ticker, tickers[to]); true })
                         }
-                        if (index > 0) { action("Move up", index - 1); action("Move to top", 0) }
-                        if (index < tickers.lastIndex) action("Move down", index + 1)
-                        add(CustomAccessibilityAction("Remove ${ticker.symbol}") { remove(ticker); true })
+                        if (index > 0) { action(ctx.getString(R.string.a11y_move_up), index - 1); action(ctx.getString(R.string.a11y_move_to_top), 0) }
+                        if (index < tickers.lastIndex) action(ctx.getString(R.string.a11y_move_down), index + 1)
+                        add(CustomAccessibilityAction(ctx.getString(R.string.a11y_remove_symbol, ticker.symbol)) { remove(ticker); true })
                     }
                     Box(Modifier.animateItem(placementSpec = tween(180)).alpha(if (picked == ticker) 0f else 1f)
                         .semantics { customActions = actions }) {
@@ -123,7 +124,7 @@ internal fun EditWatchlist(tickers: List<Ticker>, list: LazyListState, selected:
                             .background(Color(p.accent), CircleShape))
                     }
                 }
-                item("restore") { TextButton(onClick = restore, modifier = Modifier.fillMaxWidth()) { Text("Restore Default List") } }
+                item("restore") { TextButton(onClick = restore, modifier = Modifier.fillMaxWidth()) { Text(ctx.getString(R.string.edit_restore_default)) } }
             }
             picked?.let { ticker ->
                 Box(Modifier.offset { IntOffset(0, (finger - grab).roundToInt()) }.padding(horizontal = 8.dp)
@@ -136,10 +137,11 @@ internal fun EditWatchlist(tickers: List<Ticker>, list: LazyListState, selected:
 }
 
 @Composable private fun EditRow(ticker: Ticker, lifted: Boolean, remove: () -> Unit) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
     val p = LocalPalette.current
     Box(Modifier.fillMaxWidth().height(58.dp)) {
         Row(Modifier.fillMaxSize().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(48.dp).clickable(onClick = remove).semantics { contentDescription = "Remove ${ticker.symbol}" },
+            Box(Modifier.size(48.dp).clickable(onClick = remove).semantics { contentDescription = ctx.getString(R.string.a11y_remove_symbol, ticker.symbol) },
                 contentAlignment = Alignment.Center) {
                 Box(Modifier.size(22.dp).background(Color(if (p.dark) 0xffff453a else 0xffd70015), CircleShape), contentAlignment = Alignment.Center) {
                     Spacer(Modifier.size(11.dp, 2.dp).background(Color.White, CircleShape))
@@ -149,7 +151,7 @@ internal fun EditWatchlist(tickers: List<Ticker>, list: LazyListState, selected:
                 Label(ticker.symbol, 17, p.text, weight = FontWeight.Bold)
                 Label(ticker.name, 13, p.secondary)
             }
-            Column(Modifier.size(48.dp).semantics { contentDescription = "Reorder ${ticker.symbol}" },
+            Column(Modifier.size(48.dp).semantics { contentDescription = ctx.getString(R.string.a11y_reorder_symbol, ticker.symbol) },
                 verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterVertically), horizontalAlignment = Alignment.CenterHorizontally) {
                 repeat(3) { Spacer(Modifier.size(18.dp, 2.dp).background(Color(if (lifted) p.text else p.secondary), CircleShape)) }
             }

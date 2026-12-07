@@ -57,6 +57,7 @@ class Round3cDeviceTest {
         val previous = manager.applicationLocales
         try {
             manager.applicationLocales = LocaleList.forLanguageTags("zh-CN")
+            runBlocking { app.store.changeSettings { it.copy(language = Language.English) } }
             ActivityScenario.launch(MainActivity::class.java).use { scenario ->
                 scenario.onActivity { assertEquals("zh", it.resources.configuration.locales[0].language) }
                 ui.onNodeWithText("December 6").assertIsDisplayed()
@@ -66,6 +67,20 @@ class Round3cDeviceTest {
             }
         } finally {
             manager.applicationLocales = previous
+        }
+    }
+
+    @Test fun englishDeviceCanShowChineseAppAndWidget() = withSnapshot {
+        runBlocking { app.store.changeSettings { it.copy(language = Language.Chinese) } }
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            scenario.onActivity { assertEquals("en", it.resources.configuration.locales[0].language) }
+            ui.onNodeWithText("股市").assertIsDisplayed()
+            ui.onNodeWithText("12月6日").assertIsDisplayed()
+            val state = runBlocking { app.store.state.first() }
+            scenario.onActivity { activity ->
+                val root = StockWidget.frame(activity,null,Cell(336,346,WidgetSize.Large),state,true).apply(activity,null)
+                assertEquals("股市",root.findViewById<android.widget.TextView>(R.id.widget_title).text)
+            }
         }
     }
 

@@ -46,7 +46,7 @@ enum class Interval(val minutes: Int, val label: String) {
     }
 }
 @Serializable
-data class Settings(val interval: Interval = Interval.Fifteen, val invert: Boolean = false, val theme: Theme = Theme.System)
+data class Settings(val interval: Interval = Interval.Fifteen, val invert: Boolean = false, val theme: Theme = Theme.System, val language: Language = Language.System)
 
 @Serializable
 data class Snapshot(
@@ -63,7 +63,7 @@ internal fun MarketState.closeLabel(market: MarketSchedule): String {
         val quote = snapshot.quotes[ticker.symbol] ?: return@mapNotNull null
         quote.marketTime?.takeIf { resolveVenue(ticker, quote.venue).kind == market.venue.kind }
     }.maxOrNull()
-    return stamp?.let { "Close · ${market.timeLabel(it,"EEE MMM d")}" } ?: "Close"
+    return stamp?.let { "${if (market.chinese) "收盘" else "Close"} · ${market.timeLabel(it,"EEE MMM d")}" } ?: if (market.chinese) "收盘" else "Close"
 }
 
 fun formatPrice(price: Double?) = price?.let { String.format(Locale.US, if (it < 1) "%.4f" else "%.2f", it) } ?: "—"

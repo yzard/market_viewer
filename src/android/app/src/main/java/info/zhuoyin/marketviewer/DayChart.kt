@@ -28,6 +28,7 @@ private data class Band(val session: Session, val start: Long, val end: Long, va
 @Composable
 internal fun DayChart(symbol: String, history: ChartHistory, market: MarketSchedule, print: SessionPrint?,
     regular: RegularSession?, invert: Boolean, salesPending: Boolean) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
     val p = LocalPalette.current
     val day = market.window
     val us = market.venue.kind == CalendarKind.US
@@ -49,11 +50,11 @@ internal fun DayChart(symbol: String, history: ChartHistory, market: MarketSched
     val high = prices?.endInclusive ?: low
     val span = maxOf(high - low, high * .002, .0001)
     val mid = (high + low) / 2
-    val date = day.date.format(tradeDayFormat)
+    val date = day.date.format(market.dayFormat)
     val description = if (!market.session.active && market.session != Session.PAUSED) "Last session · $date" else "$date · 1D"
-    val bands = listOf(Band(Session.OVERNIGHT,day.start,day.overnightEnd,"OVERNIGHT"),
-        Band(Session.PRE_MARKET,day.pre,day.regular,"PRE"),Band(Session.REGULAR,day.regular,day.close,"REGULAR"),
-        Band(Session.AFTER_HOURS,day.close,day.end,"POST")).filter { it.end > it.start }
+    val bands = listOf(Band(Session.OVERNIGHT,day.start,day.overnightEnd,ctx.getString(R.string.chart_zone_overnight)),
+        Band(Session.PRE_MARKET,day.pre,day.regular,ctx.getString(R.string.chart_zone_pre)),Band(Session.REGULAR,day.regular,day.close,ctx.getString(R.string.chart_zone_regular)),
+        Band(Session.AFTER_HOURS,day.close,day.end,ctx.getString(R.string.chart_zone_post))).filter { it.end > it.start }
     Column {
         ChartReadout(regular,candle,sale,history)
         BoxWithConstraints(Modifier.fillMaxWidth()) {
@@ -108,7 +109,7 @@ internal fun DayChart(symbol: String, history: ChartHistory, market: MarketSched
                     drawLine(Color(colors.divider),Offset(left,0f),Offset(left,bottom),.75.dp.toPx(),pathEffect = dashed)
                     val activeNight = band.session == Session.OVERNIGHT && market.session == Session.OVERNIGHT
                     val marker = x(print?.time ?: now)
-                    val name = if (band.session == Session.OVERNIGHT && right-left < 58.dp.toPx()) "NIGHT" else band.name
+                    val name = if (market.chinese) band.session.title(ctx) else if (band.session == Session.OVERNIGHT && right-left < 58.dp.toPx()) "NIGHT" else band.name
                     paint.textSize = 9.sp.toPx()
                     val labelWidth = paint.measureText(name)
                     val labelX = if (activeNight && marker < left+labelWidth+5.dp.toPx() && marker+labelWidth+5.dp.toPx() < right)
@@ -123,7 +124,7 @@ internal fun DayChart(symbol: String, history: ChartHistory, market: MarketSched
                 }
                 if (volume > 0) {
                     drawLine(grid, Offset(0f,pane), Offset(width,pane), .5.dp.toPx())
-                    label("VOL", 2.dp.toPx(), pane + 12.dp.toPx(), p.secondary, 10)
+                    label(ctx.getString(R.string.chart_vol), 2.dp.toPx(), pane + 12.dp.toPx(), p.secondary, 10)
                 }
                 if (reference != null) {
                     val level = y(reference)
@@ -157,7 +158,7 @@ internal fun DayChart(symbol: String, history: ChartHistory, market: MarketSched
                     points.lastOrNull()?.let { drawCircle(tint,2.5.dp.toPx(),Offset(x(it.time),y(it.price))) }
                     selection?.let { drawLine(Color(p.secondary),Offset(x(it),0f),Offset(x(it),bottom),.75.dp.toPx(),pathEffect = dashed) }
                     if (!salesPending && us && points.isEmpty() && bars.none { it.time in day.start until day.overnightEnd }) {
-                        label(if (market.session == Session.OVERNIGHT) "No chart prints yet" else "No overnight prints",
+                        label(if (market.session == Session.OVERNIGHT) ctx.getString(R.string.chart_hint_no_prints_active) else ctx.getString(R.string.chart_hint_no_prints_done),
                             3.dp.toPx(),pane - 8.dp.toPx(),p.secondary,9)
                     }
                     if (market.session == Session.OVERNIGHT) {
@@ -185,22 +186,22 @@ internal fun DayChart(symbol: String, history: ChartHistory, market: MarketSched
                     label(time,x(t),size.height-3.dp.toPx(),p.secondary,10,
                         when(i) { 0 -> Paint.Align.LEFT; ticks.lastIndex -> Paint.Align.RIGHT; else -> Paint.Align.CENTER })
                 }
-                label(if (us) "ET" else market.timeLabel(now,"z"),size.width,size.height-3.dp.toPx(),p.secondary,10,Paint.Align.RIGHT)
+                label(if (us && market.chinese && !compact) "美东" else if (us) "ET" else market.timeLabel(now,"z"),size.width,size.height-3.dp.toPx(),p.secondary,10,Paint.Align.RIGHT)
             }
         }
         BoxWithConstraints(Modifier.fillMaxWidth().padding(top = 4.dp)) {
             val compact = maxWidth < 360.dp
             val caption = when {
-                salesPending && points.isEmpty() -> "Loading overnight prints…"
-                market.session == Session.OVERNIGHT && points.isNotEmpty() -> "Nasdaq last sale · through ${market.timeLabel(points.last().time,"h:mm a")}"
-                market.session == Session.OVERNIGHT && bars.isEmpty() -> "No overnight chart data yet"
-                market.session == Session.PAUSED && us -> "8–9 PM pause"
+                salesPending && points.isEmpty() -> ctx.getString(R.string.chart_cap_loading_overnight)
+                market.session == Session.OVERNIGHT && points.isNotEmpty() -> ctx.getString(R.string.chart_cap_nasdaq_through,market.timeLabel(points.last().time,"h:mm a"))
+                market.session == Session.OVERNIGHT && bars.isEmpty() -> ctx.getString(R.string.chart_cap_no_overnight)
+                market.session == Session.PAUSED && us -> ctx.getString(R.string.chart_cap_pause)
                 market.session == Session.CLOSED_HOLIDAY && us -> "${market.holiday ?: "Holiday"} · US markets closed"
-                market.session == Session.CLOSED_WEEKEND && us -> "Weekend · US markets closed"
-                points.isNotEmpty() -> "Nasdaq overnight · Yahoo candles"
-                us && bars.isEmpty() -> "No overnight chart data yet"
-                us -> "Yahoo candles · No Nasdaq prints"
-                else -> "Yahoo intraday candles"
+                market.session == Session.CLOSED_WEEKEND && us -> ctx.getString(R.string.chart_cap_weekend)
+                points.isNotEmpty() -> ctx.getString(R.string.chart_cap_nasdaq_yahoo)
+                us && bars.isEmpty() -> ctx.getString(R.string.chart_cap_no_overnight)
+                us -> ctx.getString(R.string.chart_cap_yahoo_no_nasdaq)
+                else -> ctx.getString(R.string.chart_cap_yahoo_intraday)
             }
             val source: @Composable () -> Unit = {
                 Row(verticalAlignment = Alignment.CenterVertically,horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -218,7 +219,7 @@ internal fun DayChart(symbol: String, history: ChartHistory, market: MarketSched
                     for (band in bands.filter { it.session != Session.REGULAR }) {
                         Spacer(Modifier.size(8.dp).background(Color(band.session.colors(p).background),RoundedCornerShape(2.dp))
                             .border(.5.dp,Color(band.session.colors(p).border),RoundedCornerShape(2.dp)))
-                        Label(if (compact && band.session == Session.OVERNIGHT) "Night" else band.name.lowercase().replaceFirstChar { it.uppercase() },10,p.secondary)
+                        Label(if (market.chinese) band.session.title(ctx) else if (compact && band.session == Session.OVERNIGHT) "Night" else band.name.lowercase().replaceFirstChar { it.uppercase() },10,p.secondary)
                     }
                 }
             }
