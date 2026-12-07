@@ -1,36 +1,26 @@
-# Emulator screenshots
+# Market Viewer 0.1.1 screenshots
 
-These 14 full-display PNGs show Market Viewer and its three Android widgets on December 6, 2026. The device used the Pixel 6 hardware profile, Android 15 (API 35), the Google APIs x86_64 image, and Pixel Launcher. The display measured 1080 × 2400 pixels at 420 dpi. Docker ran the headless emulator with KVM. Android used `America/New_York` for `persist.sys.timezone`.
+These 20 PNGs show the full 1080 × 2400 display of a Pixel 6 emulator at 420 dpi. The Docker build uses KVM, Android 15 (API 35), Pixel Launcher, and America/New_York. The emulator uses its own status bar and navigation gesture handle.
 
-The app fetched all 11 quotes and 15 market articles from Yahoo at 7:21 p.m. Eastern. The capture reused that emulator snapshot during layout corrections. Each quote contains 79 five-minute observations. All 11 closing prices were below their previous closes. SPCX returned a price. The search screen used a separate live NVDA search. Settings show the selected 15-minute interval.
+| Screen | Dark | Light | Evidence |
+| --- | --- | --- | --- |
+| Watchlist | [Dark](app-list-dark.png) | [Light](app-list-light.png) | Yahoo quotes, sparklines, and the news dock |
+| Settings | [Dark](app-settings-dark.png) | [Light](app-settings-light.png) | Explicit theme selection and 15-minute refresh |
+| Search | [Dark](app-search-dark.png) | | Live NVDA result, membership badge, and suggested stocks |
+| Business News | [Dark](app-news-dark.png) | | Expanded headline list and Chrome Custom Tabs hint |
+| NVDA, 1D | [Dark](app-detail-1d-dark.png) | [Light](app-detail-1d-light.png) | Regular price, extended-hours trades, candles, and volume |
+| NVDA, 1Y | [Dark](app-detail-1y-dark.png) | [Light](app-detail-1y-light.png) | Weekly candles and change over the selected year |
+| Unavailable detail | [Dark](app-detail-unavailable-dark.png) | | TESTNA with disabled ranges, retry, and empty statistics |
+| Unavailable list row | [Dark](app-unavailable-list-dark.png) | | TESTNA after manual add and the View action |
+| Pinned 2×2 | [Dark](widget-2x2-dark.png) | [Light](widget-2x2-light.png) | Three rows, compact names, and the scroll cue |
+| Pinned 2×4 | [Dark](widget-2x4-dark.png) | [Light](widget-2x4-light.png) | Three rows with wider charts |
+| Pinned 4×4 | [Dark](widget-4x4-dark.png) | [Light](widget-4x4-light.png) | Six rows below the date and refresh button |
+| Scrolled widgets | [4×4](widget-4x4-dark-scrolled.png) | [2×4](widget-2x4-light-scrolled.png) | Later rows on the launcher and the 2×4 refresh footer |
 
-| File | View | Capture method | Theme | Data |
-| --- | --- | --- | --- | --- |
-| [app-list-dark.png](app-list-dark.png) | Watchlist with intraday charts and docked news | MainActivity | Dark | Saved live Yahoo charts |
-| [app-list-light.png](app-list-light.png) | Same watchlist after the theme change | MainActivity | Light | Saved live Yahoo charts |
-| [app-settings-dark.png](app-settings-dark.png) | Refresh interval, colors, and selected dark theme | App settings | Dark | App preferences |
-| [app-settings-light.png](app-settings-light.png) | The light option selected in settings | App settings | Light | App preferences |
-| [app-search-dark.png](app-search-dark.png) | NVDA results with add controls and keyboard | App search | Dark | Live Yahoo search |
-| [app-news-dark.png](app-news-dark.png) | Expanded news sheet, filters, headlines, and thumbnails | App news sheet | Dark | Saved live Yahoo news and charts |
-| [widget-2x2-dark.png](widget-2x2-dark.png) | Compact watchlist at the top | Pinned Pixel Launcher widget | Dark | Saved live Yahoo charts |
-| [widget-2x2-light.png](widget-2x2-light.png) | Compact watchlist at the top | Pinned Pixel Launcher widget | Light | Saved live Yahoo charts |
-| [widget-2x4-dark.png](widget-2x4-dark.png) | Four-column, two-row widget at the top | Pinned Pixel Launcher widget | Dark | Saved live Yahoo charts |
-| [widget-2x4-light.png](widget-2x4-light.png) | Same widget before the swipe | Pinned Pixel Launcher widget | Light | Saved live Yahoo charts |
-| [widget-2x4-light-scrolled.png](widget-2x4-light-scrolled.png) | Later tickers and the refresh footer after scrolling | Pinned Pixel Launcher widget | Light | Saved live Yahoo charts |
-| [widget-4x4-dark.png](widget-4x4-dark.png) | Dated header and first tickers before the swipe | Pinned Pixel Launcher widget | Dark | Saved live Yahoo charts |
-| [widget-4x4-dark-scrolled.png](widget-4x4-dark-scrolled.png) | Same header with later tickers through TSLA | Pinned Pixel Launcher widget | Dark | Saved live Yahoo charts |
-| [widget-4x4-light.png](widget-4x4-light.png) | Large widget at the top of the watchlist | Pinned Pixel Launcher widget | Light | Saved live Yahoo charts |
+The normal screens use Yahoo quotes, chart history, search results, and news. TESTNA belongs to the instrumentation test application. It forces an empty quote and history. SPCX uses the normal data source. The emulator test reads the fresh defaults before selecting themes for the screenshots.
 
-## Repeat the capture
+Run `./build_android.sh screenshots` to repeat the capture. The script boots a disposable emulator, clears app data, and drives the app with UI Automator. It accepts the launcher pin dialog for each widget size. A retry can reuse a live watchlist snapshot for up to 15 minutes. Range requests use the Yahoo session on the emulator. The build script shuts down the emulator after the pass.
 
-From the repository root on a Linux host with Docker and `/dev/kvm`, run the following command.
+The second copy of the PNGs is in `~/market_viewer_notes/round2/shots/`. The 12 comparison PNGs in `~/market_viewer_notes/round2/compare/` pair the design on the left with the emulator on the right. Both panels use two pixels per dp. Widget comparisons crop the launcher around the pinned card. The originals retain the full display.
 
-```sh
-./build_android.sh screenshots
-```
-
-The command boots a disposable emulator and installs the debug APK and its instrumentation. Instrumentation drives the UI from a test process. It stores an initial dark theme in the app's DataStore and switches to light through Settings. The capture disables the emulator's Pixel 6 System UI overlay to show the full status clock.
-
-For each widget size, UI Automator clears the disposable launcher's workspace and opens the debug preview activity. It taps Pin, accepts Android's add dialog, and navigates to the pinned widget on the home screen. The app supplies widget rows through its normal RemoteViews service. DataStore selects the widget theme. UI Automator swipes inside the widget list and checks that the visible tickers change. Android captures the full display for each PNG.
-
-Capture retries can reuse `build/android/screenshot-market.json` for up to 15 minutes. The file contains the market snapshot. Later captures fetch fresh data and can show different prices, headlines, or search results. The normal instrumented test suite runs separately with the emulator network disabled.
+See the [feature matrix](FEATURE_MATRIX.md) for actions, results, and capture limitations.
