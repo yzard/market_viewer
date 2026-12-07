@@ -1,0 +1,30 @@
+# Refresh and widgets
+
+The default interval is 15 minutes. The default theme follows the system. DataStore supplies one settings record to the app and all widget sizes.
+
+| Interval | Visible app | Widgets |
+| --- | --- | --- |
+| 1 or 5 minutes | A lifecycle coroutine refreshes when quotes are due. | An inexact `AlarmManager.setAndAllowWhileIdle` alarm enqueues a network-constrained worker and schedules the next alarm. |
+| 15 or 30 minutes, or 1 hour | The same coroutine uses the selected interval. | A unique periodic WorkManager request requires a connected network. |
+| Manual only | Pull down, choose **Refresh Now**, or tap **Retry**. | Tap the header refresh icon or the scrollable footer. |
+
+The app runs its timer while the activity is visible. Returning to a fresh list preserves its scroll position and its next refresh time. Adding a ticker requests that ticker's chart. Each full refresh fetches charts and news and records the attempt time. A shared lock prevents overlapping writes from the activity and workers.
+
+Widget providers schedule work only while at least one instance exists. Changing the interval replaces or cancels the old schedule. A queued worker reads the current setting before fetching. On boot or app replacement, a receiver restores the schedule. The legacy widget update period is zero.
+
+Android can batch network work and delay alarms in Doze, the low-power state for idle devices. Samsung battery controls can delay work further. A one-minute selection is a requested cadence. It cannot guarantee a one-minute delivery time. Short intervals can use more battery and encounter Yahoo rate limits more often. The app uses inexact alarms without an exact-alarm permission. [Android alarm scheduling](https://developer.android.com/develop/background-work/services/alarms)
+
+## Widget layout
+
+Each provider uses a native `ListView` backed by a `RemoteViewsService`. The service supplies each row with the current ticker, price, change, and a small chart bitmap. This supports launcher scrolling on API 26 and gives each width tier control over the bitmap and columns. Compose and widgets use the same sparkline drawer and color mapping. Android deprecated the service-based adapter API in API 35. It remains available for this collection design. [Android collection widgets](https://developer.android.com/develop/ui/views/appwidgets/collections) · [RemoteViews API](https://developer.android.com/reference/android/widget/RemoteViews)
+
+API 31 and later receive a size-to-layout map for the launcher's reported sizes. Older launchers use the minimum dimensions from the widget options. Resizing a widget rebuilds the layout. The adapter identity includes the widget ID, dimensions, theme, and color setting.
+
+| Available width | Sparkline | Columns |
+| --- | --- | --- |
+| Under 155 dp | Hidden | Ticker and values |
+| 155–239 dp | 34 × 20 dp | Compact chart between ticker and values |
+| 240–289 dp | 52 × 24 dp | Medium chart and company name |
+| At least 290 dp | 64 × 26 dp | Full chart and company name |
+
+A height of 240 dp or more adds a header with the date and refresh action. Each widget accepts horizontal and vertical resizing. The provider XML sets target cells and minimum and maximum resize bounds from the design. The debug preview and emulator tests cover three widget sizes on both Fold screen budgets in both themes. A framework-host test exercises real service binding and watchlist updates. Physical Samsung launcher placement and overnight refresh cadence need device testing.
