@@ -294,10 +294,19 @@
     justify-content: space-between;
     flex-shrink: 0;
   }
+  .caption-left {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 10.5px;
+    font-weight: 500;
+    color: #8E8E93;
+    white-space: nowrap;
+  }
   .legend-items {
     display: flex;
     align-items: center;
-    gap: 11px;
+    gap: 9px;
   }
   .legend-item {
     display: inline-flex;
@@ -313,26 +322,37 @@
     border-radius: 2px;
     flex-shrink: 0;
   }
-  .legend-note {
-    font-size: 10.5px;
-    font-weight: 500;
-    color: #636366;
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-  }
   .stats-section {
-    margin-top: 8px;
+    margin-top: 6px;
     padding: 0 16px;
     flex-shrink: 0;
   }
   .stats-top-rule {
     height: 0.5px;
     background: #262628;
-    margin-bottom: 1px;
+    margin-bottom: 6px;
+  }
+  .stats-header {
+    height: 16px;
+    margin-bottom: 2px;
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+  }
+  .stats-title {
+    font-size: 10.5px;
+    font-weight: 600;
+    letter-spacing: 0.4px;
+    text-transform: uppercase;
+    color: #636366;
+  }
+  .stats-session {
+    font-size: 11.5px;
+    font-weight: 500;
+    color: #8E8E93;
   }
   .stat-row {
-    height: 33px;
+    height: 31px;
     display: flex;
     align-items: center;
     gap: 20px;
@@ -421,8 +441,8 @@
         <span class="change-delta tnum">+2.43 (+1.75%)</span>
         <span class="change-ctx">At close · Mon Dec 7</span>
       </div>
-      <div class="ext-row"><span class="session-chip chip-closed">Market closed</span><span class="ext-status-text tnum">Paused · resumes 9:00 PM</span><span class="ext-time tnum">· 8:30 PM EST</span></div>
-      <div class="trade-date-row tnum"><span class="trade-date-dot" style="background:#636366;"></span><span>Mon Dec 7 completed · Tue Dec 8 opens 9:00 PM ET</span></div>
+      <div class="ext-row"><span class="session-chip chip-closed">Market closed</span><span class="ext-status-text tnum">Paused · 8:30 PM EST</span></div>
+      <div class="trade-date-row tnum"><span class="trade-date-dot" style="background:#636366;"></span><span>Tue Dec 8 trading day starts 9:00 PM tonight</span></div>
     </div>
 
     <div class="range-strip">
@@ -430,8 +450,8 @@
     </div>
 
     <div class="ohlc-strip tnum">
-      <div class="ohlc-left"><span><span class="ohlc-k">O</span>139.20</span><span><span class="ohlc-k">H</span>141.72</span><span><span class="ohlc-k">L</span>138.60</span><span><span class="ohlc-k">C</span>141.24</span></div>
-      <div class="ohlc-right">Mon Dec 7 · 1D</div>
+      <div class="ohlc-left"><span><span class="ohlc-k">O</span>141.32</span><span><span class="ohlc-k">H</span>141.58</span><span><span class="ohlc-k">L</span>141.18</span><span><span class="ohlc-k">C</span>141.40</span></div>
+      <div class="ohlc-right">Candle · 7:45 PM</div>
     </div>
 
     <div class="chart-wrap">
@@ -444,8 +464,7 @@
 <rect x="0" y="0" width="92.8" height="224" fill="rgba(94,92,230,0.09)"/>
 <line x1="92.8" y1="0" x2="92.8" y2="224" stroke="rgba(125,122,255,0.34)" stroke-width="0.75" stroke-dasharray="2.5 2.5"/>
 <text x="4.5" y="11.5" fill="#9E9BFF" font-size="9" font-weight="600" letter-spacing="0.3" opacity="0.90">OVERNIGHT</text>
-<text x="46.4" y="92" text-anchor="middle" fill="#8E8E93" font-size="10" font-weight="500">No overnight</text>
-<text x="46.4" y="105.5" text-anchor="middle" fill="#8E8E93" font-size="10" font-weight="500">chart data</text>
+<text x="4.5" y="179" fill="#636366" font-size="9" font-weight="500" opacity="0.88">No overnight prints</text>
 <rect x="92.8" y="0" width="72.9" height="224" fill="rgba(50,173,230,0.07)"/>
 <line x1="165.8" y1="0" x2="165.8" y2="224" stroke="rgba(100,210,255,0.32)" stroke-width="0.75" stroke-dasharray="2.5 2.5"/>
 <text x="96.8" y="11.5" fill="#64D2FF" font-size="9" font-weight="600" letter-spacing="0.3" opacity="0.88">PRE</text>
@@ -571,11 +590,16 @@
     </div>
 
     <div class="legend-strip">
-      <div class="legend-items"><span class="legend-item"><span class="legend-swatch" style="background:rgba(94,92,230,0.18);border:0.5px solid rgba(125,122,255,0.34);"></span>Overnight</span><span class="legend-item"><span class="legend-swatch" style="background:rgba(50,173,230,0.14);border:0.5px solid rgba(100,210,255,0.32);"></span>Pre</span><span class="legend-item"><span class="legend-swatch" style="background:rgba(162,119,255,0.14);border:0.5px solid rgba(162,119,255,0.32);"></span>Post</span></div><span class="legend-note"><svg width="8" height="8" viewBox="0 0 8 8" style="display:block;border-radius:2px;flex-shrink:0;"><rect width="8" height="8" rx="2" fill="rgba(255,255,255,0.05)" stroke="rgba(255,255,255,0.24)" stroke-width="0.8"/><line x1="0" y1="6" x2="6" y2="0" stroke="rgba(255,255,255,0.16)" stroke-width="1.2"/><line x1="2" y1="8" x2="8" y2="2" stroke="rgba(255,255,255,0.16)" stroke-width="1.2"/></svg>8–9 PM pause</span>
+      <span class="caption-left"><svg width="8" height="8" viewBox="0 0 8 8" style="display:block;border-radius:2px;flex-shrink:0;"><rect width="8" height="8" rx="2" fill="rgba(255,255,255,0.05)" stroke="rgba(255,255,255,0.24)" stroke-width="0.8"/><line x1="0" y1="6" x2="6" y2="0" stroke="rgba(255,255,255,0.16)" stroke-width="1.2"/><line x1="2" y1="8" x2="8" y2="2" stroke="rgba(255,255,255,0.16)" stroke-width="1.2"/></svg>8–9 PM pause</span>
+      <div class="legend-items"><span class="legend-item"><span class="legend-swatch" style="background:rgba(94,92,230,0.18);border:0.5px solid rgba(125,122,255,0.34);"></span>Overnight</span><span class="legend-item"><span class="legend-swatch" style="background:rgba(50,173,230,0.14);border:0.5px solid rgba(100,210,255,0.32);"></span>Pre</span><span class="legend-item"><span class="legend-swatch" style="background:rgba(162,119,255,0.14);border:0.5px solid rgba(162,119,255,0.32);"></span>Post</span></div>
     </div>
 
     <div class="stats-section">
       <div class="stats-top-rule"></div>
+      <div class="stats-header">
+        <span class="stats-title">Key Statistics</span>
+        <span class="stats-session tnum">Regular session · Mon Dec 7</span>
+      </div>
         <div class="stat-row">
           <div class="stat-cell">
             <span class="stat-lbl">Open</span>

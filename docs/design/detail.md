@@ -27,25 +27,27 @@ The Stock Detail screen continues the exact **iOS Stocks** aesthetic established
 | ----------------------------------------------------- |  0.5dp hairline (inset 16dp)
 | 138.81                                                |  Hero Price (36sp Bold tnum — official close)
 | -11.76 (-7.81%)  At close · Fri Dec 4                 |  Delta (15sp SemiBold tnum) + Close date context
-| [☾ Overnight] 138.07  -0.74 (-0.53%) · 9:17 PM EST    |  Extended-hours / Market closed line
-| • Mon Dec 7 trading day                               |  Trade-date label (12sp Medium, during overnight)
+| [☾ Overnight] 138.07  -0.74 (-0.53%) · 10:01 PM EST   |  Extended-hours / Market closed line
+| • Mon Dec 7 trading day                               |  Trade-date / Reopen meta line (12sp Medium)
 |                                                       |
 |  [1D]    1W     1M     3M     1Y     5Y               |  Range Chips (30dp visual / 48dp touch)
 |                                                       |
-| O —  H —  L —  C —                       Mon Dec 7 · 1D|  OHLC Readout Strip (20dp)
-| +-------------------------------------------+ 141.00  |  <- Candlestick Pane (188dp) + Y-Axis (48dp)
-| | OVERNIGHT  |  PRE   |  REGULAR  |  POST   | 139.50  |     Left-to-right resolved schedule (9 PM D-1 -> 8 PM D),
-| |   (active) |        | 9:30  4PM |         | 138.81  |     dotted Prev Close baseline, open/close markers
-| |            |        |           |         | 136.50  |
+| O —  H —  L —  C —                       No candles · 1D|  Selected/Latest Candle OHLC Readout (20dp)
+| +-------------------------------------------+ 140.50  |  <- Candlestick Pane (188dp) + Y-Axis (48dp)
+| | OVERNIGHT  |  PRE   |  REGULAR  |  POST   | 138.81  |     Left-to-right resolved schedule (9 PM D-1 -> 8 PM D),
+| |  • (9:02)  |        | 9:30  4PM |         | 136.83  |     Nasdaq last-sale line/dots, dotted Prev Close baseline,
+| |            |        |           |         | 135.00  |     zero floating center overlay box
 | +-------------------------------------------+         |  <- 0.5dp divider
 | | VOL                                       |         |  <- Volume Sub-Pane (36dp, optional)
 | +-------------------------------------------+         |
-| 9 PM        4 AM     9:30       4 PM     8 PM    ET   |  <- Schedule-aligned X-Axis (20dp) + Legend (18dp)
+| 9 PM        4 AM     9:30       4 PM     8 PM    ET   |  <- Schedule-aligned X-Axis (20dp)
+| ● Nasdaq last sale · through 9:02 PM   ■ Night ■Pre ■Post| <- Under-chart Caption & Legend (18dp)
 | ----------------------------------------------------- |  0.5dp hairline
-| Open         139.60  |  Prev Close            139.04  |  Key Statistics 2-Col Grid
-| High         143.18  |  Low                   138.82  |  (36dp per row, 0.5dp dividers)
-| 52W High     152.89  |  52W Low                75.61  |
-| Volume        48.2M  |  Exchange              NASDAQ  |
+| KEY STATISTICS                Regular session · Fri Dec 4|  Stats Panel Session Header (16dp)
+| Open         148.40  |  Prev Close            150.57  |  Key Statistics 2-Col Grid
+| Day High     149.15  |  Day Low               137.90  |  (33-36dp per row, 0.5dp dividers)
+| 52W High     153.13  |  52W Low                75.61  |
+| Volume        68.4M  |  Exchange              NASDAQ  |
 |                                                       |
 | Data via Yahoo Finance · Delayed up to 15 min         |  Footer attribution (11.5sp)
 +-------------------------------------------------------+  Navigation Bar (WindowInsets.navigationBars)
@@ -111,19 +113,22 @@ The Stock Detail screen continues the exact **iOS Stocks** aesthetic established
         - `After Hours` (`4:00 – 8:00 PM ET`, twilight): `color.session.afterHours.*` (`#BF94FF` D / `#6001D2` L)
       - Extended price (`marginStart = 6dp`): `type.detailExtended` (`13sp` SemiBold `tnum`, `color.text.primary`), e.g. `138.07`.
       - Extended delta vs. official regular close (`marginStart = 5dp`): `13sp` SemiBold `tnum`, semantic gain/loss color (respects `invertGainLoss`), e.g. `-0.74 (-0.53%)`.
-      - Timestamp suffix: `12sp` Regular `tnum`, `color.text.secondary`, e.g. `· 9:17 PM EST` (`EST`/`EDT`).
+      - Timestamp suffix: `12sp` Regular `tnum`, `color.text.secondary`, e.g. `· 10:01 PM EST` (`EST`/`EDT`). **Always reflects the live header quote timestamp**, even when the Nasdaq overnight chart line lags.
       - Wrap cleanly via `FlowRow` on narrow `< 345dp` Fold cover screens or `fontScale >= 1.2×`.
     - **Daily Pause (`8:00 – 9:00 PM ET` Mon–Thu, inter-day boundary)**:
-      - `[Market closed]` neutral chip (`color.session.closed.*`) + **`Paused · resumes 9:00 PM`** `· 8:30 PM EST` (`12.5sp` Medium `tnum`, `color.text.secondary`).
+      - `[Market closed]` neutral chip (`color.session.closed.*`) + **`Paused · 8:30 PM EST`** (`12.5sp` Medium `tnum`, `color.text.secondary`).
     - **Holiday Daytime**:
-      - `[Market closed]` neutral chip + **`Holiday · resumes 9:00 PM`** (Mon–Thu holidays, e.g. MLK Day) or **`Holiday · resumes Sun 9:00 PM`** (Fri holidays).
+      - `[Market closed]` neutral chip + **`<Holiday Name> · 2:00 PM EST`** (e.g., `MLK Day · 2:00 PM EST`, `Good Friday · 2:00 PM EDT`).
     - **Weekend Closed (Fri `8:00 PM` – Sun `9:00 PM ET`)**:
-      - `[Market closed]` neutral chip + **`Resumes Sun 9:00 PM`** (or **`Holiday weekend · resumes Mon 9:00 PM`** ahead of a Monday holiday).
+      - `[Market closed]` neutral chip + **`Weekend · <h:mm a EST/EDT>`**.
     - **Early-Close Day (`1:00 PM ET` regular close)**:
-      - `[Early close 1:00 PM]` amber chip (`color.session.earlyClose.*`) shown during Pre-Market & Regular hours.
-- **Trade-Date Header Label (`marginTop = 5dp`, beneath the Extended/Status line)**:
+      - `[Early close 1:00 PM]` amber chip (`color.session.earlyClose.*`) + `Closes 1:00 PM · Post ends 5:00 PM` shown during Pre-Market & Regular hours.
+- **Trade-Date / Reopen Meta Line (`marginTop = 5dp`, beneath the Extended/Status line)**:
   - Always shown during **`OVERNIGHT`** so pre-midnight trade-date rollover is unmistakable: `5dp` indigo indicator dot (`color.session.overnight.glyph`) + `6dp` gap + **`<EEE MMM d> trading day`** (e.g. **`Mon Dec 7 trading day`** during Sunday Dec 6 overnight), `12sp` Medium (`500`), LH `16sp`, `color.text.secondary`.
-  - During `PAUSED`, `HOLIDAY`, or `WEEKEND_CLOSED`, show quiet trade-date boundary context with a `color.text.tertiary` dot (e.g., `Mon Dec 7 completed · Tue Dec 8 opens 9:00 PM ET` or `MLK Day · Tue Jan 19 opens 9:00 PM ET`). Omitted during normal `REGULAR` and `AFTER_HOURS`.
+  - During `PAUSED`, `HOLIDAY`, or `WEEKEND_CLOSED`, show the **unambiguous general-case reopen string** with a `color.text.tertiary` dot (never `"<Day> opens 9:00 PM"`; full matrix in [sessions.md](sessions.md) §4.2):
+    - Same evening reopen (`D_open == today`): **`Tue Dec 8 trading day starts 9:00 PM tonight`** (Pause) or **`Holiday · Tue Jan 19 trading day starts 9:00 PM tonight`** (MLK Day Mon Jan 18, 2027 daytime).
+    - Later evening reopen (`D_open > today`): **`Mon Dec 7 trading day starts Sun 9:00 PM`** (Weekend Fri–Sat), **`Holiday · Mon Apr 5 trading day starts Sun 9:00 PM`** (Fri holiday), or **`Holiday weekend · Tue Jan 19 trading day starts Mon Jan 18, 9:00 PM`** (long holiday weekend).
+  - Omitted during normal `REGULAR` and `AFTER_HOURS` (shown during early-close After Hours as `Early close · After hours ends 5:00 PM ET`).
 
 ### 2.3 Range Selector Chips (`1D`, `1W`, `1M`, `3M`, `1Y`, `5Y`)
 - **Container**: `paddingHorizontal = 16dp`, `marginTop = 10dp`, `marginBottom = 6dp`, `Row` with `Arrangement.SpaceBetween` (`gap = 4dp` minimum). On ultra-narrow `< 320dp` screens or `fontScale > 1.3`, allow smooth horizontal scroll.
@@ -137,9 +142,14 @@ The Stock Detail screen continues the exact **iOS Stocks** aesthetic established
 - **Transition**: Switching range crossfades the chart plot (`150ms`, instant if reduced motion is active). Keep previously rendered candles dimmed (`alpha = 0.45`) with a subtle `2dp` indeterminate top progress bar (`color.accent.interactive`) while fetching the newly selected range—never flash a blank box.
 
 ### 2.4 Candlestick (K-Line) Chart Module (`total height = 276dp` incl. OHLC strip)
-- **OHLC Readout Strip (`height = 20dp`, `paddingHorizontal = 16dp`, `marginBottom = 4dp`)**:
-  - Left: `O 141.90  H 143.18  L 141.45  C 142.88` — `type.chartOhlc` (`11.5sp` Medium `tnum`), letters `O/H/L/C` in `color.text.tertiary`, numbers in `color.text.secondary` (or `color.text.primary` while actively scrubbing a candle).
-  - Right: Compact timeframe & interval indicator (`"1D · 15m"` or `"1Y · 1W"`) — `11sp` Medium `tnum`, `color.text.tertiary`.
+- **Selected-Candle OHLC Readout Strip (`height = 20dp`, `paddingHorizontal = 16dp`, `marginBottom = 4dp`)**:
+  - **Scope & Distinction**: This strip displays the **selected (or latest) individual candle's O/H/L/C** — it is explicitly **distinct from the full-day regular-session Key Statistics panel below the chart**. Never copy full-day regular-session `Open / Day High / Day Low / Close` into this strip.
+  - **Left**: `O 141.32  H 141.58  L 141.18  C 141.40` — `type.chartOhlc` (`11.5sp` Medium `tnum`), letters `O/H/L/C` in `color.text.tertiary`, numbers in `color.text.secondary` at rest (or `color.text.primary` while actively scrubbing). When **0 OHLC candles exist** (e.g., active Overnight showing only Nasdaq last-sale points or empty plot), render **`O —  H —  L —  C —`**. When scrubbing a Nasdaq overnight last-sale point, replace O/H/L/C with **`Last 138.28`** (do not fabricate OHLC from a single sale).
+  - **Right** (`11sp` Medium `tnum`, `color.text.secondary` while scrubbing / `color.text.tertiary` at rest): Explicitly labels WHICH candle or point is shown:
+    - Scrubbing a candle: **`Candle · <h:mm a>`** (e.g., `Candle · 2:15 PM` on `1D`, `Candle · Nov 19` on `1M`, `Candle · Wk of Oct 12` on `1Y`).
+    - Scrubbing an overnight last-sale point: **`Sale · <h:mm a> ET`** (e.g., `Sale · 9:02 PM ET`).
+    - At rest (latest candle shown): **`Candle · <lastCandleTime>`** (e.g., `Candle · 7:45 PM` during Pause, `Candle · Fri 7:45 PM` on Holiday/Weekend, `Candle · 1W` on `1Y`).
+    - At rest with 0 candles (active Overnight): **`No candles · 1D`**.
 - **Chart Canvas Container (`paddingHorizontal = 16dp`, total height `256dp`)**:
   - **Plot Area Width**: `screenWidth - 32dp (outer H-padding) - 48dp (Y-axis right gutter) = 313dp` on a `393dp` phone.
   - **Candlestick Pane**: `height = 188dp` (`topPadding = 8dp`, `bottomPadding = 8dp` inside plot so wicks never clip). Expands to `224dp` when volume data is absent.
@@ -157,9 +167,13 @@ The Stock Detail screen continues the exact **iOS Stocks** aesthetic established
       2. **`PRE` (`23.9%`)**: `4:00 AM` → `9:30 AM`. Shade `color.session.preMarket.chartBg`, top label `PRE`, right **`9:30` Regular Open** dashed marker.
       3. **`REGULAR` (`28.3%`)**: `9:30 AM` → `4:00 PM` (`1:00 PM` early close). Pure unshaded canvas (`#000000` D / `#FFFFFF` L), full-opacity (`1.0`) candles framed by **`9:30` Open** and **`4 PM` (`1 PM`) Close** markers.
       4. **`POST` (RIGHT-most, `17.4%`)**: `4:00 PM` → `8:00 PM` (`1:00–5:00 PM` early close). Shade `color.session.afterHours.chartBg`, top label `POST`. Extended candles render at `opacity = 0.88`.
-    - **Active Overnight with 0 Overnight Candles** (e.g., Sunday `9:17 PM EST` = `Mon Dec 7 trading day`): Show only the elapsed overnight sliver so far (`9:00 PM → now` vertical `1.25dp` indigo line + top dot), keep future `PRE`/`REGULAR`/`POST` empty with softened (`0.65`) tint and open/close markers, draw the truthful prior regular-close dotted reference line (`138.81`), and display centered **`"No overnight chart data yet"`** (`12.5sp` SemiBold) + subtle sub-line (`"Live quote 138.07 · Regular opens 9:30 AM ET"`). **Never invent candles or plot Friday's candles inside Monday's `1D` chart.**
+    - **Active Overnight (`9:00 PM D-1 → 3:55/4:00 AM D`, e.g., Sunday `10:01 PM EST` = `Mon Dec 7 trading day`)**:
+      - Highlight the elapsed overnight sliver (`9:00 PM → now`) with a `1.25dp` solid indigo vertical `now` marker + top dot; keep future `PRE`/`REGULAR`/`POST` empty with softened (`0.65`) tint and open/close markers; draw the truthful prior regular-close dotted reference line (`138.81`).
+      - Plot real **Nasdaq last-sale points** (`1.5dp` indigo polyline / `2.5dp` dots; never bridge gaps `> 5 min` or flat-fill to `now`) from `9:00 PM` through `lastPointTime`. **Never invent candles or plot Friday's candles inside Monday's `1D` chart.**
+      - **Zero floating overlay box over the plot center**: Remove any floating `"Nasdaq last sale"` or empty-state card from the plot canvas. All source/freshness/empty information lives in the under-chart caption row below the X-axis. When an `OVERNIGHT` band has 0 prints, place at most a subtle, borderless corner hint (`9.5sp` Medium, `color.text.tertiary`, `alpha = 0.80`: `"No chart prints yet"` active / `"No overnight prints"` completed) in the **bottom-left corner** of the `OVERNIGHT` band (`x = 4.5dp, y = 179dp`), clear of the plot center and baseline.
+      - **Stale overnight feed (`> 10 min` behind header quote)**: When `headerQuoteTime - lastChartPointTime > 10 min` (e.g., chart ends at `9:02 PM` while header quote is `10:01 PM`), the header quote remains live/current, the chart line stops cleanly at `9:02 PM` with an endpoint dot, and the under-chart left caption renders `5dp` amber dot + **`Nasdaq last sale · through 9:02 PM`** in `10.5sp` SemiBold `color.chart.staleText` (`#FFB340` D / `#8A5A00` L).
     - **Daily Pause (`8:00 – 9:00 PM ET` Mon–Thu — Inter-Day Boundary Decision)**: Never embed a `PAUSE` band inside a `1D` chart. During active `PAUSED`, keep the completed day `D` (`9 PM D-1 → 8 PM D`) visible and render an **`8dp` right-edge `45°` hatched termination strip** (`color.session.paused.hatchBg` + `1.0dp` `hatchStroke` @ `6.0dp` spacing) flush along the `8:00 PM` right border.
-    - **X-Axis & Compact Session Legend (`18dp` below X-axis, `1D` only)**: Boundary-aligned ticks **`9 PM`**, **`4 AM`**, **`9:30`**, **`4 PM`**, **`8 PM`** (`ET` under Y-axis; early close `1 PM`/`5 PM`; compact `9p`/`4a`/`9:30`/`4p`/`8p` on `< 345dp`) + left-to-right `8×8dp` legend swatches (`Overnight`, `Pre`, `Post`) with optional right-hand context note (`Sun 9 PM – Mon 8 PM`, `8–9 PM pause`, `MLK Day · US markets closed`). See [sessions.md](sessions.md) §5 for full specification.
+    - **X-Axis & Under-Chart Source Caption + Session Legend (`18dp` below X-axis, `1D` only)**: Boundary-aligned ticks **`9 PM`**, **`4 AM`**, **`9:30`**, **`4 PM`**, **`8 PM`** (`ET` under Y-axis; early close `1 PM`/`5 PM`; compact `9p`/`4a`/`9:30`/`4p`/`8p` on `< 345dp`). Directly beneath (`marginTop = 4dp`, `height = 18dp`, `paddingHorizontal = 16dp`), render a single row (`FlowRow` fallback on `< 345dp`): **Left** = feed source & freshness (`Nasdaq last sale · through 9:58 PM`, amber `● Nasdaq last sale · through 9:02 PM` when stale `> 10 min`, `No overnight chart data yet`, `[hatch] 8–9 PM pause`, or `MLK Day · US markets closed`); **Right** = left-to-right `8×8dp` session swatches (`Overnight`, `Pre`, `Post`; `Night` on `< 360dp`). See [sessions.md](sessions.md) §3 & §5.4.
 - **Interactive Touch Scrub (Recommended Enhancement)**:
   - Long-press or horizontal drag across the chart canvas shows a `1.0dp` vertical crosshair (`color.chart.crosshair`) snapped to the nearest candle center, highlights that candle, and updates the OHLC strip with `[Timestamp]  O ... H ... L ... C ...`. Releasing restores the latest candle summary.
 
@@ -176,9 +190,16 @@ The Stock Detail screen continues the exact **iOS Stocks** aesthetic established
 | **Volume bar geometry** | Same `candleCenterX` and `bodyW` as candlestick above; height scaled linearly to `[2dp, volumePaneHeight - 8dp]`; top corner radius `1.0dp` | Visual 1-to-1 vertical alignment between price bar and volume spike |
 | **Client-side OHLC roll-up** | If a range returns `> 80` valid candles (e.g., `1D` `5m` + full pre/post session = ~160 bars), roll up consecutive buckets (`k = ceil(N / 64)`) using `open = first.open`, `high = max(high)`, `low = min(low)`, `close = last.close`, `volume = sum(volume)` | Guarantees `bodyW >= 2.5dp` and `gap >= 1.2dp` on every phone width without horizontal scroll |
 
-### 2.6 Key Statistics 2-Column Grid (`paddingHorizontal = 16dp`, `marginTop = 14dp`)
-- Separated from X-axis by a `0.5dp` full-width inset hairline (`color.divider.hairline`).
-- 2 equal columns (`weight(1f)` each, `columnGap = 20dp`), 4 rows (`height = 36dp` each), separated by `0.5dp` `color.divider.hairline` rules below rows 1–3.
+### 2.6 Key Statistics 2-Column Grid (`paddingHorizontal = 16dp`, `marginTop = 10dp`)
+- Separated from the under-chart caption row by a `0.5dp` full-width inset hairline (`color.divider.hairline`).
+- **Required Session Scope Header Row (`height = 16dp`, `marginTop = 7dp`, `marginBottom = 3dp`, `Arrangement.SpaceBetween`, baseline-aligned, no divider below it)**:
+  - **Left**: `KEY STATISTICS` (`type.statsSectionTitle`: `10.5sp` SemiBold `600`, uppercase, `LS +0.4sp`, `color.text.tertiary`; shortens to `STATS` on `< 345dp` Fold cover so the session date never truncates).
+  - **Right**: **`Regular session · <EEE MMM d>`** (`type.statsSessionLabel`: `11.5sp` Medium `500` `tnum`, `color.text.secondary`) — explicitly scopes `Open`, `Prev Close`, `Day High`, `Day Low`, and `Volume` to their official regular trading session across **every** market state:
+    - Active `OVERNIGHT` (Sun Dec 6) / `WEEKEND` / `PRE_MARKET` (Mon morning): **`Regular session · Fri Dec 4`**
+    - Active `REGULAR` / `AFTER_HOURS` / `PAUSED` (Mon Dec 7): **`Regular session · Mon Dec 7`**
+    - `HOLIDAY` (MLK Mon Jan 18, 2027): **`Regular session · Fri Jan 15`**
+    - Unavailable (`SPCX`): **`Session stats unavailable`**
+- 2 equal columns (`weight(1f)` each, `columnGap = 20dp`), 4 rows (`height = 33–36dp` each), separated by `0.5dp` `color.divider.hairline` rules below rows 1–3.
 - Metric labels: `type.statLabel` (`13sp` Regular, `color.text.secondary`).
 - Metric values: `type.statValue` (`13sp` SemiBold `tnum`, `color.text.primary`, right-aligned inside each column; `"—"` in `color.text.secondary` if missing).
 - **Canonical 8 metrics** (all sourced directly from Yahoo v8 `/v8/finance/chart` response — zero additional endpoints):
@@ -186,7 +207,7 @@ The Stock Detail screen continues the exact **iOS Stocks** aesthetic established
   2. `Day High` (`meta.regularMarketDayHigh` or series `max(high)`) | `Day Low` (`meta.regularMarketDayLow` or series `min(low)`)
   3. `52W High` (`meta.fiftyTwoWeekHigh`) | `52W Low` (`meta.fiftyTwoWeekLow`)
   4. `Volume` (`meta.regularMarketVolume`, compact SI `48.2M` / `1.4B` / `842K`) | `Exchange` (`meta.exchangeName` / `meta.fullExchangeName`, e.g. `NASDAQ`)
-- **Footer Attribution (`marginTop = 14dp`, `paddingBottom = 24dp + navigationBars`)**:
+- **Footer Attribution (`marginTop = 10dp`, `paddingBottom = 24dp + navigationBars`)**:
   - `"Data via Yahoo Finance · Delayed up to 15 min · Pull to refresh"` (`11.5sp` Regular, `color.text.tertiary`, centered).
 
 ---
@@ -236,10 +257,10 @@ https://query1.finance.yahoo.com/v8/finance/chart/{symbol}?range={range}&interva
 | State | Trigger | Header & Chips Treatment | Chart Area & Statistics Treatment |
 |---|---|---|---|
 | **Unavailable / Unlisted Ticker (`SPCX`)** | Yahoo returns 404, `error.code == "Not Found"`, or `result == null` | Ticker (`SPCX`) + company name shown; Watchlist pill remains active (can remove/add); Hero price = `"—"` (`color.text.secondary`); Change line = `"Quote unavailable"`; Range chips visible in disabled state (`color.chip.disabledText`, non-interactive) | Rounded container (`radius = 14dp`, `color.bg.surface`, `0.5dp` `color.divider.hairline`) with subtle centered dashed horizon line, `28dp` muted candlestick icon, title **`"Chart Data Unavailable"`** (`15sp` SemiBold), subtitle **`"Yahoo Finance does not provide market quotes or candlestick history for <SYMBOL>."`** (`13sp` Regular, `color.text.secondary`), and `[Retry]` pill (`48dp` target). All Key Statistics show `"—"`. Never show `$0.00`, `NaN`, or `-100.00%`. |
-| **Overnight (`1D` — Sun–Thu `9:00 PM D-1 → 3:55/4:00 AM D`)** | Active 23/5 overnight session (e.g. Sun `9:17 PM EST` = `Mon Dec 7 trading day`) | Hero price shows official regular close (`At close · Fri Dec 4`) + official delta; secondary line shows `[☾ Overnight]` + extended price + delta + `h:mm a EST/EDT`; trade-date line shows **`Mon Dec 7 trading day`**; header shows `Schedule: US 23/5 · Nasdaq` | Plot spans trade date `D` (`9 PM D-1 → 8 PM D`) with `OVERNIGHT` LEFT-most, then `PRE`, `REGULAR` (`9:30`/`4 PM` markers), `POST`. When 0 overnight candles exist, highlight only elapsed overnight sliver (`9 PM → now`), leave `O/H/L/C` as `—`, draw Fri close dotted baseline, and show centered **`"No overnight chart data yet"`** — never invent candles or show Friday's candles as Monday's. |
-| **Pre-Market / After Hours (`1D`)** | Active US extended hours (`4:00–9:30 AM` or `4:00–8:00 PM`) | Hero price displays official regular close (`At close · <EEE MMM d>`) + official delta; secondary line displays `[☀ Pre-Market]` or `[◐ After Hours]` chip + extended price + delta + `h:mm a EST/EDT` | Plot spans `9 PM D-1 → 8 PM D`: left-most `OVERNIGHT` (with bars if available, else quiet `"No overnight\nchart data"`), `PRE` (cyan), unshaded `REGULAR`, `POST` (violet). |
-| **Daily Pause (`8:00 – 9:00 PM ET`, Mon–Thu)** | Inter-day settlement boundary between trade dates `D` and `D+1` | Hero price displays official regular close (`At close · Mon Dec 7`); secondary line displays `[Market closed]` + **`Paused · resumes 9:00 PM`** `· 8:30 PM EST`; trade-date line shows `Mon Dec 7 completed · Tue Dec 8 opens 9:00 PM ET` | Displays completed trading day `D` (`9 PM D-1 → 8 PM D`) with an **`8dp` right-edge `45°` hatched termination strip** flush along the `8:00 PM` right border (pause is never embedded inside `1D`). |
-| **Holiday / Weekend — Prior Session Data** | US holiday daytime (e.g., MLK Day) or weekend when `1D` returns the most recent completed trading day's candles | Header shows official closing price + delta + `"At close · Fri Jan 15"`; sub-line displays `[Market closed]` chip + **`Holiday · resumes 9:00 PM`** (Mon–Thu holiday), **`Holiday · resumes Sun 9:00 PM`** (Fri holiday), or **`Resumes Sun 9:00 PM`** (weekend) | Renders the last completed trading day `D` (`9 PM D-1 → 8 PM D`) normally with no pause edge strip and OHLC strip right label **`"Last session · <Day Mon d>"`** (e.g. `Last session · Fri Jan 15`). |
+| **Overnight (`1D` — Sun–Thu `9:00 PM D-1 → 3:55/4:00 AM D`)** | Active 23/5 overnight session (e.g. Sun `10:01 PM EST` = `Mon Dec 7 trading day`) | Hero price shows official regular close (`At close · Fri Dec 4`) + official delta; secondary line shows `[☾ Overnight]` + live extended price + delta + `10:01 PM EST`; trade-date line shows **`Mon Dec 7 trading day`**; header shows `Schedule: US 23/5 · Nasdaq` | Plot spans trade date `D` (`9 PM D-1 → 8 PM D`) with `OVERNIGHT` LEFT-most, `PRE`, `REGULAR`, `POST`. Real Nasdaq last-sale points draw inside `OVERNIGHT`; OHLC strip shows `O — H — L — C —` \| `No candles · 1D`; **zero floating box over the plot**. Under-chart left caption shows `Nasdaq last sale · through <h:mm a>` (amber SemiBold `● Nasdaq last sale · through 9:02 PM` if `> 10 min` behind header quote, or `No overnight chart data yet` if 0 points + quiet bottom-left corner hint); right side shows session legend. Key Statistics carries `Regular session · Fri Dec 4`. |
+| **Pre-Market / After Hours (`1D`)** | Active US extended hours (`4:00–9:30 AM` or `4:00–8:00 PM`) | Hero price displays official regular close (`At close · <EEE MMM d>`) + official delta; secondary line displays `[☀ Pre-Market]` or `[◐ After Hours]` chip + extended price + delta + `h:mm a EST/EDT` | Plot spans `9 PM D-1 → 8 PM D`: left-most `OVERNIGHT` (real trace if present, else subtle bottom-left `"No overnight prints"`), `PRE` (cyan), unshaded `REGULAR`, `POST` (violet). OHLC strip shows latest candle (`Candle · <time>`); Key Statistics carries `Regular session · <EEE MMM d>`. |
+| **Daily Pause (`8:00 – 9:00 PM ET`, Mon–Thu)** | Inter-day settlement boundary between trade dates `D` and `D+1` | Hero price displays official regular close (`At close · Mon Dec 7`); secondary line displays `[Market closed]` + **`Paused · 8:30 PM EST`**; trade-date line shows **`Tue Dec 8 trading day starts 9:00 PM tonight`** | Displays completed trading day `D` (`9 PM D-1 → 8 PM D`) with **`8dp` right-edge `45°` hatched termination strip** flush along `8:00 PM` (pause is never embedded inside `1D`). OHLC strip shows latest candle (`Candle · 7:45 PM`); under-chart caption shows `[hatch] 8–9 PM pause` + legend; Key Statistics carries `Regular session · Mon Dec 7`. |
+| **Holiday / Weekend — Prior Session Data** | US holiday daytime (e.g., MLK Day Mon Jan 18, 2027) or weekend when `1D` returns the most recent completed trading day's candles | Header shows official closing price + delta + `"At close · Fri Jan 15"`; sub-line displays `[Market closed]` chip + `MLK Day · 2:00 PM EST` (or `Weekend · <time>`); trade-date line uses exact §4.2 reopen string (e.g. **`Holiday · Tue Jan 19 trading day starts 9:00 PM tonight`**, **`Mon Dec 7 trading day starts Sun 9:00 PM`**) | Renders the last completed trading day `D` (`9 PM D-1 → 8 PM D`) with no pause edge strip, subtle bottom-left `"No overnight prints"` if empty, OHLC strip showing latest candle (`Candle · Fri 7:45 PM`), under-chart caption `MLK Day · US markets closed` + legend, and Key Statistics header `Regular session · Fri Jan 15`. |
 | **Market Closed — Empty `1D` Candles** | Pre-open reset or holiday where quote exists (`regularMarketPrice != null`) but `1D` OHLC array has `0` valid candles | Header displays valid last price & change + `"Market closed"` sub-line; all 6 range chips stay enabled | Centered chart notice inside `256dp` plot frame: **`"Market closed"`** (`15sp` SemiBold) + **`"No intraday candles yet. Switch to 1W or 1M to view recent sessions."`** (`13sp` Regular, `color.text.secondary`) + quick-action **`[View 1W]`** pill (`48dp` target, switches directly to `1W`). |
 | **Specific Range Unavailable** | Selected range (e.g., `5Y` on a recent IPO or thin symbol) returns `0` valid OHLC candles | Header & other range chips stay interactive; active chip remains highlighted | Centered chart notice: **`"No candlestick data for <RANGE>"`** + **`[Switch to 1M]`** pill. |
 | **Initial Loading (Cold Cache)** | Opening Detail for a ticker with no cached candles for the active range | Show ticker, company name, and cached Watchlist price immediately if available | Shimmer skeleton bars (`color.shimmer.base` → `highlight`; static if `AnimatorDurationScale == 0`) inside the `256dp` chart box and stat value slots. Never show a blank screen or replace known header text with shimmer. |

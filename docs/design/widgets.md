@@ -12,9 +12,9 @@ Three home-screen widget providers are exposed in the Android widget picker, mod
 
 | Widget Name | Picker Footprint (`W × H`) | iOS Stocks Equivalent | Reference Canvas (`dp`) | Visible Rows (No Clip) | Mockups |
 |---|---|---|---|---|---|
-| **2×2 (Small)** | `2 cols × 2 rows` | iOS Small Watchlist | `168 × 162 dp` *(Fold cover min `132 × 140 dp`)* | **3 rows** | [widget-2x2-dark.html](mockups/widget-2x2-dark.html) · [widget-2x2-light.html](mockups/widget-2x2-light.html) |
-| **2×4 (Medium)** | `4 cols × 2 rows` *(2 rows tall × 4 cols wide)* | iOS Medium Watchlist | `336 × 162 dp` *(Fold cover min `268 × 140 dp`)* | **3 rows** | [widget-2x4-dark.html](mockups/widget-2x4-dark.html) · [widget-2x4-light.html](mockups/widget-2x4-light.html) |
-| **4×4 (Large)** | `4 cols × 4 rows` | iOS Large Watchlist | `336 × 346 dp` *(Fold cover min `268 × 292 dp`)* | **6 rows** *(5 on tightest 5×6 cover)* | [widget-4x4-dark.html](mockups/widget-4x4-dark.html) · [widget-4x4-light.html](mockups/widget-4x4-light.html) |
+| **2×2 (Small)** | `2 cols × 2 rows` | iOS Small Watchlist | `168 × 162 dp` *(Fold cover min `132 × 140 dp`)* | **3 rows** | [widget-2x2-dark.html](mockups/widget-2x2-dark.html) · [widget-2x2-light.html](mockups/widget-2x2-light.html) · [widget-2x2-overnight-dark.html](mockups/widget-2x2-overnight-dark.html) |
+| **2×4 (Medium)** | `4 cols × 2 rows` *(2 rows tall × 4 cols wide)* | iOS Medium Watchlist | `336 × 162 dp` *(Fold cover min `268 × 140 dp`)* | **3 rows** | [widget-2x4-dark.html](mockups/widget-2x4-dark.html) · [widget-2x4-light.html](mockups/widget-2x4-light.html) · [widget-2x4-overnight-dark.html](mockups/widget-2x4-overnight-dark.html) |
+| **4×4 (Large)** | `4 cols × 4 rows` | iOS Large Watchlist | `336 × 346 dp` *(Fold cover min `268 × 292 dp`)* | **6 rows** *(5 on tightest 5×6 cover)* | [widget-4x4-dark.html](mockups/widget-4x4-dark.html) · [widget-4x4-light.html](mockups/widget-4x4-light.html) · [widget-4x4-overnight-dark.html](mockups/widget-4x4-overnight-dark.html) |
 
 > **Orientation note on "2×4"**: In iOS widget terminology, "2×4" denotes **2 rows high × 4 columns wide** (`targetCellWidth="4"`, `targetCellHeight="2"`). Because all three providers support `resizeMode="horizontal|vertical"`, if a user also resizes a `2×2` widget vertically into a tall `2 cols × 4 rows` strip, the responsive breakpoint matrix below seamlessly renders **6–7 compact rows** with zero clipping.
 
@@ -66,9 +66,31 @@ Three home-screen widget providers are exposed in the Android widget picker, mod
 
 ### 3.3 `4×4` Widget (Large: `4 cols × 4 rows`)
 - **Container Padding**: `14dp` horizontal, `10dp` top, `8dp` bottom.
-- **Compact Header (`height = 28dp` + `0.5dp` divider + `4dp` bottom margin = `33dp`)**:
-  - Left: `"Stocks"` (`15sp Bold`, `color.text.primary`) + `"Dec 6"` (`15sp SemiBold`, `color.text.secondary`, `6dp` gap).
-  - Right: Muted timestamp (`"6:44 PM"`, `11sp Medium`, `tnum`, `color.text.secondary`) + tap-to-refresh icon (`↻`, `16dp` icon inside `32dp` tap box; expands cleanly without clipping).
+- **Compact Header (`height = 28dp` + `0.5dp` divider + `3dp` bottom margin = `31.5dp`)**:
+  - Left: `"Stocks"` (`15sp Bold`, `color.text.primary`) + **trade date** (`"Dec 7"` during active `OVERNIGHT` / `PRE_MARKET` / `REGULAR` / `AFTER_HOURS` / `PAUSED`; local calendar date during `WEEKEND` / `HOLIDAY` — `15sp SemiBold`, `color.text.secondary`, `6dp` gap). Never show the prior evening's calendar date (`"Dec 6"`) while `Overnight` is live for `Dec 7`.
+  - Right: Active session pill (`[☾ Overnight]` / `[☀ Pre-Market]` / `[◐ After Hours]` on `W4 >= 290dp`, icon-only `[☾]` on `W3 240–289dp`; `Paused` amber or `Closed` neutral tag when closed; hidden during normal `REGULAR`) + muted timestamp (`"10:01 PM"`, `11sp Medium`, `tnum`, `color.text.secondary`) + tap-to-refresh icon (`↻`, `16dp` icon inside `32dp` tap box).
+
+---
+
+## 3.4 US 23/5 Overnight, Pre-Market & After-Hours Widget Behavior (Round 3b Decisions)
+
+### Decisions & Justification
+- **Header Date (`4×4`)**: Show the active **official trade date** (`Dec 7` during Sun Dec 6 `9:00 PM+` overnight) alongside `[☾ Overnight]` and `10:01 PM ↻` (falling back to local calendar date + `Closed` on weekends/holidays).
+- **Regular `%` Capsule + Explicit Extended-Hours Readout**: Primary price, `%` capsule, and `1D` sparkline stay locked to the **official regular session** across all three widget sizes; `4×4` and `2×4` explicitly show the live extended price & `%` right inside each active row (`☾ Overnight 138.07 -0.53%`), while `2×2` pairs its compact `☾` tag with an always-visible tooltip-free bottom caption (`☾ Overnight   Close · Dec 4`).
+- **3-Line Justification**:
+  1. **Zero sparkline/capsule contradiction**: Regular close price, `%` capsule, and `1D` sparkline always describe the same regular session, upholding the official OHLC invariant.
+  2. **Eliminates moon-icon ambiguity**: Explicitly printing the labeled overnight price/change in `4×4`/`2×4` (and `Close · Dec 4` beside `☾ Overnight` in `2×2`) ensures users never misread Friday's `-7.81%` capsule as an overnight drop.
+  3. **Preserves widget row counts**: Maintains `3 / 3 / 6` visible rows on `2×2`, `2×4`, and `4×4` across phones and Galaxy Z Fold screens with zero clipping.
+
+### Per-Size Specification (Active Overnight / Pre-Market / After Hours)
+
+| Widget Size | Top Header | Visible Rows & Row Height | Row Line 2 (Active Extended Quote) | Row Line 2 (No Extended Quote, e.g. `IBKR`/`SPCX`) | Fixed Bottom Caption Bar (`0.5dp` top rule, always visible during extended sessions) |
+|---|---|---|---|---|---|
+| **`4×4` Large** (`336×346dp`) | `Stocks  Dec 7` + `[☾ Overnight]` (`[☾]` on `W3`) + `10:01 PM ↻` | **6 rows** × `46.5dp` (`5` on tight Fold cover `5×6`) | **`☾ Overnight 138.07 -0.53%`** (`10sp` SemiBold `tnum`; `☾ Night` on `W3 < 290dp`; `☀ Pre` / `◐ Post` for pre/post) | Normal Company Name (`11sp` Regular) | `height = 16dp`: Left **`Close: Fri Dec 4`** (`9.5sp` Medium `text.secondary`) · Right **`☾ Live overnight`** (`9.5sp` SemiBold indigo) |
+| **`2×4` Medium** (`336×162dp`) | *(Omitted — matches iOS Medium)* | **3 rows** × `42.5dp` (`38.5dp` on `H1 < 152dp`) | **`☾ Overnight 668.42 -0.14%`** (`10sp` SemiBold `tnum`; `☾ Night` on `W3`) | Normal Company Name (`11sp` Regular) | `height = 17dp`: Left **`☾ Overnight · Dec 7 · Fri close`** (`9.5sp` Medium) · Right **`10:01 PM ↻`** (`9.5sp` Medium `tnum`, tap to refresh) |
+| **`2×2` Small** (`168×162dp`) | *(Omitted — matches iOS Small)* | **3 rows** × `42dp` (`37.5dp` on `H1 < 152dp`) | Ticker + inline `8.5dp` indigo `☾` (`VOO ☾`) over truncated Company Name (`10sp`) | Ticker without `☾` (`IBKR`) over Company Name | `height = 18dp` (tooltip-free): Left **`☾ Overnight`** (`9.5sp` SemiBold indigo) · Right **`Close · Dec 4`** (`9.5sp` Medium `text.secondary`; `W1 < 155dp`: `☾ Night` / `Close`) |
+
+> **Closed / Paused / Early-Close Footer Short Forms**: During `PAUSED`, `HOLIDAY`, `WEEKEND_CLOSED`, and `EARLY_CLOSE`, replace the bottom caption bar text with the exact short forms defined in [sessions.md](sessions.md) §4.2 (e.g. `Paused · Starts 9 PM tonight` on `2×4`, `Paused · 9 PM` on `2×2`, `Closed · Starts Sun 9 PM` on `2×4`, `Closed · Sun 9p` on `2×2`). During normal `REGULAR` trading hours, omit the fixed bottom caption bar so `2×2`, `2×4`, and `4×4` use their full standard row heights (`46dp` / `48dp` / `49dp`).
 - **Row Height & Visible Count**:
   - Reference (`336 × 346 dp`): Usable list height = `346 - 10 - 8 - 33 = 295dp` -> **`49dp` row height** -> **`6` full rows visible** (`6 × 49 = 294dp`: `VOO, QQQ, IBKR, NVDA, SPCX, AMD`), vertically scrolling smoothly through `AAPL, GOOG, AMZN, META, TSLA`.
   - Tight Fold cover `5×6` (`268 × 292 dp`): Usable list height = `292 - 48 = 244dp` -> **`48dp` row height** -> **`5` full rows visible** (`5 × 48 = 240dp`), zero partial-row clip.

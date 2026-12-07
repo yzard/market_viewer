@@ -47,7 +47,7 @@ Mockups: [list-dark.html](mockups/list-dark.html) · [list-light.html](mockups/l
        - **Search**: Magnifier icon (`18dp`, `color.icon.primary`). Opens **Search & Add Ticker** overlay.
    - **Compact Scrolled Header**: When the user scrolls past the large `"Stocks / December 6"` block (`> 68dp`), a compact `52dp` translucent top bar cross-fades in with centered `"Stocks"` (`17sp Bold`) and keeps the top-right `••• / Search` pill pinned and reachable.
 3. **23/5 Session Status Strip & Optional Inline Error/Offline Strip**:
-   - **Session Status Strip** (`height = 24dp`, `paddingHorizontal = 16dp`, `marginBottom = 8dp`, hidden during normal Regular trading hours): Displays the active off-hours session chip (`[☾ Overnight]`, `[☀ Pre-Market]`, `[◐ After Hours]`, `[Paused]`, or `[Early close 1:00 PM]`) + `h:mm a EST/EDT · At close prices`. Displays `[Market closed]` **only on weekends and US holidays** (see [sessions.md](sessions.md) §3 & §5).
+   - **Session Status Strip** (`height = 26dp`, `paddingHorizontal = 16dp`, `marginBottom = 6dp`, hidden during normal Regular trading hours): Displays the active off-hours session chip (`[☾ Overnight]`, `[☀ Pre-Market]`, `[◐ After Hours]`, `[Paused]`, or `[Early close 1:00 PM]`) + active trade date & time (e.g. `Mon Dec 7 · 10:01 PM EST`) on the left, and **`Capsules: regular close`** on the right during active extended sessions. Displays `[Market closed]` **only on weekends and US holidays** using the unambiguous reopen matrix (`Starts 9:00 PM tonight`, `Holiday · Starts 9:00 PM tonight`, `Starts Sun 9:00 PM`; see [sessions.md](sessions.md) §4.2 & §6).
    - **Offline / Error Strip** (hidden during normal healthy state): Renders below the header only when offline/stale (`"Offline · Updated 14m ago"`) or during a fetch failure.
 4. **Watchlist `LazyColumn`**:
    - Bottom `contentPadding = 112dp + navigationBars` so the final row (`TSLA`) scrolls cleanly above the docked `"Business News"` sheet.
@@ -72,8 +72,14 @@ Mockups: [list-dark.html](mockups/list-dark.html) · [list-light.html](mockups/l
 ```
 
 - **Left Column (`weight(1f)`, `minWidth = 104dp`)**:
-  - **Ticker Row**: `type.rowTicker` (`17sp Bold`), single line, `color.text.primary`, followed optionally (`marginStart = 5dp`) by a compact **`11dp` session vector glyph** (`moon` indigo `#9E9BFF`/`#4338CA` for Overnight, `sunrise` cyan for Pre-Market, `twilight` violet for After Hours) **only when that ticker has an active extended/overnight quote** (omitted during Regular/Paused/Closed or on unavailable `SPCX`). Primary price, `%` capsule, and sparkline remain locked to the **official regular session** for visual honesty and compact `68dp` density (full rationale in [sessions.md](sessions.md) §5).
+  - **Ticker Row**: `type.rowTicker` (`17sp Bold`), single line, `color.text.primary`.
   - **Company Name**: `type.rowCompany` (`13sp Regular`), `marginTop = 2dp`, `color.text.secondary`, `maxLines = 1`, `TextOverflow.Ellipsis`.
+- **Extended-Hours Sub-Line (Active `OVERNIGHT` / `PRE_MARKET` / `AFTER_HOURS`, rows with live extended quote only)**:
+  - Primary price, `%` capsule, and sparkline remain locked to the **official regular session** (zero sparkline/capsule contradiction).
+  - Instead of an ambiguous lone moon icon, active extended rows expand cleanly from `68dp` to **`74dp`** (`size.stockRowExtendedHeight`) to include a crisp `16dp` bottom sub-row (`marginTop = 3dp`, `type.rowExtendedSub` `11sp` SemiBold `tnum`):
+    - **Left**: Session glyph (`10dp`) + label (`☾ Overnight` indigo, `☀ Pre-Market` cyan, or `◐ After Hours` violet).
+    - **Right** (aligned directly beneath the regular price & `%` capsule): Extended price (`color.text.primary`, e.g. `138.07`) + `6dp` gap + extended `%` delta (`color.market.<resolved>.text`, e.g. `-0.53%`, honoring `invertGainLoss`).
+  - Rows without an active extended quote (`IBKR`, `SPCX`) stay `64–68dp` with no sub-row (full specification & justification in [sessions.md](sessions.md) §6).
 - **Middle Column — Intraday Sparkline (`76dp × 34dp`, `64dp × 34dp` when screen width `< 360dp`)**:
   - Intraday `5m` series (`range=1d&interval=5m`) normalized vertically with `3dp` top/bottom padding.
   - Stroke: `1.5dp`, `StrokeCap.Round`, `StrokeJoin.Round`, colored by semantic market ramp (green/red, swapped when `invertGainLoss = true`).

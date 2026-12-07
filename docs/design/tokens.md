@@ -90,6 +90,8 @@ All dimensions are expressed in Android **`dp`** (density-independent pixels) an
 | `color.chart.extendedBg` | `#14A277FF` (`rgba(162,119,255,0.08)`) | `#0F6001D2` (`rgba(96,1,210,0.06)`) | Subtle pre-market / after-hours shaded chart zone & badge fill |
 | `color.chart.extendedDivider` | `#4DA277FF` (`rgba(162,119,255,0.30)`) | `#406001D2` (`rgba(96,1,210,0.25)`) | `0.5dp` dashed vertical boundary between regular & extended hours |
 | `color.chart.extendedText` | `#BF94FF` | `#6001D2` | `"After Hours"` / `"Pre-Market"` badge text (5.8:1+ on canvas) |
+| `color.chart.staleText` | `#FFB340` | `#8A5A00` | Under-chart stale overnight feed caption (`> 10 min` behind header quote; `9.9:1` D / `5.2:1` L; non-polarity amber) |
+| `color.chart.staleDot` | `#FFB340` | `#8A5A00` | `5dp` leading indicator dot on stale overnight chart feed caption |
 | `color.chip.selectedBg` | `#2C2C2E` | `#E5E5EA` | Selected timeframe chip (`1D`..`5Y`) background fill |
 | `color.chip.selectedBorder` | `#14FFFFFF` (`rgba(255,255,255,0.08)`) | `#0F000000` (`rgba(0,0,0,0.06)`) | `0.5dp` crisp border on selected range chip |
 | `color.chip.selectedText` | `#FFFFFF` | `#000000` | Selected range chip label (`13sp Bold`) |
@@ -184,8 +186,14 @@ Font family: **Android system sans-serif (`FontFamily.SansSerif`, Roboto / Samsu
 | `type.statLabel` | `13` | Regular (`400`) | `17` | `0.0` | default | Key Statistics metric label (`Open`, `52W High`, `Volume`) |
 | `type.statValue` | `13` | SemiBold (`600`) | `17` | `-0.1` | `tnum` | Key Statistics metric value (`141.90`, `48.2M`, `—`) |
 | `type.sessionChip` | `11` | SemiBold (`600`) | `14` | `0.0` | default | Inline session pills (`Overnight`, `Pre-Market`, `After Hours`, `Market closed`, `Early close 1:00 PM`) |
-| `type.chartZoneLabel` | `9.5` | SemiBold (`600`) | `12` | `+0.3` | default | Subtle top-of-band `1D` chart zone tags (`PRE`, `POST`, `PAUSE`, `OVERNIGHT`) |
-| `type.chartGapCaption` | `10.5` | Medium (`500`) | `14` | `0.0` | default | Centered caption when overnight chart data is absent (`"No overnight chart data yet"` / `"No overnight chart data"`) |
+| `type.chartZoneLabel` | `9.5` | SemiBold (`600`) | `12` | `+0.3` | default | Subtle top-of-band `1D` chart zone tags (`OVERNIGHT`, `PRE`, `POST`) |
+| `type.chartCaption` | `10.5` | Medium (`500`) / SemiBold (`600` stale) | `14` | `0.0` | `tnum` | Under-chart caption row below X-axis (left: feed source + `"through H:MM PM"` / empty notice; right: session legend) |
+| `type.chartCornerHint` | `9.5` | Medium (`500`) | `12` | `0.0` | default | Unobtrusive bottom-left corner hint inside empty `OVERNIGHT` band (`"No chart prints yet"` / `"No overnight prints"`) |
+| `type.statsSectionTitle` | `10.5` | SemiBold (`600`) | `14` | `+0.4` | default | Uppercase Key Statistics panel title (`KEY STATISTICS`) |
+| `type.statsSessionLabel` | `11.5` | Medium (`500`) | `15` | `0.0` | `tnum` | Right-aligned Key Statistics session scope label (`Regular session · Fri Dec 4`) |
+| `type.rowExtendedSub` | `11` | SemiBold (`600`) | `14` | `-0.1` | `tnum` | Watchlist row inline extended-hours sub-line (`☾ Overnight  138.07  -0.53%`) |
+| `type.widgetExtendedSub` | `10` | SemiBold (`600`) | `13` | `-0.1` | `tnum` | `4×4` & `2×4` widget row extended-hours sub-line (`☾ Overnight 138.07 -0.53%`) |
+| `type.widgetFooterCaption` | `9.5` | Medium (`500`) | `12` | `0.0` | `tnum` | Explicit tooltip-free widget footer clarifying regular close vs. active overnight (`Close: Fri Dec 4 · ☾ Live overnight`, `☾ Overnight · Close · Dec 4`) |
 
 ---
 
@@ -209,7 +217,7 @@ Font family: **Android system sans-serif (`FontFamily.SansSerif`, Roboto / Samsu
 |---|---|---|
 | `size.headerPillHeight` | `36` | Visual height of top-right `•••` + Search pill (touch target expanded to `48dp` vertically) |
 | `size.headerPillWidth` | `84` | Two `40dp` icon slots + `4dp` horizontal inset |
-| `size.stockRowHeight` | `68` | Standard Stock List row height (`>= 48dp` touch target) |
+| `size.stockRowHeight` | `68` | Standard Stock List row height (`>= 48dp` touch target); expands to `74dp` (`size.stockRowExtendedHeight`) when active extended sub-line is shown |
 | `size.sparklineWidth` | `76` | Main list intraday sparkline width (`64dp` on narrow `<360dp` Fold cover screen) |
 | `size.sparklineHeight` | `34` | Main list intraday sparkline height |
 | `size.percentCapsuleWidth` | `74` | Fixed right-aligned capsule width (`-12.34%` fits without wrapping) |
@@ -231,8 +239,9 @@ Font family: **Android system sans-serif (`FontFamily.SansSerif`, Roboto / Samsu
 | `size.sessionChipHeight` | `20` | Inline session chip height in Stock Detail header and Watchlist status strip |
 | `size.widgetSessionChipHeight` | `17` | Compact session chip height in `4×4` widget header (`W4 >= 290dp`) |
 | `size.rowSessionGlyph` | `11` | Subtle extended-session vector glyph beside ticker in Watchlist rows |
-| `size.widgetSessionGlyph` | `9.5` | Compact extended-session vector glyph beside ticker in `2×4` / `4×4` widgets |
-| `size.chartLegendHeight` | `18` | Compact `1D` session shading legend row below X-axis |
+| `size.widgetSessionGlyph` | `9.5` | Compact extended-session vector glyph beside ticker in `2×2` widgets (`8.5dp`) and inline extended line in `2×4` / `4×4` widgets |
+| `size.chartCaptionHeight` | `18` | Under-chart caption & session shading legend row below X-axis (`1D` only) |
+| `size.widgetFooterCaptionHeight` | `17` | Always-visible tooltip-free session/close caption bar at bottom of `2×2`, `2×4`, and `4×4` widgets during extended sessions |
 
 ### 3.3 Corner Radii
 
@@ -277,7 +286,10 @@ Font family: **Android system sans-serif (`FontFamily.SansSerif`, Roboto / Samsu
 | `candlestick.sessionOverlay.zoneDivider` | `0.75dp` (`2.5dp` dash / `2.5dp` gap) | Vertical dashed boundary separating Pre-Market, Regular, After Hours, Pause, and Overnight zones |
 | `candlestick.sessionOverlay.pauseHatch` | `45°`, `1.0dp` stroke, `6.0dp` spacing | Diagonal hatch fill inside the `8:00–9:00 PM ET` daily pause band (`color.session.paused.hatchBg` + `hatchStroke`) |
 | `candlestick.sessionOverlay.extendedCandleAlpha` | `0.88` | Subtle opacity attenuation on Pre-Market & After Hours candles so Regular session remains visually dominant |
-| `candlestick.sessionOverlay.bandWidthRatios` | Pause `6%` (w/ Overnight) or `13%` (standalone); Overnight empty `22%` | Reserved plot-width proportions on `1D` chart when Pause and/or candle-less Overnight bands are active |
+| `candlestick.sessionOverlay.pauseEdgeStripWidthDp` | `8dp` | Right-edge `45°` hatched termination strip flush along `8:00 PM` during active `PAUSED` (`8–9 PM` Mon–Thu; never embedded inside `1D`) |
+| `candlestick.sessionOverlay.overnightLine` | `1.5dp` stroke, `2.5dp` point radius | Real Nasdaq last-sale polyline/dots plotted inside `OVERNIGHT` (`9 PM D-1 → 3:55/4 AM D`); gaps `> 5 min` stay unbridged |
+| `candlestick.sessionOverlay.staleFeedThresholdMin` | `10 min` (`600 s`) | Threshold at which the under-chart Nasdaq last-sale caption turns amber SemiBold (`color.chart.staleText`) when lagging the header overnight quote |
+| `candlestick.sessionOverlay.us235SessionWidthRatios` | `0.304 / 0.239 / 0.283 / 0.174` | Proportional left-to-right `1D` timeline ratios for `OVERNIGHT` (`7h`), `PRE` (`5.5h`), `REGULAR` (`6.5h`), `POST` (`4h`) across 23h |
 
 ---
 

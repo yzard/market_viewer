@@ -294,10 +294,19 @@
     justify-content: space-between;
     flex-shrink: 0;
   }
+  .caption-left {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 10.5px;
+    font-weight: 500;
+    color: #6C6C70;
+    white-space: nowrap;
+  }
   .legend-items {
     display: flex;
     align-items: center;
-    gap: 11px;
+    gap: 9px;
   }
   .legend-item {
     display: inline-flex;
@@ -313,26 +322,37 @@
     border-radius: 2px;
     flex-shrink: 0;
   }
-  .legend-note {
-    font-size: 10.5px;
-    font-weight: 500;
-    color: #8E8E93;
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-  }
   .stats-section {
-    margin-top: 8px;
+    margin-top: 6px;
     padding: 0 16px;
     flex-shrink: 0;
   }
   .stats-top-rule {
     height: 0.5px;
     background: #E5E5EA;
-    margin-bottom: 1px;
+    margin-bottom: 6px;
+  }
+  .stats-header {
+    height: 16px;
+    margin-bottom: 2px;
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+  }
+  .stats-title {
+    font-size: 10.5px;
+    font-weight: 600;
+    letter-spacing: 0.4px;
+    text-transform: uppercase;
+    color: #8E8E93;
+  }
+  .stats-session {
+    font-size: 11.5px;
+    font-weight: 500;
+    color: #6C6C70;
   }
   .stat-row {
-    height: 33px;
+    height: 31px;
     display: flex;
     align-items: center;
     gap: 20px;
@@ -421,8 +441,8 @@
         <span class="change-delta tnum">+1.94 (+1.36%)</span>
         <span class="change-ctx">At close · Fri Jan 15</span>
       </div>
-      <div class="ext-row"><span class="session-chip chip-closed">Market closed</span><span class="ext-status-text tnum">Holiday · resumes 9:00 PM</span><span class="ext-time tnum">· 2:00 PM EST</span></div>
-      <div class="trade-date-row tnum"><span class="trade-date-dot" style="background:#8E8E93;"></span><span>MLK Day · Tue Jan 19 opens 9:00 PM ET</span></div>
+      <div class="ext-row"><span class="session-chip chip-closed">Market closed</span><span class="ext-status-text tnum">MLK Day · 2:00 PM EST</span></div>
+      <div class="trade-date-row tnum"><span class="trade-date-dot" style="background:#8E8E93;"></span><span>Holiday · Tue Jan 19 trading day starts 9:00 PM tonight</span></div>
     </div>
 
     <div class="range-strip">
@@ -430,8 +450,8 @@
     </div>
 
     <div class="ohlc-strip tnum">
-      <div class="ohlc-left"><span><span class="ohlc-k">O</span>142.85</span><span><span class="ohlc-k">H</span>145.10</span><span><span class="ohlc-k">L</span>142.18</span><span><span class="ohlc-k">C</span>144.62</span></div>
-      <div class="ohlc-right">Last session · Fri Jan 15</div>
+      <div class="ohlc-left"><span><span class="ohlc-k">O</span>144.48</span><span><span class="ohlc-k">H</span>144.74</span><span><span class="ohlc-k">L</span>144.36</span><span><span class="ohlc-k">C</span>144.62</span></div>
+      <div class="ohlc-right">Candle · Fri 7:45 PM</div>
     </div>
 
     <div class="chart-wrap">
@@ -444,8 +464,7 @@
 <rect x="0" y="0" width="95.3" height="224" fill="rgba(72,69,199,0.07)"/>
 <line x1="95.3" y1="0" x2="95.3" y2="224" stroke="rgba(72,69,199,0.28)" stroke-width="0.75" stroke-dasharray="2.5 2.5"/>
 <text x="4.5" y="11.5" fill="#4338CA" font-size="9" font-weight="600" letter-spacing="0.3" opacity="0.90">OVERNIGHT</text>
-<text x="47.6" y="92" text-anchor="middle" fill="#6C6C70" font-size="10" font-weight="500">No overnight</text>
-<text x="47.6" y="105.5" text-anchor="middle" fill="#6C6C70" font-size="10" font-weight="500">chart data</text>
+<text x="4.5" y="179" fill="#8E8E93" font-size="9" font-weight="500" opacity="0.88">No overnight prints</text>
 <rect x="95.3" y="0" width="74.8" height="224" fill="rgba(0,113,164,0.05)"/>
 <line x1="170.1" y1="0" x2="170.1" y2="224" stroke="rgba(0,113,164,0.28)" stroke-width="0.75" stroke-dasharray="2.5 2.5"/>
 <text x="99.3" y="11.5" fill="#006B9A" font-size="9" font-weight="600" letter-spacing="0.3" opacity="0.88">PRE</text>
@@ -556,11 +575,16 @@
     </div>
 
     <div class="legend-strip">
-      <div class="legend-items"><span class="legend-item"><span class="legend-swatch" style="background:rgba(72,69,199,0.10);border:0.5px solid rgba(72,69,199,0.28);"></span>Overnight</span><span class="legend-item"><span class="legend-swatch" style="background:rgba(0,113,164,0.08);border:0.5px solid rgba(0,113,164,0.28);"></span>Pre</span><span class="legend-item"><span class="legend-swatch" style="background:rgba(96,1,210,0.08);border:0.5px solid rgba(96,1,210,0.28);"></span>Post</span></div><span class="legend-note">MLK Day · US markets closed</span>
+      <span class="caption-left">MLK Day · US markets closed</span>
+      <div class="legend-items"><span class="legend-item"><span class="legend-swatch" style="background:rgba(72,69,199,0.10);border:0.5px solid rgba(72,69,199,0.28);"></span>Overnight</span><span class="legend-item"><span class="legend-swatch" style="background:rgba(0,113,164,0.08);border:0.5px solid rgba(0,113,164,0.28);"></span>Pre</span><span class="legend-item"><span class="legend-swatch" style="background:rgba(96,1,210,0.08);border:0.5px solid rgba(96,1,210,0.28);"></span>Post</span></div>
     </div>
 
     <div class="stats-section">
       <div class="stats-top-rule"></div>
+      <div class="stats-header">
+        <span class="stats-title">Key Statistics</span>
+        <span class="stats-session tnum">Regular session · Fri Jan 15</span>
+      </div>
         <div class="stat-row">
           <div class="stat-cell">
             <span class="stat-lbl">Open</span>

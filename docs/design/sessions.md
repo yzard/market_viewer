@@ -5,11 +5,11 @@ Authoritative behavioral, visual, copy, chart-shading, watchlist/widget, time-fo
 All colors, alphas, typography, and hatch dimensions reference [tokens.md](tokens.md) and [tokens.json](tokens.json). Engineering's schedule model and regulatory sources live in `docs/market-schedule.md`.
 
 Mockups (`@2x` PNGs in `mockups/png/`):
-- Stock Detail Overnight — Sunday 9:17 PM EST (`Mon Dec 7 trading day`, Dark / Light): [detail-overnight-dark.html](mockups/detail-overnight-dark.html) · [detail-overnight-light.html](mockups/detail-overnight-light.html)
+- Stock Detail Overnight — Sunday 10:01 PM EST (`Mon Dec 7 trading day`, stale Nasdaq line through `9:02 PM`, Dark / Light): [detail-overnight-dark.html](mockups/detail-overnight-dark.html) · [detail-overnight-light.html](mockups/detail-overnight-light.html)
 - Stock Detail Daily Pause — Monday 8:30 PM EST (Dark): [detail-paused-dark.html](mockups/detail-paused-dark.html)
 - Stock Detail Holiday — MLK Day 2:00 PM EST (Light): [detail-holiday-light.html](mockups/detail-holiday-light.html)
 - Watchlist Overnight (Dark): [list-overnight-dark.html](mockups/list-overnight-dark.html)
-- Widget `4×4` Overnight (Dark): [widget-4x4-overnight-dark.html](mockups/widget-4x4-overnight-dark.html)
+- Widgets Overnight (`4×4`, `2×4`, `2×2` Dark): [widget-4x4-overnight-dark.html](mockups/widget-4x4-overnight-dark.html) · [widget-2x4-overnight-dark.html](mockups/widget-2x4-overnight-dark.html) · [widget-2x2-overnight-dark.html](mockups/widget-2x2-overnight-dark.html)
 
 ---
 
@@ -69,12 +69,12 @@ All US 23/5 session boundaries and trade dates are evaluated in **`America/New_Y
 
 Holidays and early closes are sourced from the official NYSE / Nasdaq annual holiday schedule (`New Year's Day`, `Martin Luther King Jr. Day`, `Presidents' Day`, `Good Friday`, `Memorial Day`, `Juneteenth`, `Independence Day`, `Labor Day`, `Thanksgiving Day`, `Christmas Day`) — never guessed.
 
-| Calendar Pattern | Closed Window (ET) | Next Trade Date Open (ET) | Detail Header Sub-Line String |
+| Calendar Pattern | Closed Window (ET) | Next Trade Date Open (ET) | Detail Trade-Date / Reopen String |
 |---|---|---|---|
-| **Monday Holiday** *(MLK Day, Presidents' Day, Memorial Day, Labor Day)* | Fri `8:00 PM` → Mon `9:00 PM` (no Sunday 9:00 PM overnight) | **Mon `9:00 PM`** (opens **Tuesday** trade date) | On Mon daytime: **`Holiday · resumes 9:00 PM`** *(Sat/Sun prior: `Holiday weekend · resumes Mon 9:00 PM`)* |
-| **Tue–Thu Holiday** *(Thanksgiving Thu, Juneteenth, mid-week July 4 / Christmas / New Year's)* | Prior day `8:00 PM` → Holiday `9:00 PM` (no overnight into holiday daytime) | **Holiday `9:00 PM`** (opens **next weekday** trade date) | On holiday daytime: **`Holiday · resumes 9:00 PM`** |
-| **Friday Holiday** *(Good Friday, Fri-observed July 4 / Christmas / New Year's)* | Thu `8:00 PM` → Sun `9:00 PM` (follows weekend pattern) | **Sun `9:00 PM`** (opens **Monday** trade date) | On Fri daytime: **`Holiday · resumes Sun 9:00 PM`** *(Sat/Sun: `Resumes Sun 9:00 PM`)* |
-| **Early-Close Day** *(July 3, Day after Thanksgiving, Dec 24)* | Regular closes **`1:00 PM`**; Post `1:00 – 5:00 PM`; Pause `5:00 – 9:00 PM` (Mon–Thu) or weekend (Fri) | `9:00 PM` (Mon–Thu) or `Sun 9:00 PM` (Fri) | Inline amber chip **`Early close 1:00 PM`** during Pre-Market & Regular |
+| **Monday Holiday** *(MLK Day, Presidents' Day, Memorial Day, Labor Day)* | Fri `8:00 PM` → Mon `9:00 PM` (no Sunday 9:00 PM overnight) | **Mon `9:00 PM`** (opens **Tuesday** trade date) | Mon daytime: **`Holiday · Tue Jan 19 trading day starts 9:00 PM tonight`** *(Sat/Sun prior: `Holiday weekend · Tue Jan 19 trading day starts Mon Jan 18, 9:00 PM`)* |
+| **Tue–Thu Holiday** *(Thanksgiving Thu, Juneteenth, mid-week July 4 / Christmas / New Year's)* | Prior day `8:00 PM` → Holiday `9:00 PM` (no overnight into holiday daytime) | **Holiday `9:00 PM`** (opens **next weekday** trade date) | Holiday daytime: **`Holiday · Fri Nov 27 trading day starts 9:00 PM tonight`** *(Prior evening 8–9 PM+: `Holiday · Fri Nov 27 trading day starts Thu Nov 26, 9:00 PM`)* |
+| **Friday Holiday** *(Good Friday, Fri-observed July 4 / Christmas / New Year's)* | Thu `8:00 PM` → Sun `9:00 PM` (follows weekend pattern) | **Sun `9:00 PM`** (opens **Monday** trade date) | Fri daytime: **`Holiday · Mon Apr 5 trading day starts Sun 9:00 PM`** *(Sun daytime prior to 9 PM: `Mon Apr 5 trading day starts 9:00 PM tonight`)* |
+| **Early-Close Day** *(July 3, Day after Thanksgiving, Dec 24)* | Regular closes **`1:00 PM`**; Post `1:00 – 5:00 PM`; Pause `5:00 – 9:00 PM` (Mon–Thu) or weekend (Fri) | `9:00 PM` (Mon–Thu) or `Sun 9:00 PM` (Fri) | Pre/Regular: amber chip **`Early close 1:00 PM`** · Post `1–5 PM`: **`Early close · After hours ends 5:00 PM ET`** · Mon–Thu pause `5–9 PM`: **`<Next Day> trading day starts 9:00 PM tonight`** |
 
 ### 2.4 Authoritative Regulatory & Exchange Sources
 - NYSE Extended Hours Trading FAQ: `https://www.nyse.com/publicdocs/nyse/NYSE_Extended_Hours_Trading_FAQ.pdf`
@@ -84,47 +84,81 @@ Holidays and early closes are sourced from the official NYSE / Nasdaq annual hol
 
 ---
 
-## 3. Official OHLC Invariant & Honest Handling of Missing Overnight Chart Bars
+## 3. Official OHLC Invariant, Overnight Last-Sale Line & Stale-Feed Honesty
 
 1. **Official Regular-Session Price & OHLC Only**:
-   - The Stock Detail hero price (`36sp` Bold), primary regular delta (`At close · <EEE MMM d>` / `Today`), Key Statistics (`Open`, `Prev Close`, `Day High`, `Day Low`, `Volume`), Watchlist primary price & `%` capsule, and Widget primary price & `%` capsule **always** come from the official regular session (`regularMarketPrice`, `chartPreviousClose`).
+   - The Stock Detail hero price (`36sp` Bold), primary regular delta (`At close · <EEE MMM d>` / `Today`), Key Statistics (`Open`, `Prev Close`, `Day High`, `Day Low`, `Volume` — explicitly scoped by the panel header `Regular session · <EEE MMM d>`), Watchlist primary price & `%` capsule, and Widget primary price & `%` capsule **always** come from the official regular session (`regularMarketPrice`, `chartPreviousClose`).
    - Extended (`Overnight`, `Pre-Market`, `After Hours`) prints are displayed **separately** and never overwrite official regular OHLC or regular `%` change.
    - Extended delta formula: `extendedChange = extendedPrice - officialRegularClose`, `extendedChangePercent = (extendedChange / officialRegularClose) * 100`.
-     - Example (`NVDA`, Sun Dec 6, 2026 `9:17 PM EST`, **Mon Dec 7 trading day**): Official Fri Dec 4 close `138.81` (`-11.76`, `-7.81%` vs prev close `150.57`); Overnight quote `138.07` → Overnight delta **`-0.74 (-0.53%)`**.
-2. **Honest Handling of Missing Overnight Chart Bars**:
-   - Yahoo Finance `/v8/finance/chart` currently returns `pre`, `regular`, and `post` intraday OHLCV bars and **returns NO overnight (`9:00 PM – 4:00 AM`) candles**.
-   - An overnight **quote** (`price`, `change`, `changePercent`, `timestamp`) is available from the secondary quote endpoint.
-   - **Strict UI Rule**: **Never invent, interpolate, or synthesize overnight candles or flat bars.**
-     - **During `OVERNIGHT` (e.g. Sun `9:17 PM EST` → `Mon Dec 7 trading day`) when 0 overnight candles exist**: The `1D` chart shows trading day `D`'s (`Mon Dec 7`) full 23-hour schedule frame (`9 PM → 4 AM → 9:30 → 4 PM → 8 PM`), highlights only the elapsed overnight segment so far (`9:00 PM → current time` inside the left-most `OVERNIGHT` band), displays the truthful prior official close (`138.81`) dotted horizontal reference line, leaves `O/H/L/C` readout as `—`, leaves upcoming `PRE`/`REGULAR`/`POST` zones empty, and shows the centered quiet caption **`"No overnight chart data yet"`** (with subtle sub-caption `"Live quote 138.07 · Regular opens 9:30 AM ET"`). **Do NOT plot Friday's candles inside Monday's `1D` chart.**
-     - **During `PRE`, `REGULAR`, `POST`, `PAUSED`, or completed session (`Holiday`/`Weekend`) when `PRE`/`REGULAR`/`POST` candles exist but overnight bars were absent**: Keep the left-most `OVERNIGHT` zone shaded on the `9 PM → 8 PM` timeline with quiet centered **`"No overnight\nchart data"`** inside that band, and plot all real `PRE`, `REGULAR`, and `POST` candles in their exact scheduled zones.
-     - **When a provider DOES return overnight bars**: Plot them left-to-right starting at `9:00 PM` (`x = 0`, Monday's first bar on Sunday 9 PM!) at `alpha = 0.88` inside the `OVERNIGHT` zone, and automatically hide the empty-data caption.
+     - Example (`NVDA`, Sun Dec 6, 2026 `10:01 PM EST`, **Mon Dec 7 trading day**): Official Fri Dec 4 close `138.81` (`-11.76`, `-7.81%` vs prev close `150.57`); Overnight quote `138.07` → Overnight delta **`-0.74 (-0.53%)`**.
+2. **Overnight Chart Source (`Nasdaq last sale`) & Zero Fabricated Candles**:
+   - Yahoo Finance `/v8/finance/chart` returns `pre`, `regular`, and `post` intraday OHLCV candles and **returns NO overnight (`9:00 PM – 4:00 AM`) candles**.
+   - Overnight header quotes come from Yahoo (`overnightPrice=true`, Blue Ocean ATS) with Nasdaq/Google fallback (`docs/data-sources.md`). The overnight `1D` chart trace comes from Nasdaq's chart endpoint (`api.nasdaq.com/api/quote/{symbol}/chart`), rendered as a real **`1.5dp` indigo polyline** (with `2.5dp`-radius dots for isolated points and unbridged breaks across gaps `> 5 min`) inside the left-most `OVERNIGHT` zone (`9:00 PM D-1 → 3:55/4:00 AM D`).
+   - **Strict UI Rules**:
+     - **Never invent, flat-fill, or synthesize overnight candles**, and **never** plot Friday's candles inside Monday's `1D` chart during Sunday overnight.
+     - **Never float a text box or card over the plot center.** All source attribution, `"through H:MM PM"` freshness, and empty-state explanations live in the **under-chart caption row** directly beneath the X-axis (left: source/freshness/empty caption; right: `Overnight / Pre / Post` legend). When an `OVERNIGHT` band has zero prints, an optional ultra-quiet corner hint (`9.5sp` Medium, `color.text.tertiary`, `alpha = 0.80`: `"No chart prints yet"` during active overnight or `"No overnight prints"` on completed days) may sit in the **bottom-left corner** of the `OVERNIGHT` band (`y = 179dp`, clear of the plot center and baseline).
+3. **Stale Overnight Chart Feed Rule (`> 10 min` Behind Header Quote)**:
+   - Because the Nasdaq last-sale chart endpoint can lag behind the live Blue Ocean / Yahoo overnight quote (for example, Nasdaq chart points end at `9:02 PM` while the header quote is `10:01 PM`), compare `lag = headerOvernightQuoteTime - lastOvernightChartPointTime` (or `now - lastOvernightChartPointTime` if no quote timestamp exists).
+   - **Threshold**: **`lag > 10 minutes` (`600 seconds`)** triggers the **stale feed label**.
+   - **Header quote stays current**: Never downgrade, dim, or hide the live header overnight quote (`138.07 -0.74 (-0.53%) · 10:01 PM EST`) because the chart feed lags.
+   - **Chart plot behavior**: Terminate the Nasdaq last-sale trace honestly at `lastOvernightChartPointTime` (`9:02 PM`) with a crisp `2.5dp` indigo endpoint dot; draw the vertical `1.25dp` solid indigo "now" marker at current ET time (`10:01 PM`), leaving the unprinted gap (`9:02 PM → 10:01 PM`) visibly unbridged.
+   - **Under-chart caption (left side)**:
+     - **Fresh (`lag <= 10 min`)**: `Nasdaq last sale · through <h:mm a>` (e.g. `Nasdaq last sale · through 9:58 PM`), `10.5sp` Medium (`500`) `tnum`, `color.text.secondary`.
+     - **Stale (`lag > 10 min`)**: `5dp` amber dot (`color.chart.staleDot`) + `4dp` gap + **`Nasdaq last sale · through 9:02 PM`**, `10.5sp` **SemiBold (`600`)** `tnum`, `color.chart.staleText` (`#FFB340` Dark / `#8A5A00` Light — non-polarity amber, never conflicts with `invertGainLoss`).
+     - **No overnight chart points yet (`0` points)**: `No overnight chart data yet`, `10.5sp` Medium (`500`), `color.text.tertiary`.
 
 ---
 
-## 4. Master Session States Table (Exact Strings, Trade-Date Labels & Tokens)
+## 4. Master Session States & General-Case Reopen String Matrix
 
 Every state below specifies exact copy, chip token group (`color.session.*` from [tokens.json](tokens.json)), vector glyph, and display surfaces. Gain/loss deltas always honor global `invertGainLoss` (colors swap; `+`/`-` signs never flip).
 
-| State | Regular Change Context Label (Detail) | Secondary Line Chip Label | Chip Token Group | Chip Glyph (`10dp` / `11dp`) | Exact Secondary Line Content (Stock Detail) | Detail Trade-Date Meta Line | Watchlist Header Strip | `4×4` Widget Header Tag |
-|---|---|---|---|---|---|---|---|---|
-| **`REGULAR`** *(normal day)* | `Today` | *(none)* | — | *(none)* | *(omitted — clean 2-line lockup)* | *(omitted — calendar date = trade date)* | *(hidden)* | *(hidden)* |
-| **`REGULAR`** *(early-close day)* | `Today` | `Early close 1:00 PM` | `session.earlyClose` | `clock` (`10dp`) | `[Early close 1:00 PM]` `US markets close at 1:00 PM EST` | *(omitted)* | `[Early close 1:00 PM]` | `1:00 PM` *(amber micro tag)* |
-| **`OVERNIGHT`** *(quote available)* | `At close · <EEE MMM d>` *(e.g. `At close · Fri Dec 4`)* | `Overnight` | `session.overnight` | `moon` (`10dp` / `11dp`) | `[☾ Overnight]` `138.07` `-0.74 (-0.53%)` `· 9:17 PM EST` | **`Mon Dec 7 trading day`** *(always shown during overnight so pre-midnight rollover is unmistakable)* | `[☾ Overnight]` `9:17 PM EST · At close prices` | `[☾ Overnight]` *(icon-only `☾` on `W3`)* |
-| **`OVERNIGHT`** *(no overnight quote)* | `At close · <EEE MMM d>` | `Overnight` | `session.overnight` | `moon` (`10dp`) | `[☾ Overnight]` `No overnight trades yet · 9:17 PM EST` | **`Mon Dec 7 trading day`** | Same as above *(row omits moon glyph)* | Same as above *(row omits moon glyph)* |
-| **`PRE_MARKET`** | `At close · <EEE MMM d>` | `Pre-Market` | `session.preMarket` | `sunrise` (`10dp` / `11dp`) | `[☀ Pre-Market]` `139.40` `+0.59 (+0.43%)` `· 7:12 AM EST` *(add `[Early close 1:00 PM]` on early-close days)* | *(optional `<EEE MMM d> trading day`)* | `[☀ Pre-Market]` `7:12 AM EST · At close prices` | `[☀ Pre-Market]` *(icon-only `☀` on `W3`)* |
-| **`AFTER_HOURS`** | `At close · <EEE MMM d>` | `After Hours` | `session.afterHours` | `twilight` (`10dp` / `11dp`) | `[◐ After Hours]` `139.12` `+0.31 (+0.22%)` `· 5:48 PM EST` | *(omitted — same calendar day)* | `[◐ After Hours]` `5:48 PM EST · At close prices` | `[◐ After Hours]` *(icon-only `◐` on `W3`)* |
-| **`PAUSED`** *(Mon–Thu 8–9 PM ET)* | `At close · <EEE MMM d>` | `Market closed` | `session.closed` *(edge hatch uses `session.paused`)* | *(none)* | `[Market closed]` **`Paused · resumes 9:00 PM`** `· 8:30 PM EST` | **`Mon Dec 7 completed · Tue Dec 8 opens 9:00 PM ET`** | `[Paused]` `Resumes 9:00 PM EST` *(NOT "Market closed"!)* | `Paused` *(amber micro tag)* |
-| **`HOLIDAY_DAYTIME`** *(Mon–Thu holiday)* | `At close · <EEE MMM d>` | `Market closed` | `session.closed` | *(none)* | `[Market closed]` **`Holiday · resumes 9:00 PM`** `· 2:00 PM EST` | **`MLK Day · Tue Jan 19 opens 9:00 PM ET`** | `[Market closed]` `Holiday · resumes 9:00 PM` | `Closed` *(neutral micro tag)* |
-| **`HOLIDAY_FRIDAY`** *(Fri holiday)* | `At close · <EEE MMM d>` | `Market closed` | `session.closed` | *(none)* | `[Market closed]` **`Holiday · resumes Sun 9:00 PM`** | **`Good Friday · Mon Apr 5 opens Sun 9:00 PM ET`** | `[Market closed]` `Holiday · resumes Sun 9:00 PM` | `Closed` |
-| **`WEEKEND_CLOSED`** *(Fri 8 PM–Sun 9 PM)* | `At close · <EEE MMM d>` | `Market closed` | `session.closed` | *(none)* | `[Market closed]` **`Resumes Sun 9:00 PM`** *(or `Holiday weekend · resumes Mon 9:00 PM` before Mon holiday)* | **`Weekend · Mon Dec 7 opens Sun 9:00 PM ET`** | `[Market closed]` `Resumes Sun 9:00 PM` | `Closed` |
+### 4.1 Active & Closed Session Header States
 
-### 4.1 Stock Detail Header Additions (Schedule Line & Trade-Date Label)
+| State | Regular Change Context Label (Detail) | Secondary Line Chip Label | Chip Token Group | Chip Glyph (`10dp` / `11dp`) | Exact Secondary Line Content (Stock Detail) | Detail Trade-Date / Reopen Meta Line | Key Statistics Panel Label |
+|---|---|---|---|---|---|---|---|
+| **`REGULAR`** *(normal day)* | `Today` | *(none)* | — | *(none)* | *(omitted — clean 2-line lockup)* | *(omitted — calendar date = trade date)* | `Regular session · Mon Dec 7` |
+| **`REGULAR`** *(early-close day)* | `Today` | `Early close 1:00 PM` | `session.earlyClose` | `clock` (`10dp`) | `[Early close 1:00 PM]` `Closes 1:00 PM · Post ends 5:00 PM` | *(omitted)* | `Regular session · Fri Nov 27` |
+| **`OVERNIGHT`** *(quote available)* | `At close · Fri Dec 4` | `Overnight` | `session.overnight` | `moon` (`10dp` / `11dp`) | `[☾ Overnight]` `138.07` `-0.74 (-0.53%)` `· 10:01 PM EST` | **`Mon Dec 7 trading day`** *(indigo dot)* | `Regular session · Fri Dec 4` |
+| **`OVERNIGHT`** *(no overnight quote)* | `At close · Fri Dec 4` | `Overnight` | `session.overnight` | `moon` (`10dp`) | `[☾ Overnight]` `No overnight trades yet · 10:01 PM EST` | **`Mon Dec 7 trading day`** *(indigo dot)* | `Regular session · Fri Dec 4` |
+| **`PRE_MARKET`** | `At close · Fri Dec 4` | `Pre-Market` | `session.preMarket` | `sunrise` (`10dp` / `11dp`) | `[☀ Pre-Market]` `139.40` `+0.59 (+0.43%)` `· 7:12 AM EST` *(add `[Early close 1:00 PM]` on early-close days)* | *(optional `Mon Dec 7 trading day`)* | `Regular session · Fri Dec 4` |
+| **`AFTER_HOURS`** | `At close · Mon Dec 7` | `After Hours` | `session.afterHours` | `twilight` (`10dp` / `11dp`) | `[◐ After Hours]` `139.12` `+0.31 (+0.22%)` `· 5:48 PM EST` | *(omitted; on early close: `Early close · After hours ends 5:00 PM ET`)* | `Regular session · Mon Dec 7` |
+| **`PAUSED`** *(Mon–Thu 8–9 PM ET)* | `At close · Mon Dec 7` | `Market closed` | `session.closed` *(edge hatch uses `session.paused`)* | *(none)* | `[Market closed]` **`Paused · 8:30 PM EST`** | **`Tue Dec 8 trading day starts 9:00 PM tonight`** | `Regular session · Mon Dec 7` |
+| **`HOLIDAY_DAYTIME`** *(Mon–Thu holiday)* | `At close · Fri Jan 15` | `Market closed` | `session.closed` | *(none)* | `[Market closed]` **`MLK Day · 2:00 PM EST`** | **`Holiday · Tue Jan 19 trading day starts 9:00 PM tonight`** | `Regular session · Fri Jan 15` |
+| **`HOLIDAY_FRIDAY`** *(Fri holiday)* | `At close · Thu Apr 1` | `Market closed` | `session.closed` | *(none)* | `[Market closed]` **`Good Friday · 2:00 PM EDT`** | **`Holiday · Mon Apr 5 trading day starts Sun 9:00 PM`** | `Regular session · Thu Apr 1` |
+| **`WEEKEND_CLOSED`** *(Fri 8 PM–Sun 9 PM)* | `At close · Fri Dec 4` | `Market closed` | `session.closed` | *(none)* | `[Market closed]` **`Weekend · 2:00 PM EST`** | See §4.2 general-case matrix (`starts Sun 9:00 PM` / `starts 9:00 PM tonight` / `starts Mon Jan 18, 9:00 PM`) | `Regular session · Fri Dec 4` |
+
+### 4.2 General-Case Reopen & Next-Trading-Day String Matrix (No Ambiguous `"opens 9:00 PM"`)
+
+**Why `"Tue Dec 8 opens 9:00 PM"` is forbidden**: Readers parse `"Tue Dec 8 opens 9:00 PM"` as *Tuesday at 9:00 PM*, when in fact Tuesday Dec 8's trading day begins on **Monday at 9:00 PM ET**. Always separate the **trading day name (`<D_next>`)** from the **calendar evening when it starts (`tonight` vs. `<D_open>`)**.
+
+Let `today` = current ET calendar date (`LocalDate`), `D_open` = ET calendar date of the next `9:00 PM ET` overnight open, and `D_next` = next trade date (`D_open + 1` calendar day):
+- **Rule A — Reopen same calendar evening (`D_open == today`)**: `<D_next:EEE MMM d> trading day starts 9:00 PM tonight`
+- **Rule B — Reopen standard Sunday evening (`D_open > today`, `D_open` is the upcoming Sunday with no holiday shift)**: `<D_next:EEE MMM d> trading day starts Sun 9:00 PM`
+- **Rule C — Reopen later calendar evening shifted by holiday (`D_open > today`, `D_open` is not the normal upcoming Sunday)**: `<D_next:EEE MMM d> trading day starts <D_open:EEE MMM d>, 9:00 PM`
+
+| Scenario (Example Clock in ET) | `D_open == today`? | Stock Detail Trade-Date / Reopen Line | Watchlist Header Strip (`24dp`) | `4×4` Widget Header Tag | `2×4` / `2×2` Widget Footer Short Form |
+|---|---|---|---|---|---|
+| **Daily Pause — Mon–Thu 8:00–9:00 PM** *(Mon Dec 7, 8:30 PM)* | Yes | **`Tue Dec 8 trading day starts 9:00 PM tonight`** | `[Paused]` `Starts 9:00 PM tonight` | `Paused` *(amber)* | `2×4`: `Paused · Starts 9 PM tonight` · `2×2`: `Paused · 9 PM` |
+| **Holiday Eve Pause — Night Before Tue–Thu Holiday** *(Wed Nov 25, 8:30 PM before Thanksgiving)* | No (`Thu Nov 26`) | **`Holiday · Fri Nov 27 trading day starts Thu Nov 26, 9:00 PM`** | `[Market closed]` `Holiday · Starts Thu 9:00 PM` | `Closed` *(neutral)* | `2×4`: `Holiday · Starts Thu 9 PM` · `2×2`: `Closed · Thu 9p` |
+| **Mon–Thu Holiday Daytime** *(MLK Mon Jan 18, 2027, 2:00 PM)* | Yes | **`Holiday · Tue Jan 19 trading day starts 9:00 PM tonight`** | `[Market closed]` `Holiday · Starts 9:00 PM tonight` | `Closed` | `2×4`: `Holiday · Starts 9 PM tonight` · `2×2`: `Closed · 9 PM` |
+| **Tue–Thu Holiday Daytime** *(Thanksgiving Thu Nov 26, 2:00 PM)* | Yes | **`Holiday · Fri Nov 27 trading day starts 9:00 PM tonight`** | `[Market closed]` `Holiday · Starts 9:00 PM tonight` | `Closed` | `2×4`: `Holiday · Starts 9 PM tonight` · `2×2`: `Closed · 9 PM` |
+| **Weekend — Fri 8:00 PM through Sat 11:59 PM** *(Sat Dec 5, 11:00 AM)* | No (`Sun Dec 6`) | **`Mon Dec 7 trading day starts Sun 9:00 PM`** | `[Market closed]` `Starts Sun 9:00 PM` | `Closed` | `2×4`: `Closed · Starts Sun 9 PM` · `2×2`: `Closed · Sun 9p` |
+| **Weekend — Sunday Daytime before 9:00 PM** *(Sun Dec 6, 2:00 PM)* | Yes | **`Mon Dec 7 trading day starts 9:00 PM tonight`** | `[Market closed]` `Starts 9:00 PM tonight` | `Closed` | `2×4`: `Closed · Starts 9 PM tonight` · `2×2`: `Closed · 9 PM` |
+| **Long Holiday Weekend — Fri 8 PM through Sun before Mon Holiday** *(Sun Jan 17, 2027, 2:00 PM before MLK)* | No (`Mon Jan 18`) | **`Holiday weekend · Tue Jan 19 trading day starts Mon Jan 18, 9:00 PM`** | `[Market closed]` `Holiday · Starts Mon 9:00 PM` | `Closed` | `2×4`: `Holiday · Starts Mon 9 PM` · `2×2`: `Closed · Mon 9p` |
+| **Friday Holiday Daytime** *(Good Friday Apr 2, 2027, 2:00 PM)* | No (`Sun Apr 4`) | **`Holiday · Mon Apr 5 trading day starts Sun 9:00 PM`** | `[Market closed]` `Holiday · Starts Sun 9:00 PM` | `Closed` | `2×4`: `Holiday · Starts Sun 9 PM` · `2×2`: `Closed · Sun 9p` |
+| **Early Close — Pre-Market & Regular** *(Fri Nov 27 / Thu Dec 24, 11:00 AM)* | N/A (open) | *(amber chip in status line: `[Early close 1:00 PM] Closes 1:00 PM · Post ends 5:00 PM`)* | `[Early close 1:00 PM]` `Closes 1:00 PM ET` | `1:00 PM` *(amber)* | `2×4`: `Early close 1:00 PM ET` · `2×2`: `Close 1 PM` |
+| **Early Close — After Hours `1:00–5:00 PM`** | N/A (open) | **`Early close · After hours ends 5:00 PM ET`** | `[◐ After Hours]` `Ends 5:00 PM ET` | `[◐ After Hours]` | `2×4`: `◐ Post · Ends 5 PM` · `2×2`: `◐ Post · 5 PM` |
+| **Early Close — Post-5 PM Pause (Mon–Thu before trading day)** | Yes | **`Paused · <D_next:EEE MMM d> trading day starts 9:00 PM tonight`** | `[Paused]` `Starts 9:00 PM tonight` | `Paused` *(amber)* | `2×4`: `Paused · Starts 9 PM tonight` · `2×2`: `Paused · 9 PM` |
+| **Early Close — Post-5 PM before Fri Holiday / Weekend** *(Thu Dec 24, 6:00 PM before Christmas)* | No (`Sun Dec 27`) | **`Holiday · Mon Dec 28 trading day starts Sun Dec 27, 9:00 PM`** *(normal Fri early close: `Mon Nov 30 trading day starts Sun 9:00 PM`)* | `[Market closed]` `Holiday · Starts Sun 9:00 PM` | `Closed` | `2×4`: `Closed · Starts Sun 9 PM` · `2×2`: `Closed · Sun 9p` |
+
+### 4.3 Stock Detail Header Additions (Schedule Line & Trade-Date Label)
 - **Schedule Line (in Ticker Identity Block, directly beneath Company Name, `marginTop = 3dp`)**:
   - Format: **`Schedule: US 23/5 · Nasdaq`** or **`Schedule: US 23/5 · NYSE Arca`** (or non-US venue e.g. `Schedule: TSX · 9:30 AM–4:00 PM ET`, `Schedule: Crypto · 24/7`).
   - Style: `11.5sp` Medium (`500`), `LH 15sp`, `color.text.tertiary` (`#636366` D / `#8E8E93` L), single line with `TextOverflow.Ellipsis`. Omitted on unavailable tickers (`SPCX`).
-- **Trade-Date Label (in Price/Session Header Block, `marginTop = 5dp` beneath the Extended/Status line)**:
-  - Always shown during **`OVERNIGHT`** so the pre-midnight trade-date rollover (`Sun Dec 6 9:17 PM EST` → **`Mon Dec 7 trading day`**) is unmistakable.
-  - Visual treatment: `5dp` circular indicator dot (`color.session.overnight.glyph` during overnight; `color.text.tertiary` during paused/holiday/weekend) + `6dp` gap + **`Mon Dec 7 trading day`** (`12sp` Medium `500`, `LH 16sp`, `color.text.secondary`).
+- **Trade-Date / Reopen Meta Line (in Price/Session Header Block, `marginTop = 5dp` beneath the Extended/Status line)**:
+  - Always shown during **`OVERNIGHT`** (`Mon Dec 7 trading day`, indigo dot) and during **`PAUSED` / `HOLIDAY` / `WEEKEND_CLOSED`** (using §4.2 exact strings with `color.text.tertiary` dot).
+  - Visual treatment: `5dp` circular indicator dot + `6dp` gap + `12sp` Medium (`500`), `LH 16sp`, `color.text.secondary` (wraps cleanly to 2 lines on `< 345dp` Fold cover if needed; never truncates the start time).
 - **Session Chip Geometry & Glyphs**:
   - Height: `20dp` (`size.sessionChipHeight`), radius: `6dp` (`radius.capsule`), horizontal padding: `7dp`, border: `0.5dp` (`color.session.<key>.chipBorder`), fill: `color.session.<key>.chipBg`.
   - Label: `type.sessionChip` (`11sp` SemiBold, `LH 14sp`, `color.session.<key>.chipText`).
@@ -145,7 +179,7 @@ All zone fills span from `y = 0` (top of candlestick pane) down to `y = 224dp` (
 
 | Order (L → R) | Zone | Scheduled Window (ET) | Width Ratio (US 23/5) | Background Fill | Boundary Dividers & Markers | Top Micro-Label (`y = 12dp`) | Candles & Empty-State Treatment |
 |---|---|---|---|---|---|---|---|
-| **1 (Left)** | **`OVERNIGHT`** | `9:00 PM (D-1) – 3:55 AM (D)` (Nasdaq) / `4:00 AM (D)` (Arca) | **`30.4%`** (`7h / 23h`, `~95dp` on `313dp`) | `color.session.overnight.chartBg` (Dark `#145E5CE6` / Light `#0F4845C7`) | Right boundary (`4:00 AM`, with subtle `3:55 AM` Nasdaq handoff tolerance): `0.75dp` dashed (`2.5/2.5dp`) `color.session.overnight.chartDivider` | `OVERNIGHT` (`9.5sp` SemiBold, `session.overnight.chipText`, `alpha = 0.90`; `NIGHT` if `< 58dp`) | If overnight bars exist: plot starting at `9:00 PM` (`x = 0`) at `alpha = 0.88`. If 0 overnight bars exist during active `OVERNIGHT`: highlight elapsed sliver (`9:00 PM → now`) with a `1.25dp` solid vertical now-line + top dot, and show centered **`"No overnight chart data yet"`** across the plot canvas. If viewing later in day `D` with 0 overnight bars: show quiet two-line **`"No overnight\nchart data"`** centered inside this band. |
+| **1 (Left)** | **`OVERNIGHT`** | `9:00 PM (D-1) – 3:55 AM (D)` (Nasdaq) / `4:00 AM (D)` (Arca) | **`30.4%`** (`7h / 23h`, `~95dp` on `313dp`) | `color.session.overnight.chartBg` (Dark `#145E5CE6` / Light `#0F4845C7`) | Right boundary (`4:00 AM`, with subtle `3:55 AM` Nasdaq handoff tolerance): `0.75dp` dashed (`2.5/2.5dp`) `color.session.overnight.chartDivider` | `OVERNIGHT` (`9.5sp` SemiBold, `session.overnight.chipText`, `alpha = 0.90`; `NIGHT` if `< 58dp`; offset right of active `now` line if `x_now < 24dp`) | Plot real Nasdaq last-sale points (`1.5dp` indigo line / `2.5dp` isolated dots) from `9:00 PM` through `lastPointTime` (never bridge gaps `> 5 min` or flat-fill to `now`). During active `OVERNIGHT`, show elapsed sliver (`9:00 PM → now`) with `1.25dp` solid indigo vertical `now` marker + top dot. **Never draw a floating box over the plot center.** When 0 overnight prints exist, show only an unobtrusive bottom-left corner hint (`y = 179dp`, `9.5sp` `color.text.tertiary`: `"No chart prints yet"` active / `"No overnight prints"` completed) + the under-chart caption. |
 | **2** | **`PRE`** | `4:00 AM – 9:30 AM (D)` | **`23.9%`** (`5.5h / 23h`, `~75dp`) | `color.session.preMarket.chartBg` (Dark `#1232ADE6` / Light `#0D0071A4`); soften to `0.65` relative alpha when future/unstarted | Right boundary (**`9:30 AM` Regular Open marker**): `0.75dp` dashed `color.session.preMarket.chartDivider` + subtle `4dp` open tick at top/bottom | `PRE` (`9.5sp` SemiBold, `session.preMarket.chipText`, `alpha = 0.85`; `0.60` if future) | Real Yahoo pre-market bars at `alpha = 0.88`. Empty when future (during Sunday/night overnight). |
 | **3** | **`REGULAR`** | `9:30 AM – 4:00 PM (D)` *(Early close: `9:30 AM – 1:00 PM`)* | **`28.3%`** (`6.5h / 23h`, `~88.5dp`; early close `17.5%` of `20h` day) | Pure canvas (`#000000` D / `#FFFFFF` L) — **unshaded** | Framed by **`9:30` Open** (left) and **`4 PM` / `1 PM` Close** (right) `0.75dp` dashed vertical markers | *(none when candles present; quiet `REGULAR` `8.5sp` `color.text.tertiary` only when empty/future)* | Full-opacity (`1.0`) official regular-session candlesticks + volume. Empty when future. |
 | **4 (Right)** | **`POST`** | `4:00 PM – 8:00 PM (D)` *(Early close: `1:00 – 5:00 PM`)* | **`17.4%`** (`4h / 23h`, `~54.5dp`) | `color.session.afterHours.chartBg` (Dark `#14A277FF` / Light `#0F6001D2`); soften to `0.65` relative alpha when future | Left boundary (**`4:00 PM` Regular Close marker**): `0.75dp` dashed `color.session.afterHours.chartDivider`; right edge (`8:00 PM`) closes trading day `D` | `POST` (`9.5sp` SemiBold, `session.afterHours.chipText`, `alpha = 0.85`; `0.60` if future) | Real Yahoo post-market bars at `alpha = 0.88`. Empty when future. |
@@ -160,49 +194,58 @@ All zone fills span from `y = 0` (top of candlestick pane) down to `y = 224dp` (
 - **Active `PAUSED` Window (`8:00 – 9:00 PM ET` Mon–Thu, or `5:00 – 9:00 PM ET` early-close Mon–Thu)**:
   - The `1D` chart keeps displaying the just-completed trading day `D` (`9 PM D-1 → 8 PM D`) in full.
   - Render an **`8dp` right-edge hatched termination strip** (`color.session.paused.hatchBg` + `45°` `1.0dp` hatch at `6.0dp` spacing, `color.session.paused.hatchStroke`, bounded on the left by `8:00 PM` `0.75dp` dashed line `color.session.paused.chartDivider`) flush along the right edge (`x = 305..313dp` or immediately abutting `8:00 PM`), signaling visually that trade date `D` has closed and the market is sitting in the `8–9 PM` inter-day boundary.
-  - Pair with the Detail header status (`[Market closed] Paused · resumes 9:00 PM · 8:30 PM EST`), trade-date line (`Mon Dec 7 completed · Tue Dec 8 opens 9:00 PM ET`), and legend right-hand note (`8–9 PM pause`).
+  - Pair with the Detail header status (`[Market closed] Paused · 8:30 PM EST`), trade-date line (`Tue Dec 8 trading day starts 9:00 PM tonight`), and under-chart caption left (`[hatch] 8–9 PM pause`).
 - **Active `OVERNIGHT` (`9:00 PM D-1 → 4:00 AM D`) & All Other Sessions**:
   - No pause strip is shown on the `1D` chart (and no `Pause` swatch appears in the legend). At `9:00 PM`, the chart cleanly rolls over to trading day `D` starting at `x = 0` (`9 PM`).
 
 ### 5.3 Holiday & Weekend `1D` Chart Treatment
-- When the market is closed for a **Holiday** (e.g., MLK Day Mon Jan 18, 2027 `2:00 PM EST`) or **Weekend** and Yahoo returns the most recent completed trading day (`Fri Jan 15`), render Friday's full `9 PM (Thu) → 8 PM (Fri)` `1D` layout (`OVERNIGHT` leftmost empty/data + `PRE` + `REGULAR` + `POST`) with **no** pause edge strip.
-- Update the OHLC strip right-hand context label to **`"Last session · Fri Jan 15"`** (`11sp` Medium, `color.text.secondary`).
-- If Yahoo returns `0` candles on a holiday/weekend, render the empty-plot panel: `"Market closed"` + `"No intraday candles yet. Resumes 9:00 PM EST."` + `[View 1W]` pill.
+- When the market is closed for a **Holiday** (e.g., MLK Day Mon Jan 18, 2027 `2:00 PM EST`) or **Weekend** and Yahoo returns the most recent completed trading day (`Fri Jan 15`), render Friday's full `9 PM (Thu) → 8 PM (Fri)` `1D` layout (`OVERNIGHT` leftmost with subtle bottom-left `"No overnight prints"` if empty + `PRE` + `REGULAR` + `POST`) with **no** pause edge strip.
+- Update the OHLC strip above the chart to show the **latest candle** (`Candle · Fri 7:45 PM`), distinct from the Key Statistics panel below (`KEY STATISTICS` | `Regular session · Fri Jan 15`).
+- If Yahoo returns `0` candles on a holiday/weekend, render the empty-plot panel: `"Market closed"` + `"No intraday candles yet. Next trading day starts 9:00 PM tonight."` (or exact §4.2 string) + `[View 1W]` pill.
 
-### 5.4 X-Axis Labels & Compact Session Legend
+### 5.4 X-Axis Labels & Under-Chart Source Caption + Session Legend (`1D` Only)
 - **X-Axis Ticks (`height = 20dp`, `type.chartAxis`, `11sp` Medium `tnum`, `color.chart.axisText`)**:
   - Align ticks directly to the resolved schedule's session boundaries:
     - **US 23/5 standard day (`9 PM D-1 → 8 PM D`)**: **`9 PM`** (`x = 0`, start), **`4 AM`** (`30.4%`, middle), **`9:30`** (`54.3%`, middle — Regular Open), **`4 PM`** (`82.6%`, middle — Regular Close), **`8 PM`** (`100%`, end).
     - **US 23/5 early-close day (`9 PM D-1 → 5 PM D`, 20h)**: **`9 PM`**, **`4 AM`**, **`9:30`**, **`1 PM`**, **`5 PM`**.
     - **Narrow Fold Cover (`< 345dp` width)**: Compact to `9p`, `4a`, `9:30`, `4p`, `8p` if label width would otherwise come within `< 8dp` of a neighbor.
   - Append a subtle **`ET`** unit label right-aligned under the Y-axis gutter (`x = 361dp`, `y = 239dp`, `10sp` Medium, `color.text.tertiary`) — or the resolved venue timezone (`GMT`, `UTC`, etc.) for non-US tickers.
-- **Compact Session Legend Strip (`height = 18dp`, `marginTop = 4dp` directly beneath X-axis, `1D` only)**:
-  - Shown **only** when one or more extended/overnight zones are present in the resolved `1D` schedule.
-  - Left-aligned horizontal `Row` (`gap = 12dp`, `align = CenterVertically`), ordered strictly left-to-right matching the `1D` timeline:
-    - `8×8dp` rounded square (`r = 2dp`, `0.5dp` border `chartDivider`, fill `chipBg`) + `4dp` gap + `10.5sp` Medium `color.text.secondary`:
-      - **`Overnight`** (`session.overnight`)
-      - **`Pre`** (`session.preMarket`)
-      - **`Post`** (`session.afterHours`)
-  - Optional right-aligned contextual note (`10.5sp` Medium, `color.text.tertiary`): e.g. `Sun 9 PM – Mon 8 PM` during active Sunday overnight, `8–9 PM pause` during active daily pause, or `MLK Day · US markets closed` on a holiday.
+- **Under-Chart Caption & Session Legend Row (`height = 18dp`, `marginTop = 4dp` directly beneath X-axis, `paddingHorizontal = 16dp`, `1D` only)**:
+  - Replaces any floating box inside the plot. Uses a single horizontal `Row` (`Arrangement.SpaceBetween`, vertical center; wraps cleanly to 2 compact lines via `FlowRow` on `< 345dp` Fold cover or `fontScale >= 1.2×`):
+  - **Left — Source / Freshness / Status Caption (`type.chartCaption`, `10.5sp tnum`)**:
+    - Active Overnight (Nasdaq points present, **fresh `<= 10 min`** behind header quote): `Nasdaq last sale · through <h:mm a>` (`500` Medium, `color.text.secondary`).
+    - Active Overnight (Nasdaq points present, **stale `> 10 min`** behind header quote): `5dp` amber dot (`color.chart.staleDot`) + **`Nasdaq last sale · through <h:mm a>`** (e.g., `Nasdaq last sale · through 9:02 PM`) (`600` SemiBold, `color.chart.staleText`: `#FFB340` D / `#8A5A00` L).
+    - Active Overnight (**0 overnight points yet**): `No overnight chart data yet` (`500` Medium, `color.text.tertiary`).
+    - Daily Pause (`8–9 PM` Mon–Thu): `8×8dp` mini pause hatch swatch + `8–9 PM pause` (`500` Medium, `color.text.tertiary`).
+    - Holiday / Weekend: `<Holiday Name> · US markets closed` (e.g. `MLK Day · US markets closed`) or `Weekend · US markets closed` (`500` Medium, `color.text.tertiary`).
+    - Active Pre / Regular / Post: `Nasdaq overnight · Yahoo candles` (if overnight trace present) or `Yahoo intraday candles` (`500` Medium, `color.text.tertiary`).
+  - **Right — Compact Session Legend Swatches (`gap = 10dp`, ordered L → R matching timeline)**:
+    - `8×8dp` rounded square (`r = 2dp`, `0.5dp` border `chartDivider`, fill `chipBg`) + `4dp` gap + `10.5sp` Medium `color.text.secondary`: **`Overnight`** (`Night` on `< 360dp`), **`Pre`**, **`Post`**.
 
 ---
 
-## 6. Watchlist Row & Widget Behavior (Decision & Justification)
+## 6. Watchlist Row & Widget Behavior (Round 3b Decisions & Justification)
 
-### 6.1 Design Decision: Regular Close Primary + Compact Session Indicators
+### 6.1 Widget Header Date Decision (`4×4` Widget)
+- **Decision**: During active trading sessions (`OVERNIGHT`, `PRE_MARKET`, `REGULAR`, `AFTER_HOURS`, `PAUSED`), the `4×4` widget header displays the **official trade date** (e.g. **`Stocks  Dec 7`** during Sunday Dec 6 `10:01 PM` overnight, paired with `[☾ Overnight]` and `10:01 PM ↻`), **never** the prior evening's calendar date `"Dec 6"`.
+- During `WEEKEND_CLOSED` and `HOLIDAY`, the `4×4` header displays the current local calendar date paired with the `Closed` tag so a future trading day is never shown as open.
+- On the full-screen **Stock List**, the large editorial header retains the local calendar date (`December 6`, matching iOS Stocks) while the `24dp` session strip immediately below states **`[☾ Overnight] Mon Dec 7 · 10:01 PM EST`** (left) and **`Capsules: regular close`** (right).
 
-| Surface | Primary Price & `%` Capsule | Sparkline | Extended / Overnight Price | Session Indicator | `"Market closed"` Indicator |
+### 6.2 Regular-Session Capsule + Explicit Extended-Hours UI Decision
+- **Decision**: Keep the primary price, `%` capsule, and `1D` sparkline anchored to the **official regular session** across Watchlist rows and all Widgets, and make extended-hours pricing **explicit in the UI** — Watchlist rows, `4×4`, and `2×4` widgets display an explicitly labeled inline extended-hours sub-line (`☾ Overnight <price> <delta%>` / `☀ Pre <price> <delta%>` / `◐ Post <price> <delta%>`) for every ticker with an active off-hours quote, while `2×2` widgets pair the compact `☾` ticker tag with an always-visible tooltip-free bottom caption (`☾ Overnight   Close · Dec 4`).
+- **Justification (3 lines)**:
+  1. **Zero sparkline/capsule contradiction**: Locking the primary price, `%` capsule, and `1D` sparkline to the official regular close preserves visual honesty and the official OHLC invariant without conflating Friday's regular drop with Sunday's overnight tick.
+  2. **Eliminates moon-icon ambiguity**: Showing the labeled overnight price and `%` directly inside Watchlist, `4×4`, and `2×4` rows — and explicitly printing `Close · Dec 4` alongside `☾ Overnight` in `2×2` — ensures users never mistake regular-session `%` capsules for overnight moves.
+  3. **Preserves widget density**: Retains exact visible row counts (`2×2` = 3 rows, `2×4` = 3 rows, `4×4` = 6 rows) across phones and Galaxy Z Fold cover/inner screens with zero clipping.
+
+### 6.3 Per-Surface Specification (Watchlist, `4×4`, `2×4`, `2×2`)
+
+| Surface | Header / Strip | Primary Price, `%` Capsule & Sparkline | Explicit Extended-Hours Element (Active Overnight / Pre / Post) | Rows Without Extended Quote (`IBKR`, `SPCX`) | Explicit Regular-Baseline Caption |
 |---|---|---|---|---|---|
-| **Stock List (Watchlist)** | **Official regular close** (`138.81`, `-7.81%`) | Official regular `1D` sparkline | **Detail screen only** (row stays `68dp` compact) | Header session strip (`[☾ Overnight] 9:17 PM EST · At close prices`) + `11dp` vector glyph beside ticker (`NVDA ☾`) **only on rows with an active extended quote** | **Weekend & Holiday only** (never during Overnight, Pre-Market, After Hours, or Regular; Daily Pause shows `[Paused] Resumes 9:00 PM EST`) |
-| **Widgets (`4×4`, `2×4`, `2×2`)** | **Official regular close** (`138.81`, `-7.81%`) | Official regular `1D` sparkline | **Detail screen only** (preserves exact `3 / 3 / 6` visible rows) | `4×4` header pill `[☾ Overnight]` (`W4`) or `[☾]` (`W3`) left of `9:17 PM ↻`; `9.5dp` glyph beside ticker on `W3/W4` rows with active extended quote (omitted on `2×2 W1/W2` narrow rows) | **Weekend & Holiday only** (`Closed` micro tag in `4×4` header; `Closed · 9:17 PM` in `2×2`/`2×4` scrollable footer) |
-| **Stock Detail** | **Official regular close** (`138.81` + `-11.76 (-7.81%) At close · Fri Dec 4`) | Full `1D` K-line (`9 PM D-1 → 8 PM D`) from resolved schedule | **Dedicated secondary line** (`[☾ Overnight] 138.07 -0.74 (-0.53%) · 9:17 PM EST`) + trade-date label (`Mon Dec 7 trading day`) + schedule line (`Schedule: US 23/5 · Nasdaq`) | Full session chip + timestamp + trade-date label | Shown in Detail header during Weekend, Holiday, and Daily Pause (`[Market closed]` + exact reason/resume time) |
-
-### 6.2 Justification (Why Watchlist & Widgets Stay Anchored to Official Regular Close)
-
-1. **Zero Sparkline/Capsule Contradiction**: Because Yahoo's chart endpoint has no overnight bars, replacing the row's price and `%` capsule with an overnight quote (`138.07`, `-0.53%`) while the adjacent sparkline plots the official regular session (`-7.81%` steep drop) would contradict visually. Locking price, capsule, and sparkline to the official regular session keeps every row visually truthful.
-2. **Official OHLC Invariant**: Preserves the rule that official regular-session OHLC and official close stay regular-only.
-3. **True iOS Stocks Ergonomics & Density**: Preserves `68dp` Watchlist rows, exact `3 / 3 / 6` visible widget rows (`round2-conformance.md` §1.1), and Samsung Galaxy Z Fold cover screen legibility (`132–345dp`).
-4. **Honest Overnight Discoverability**: The compact header session strip + per-row `11dp` indigo moon / cyan sun / violet twilight glyph signals live off-hours activity without cluttering the row.
+| **Watchlist Row** (`393dp`, `74dp` active ext. / `68dp` normal) | Session strip (`26dp`): `[☾ Overnight] Mon Dec 7 · 10:01 PM EST` (left) · `Capsules: regular close` (right) | Official regular close (`138.81`), regular `%` capsule (`-7.81%`), regular `1D` sparkline | Bottom micro-row (`16dp`, `marginTop = 3dp`): Left `☾ Overnight` (`10.5sp` SemiBold indigo; `☀ Pre-Market` cyan; `◐ After Hours` violet) · Right-aligned under capsule: **`138.07`** (`11sp` SemiBold white `tnum`) + **`-0.53%`** (`11sp` SemiBold semantic `tnum`) | Standard `64–68dp` row, no moon glyph, no extended sub-row | Header strip right: `Capsules: regular close` |
+| **`4×4` Widget** (`336×346dp`, **6 visible rows**) | `Stocks  Dec 7` (trade date) + `[☾ Overnight]` (`[☾]` on `W3`) + `10:01 PM ↻` | Official regular close (`138.81`), regular `%` capsule (`-7.81%`), `64×26dp` regular sparkline | Row (`46.5dp`): Line 1 = Ticker (`14sp` Bold), Line 2 replaces company name during active extended session with **`☾ Overnight 138.07 -0.53%`** (`10sp` SemiBold `tnum`; `☾ Night` on `W3 < 290dp`; `☀ Pre` / `◐ Post` for pre/post) | Line 2 stays normal Company Name (`Interactive Brokers Group, Inc.`) | Fixed bottom caption bar (`16dp`, `0.5dp` top rule): `Close: Fri Dec 4` (left) · `☾ Live overnight` (right) |
+| **`2×4` Widget** (`336×162dp`, **3 visible rows**) | *(No top header — matches iOS Medium)* | Official regular close (`669.37`), regular `%` capsule (`-1.49%`), `64×24dp` regular sparkline | Row (`42.5dp`): Line 1 = Ticker (`14sp` Bold), Line 2 replaces company name during active extended session with **`☾ Overnight 668.42 -0.14%`** (`10sp` SemiBold `tnum`; `☾ Night` on `W3`) | Line 2 stays normal Company Name | Fixed bottom caption bar (`17dp`, `0.5dp` top rule): `☾ Overnight · Dec 7 · Fri close` (left) · `10:01 PM ↻` (right) |
+| **`2×2` Widget** (`168×162dp`, **3 visible rows**) | *(No top header — matches iOS Small)* | Official regular close (`669.37`), regular `%` capsule (`-1.49%`), `32×20dp` sparkline (hidden on `W1 < 155dp`) | Row (`42dp`): Ticker + inline `8.5dp` indigo `☾` tag (`VOO ☾`, `QQQ ☾`) over truncated company name (`10sp`) — too narrow for second price column | Ticker omits `☾` (`IBKR`) | Always-visible tooltip-free bottom caption bar (`18dp`, `0.5dp` top rule): **`☾ Overnight`** (left, `9.5sp` SemiBold indigo) · **`Close · Dec 4`** (right, `9.5sp` Medium secondary; `☾ Night` / `Close` on `W1 < 155dp`) |
 
 ---
 
@@ -212,16 +255,18 @@ All US market-clock timestamps format in **US Eastern Time (`America/New_York`)*
 
 | Context | Format Pattern | Examples |
 |---|---|---|
-| **Extended quote timestamp (Detail & List strip)** | `h:mm a z` (12-hour, no leading zero, uppercase `AM`/`PM`, 3-letter `EST` or `EDT`) | `9:17 PM EST`, `7:12 AM EDT`, `5:48 PM EST` |
+| **Extended quote timestamp (Detail & List strip)** | `h:mm a z` (12-hour, no leading zero, uppercase `AM`/`PM`, 3-letter `EST` or `EDT`) | `10:01 PM EST`, `7:12 AM EDT`, `5:48 PM EST` |
 | **Official close date context (Detail)** | `At close · EEE MMM d` | `At close · Fri Dec 4`, `At close · Mon Dec 7` |
+| **Key Statistics session label (Detail)** | `Regular session · EEE MMM d` | `Regular session · Fri Dec 4`, `Regular session · Mon Dec 7` |
 | **Trade-date header label (Detail, during Overnight)** | `EEE MMM d trading day` | `Mon Dec 7 trading day`, `Tue Jan 19 trading day` |
+| **Reopen label — same evening (`D_open == today`)** | `<EEE MMM d> trading day starts 9:00 PM tonight` | `Tue Dec 8 trading day starts 9:00 PM tonight`, `Holiday · Tue Jan 19 trading day starts 9:00 PM tonight` |
+| **Reopen label — later evening (`D_open > today`)** | `<EEE MMM d> trading day starts Sun 9:00 PM` or `... starts <EEE MMM d>, 9:00 PM` | `Mon Dec 7 trading day starts Sun 9:00 PM`, `Holiday weekend · Tue Jan 19 trading day starts Mon Jan 18, 9:00 PM` |
+| **Under-chart overnight feed freshness** | `Nasdaq last sale · through h:mm a` *(amber SemiBold if lag > 10 min)* | `Nasdaq last sale · through 9:02 PM` |
 | **Schedule line (Detail)** | `Schedule: <Calendar> · <Venue>` | `Schedule: US 23/5 · Nasdaq`, `Schedule: US 23/5 · NYSE Arca` |
-| **Same-day resume time (Pause / Mon–Thu Holiday)** | `resumes h:mm a` (ET implied) | `Paused · resumes 9:00 PM`, `Holiday · resumes 9:00 PM` |
-| **Multi-day resume time (Weekend / Fri Holiday)** | `resumes EEE h:mm a` | `Resumes Sun 9:00 PM`, `Holiday · resumes Sun 9:00 PM`, `Holiday weekend · resumes Mon 9:00 PM` |
 | **Early-close notice** | `Early close h:mm a` | `Early close 1:00 PM` |
-| **Widget header clock (`4×4`)** | `h:mm a` | `9:17 PM` |
+| **Widget header trade date & clock (`4×4`)** | `MMM d` (trade date while active) + `h:mm a` | `Dec 7` + `10:01 PM` |
 | **`1D` Chart X-Axis ticks (US 23/5)** | `9 PM`, `4 AM`, `9:30`, `4 PM`, `8 PM` *(early close: `1 PM`, `5 PM`; compact `9p`/`4a`/`9:30`/`4p`/`8p` on `< 345dp`)* + `ET` under Y-axis | `9 PM`, `4 AM`, `9:30`, `4 PM`, `8 PM` |
-| **OHLC strip right label** | Active overnight: `EEE MMM d · 1D` · Intraday: `1D · 15m` · Holiday/Weekend: `Last session · EEE MMM d` | `Mon Dec 7 · 1D`, `Last session · Fri Jan 15` |
+| **OHLC strip right label (Selected / Latest Candle)** | Scrubbing candle: `Candle · h:mm a` / `Candle · MMM d` · Scrubbing overnight point: `Sale · h:mm a ET` · At rest (latest candle): `Candle · h:mm a` (`Candle · EEE h:mm a` on holiday/weekend) · 0 candles: `No candles · 1D` | `Candle · 7:45 PM`, `Candle · Fri 7:45 PM`, `No candles · 1D` |
 
 ---
 
