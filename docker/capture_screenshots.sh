@@ -27,7 +27,7 @@ if [[ ${1:-} == session-screenshots ]]; then
     round3=yes
     for suite in overnightDetails launcherWidgets injectedDetails; do
         capture "$suite"
-        for file in $(adb shell run-as "$pkg" ls files | tr -d '\r' | grep -E '^(detail-|widget-4x4-overnight|list-overnight).*\.png$|^capture-(times|charts)\.tsv$|^round3-quotes\.json$'); do
+        for file in $(adb shell run-as "$pkg" ls files | tr -d '\r' | grep -E '^(detail-|widget-(2x2|2x4|4x4)-overnight|list-overnight).*\.png$|^capture-(times|charts)\.tsv$|^round3-quotes\.json$'); do
             adb exec-out run-as "$pkg" cat "files/$file" > "/screenshots/$file"
         done
     done

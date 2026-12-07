@@ -313,17 +313,18 @@ class ScreenshotCapture {
         startApp()
         node(By.text("Overnight"))
         screenshot("list-overnight-dark")
-        for ((symbol,suffix) in listOf("NVDA" to "", "VOO" to "-voo","AAPL" to "-aapl")) {
+        for (symbol in listOf("NVDA","AAPL")) {
             node(By.descStartsWith("$symbol,")).click()
             val plot = node(By.descStartsWith("Candlestick chart for $symbol, 1D"))
             val schedule = requireNotNull(marketSchedule(Ticker(symbol,""),data.snapshot.quotes.getValue(symbol).venue,app.clock))
             assertEquals(Session.OVERNIGHT,schedule.session)
             node(By.text("${schedule.tradeDate.format(tradeDayFormat)} trading day"))
             assertNotNull(data.snapshot.quotes[symbol].activePrint(marketSchedule(Ticker(symbol,""),data.snapshot.quotes.getValue(symbol).venue,app.clock)))
-            File(app.filesDir,"capture-charts.tsv").appendText("$symbol\t${plot.contentDescription}\n")
             for (mode in listOf(Theme.Dark,Theme.Light)) {
                 theme(mode)
-                screenshot("detail-1d-overnight$suffix-${mode.name.lowercase()}")
+                val caption = node(By.text(Pattern.compile("Nasdaq last sale · through .*|No overnight chart data yet")))
+                File(app.filesDir,"capture-charts.tsv").appendText("$symbol\t${mode.name}\t${plot.contentDescription}\t${caption.text}\n")
+                screenshot("detail-1d-overnight-${symbol.lowercase()}-${mode.name.lowercase()}")
             }
             theme(Theme.Dark)
             node(By.desc("Back to Stocks")).click()
@@ -340,7 +341,7 @@ class ScreenshotCapture {
             theme(mode)
             startApp()
             node(By.descStartsWith("NVDA,")).click()
-            node(By.text(if (mode == Theme.Dark) "Paused · resumes 9:00 PM" else "Holiday · resumes 9:00 PM"))
+            node(By.text(if (mode == Theme.Dark) "Paused · 8:30 PM EST" else "MLK Day · 2:00 PM EST"))
             node(By.descStartsWith("Candlestick chart for NVDA, 1D"))
             screenshot("detail-$name")
         }
@@ -354,7 +355,6 @@ class ScreenshotCapture {
         Log.i("CaptureMarket","Launcher $launcher; display ${device.displayWidth} x ${device.displayHeight}")
         for ((index, size) in listOf("2x2","2x4","4x4").withIndex()) {
             val overnight = InstrumentationRegistry.getArguments().getString("round3") == "yes"
-            if (overnight && index != 2) continue
             // Each size gets an empty workspace on this disposable AVD.
             assertTrue(device.executeShellCommand("pm clear $launcher").contains("Success"))
             device.pressHome()
@@ -394,9 +394,9 @@ class ScreenshotCapture {
             Log.i("CaptureMarket","$size host=$launcher options=" + manager.getAppWidgetOptions(ids.last()).getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH) +
                 "dp width, list bounds=" + node(listSelector).visibleBounds)
             if (overnight) {
-                node(By.textContains("Overnight"))
-                screenshot("widget-4x4-overnight-dark")
-                return
+                node(By.res(pkg,"caption_left"))
+                screenshot("widget-$size-overnight-dark")
+                continue
             }
             for (value in listOf(Theme.Dark, Theme.Light)) {
                 selectWidgetTheme(value)

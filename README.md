@@ -1,6 +1,6 @@
 # Market Viewer
 
-Market Viewer is an Android watchlist with Yahoo Finance quotes, ticker search, and business news. US stocks and ETFs use a venue-specific 23/5 schedule. Overnight quotes can come from Yahoo, Nasdaq or Google Finance. Version 0.1.2 supports Android 8.0 and later and targets Android 15. The package name is `info.zhuoyin.marketviewer`.
+Market Viewer is an Android watchlist with Yahoo Finance quotes, ticker search, and business news. US stocks and ETFs use a venue-specific 23/5 schedule. Overnight quotes can come from Yahoo, Nasdaq or Google Finance. Version 0.1.3 supports Android 8.0 and later and targets Android 15. The package name is `info.zhuoyin.marketviewer`.
 
 ## Build on Linux
 
@@ -15,9 +15,9 @@ Run these commands from the repository root. Docker supplies JDK 17, the Android
 | Command | Result |
 | --- | --- |
 | `verify` | Compiles the app and instrumentation APKs, runs JVM unit tests, and runs Android lint. |
-| `assemble-debug` | Writes `dist/android/debug/market-viewer-0.1.2-debug.apk`. |
+| `assemble-debug` | Writes `dist/android/debug/market-viewer-0.1.3-debug.apk`. |
 | `screenshots` | Captures the app and pinned Pixel Launcher widgets on a disposable API 35 emulator. See the [screenshot manifest](docs/screenshots/MANIFEST.md). |
-| `session-screenshots` | During a live US overnight session, captures detail, list, a pinned 4×4 widget and two clock-injected examples. Set `MARKET_SHOT_DIR` to choose the output directory. |
+| `session-screenshots` | During a live US overnight session, captures NVDA and AAPL detail, the watchlist, all three pinned widget sizes and two clock-injected examples. Set `MARKET_SHOT_DIR` to choose the output directory. |
 | `instrumented-test` | Boots a disposable headless Android 15 emulator, runs the device tests, and stops the container. This command needs x86-64 Linux and an accessible `/dev/kvm`. |
 
 The script uses the known local Momento toolchain images when present. On a fresh host it builds the matching SDK 36 or API 35 emulator image from this repository. Each build runs the Market Viewer entrypoint. Gradle checks the source and dependency inputs on every invocation. The build lock serializes commands that share the output directory.
