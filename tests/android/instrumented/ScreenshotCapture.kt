@@ -376,6 +376,8 @@ class ScreenshotCapture {
                     val attempted = state().snapshot.attempted
                     node(By.res(pkg, if (index == 2) "refresh" else "footer")).click()
                     waitFor("Widget $size did not refresh") { state().snapshot.attempted > attempted }
+                    node(By.pkg(launcher).depth(0))
+                    assertEquals(launcher, device.currentPackageName)
 
                 }
             }

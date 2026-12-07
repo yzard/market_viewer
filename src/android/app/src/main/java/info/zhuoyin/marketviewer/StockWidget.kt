@@ -122,7 +122,10 @@ open class StockWidget : AppWidgetProvider() {
                 }
                 setRemoteAdapter(R.id.ticker_list, adapter)
                 val flags = PendingIntent.FLAG_UPDATE_CURRENT or (if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0)
-                setPendingIntentTemplate(R.id.ticker_list, PendingIntent.getActivity(context, id, Intent(context, WidgetTapActivity::class.java), flags))
+                // Keep a footer refresh out of the app task so finishing returns to the launcher.
+                val tap = Intent(context, WidgetTapActivity::class.java)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_MULTIPLE_TASK)
+                setPendingIntentTemplate(R.id.ticker_list, PendingIntent.getActivity(context, id, tap, flags))
             }
         }
 
@@ -209,7 +212,7 @@ class WidgetTapActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (intent.getBooleanExtra("refresh", false)) WidgetRefresh.enqueue(this, -1)
-        else startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP))
+        else startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP))
         finish()
     }
 }
