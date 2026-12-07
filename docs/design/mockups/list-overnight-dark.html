@@ -53,14 +53,14 @@
   }
   .pill-btn { width: 36px; height: 32px; display: flex; align-items: center; justify-content: center; color: #FFFFFF; }
   .session-strip {
-    height: 26px;
-    padding: 0 16px 6px 16px;
+    padding: 0 16px 7px 16px;
     display: flex;
-    align-items: center;
-    justify-content: space-between;
+    flex-direction: column;
+    gap: 3px;
     flex-shrink: 0;
   }
-  .session-strip-left {
+  .session-strip-top {
+    height: 20px;
     display: flex;
     align-items: center;
     gap: 6px;
@@ -77,9 +77,10 @@
     display: inline-flex;
     align-items: center;
     gap: 4px;
+    flex-shrink: 0;
   }
-  .session-time { font-size: 11.5px; font-weight: 500; color: #8E8E93; }
-  .session-hint { font-size: 11px; font-weight: 500; color: #636366; }
+  .session-time { font-size: 11.5px; font-weight: 500; color: #8E8E93; white-space: nowrap; }
+  .session-hint { font-size: 11px; font-weight: 500; line-height: 14px; color: #636366; }
   .header-divider { height: 0.5px; background: #262628; margin-left: 16px; flex-shrink: 0; }
   .list-body { flex: 1; overflow: hidden; padding-bottom: 16px; }
   .stock-row-wrap { padding: 8px 16px 7px 16px; display: flex; flex-direction: column; justify-content: center; }
@@ -144,7 +145,7 @@
 <body>
   <div class="screen">
     <div class="status-bar" style="color:#FFFFFF;">
-      <span class="sb-time">10:01</span>
+      <span class="sb-time">10:48</span>
       <div class="sb-icons">
         <svg width="16" height="11" viewBox="0 0 16 11" fill="#FFFFFF">
           <rect x="0" y="7" width="2.6" height="4" rx="0.8"/>
@@ -183,11 +184,11 @@
       </div>
     </div>
     <div class="session-strip">
-      <div class="session-strip-left">
+      <div class="session-strip-top">
         <span class="session-pill"><svg width="10" height="10" viewBox="0 0 16 16" fill="#9E9BFF" style="display:block;flex-shrink:0;"><path d="M13.6 10.2A6.2 6.2 0 0 1 5.8 2.4a6.4 6.4 0 1 0 7.8 7.8Z"/></svg>Overnight</span>
-        <span class="session-time tnum">Mon Dec 7 · 10:01 PM</span>
+        <span class="session-time tnum">Mon Dec 7 trading day · Sun 10:48 PM EST</span>
       </div>
-      <span class="session-hint">Capsules: regular close</span>
+      <div class="session-hint tnum">Capsules: Close · Fri Dec 4</div>
     </div>
     <div class="header-divider"></div>
     <div class="list-body">

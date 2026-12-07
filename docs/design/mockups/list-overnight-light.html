@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<title>market_viewer — Stock List Overnight 23/5 (Light)</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 393px;
+    height: 852px;
+    overflow: hidden;
+    background: #FFFFFF;
+    color: #000000;
+    font-family: -apple-system, BlinkMacSystemFont, "Roboto", "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+  .screen {
+    position: relative;
+    width: 393px;
+    height: 852px;
+    background: #FFFFFF;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+  .status-bar {
+    height: 36px;
+    padding: 10px 22px 0 22px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-shrink: 0;
+  }
+  .sb-time { font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: -0.2px; }
+  .sb-icons { display: flex; align-items: center; gap: 6px; }
+  .gesture-bar {
+    position: absolute; bottom: 8px; left: 50%; transform: translateX(-50%);
+    width: 134px; height: 4px; border-radius: 2px; background: rgba(0,0,0,0.28); z-index: 40;
+  }
+  .tnum { font-variant-numeric: tabular-nums; }
+  .header {
+    padding: 6px 16px 8px 16px;
+    display: flex; align-items: flex-start; justify-content: space-between; flex-shrink: 0;
+  }
+  .title-stack { display: flex; flex-direction: column; }
+  .title-main { font-size: 34px; font-weight: 700; line-height: 36px; letter-spacing: -0.5px; color: #000000; }
+  .title-date { font-size: 34px; font-weight: 600; line-height: 36px; letter-spacing: -0.5px; color: #6C6C70; margin-top: -1px; }
+  .action-pill {
+    margin-top: 4px; height: 36px; width: 84px; border-radius: 18px;
+    background: #E5E5EA; border: 0.5px solid rgba(0,0,0,0.06);
+    display: flex; align-items: center; justify-content: space-evenly; padding: 0 4px;
+  }
+  .pill-btn { width: 36px; height: 32px; display: flex; align-items: center; justify-content: center; color: #1C1C1E; }
+  .session-strip {
+    padding: 0 16px 7px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    flex-shrink: 0;
+  }
+  .session-strip-top {
+    height: 20px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .session-pill {
+    height: 20px;
+    padding: 0 7px;
+    border-radius: 6px;
+    background: rgba(72,69,199,0.08);
+    border: 0.5px solid rgba(72,69,199,0.20);
+    color: #4338CA;
+    font-size: 11px;
+    font-weight: 600;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    flex-shrink: 0;
+  }
+  .session-time { font-size: 11.5px; font-weight: 500; color: #6C6C70; white-space: nowrap; }
+  .session-hint { font-size: 11px; font-weight: 500; line-height: 14px; color: #8E8E93; }
+  .header-divider { height: 0.5px; background: #E5E5EA; margin-left: 16px; flex-shrink: 0; }
+  .list-body { flex: 1; overflow: hidden; padding-bottom: 16px; }
+  .stock-row-wrap { padding: 8px 16px 7px 16px; display: flex; flex-direction: column; justify-content: center; }
+  .stock-row-wrap.normal { height: 62px; padding: 0 16px; }
+  .stock-row-main { display: flex; align-items: center; gap: 12px; }
+  .stock-row-ext {
+    margin-top: 4px;
+    height: 15px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .ext-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 10.5px;
+    font-weight: 600;
+    color: #4338CA;
+  }
+  .ext-nums {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: -0.1px;
+  }
+  .ext-val { color: #000000; }
+  .col-left { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: center; }
+  .ticker-row { display: flex; align-items: center; gap: 5px; }
+  .ticker { font-size: 17px; font-weight: 700; line-height: 20px; letter-spacing: -0.2px; color: #000000; }
+  .company {
+    font-size: 12.5px; font-weight: 400; line-height: 15px; color: #6C6C70; margin-top: 2px;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .col-chart { width: 76px; height: 34px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; }
+  .col-right { width: 84px; flex-shrink: 0; display: flex; flex-direction: column; align-items: flex-end; justify-content: center; }
+  .price { font-size: 16px; font-weight: 600; line-height: 19px; letter-spacing: -0.15px; }
+  .capsule {
+    margin-top: 3px; width: 74px; height: 23px; border-radius: 6px; padding: 0 6px;
+    display: flex; align-items: center; justify-content: flex-end;
+    font-size: 13px; font-weight: 600; letter-spacing: -0.1px;
+  }
+  .row-divider { height: 0.5px; background: #E5E5EA; margin-left: 16px; }
+  .news-sheet {
+    position: absolute; left: 0; right: 0; bottom: 0; height: 108px;
+    border-radius: 24px 24px 0 0; background: rgba(249,249,251,0.84);
+    box-shadow: 0 -6px 24px rgba(0,0,0,0.08);
+    backdrop-filter: blur(24px); -webkit-backdrop-filter: blur(24px);
+    border-top: 0.5px solid rgba(0,0,0,0.08);
+    padding: 8px 18px 20px 18px; z-index: 30; display: flex; flex-direction: column;
+  }
+  .grabber { width: 36px; height: 5px; border-radius: 2.5px; background: rgba(0,0,0,0.22); margin: 0 auto 10px auto; }
+  .news-header-row { display: flex; align-items: flex-end; justify-content: space-between; }
+  .news-title { font-size: 22px; font-weight: 700; line-height: 25px; letter-spacing: -0.3px; color: #000000; }
+  .news-sub { font-size: 13px; font-weight: 500; line-height: 16px; color: #6C6C70; margin-top: 3px; }
+  .yahoo-logo { font-size: 15px; letter-spacing: -0.4px; padding-bottom: 1px; display: flex; align-items: baseline; gap: 1px; }
+  .yahoo-brand { font-weight: 800; color: #6001D2; }
+  .yahoo-fin { font-weight: 500; color: #6C6C70; }
+</style>
+</head>
+<body>
+  <div class="screen">
+    <div class="status-bar" style="color:#000000;">
+      <span class="sb-time">10:48</span>
+      <div class="sb-icons">
+        <svg width="16" height="11" viewBox="0 0 16 11" fill="#000000">
+          <rect x="0" y="7" width="2.6" height="4" rx="0.8"/>
+          <rect x="4" y="5" width="2.6" height="6" rx="0.8"/>
+          <rect x="8" y="2.5" width="2.6" height="8.5" rx="0.8"/>
+          <rect x="12" y="0" width="2.6" height="11" rx="0.8"/>
+        </svg>
+        <svg width="15" height="11" viewBox="0 0 15 11" fill="none" stroke="#000000" stroke-width="1.4" stroke-linecap="round">
+          <path d="M1.2 3.6C4.7 0.6 10.3 0.6 13.8 3.6"/>
+          <path d="M3.6 6.2C5.8 4.4 9.2 4.4 11.4 6.2"/>
+          <circle cx="7.5" cy="9.2" r="1.1" fill="#000000" stroke="none"/>
+        </svg>
+        <svg width="24" height="12" viewBox="0 0 24 12" fill="none">
+          <rect x="0.8" y="1.2" width="19.5" height="9.6" rx="2.5" stroke="#000000" stroke-opacity="0.45" stroke-width="1.1"/>
+          <rect x="2.4" y="2.8" width="15" height="6.4" rx="1.2" fill="#000000"/>
+          <path d="M21.8 4.2V7.8C22.6 7.4 23 6.8 23 6C23 5.2 22.6 4.6 21.8 4.2Z" fill="#000000" fill-opacity="0.5"/>
+        </svg>
+      </div>
+    </div>
+    <div class="header">
+      <div class="title-stack">
+        <div class="title-main">Stocks</div>
+        <div class="title-date">December 6</div>
+      </div>
+      <div class="action-pill">
+        <div class="pill-btn" title="More">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+            <circle cx="5" cy="12" r="2.1"/><circle cx="12" cy="12" r="2.1"/><circle cx="19" cy="12" r="2.1"/>
+          </svg>
+        </div>
+        <div class="pill-btn" title="Search">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round">
+            <circle cx="10.5" cy="10.5" r="6.8"/><line x1="15.8" y1="15.8" x2="20.5" y2="20.5"/>
+          </svg>
+        </div>
+      </div>
+    </div>
+    <div class="session-strip">
+      <div class="session-strip-top">
+        <span class="session-pill"><svg width="10" height="10" viewBox="0 0 16 16" fill="#4338CA" style="display:block;flex-shrink:0;"><path d="M13.6 10.2A6.2 6.2 0 0 1 5.8 2.4a6.4 6.4 0 1 0 7.8 7.8Z"/></svg>Overnight</span>
+        <span class="session-time tnum">Mon Dec 7 trading day · Sun 10:48 PM EST</span>
+      </div>
+      <div class="session-hint tnum">Capsules: Close · Fri Dec 4</div>
+    </div>
+    <div class="header-divider"></div>
+    <div class="list-body">
+        <div class="stock-row-wrap">
+          <div class="stock-row-main">
+            <div class="col-left">
+              <div class="ticker-row"><span class="ticker">VOO</span></div>
+              <div class="company">Vanguard S&amp;P 500 ETF</div>
+            </div>
+            <div class="col-chart"><svg width="76" height="34" viewBox="0 0 76 34" xmlns="http://www.w3.org/2000/svg" style="display:block;"><defs><linearGradient id="g_list_ov_0" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#FF3B30" stop-opacity="0.18"/><stop offset="100%" stop-color="#FF3B30" stop-opacity="0"/></linearGradient></defs><line x1="1" y1="10.84" x2="75" y2="10.84" stroke="rgba(0,0,0,0.25)" stroke-width="1" stroke-dasharray="1.5 2.5" stroke-linecap="round"/><path d="M1.00,4.33 L4.22,3.00 L7.43,6.11 L10.65,7.00 L13.87,8.78 L17.09,7.89 L20.30,11.44 L23.52,13.22 L26.74,12.33 L29.96,15.89 L33.17,17.67 L36.39,19.00 L39.61,16.78 L42.83,19.44 L46.04,22.11 L49.26,23.44 L52.48,21.67 L55.70,25.22 L58.91,26.56 L62.13,27.89 L65.35,29.22 L68.57,27.44 L71.78,30.11 L75.00,31.00 L75.00,34.00 L1.00,34.00 Z" fill="url(#g_list_ov_0)"/><path d="M1.00,4.33 L4.22,3.00 L7.43,6.11 L10.65,7.00 L13.87,8.78 L17.09,7.89 L20.30,11.44 L23.52,13.22 L26.74,12.33 L29.96,15.89 L33.17,17.67 L36.39,19.00 L39.61,16.78 L42.83,19.44 L46.04,22.11 L49.26,23.44 L52.48,21.67 L55.70,25.22 L58.91,26.56 L62.13,27.89 L65.35,29.22 L68.57,27.44 L71.78,30.11 L75.00,31.00" fill="none" stroke="#D70015" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+            <div class="col-right">
+              <div class="price tnum" style="color:#000000;">669.37</div>
+              <div class="capsule tnum" style="background:#DC312A;color:#FFFFFF;">-1.49%</div>
+            </div>
+          </div>
+          <div class="stock-row-ext tnum">
+            <span class="ext-tag"><svg width="9.5" height="9.5" viewBox="0 0 16 16" fill="#4338CA" style="display:block;flex-shrink:0;"><path d="M13.6 10.2A6.2 6.2 0 0 1 5.8 2.4a6.4 6.4 0 1 0 7.8 7.8Z"/></svg>Overnight</span>
+            <span class="ext-nums"><span class="ext-val">668.42</span><span style="color:#D70015;">-0.14%</span></span>
+          </div>
+        </div>
+        <div class="row-divider"></div>
+        <div class="stock-row-wrap">
+          <div class="stock-row-main">
+            <div class="col-left">
+              <div class="ticker-row"><span class="ticker">QQQ</span></div>
+              <div class="company">Invesco QQQ Trust</div>
+            </div>
+            <div class="col-chart"><svg width="76" height="34" viewBox="0 0 76 34" xmlns="http://www.w3.org/2000/svg" style="display:block;"><defs><linearGradient id="g_list_ov_1" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#FF3B30" stop-opacity="0.18"/><stop offset="100%" stop-color="#FF3B30" stop-opacity="0"/></linearGradient></defs><path d="M1.00,3.00 L4.22,4.60 L7.43,6.20 L10.65,8.60 L13.87,10.20 L17.09,9.40 L20.30,12.20 L23.52,14.60 L26.74,16.60 L29.96,15.80 L33.17,18.20 L36.39,19.80 L39.61,21.40 L42.83,20.60 L46.04,23.00 L49.26,24.60 L52.48,23.80 L55.70,26.20 L58.91,27.40 L62.13,26.60 L65.35,29.00 L68.57,29.80 L71.78,30.60 L75.00,31.00 L75.00,34.00 L1.00,34.00 Z" fill="url(#g_list_ov_1)"/><path d="M1.00,3.00 L4.22,4.60 L7.43,6.20 L10.65,8.60 L13.87,10.20 L17.09,9.40 L20.30,12.20 L23.52,14.60 L26.74,16.60 L29.96,15.80 L33.17,18.20 L36.39,19.80 L39.61,21.40 L42.83,20.60 L46.04,23.00 L49.26,24.60 L52.48,23.80 L55.70,26.20 L58.91,27.40 L62.13,26.60 L65.35,29.00 L68.57,29.80 L71.78,30.60 L75.00,31.00" fill="none" stroke="#D70015" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+            <div class="col-right">
+              <div class="price tnum" style="color:#000000;">518.42</div>
+              <div class="capsule tnum" style="background:#DC312A;color:#FFFFFF;">-1.82%</div>
+            </div>
+          </div>
+          <div class="stock-row-ext tnum">
+            <span class="ext-tag"><svg width="9.5" height="9.5" viewBox="0 0 16 16" fill="#4338CA" style="display:block;flex-shrink:0;"><path d="M13.6 10.2A6.2 6.2 0 0 1 5.8 2.4a6.4 6.4 0 1 0 7.8 7.8Z"/></svg>Overnight</span>
+            <span class="ext-nums"><span class="ext-val">517.10</span><span style="color:#D70015;">-0.25%</span></span>
+          </div>
+        </div>
+        <div class="row-divider"></div>
+        <div class="stock-row-wrap normal">
+          <div class="stock-row-main">
+            <div class="col-left">
+              <div class="ticker-row"><span class="ticker">IBKR</span></div>
+              <div class="company">Interactive Brokers Group, Inc.</div>
+            </div>
+            <div class="col-chart"><svg width="76" height="34" viewBox="0 0 76 34" xmlns="http://www.w3.org/2000/svg" style="display:block;"><defs><linearGradient id="g_list_ov_2" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#28A745" stop-opacity="0.20"/><stop offset="100%" stop-color="#28A745" stop-opacity="0"/></linearGradient></defs><line x1="1" y1="20.36" x2="75" y2="20.36" stroke="rgba(0,0,0,0.25)" stroke-width="1" stroke-dasharray="1.5 2.5" stroke-linecap="round"/><path d="M1.00,29.98 L4.22,27.95 L7.43,31.00 L10.65,26.93 L13.87,23.87 L17.09,25.40 L20.30,21.84 L23.52,19.80 L26.74,21.33 L29.96,18.27 L33.17,15.73 L36.39,17.25 L39.61,14.20 L42.83,12.67 L46.04,14.71 L49.26,11.65 L52.48,9.62 L55.70,10.64 L58.91,8.09 L62.13,6.56 L65.35,8.60 L68.57,5.55 L71.78,4.53 L75.00,3.00 L75.00,34.00 L1.00,34.00 Z" fill="url(#g_list_ov_2)"/><path d="M1.00,29.98 L4.22,27.95 L7.43,31.00 L10.65,26.93 L13.87,23.87 L17.09,25.40 L20.30,21.84 L23.52,19.80 L26.74,21.33 L29.96,18.27 L33.17,15.73 L36.39,17.25 L39.61,14.20 L42.83,12.67 L46.04,14.71 L49.26,11.65 L52.48,9.62 L55.70,10.64 L58.91,8.09 L62.13,6.56 L65.35,8.60 L68.57,5.55 L71.78,4.53 L75.00,3.00" fill="none" stroke="#248A3D" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+            <div class="col-right">
+              <div class="price tnum" style="color:#000000;">184.65</div>
+              <div class="capsule tnum" style="background:#22943F;color:#FFFFFF;">+1.24%</div>
+            </div>
+          </div>
+        </div>
+        <div class="row-divider"></div>
+        <div class="stock-row-wrap">
+          <div class="stock-row-main">
+            <div class="col-left">
+              <div class="ticker-row"><span class="ticker">NVDA</span></div>
+              <div class="company">NVIDIA Corporation</div>
+            </div>
+            <div class="col-chart"><svg width="76" height="34" viewBox="0 0 76 34" xmlns="http://www.w3.org/2000/svg" style="display:block;"><defs><linearGradient id="g_list_ov_3" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#FF3B30" stop-opacity="0.18"/><stop offset="100%" stop-color="#FF3B30" stop-opacity="0"/></linearGradient></defs><path d="M1.00,3.00 L4.22,4.98 L7.43,6.95 L10.65,8.27 L13.87,7.61 L17.09,10.25 L20.30,12.88 L23.52,11.89 L26.74,13.21 L29.96,16.18 L33.17,18.48 L36.39,17.49 L39.61,20.46 L42.83,22.11 L46.04,21.45 L49.26,24.74 L52.48,26.72 L55.70,26.06 L58.91,28.04 L62.13,29.35 L65.35,28.69 L68.57,30.01 L71.78,31.00 L75.00,29.68 L75.00,34.00 L1.00,34.00 Z" fill="url(#g_list_ov_3)"/><path d="M1.00,3.00 L4.22,4.98 L7.43,6.95 L10.65,8.27 L13.87,7.61 L17.09,10.25 L20.30,12.88 L23.52,11.89 L26.74,13.21 L29.96,16.18 L33.17,18.48 L36.39,17.49 L39.61,20.46 L42.83,22.11 L46.04,21.45 L49.26,24.74 L52.48,26.72 L55.70,26.06 L58.91,28.04 L62.13,29.35 L65.35,28.69 L68.57,30.01 L71.78,31.00 L75.00,29.68" fill="none" stroke="#D70015" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+            <div class="col-right">
+              <div class="price tnum" style="color:#000000;">138.81</div>
+              <div class="capsule tnum" style="background:#DC312A;color:#FFFFFF;">-7.81%</div>
+            </div>
+          </div>
+          <div class="stock-row-ext tnum">
+            <span class="ext-tag"><svg width="9.5" height="9.5" viewBox="0 0 16 16" fill="#4338CA" style="display:block;flex-shrink:0;"><path d="M13.6 10.2A6.2 6.2 0 0 1 5.8 2.4a6.4 6.4 0 1 0 7.8 7.8Z"/></svg>Overnight</span>
+            <span class="ext-nums"><span class="ext-val">138.07</span><span style="color:#D70015;">-0.53%</span></span>
+          </div>
+        </div>
+        <div class="row-divider"></div>
+        <div class="stock-row-wrap normal">
+          <div class="stock-row-main">
+            <div class="col-left">
+              <div class="ticker-row"><span class="ticker">SPCX</span></div>
+              <div class="company">Space Exploration Technologies</div>
+            </div>
+            <div class="col-chart"><svg width="76" height="34" viewBox="0 0 76 34" xmlns="http://www.w3.org/2000/svg" style="display:block;overflow:visible;"><line x1="2" y1="17.0" x2="74" y2="17.0" stroke="#AEAEB2" stroke-width="1.1" stroke-dasharray="3 3" stroke-linecap="round"/></svg></div>
+            <div class="col-right">
+              <div class="price tnum" style="color:#6C6C70;">—</div>
+              <div class="capsule tnum" style="background:#E5E5EA;color:#6C6C70;">N/A</div>
+            </div>
+          </div>
+        </div>
+        <div class="row-divider"></div>
+        <div class="stock-row-wrap">
+          <div class="stock-row-main">
+            <div class="col-left">
+              <div class="ticker-row"><span class="ticker">AMD</span></div>
+              <div class="company">Advanced Micro Devices, Inc.</div>
+            </div>
+            <div class="col-chart"><svg width="76" height="34" viewBox="0 0 76 34" xmlns="http://www.w3.org/2000/svg" style="display:block;"><defs><linearGradient id="g_list_ov_5" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#FF3B30" stop-opacity="0.18"/><stop offset="100%" stop-color="#FF3B30" stop-opacity="0"/></linearGradient></defs><line x1="1" y1="13.64" x2="75" y2="13.64" stroke="rgba(0,0,0,0.25)" stroke-width="1" stroke-dasharray="1.5 2.5" stroke-linecap="round"/><path d="M1.00,8.21 L4.22,5.60 L7.43,3.00 L10.65,6.91 L13.87,10.81 L17.09,8.86 L20.30,13.42 L23.52,16.02 L26.74,12.12 L29.96,14.72 L33.17,17.98 L36.39,20.58 L39.61,18.63 L42.83,22.53 L46.04,19.93 L49.26,23.84 L52.48,25.14 L55.70,21.88 L58.91,26.44 L62.13,27.74 L65.35,25.14 L68.57,29.05 L71.78,30.35 L75.00,31.00 L75.00,34.00 L1.00,34.00 Z" fill="url(#g_list_ov_5)"/><path d="M1.00,8.21 L4.22,5.60 L7.43,3.00 L10.65,6.91 L13.87,10.81 L17.09,8.86 L20.30,13.42 L23.52,16.02 L26.74,12.12 L29.96,14.72 L33.17,17.98 L36.39,20.58 L39.61,18.63 L42.83,22.53 L46.04,19.93 L49.26,23.84 L52.48,25.14 L55.70,21.88 L58.91,26.44 L62.13,27.74 L65.35,25.14 L68.57,29.05 L71.78,30.35 L75.00,31.00" fill="none" stroke="#D70015" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+            <div class="col-right">
+              <div class="price tnum" style="color:#000000;">138.15</div>
+              <div class="capsule tnum" style="background:#DC312A;color:#FFFFFF;">-0.94%</div>
+            </div>
+          </div>
+          <div class="stock-row-ext tnum">
+            <span class="ext-tag"><svg width="9.5" height="9.5" viewBox="0 0 16 16" fill="#4338CA" style="display:block;flex-shrink:0;"><path d="M13.6 10.2A6.2 6.2 0 0 1 5.8 2.4a6.4 6.4 0 1 0 7.8 7.8Z"/></svg>Overnight</span>
+            <span class="ext-nums"><span class="ext-val">138.62</span><span style="color:#248A3D;">+0.34%</span></span>
+          </div>
+        </div>
+        <div class="row-divider"></div>
+        <div class="stock-row-wrap">
+          <div class="stock-row-main">
+            <div class="col-left">
+              <div class="ticker-row"><span class="ticker">AAPL</span></div>
+              <div class="company">Apple Inc.</div>
+            </div>
+            <div class="col-chart"><svg width="76" height="34" viewBox="0 0 76 34" xmlns="http://www.w3.org/2000/svg" style="display:block;"><defs><linearGradient id="g_list_ov_6" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#28A745" stop-opacity="0.20"/><stop offset="100%" stop-color="#28A745" stop-opacity="0"/></linearGradient></defs><line x1="1" y1="17.56" x2="75" y2="17.56" stroke="rgba(0,0,0,0.25)" stroke-width="1" stroke-dasharray="1.5 2.5" stroke-linecap="round"/><path d="M1.00,27.89 L4.22,31.00 L7.43,26.33 L10.65,23.22 L13.87,24.78 L17.09,20.89 L20.30,22.44 L23.52,18.56 L26.74,20.11 L29.96,16.22 L33.17,17.78 L36.39,13.89 L39.61,15.44 L42.83,12.33 L46.04,14.67 L49.26,10.78 L52.48,8.44 L55.70,10.00 L58.91,6.89 L62.13,7.67 L65.35,5.33 L68.57,6.11 L71.78,3.78 L75.00,3.00 L75.00,34.00 L1.00,34.00 Z" fill="url(#g_list_ov_6)"/><path d="M1.00,27.89 L4.22,31.00 L7.43,26.33 L10.65,23.22 L13.87,24.78 L17.09,20.89 L20.30,22.44 L23.52,18.56 L26.74,20.11 L29.96,16.22 L33.17,17.78 L36.39,13.89 L39.61,15.44 L42.83,12.33 L46.04,14.67 L49.26,10.78 L52.48,8.44 L55.70,10.00 L58.91,6.89 L62.13,7.67 L65.35,5.33 L68.57,6.11 L71.78,3.78 L75.00,3.00" fill="none" stroke="#248A3D" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+            <div class="col-right">
+              <div class="price tnum" style="color:#000000;">242.90</div>
+              <div class="capsule tnum" style="background:#22943F;color:#FFFFFF;">+0.68%</div>
+            </div>
+          </div>
+          <div class="stock-row-ext tnum">
+            <span class="ext-tag"><svg width="9.5" height="9.5" viewBox="0 0 16 16" fill="#4338CA" style="display:block;flex-shrink:0;"><path d="M13.6 10.2A6.2 6.2 0 0 1 5.8 2.4a6.4 6.4 0 1 0 7.8 7.8Z"/></svg>Overnight</span>
+            <span class="ext-nums"><span class="ext-val">243.45</span><span style="color:#248A3D;">+0.23%</span></span>
+          </div>
+        </div>
+        <div class="row-divider"></div>
+        <div class="stock-row-wrap">
+          <div class="stock-row-main">
+            <div class="col-left">
+              <div class="ticker-row"><span class="ticker">GOOG</span></div>
+              <div class="company">Alphabet Inc.</div>
+            </div>
+            <div class="col-chart"><svg width="76" height="34" viewBox="0 0 76 34" xmlns="http://www.w3.org/2000/svg" style="display:block;"><defs><linearGradient id="g_list_ov_7" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#28A745" stop-opacity="0.20"/><stop offset="100%" stop-color="#28A745" stop-opacity="0"/></linearGradient></defs><path d="M1.00,31.00 L4.22,28.93 L7.43,29.96 L10.65,27.37 L13.87,25.30 L17.09,26.33 L20.30,23.22 L23.52,21.67 L26.74,22.70 L29.96,20.11 L33.17,18.56 L36.39,16.48 L39.61,17.52 L42.83,15.44 L46.04,12.85 L49.26,13.89 L52.48,11.30 L55.70,10.26 L58.91,8.19 L62.13,9.22 L65.35,6.63 L68.57,5.07 L71.78,4.04 L75.00,3.00 L75.00,34.00 L1.00,34.00 Z" fill="url(#g_list_ov_7)"/><path d="M1.00,31.00 L4.22,28.93 L7.43,29.96 L10.65,27.37 L13.87,25.30 L17.09,26.33 L20.30,23.22 L23.52,21.67 L26.74,22.70 L29.96,20.11 L33.17,18.56 L36.39,16.48 L39.61,17.52 L42.83,15.44 L46.04,12.85 L49.26,13.89 L52.48,11.30 L55.70,10.26 L58.91,8.19 L62.13,9.22 L65.35,6.63 L68.57,5.07 L71.78,4.04 L75.00,3.00" fill="none" stroke="#248A3D" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+            <div class="col-right">
+              <div class="price tnum" style="color:#000000;">176.49</div>
+              <div class="capsule tnum" style="background:#22943F;color:#FFFFFF;">+1.15%</div>
+            </div>
+          </div>
+          <div class="stock-row-ext tnum">
+            <span class="ext-tag"><svg width="9.5" height="9.5" viewBox="0 0 16 16" fill="#4338CA" style="display:block;flex-shrink:0;"><path d="M13.6 10.2A6.2 6.2 0 0 1 5.8 2.4a6.4 6.4 0 1 0 7.8 7.8Z"/></svg>Overnight</span>
+            <span class="ext-nums"><span class="ext-val">176.12</span><span style="color:#D70015;">-0.21%</span></span>
+          </div>
+        </div>
+        <div class="row-divider"></div>
+        <div class="stock-row-wrap">
+          <div class="stock-row-main">
+            <div class="col-left">
+              <div class="ticker-row"><span class="ticker">AMZN</span></div>
+              <div class="company">Amazon.com, Inc.</div>
+            </div>
+            <div class="col-chart"><svg width="76" height="34" viewBox="0 0 76 34" xmlns="http://www.w3.org/2000/svg" style="display:block;"><defs><linearGradient id="g_list_ov_8" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#28A745" stop-opacity="0.20"/><stop offset="100%" stop-color="#28A745" stop-opacity="0"/></linearGradient></defs><line x1="1" y1="22.60" x2="75" y2="22.60" stroke="rgba(0,0,0,0.25)" stroke-width="1" stroke-dasharray="1.5 2.5" stroke-linecap="round"/><path d="M1.00,31.00 L4.22,29.30 L7.43,29.73 L10.65,27.18 L13.87,25.06 L17.09,23.36 L20.30,24.21 L23.52,21.67 L26.74,19.55 L29.96,20.39 L33.17,17.42 L36.39,15.73 L39.61,16.58 L42.83,14.03 L46.04,11.91 L49.26,12.76 L52.48,10.21 L55.70,8.94 L58.91,7.24 L62.13,8.09 L65.35,5.55 L68.57,4.27 L71.78,4.70 L75.00,3.00 L75.00,34.00 L1.00,34.00 Z" fill="url(#g_list_ov_8)"/><path d="M1.00,31.00 L4.22,29.30 L7.43,29.73 L10.65,27.18 L13.87,25.06 L17.09,23.36 L20.30,24.21 L23.52,21.67 L26.74,19.55 L29.96,20.39 L33.17,17.42 L36.39,15.73 L39.61,16.58 L42.83,14.03 L46.04,11.91 L49.26,12.76 L52.48,10.21 L55.70,8.94 L58.91,7.24 L62.13,8.09 L65.35,5.55 L68.57,4.27 L71.78,4.70 L75.00,3.00" fill="none" stroke="#248A3D" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+            <div class="col-right">
+              <div class="price tnum" style="color:#000000;">224.30</div>
+              <div class="capsule tnum" style="background:#22943F;color:#FFFFFF;">+1.93%</div>
+            </div>
+          </div>
+          <div class="stock-row-ext tnum">
+            <span class="ext-tag"><svg width="9.5" height="9.5" viewBox="0 0 16 16" fill="#4338CA" style="display:block;flex-shrink:0;"><path d="M13.6 10.2A6.2 6.2 0 0 1 5.8 2.4a6.4 6.4 0 1 0 7.8 7.8Z"/></svg>Overnight</span>
+            <span class="ext-nums"><span class="ext-val">224.95</span><span style="color:#248A3D;">+0.29%</span></span>
+          </div>
+        </div>
+    </div>
+    <div class="news-sheet">
+      <div class="grabber"></div>
+      <div class="news-header-row">
+        <div>
+          <div class="news-title">Business News</div>
+          <div class="news-sub">From Yahoo Finance</div>
+        </div>
+        <div class="yahoo-logo">
+          <span class="yahoo-brand">yahoo!</span><span class="yahoo-fin">finance</span>
+        </div>
+      </div>
+    </div>
+    <div class="gesture-bar"></div>
+  </div>
+</body>
+</html>

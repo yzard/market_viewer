@@ -29,14 +29,14 @@ The Stock List is the single root view. Secondary flows open as **overlays or mo
 
 ## 2. Screen 1: Stock List (Main Screen)
 
-Mockups: [list-dark.html](mockups/list-dark.html) · [list-light.html](mockups/list-light.html) · [list-overnight-dark.html](mockups/list-overnight-dark.html)
+Mockups: [list-dark.html](mockups/list-dark.html) · [list-light.html](mockups/list-light.html) · [list-overnight-dark.html](mockups/list-overnight-dark.html) · [list-overnight-light.html](mockups/list-overnight-light.html)
 
 ### 2.1 Vertical Page Structure (Reference Phone: `393 × 852 dp`)
 1. **System Status Bar**: Edge-to-edge transparent (`WindowInsets.statusBars`), light icons in dark theme, dark icons in light theme.
 2. **Large Editorial Header** (`paddingHorizontal = 16dp`, `paddingTop = 8dp`, `paddingBottom = 12dp`):
    - **Left column**:
      - Line 1: `"Stocks"` — `type.displayTitle` (`34sp`, Bold `700`, `color.text.primary`)
-     - Line 2: Localized current date, e.g. `"December 6"` — `type.displayDate` (`34sp`, SemiBold `600`, `color.text.secondary`, `marginTop = -2dp` tight optical lockup matching iOS Stocks)
+     - Line 2: Current local calendar date formatted strictly in **`en-US` (`Locale.US`, pattern `"MMMM d"`)**, e.g. **`"December 6"`** — **never** `Locale.getDefault()` / system locale (never `"十二月 6"` on `zh-CN` devices) — keeping exact iOS Stocks typography (`type.displayDate`: `34sp`, SemiBold `600`, `color.text.secondary`, `marginTop = -2dp` tight optical lockup)
    - **Top-right Action Pill** (`align = TopEnd`, `marginTop = 4dp`):
      - Stadium container: `width = 84dp`, `height = 36dp`, `radius = 18dp`, fill `color.bg.surfaceElevated` (`#2C2C2E` dark / `#E5E5EA` light), `0.5dp` hairline border.
      - Two side-by-side icon buttons (each `40dp` wide visually, expanded to `48dp` minimum accessible touch height):
@@ -47,7 +47,9 @@ Mockups: [list-dark.html](mockups/list-dark.html) · [list-light.html](mockups/l
        - **Search**: Magnifier icon (`18dp`, `color.icon.primary`). Opens **Search & Add Ticker** overlay.
    - **Compact Scrolled Header**: When the user scrolls past the large `"Stocks / December 6"` block (`> 68dp`), a compact `52dp` translucent top bar cross-fades in with centered `"Stocks"` (`17sp Bold`) and keeps the top-right `••• / Search` pill pinned and reachable.
 3. **23/5 Session Status Strip & Optional Inline Error/Offline Strip**:
-   - **Session Status Strip** (`height = 26dp`, `paddingHorizontal = 16dp`, `marginBottom = 6dp`, hidden during normal Regular trading hours): Displays the active off-hours session chip (`[☾ Overnight]`, `[☀ Pre-Market]`, `[◐ After Hours]`, `[Paused]`, or `[Early close 1:00 PM]`) + active trade date & time (e.g. `Mon Dec 7 · 10:01 PM EST`) on the left, and **`Capsules: regular close`** on the right during active extended sessions. Displays `[Market closed]` **only on weekends and US holidays** using the unambiguous reopen matrix (`Starts 9:00 PM tonight`, `Holiday · Starts 9:00 PM tonight`, `Starts Sun 9:00 PM`; see [sessions.md](sessions.md) §4.2 & §6).
+   - **Session Status Strip** (`paddingHorizontal = 16dp`, `marginBottom = 6dp`, hidden during normal Regular trading hours): Compact 2-line strip (`height = 38dp` during active extended sessions; `26dp` during closed/paused):
+     - **Line 1**: Active off-hours session chip (`[☾ Overnight]`, `[☀ Pre-Market]`, `[◐ After Hours]`, `[Paused]`, `[Market closed]`, or `[Early close 1:00 PM]`) + **unambiguous trade-date & weekday wall-clock string** (`Mon Dec 7 trading day · Sun 10:48 PM EST`; compact `< 360dp`: `Mon Dec 7 day · Sun 10:48 PM` — never unqualified `"Mon Dec 7 · 10:48 PM EST"`). Closed/paused states use the unambiguous reopen matrix (`Paused · Tue Dec 8 trading day starts 9:00 PM tonight · Mon 8:30 PM EST`, `Holiday · Tue Jan 19 trading day starts 9:00 PM tonight · Mon 2:00 PM EST`; see [sessions.md](sessions.md) §4.2–§4.3).
+     - **Line 2** *(during active extended sessions)*: **`Capsules: Close · Fri Dec 4`** (`11sp` Medium, `color.text.tertiary`, unified with the `Close · Fri Dec 4` widget label).
    - **Offline / Error Strip** (hidden during normal healthy state): Renders below the header only when offline/stale (`"Offline · Updated 14m ago"`) or during a fetch failure.
 4. **Watchlist `LazyColumn`**:
    - Bottom `contentPadding = 112dp + navigationBars` so the final row (`TSLA`) scrolls cleanly above the docked `"Business News"` sheet.

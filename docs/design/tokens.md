@@ -156,7 +156,7 @@ Font family: **Android system sans-serif (`FontFamily.SansSerif`, Roboto / Samsu
 | Token | Size (`sp`) | Weight | Line Height (`sp`) | Letter Spacing (`sp`) | Features | Usage |
 |---|---|---|---|---|---|---|
 | `type.displayTitle` | `34` | Bold (`700`) | `38` | `-0.4` | default | Main header `"Stocks"` |
-| `type.displayDate` | `34` | SemiBold (`600`) | `38` | `-0.4` | default | Main header date `"December 6"` (same large size as title) |
+| `type.displayDate` | `34` | SemiBold (`600`) | `38` | `-0.4` | default | Main header date `"December 6"` (same large gray size as title; **always `en-US` `MMMM d`, never system locale**) |
 | `type.screenTitle` | `20` | Bold (`700`) | `24` | `-0.2` | default | Sub-screen top bars (`Settings`, `Edit Watchlist`) |
 | `type.sheetTitle` | `22` | Bold (`700`) | `26` | `-0.3` | default | `"Business News"` sheet header |
 | `type.sheetSubtitle` | `13` | Medium (`500`) | `16` | `0.0` | default | `"From Yahoo Finance"` |
@@ -193,7 +193,16 @@ Font family: **Android system sans-serif (`FontFamily.SansSerif`, Roboto / Samsu
 | `type.statsSessionLabel` | `11.5` | Medium (`500`) | `15` | `0.0` | `tnum` | Right-aligned Key Statistics session scope label (`Regular session · Fri Dec 4`) |
 | `type.rowExtendedSub` | `11` | SemiBold (`600`) | `14` | `-0.1` | `tnum` | Watchlist row inline extended-hours sub-line (`☾ Overnight  138.07  -0.53%`) |
 | `type.widgetExtendedSub` | `10` | SemiBold (`600`) | `13` | `-0.1` | `tnum` | `4×4` & `2×4` widget row extended-hours sub-line (`☾ Overnight 138.07 -0.53%`) |
-| `type.widgetFooterCaption` | `9.5` | Medium (`500`) | `12` | `0.0` | `tnum` | Explicit tooltip-free widget footer clarifying regular close vs. active overnight (`Close: Fri Dec 4 · ☾ Live overnight`, `☾ Overnight · Close · Dec 4`) |
+| `type.widgetFooterCaption` | `9.5` | Medium (`500`) | `12` | `0.0` | `tnum` | Explicit tooltip-free widget footer clarifying regular close vs. active overnight (`Close · Fri Dec 4` / `☾ Mon Dec 7 trading day`, `☾ Overnight` / `Close · Fri Dec 4`) |
+
+### 2.1 Hard Rule: Mandatory `en-US` Locale & Market Timezone (`meta.locale`)
+
+Every date, month name, weekday, AM/PM marker, and timezone abbreviation across the entire app and all home-screen widgets (`2×2`, `2×4`, `4×4`) **MUST** format using an explicit **`en-US` (`Locale.US`)** locale — **never** `Locale.getDefault()` or the Android system locale.
+
+- **Never mix system-locale dates into English UI**: For example, on a device configured in `zh-CN` (such as a Galaxy Z Fold 8), the large Stock List header date must render as **`"December 6"`**, never `"十二月 6"`.
+- **Large Stock List date typography preserved**: Keep the exact iOS Stocks lockup (`type.displayDate`: `34sp` SemiBold, LH `38sp`, LS `-0.4sp`, `color.text.secondary`), displaying the current local calendar month + day formatted with `Locale.US` and pattern `"MMMM d"`.
+- **Universal coverage**: Applies equally to widget headers (`"Dec 7"`), regular-close captions (`"Close · Fri Dec 4"`, `"At close · Fri Dec 4"`), wall-clock timestamps (`"Sun 10:48 PM EST"`), reopen notices (`"Mon Dec 7 trading day starts 9:00 PM tonight"`), chart X-axis labels (`"9 PM"`, `"4 AM"`, `"Mon"`, `"Nov 19"`), and News relative timestamps (`"18m ago"`).
+- **US market timezone**: All US 23/5 session boundaries, trade dates, and market-clock timestamps evaluate and format in **`America/New_York`** (`EST` / `EDT`). See [sessions.md](sessions.md) §7 for the complete formatting and string matrix.
 
 ---
 
