@@ -20,14 +20,21 @@ internal fun retryDelay(failures: Int, jitter: Double): Long {
     return (base * jitter.coerceIn(.85, 1.15)).toLong().coerceAtMost(300_000L)
 }
 
-internal fun mergeQuote(old: Quote?, incoming: Quote, regular: Boolean): Quote {
-    if (old == null) return incoming
-    if (incoming.marketTime != null && old.marketTime != null && incoming.marketTime < old.marketTime) return old
-    val print = if (old.print != null && incoming.print?.session == old.print.session &&
-        incoming.print.time < old.print.time) old.print else incoming.print
+internal fun Quote.retainPrint(old: Quote?, market: MarketSchedule?): Quote {
+    val previous = old.activePrint(market)
+    val arriving = activePrint(market)
+    val latest = if (previous != null && (arriving == null || previous.time > arriving.time)) previous else arriving
+    return if (latest == print) this else copy(print = latest)
+}
+
+internal fun mergeQuote(old: Quote?, incoming: Quote, market: MarketSchedule?): Quote {
+    val row = incoming.retainPrint(old, market)
+    if (old == null) return row
+    if (row.marketTime != null && old.marketTime != null && row.marketTime < old.marketTime)
+        return if (old.print == row.print) old else old.copy(print = row.print, fetched = maxOf(old.fetched, row.fetched))
     val closes = when {
         old.closes.isEmpty() -> incoming.closes
-        regular && incoming.price != old.price -> (old.closes + incoming.price).takeLast(390)
+        market?.session == Session.REGULAR && incoming.price != old.price -> (old.closes + incoming.price).takeLast(390)
         else -> old.closes
     }
     val newDay = if (old.marketTime != null && incoming.marketTime != null && old.marketTime != incoming.marketTime) {
@@ -43,7 +50,7 @@ internal fun mergeQuote(old: Quote?, incoming: Quote, regular: Boolean): Quote {
         venue = if (old.venue.exchange.isBlank() && incoming.venue.exchange.isNotBlank())
             incoming.venue.copy(periods = old.venue.periods.ifEmpty { incoming.venue.periods }) else old.venue,
         price = incoming.price, previous = incoming.previous ?: old.previous,
-        print = print, marketTime = incoming.marketTime ?: old.marketTime, closes = closes,
+        print = row.print, marketTime = incoming.marketTime ?: old.marketTime, closes = closes,
         regularHigh = incoming.regularHigh ?: old.regularHigh, regularLow = incoming.regularLow ?: old.regularLow,
         regularVolume = incoming.regularVolume ?: old.regularVolume)
     return if (merged == old) old else merged.copy(fetched = incoming.fetched)

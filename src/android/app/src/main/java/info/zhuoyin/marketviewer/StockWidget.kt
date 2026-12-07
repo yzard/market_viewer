@@ -104,7 +104,14 @@ internal data class WidgetSessionLine(val tag: String, val price: String, val ch
 }
 
 internal fun Cell.sessionLine(quote: Quote?, schedule: MarketSchedule?, chinese: Boolean): WidgetSessionLine? {
-    val print = quote.activePrint(schedule) ?: return null
+    val print = quote.activePrint(schedule)
+    if (print == null) {
+        val waiting = schedule.waitingSession(quote) ?: return null
+        if (size == WidgetSize.Small) return null
+        val tag = if (chinese) "${waiting.glyph} ${waiting.chineseTitle()}" else waiting.widgetLabel(true)
+        val label = if (chinese) "等待报价" else if (tier < 3) "Awaiting" else "Awaiting quote"
+        return WidgetSessionLine(tag, "· $label", null)
+    }
     val session = print.session
     val tag = when {
         !header && (size == WidgetSize.Small || width < 260) -> session.glyph
@@ -341,11 +348,11 @@ open class StockWidget : AppWidgetProvider() {
                 setViewVisibility(R.id.rule, if (!rows.peek && (position+1) % rows.count == 0) View.GONE else View.VISIBLE)
                 val schedule = marketSchedule(ticker,quote?.venue ?: VenueInfo(),clock)
                 val line = cell.sessionLine(quote, schedule, locale.language == "zh")
-                val print = quote?.print
-                val subtitle = if (line != null && print != null) {
-                    val percent = print.percentFrom(quote)
+                val print = quote.activePrint(schedule)
+                val subtitle = if (line != null && schedule != null) {
+                    val percent = print?.percentFrom(quote)
                     val ink = p.market(percent, state.settings.invert)
-                    line.styled(context, cell, p, print.session, if (!cell.header && percent == 0.0) ink.text else ink.stroke)
+                    line.styled(context, cell, p, schedule.session, if (!cell.header && percent == 0.0) ink.text else ink.stroke)
                 } else if (cell.header) ticker.name else null
                 setViewVisibility(R.id.session_glyph, View.GONE)
                 setTextViewText(R.id.symbol, ticker.symbol)
@@ -357,7 +364,7 @@ open class StockWidget : AppWidgetProvider() {
                 }
                 setTextViewText(R.id.price, formatPrice(quote?.price))
                 setTextViewText(R.id.change, if (cell.compact && quote?.percent == null) "—" else formatChange(quote?.percent, true))
-                setTextColor(R.id.symbol, p.text); setTextColor(R.id.company, if (cell.header && line != null) p.text else p.secondary)
+                setTextColor(R.id.symbol, p.text); setTextColor(R.id.company, if (cell.header && print != null) p.text else p.secondary)
                 setTextColor(R.id.price, if (quote == null) p.secondary else p.text)
                 setTextColor(R.id.change, color.text)
                 setInt(R.id.change, "setBackgroundResource", cap)

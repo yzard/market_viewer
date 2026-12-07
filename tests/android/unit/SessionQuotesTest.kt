@@ -82,15 +82,17 @@ class SessionQuotesTest {
         }
         var pollingClock = clock
         suspend fun one() = client.sessionQuotes(listOf(Ticker("NVDA","")),pollingClock).getValue("NVDA")
-        assertEquals("Nasdaq last sale",one().print?.source)
+        val freshest = one().print
+        assertEquals("Nasdaq last sale",freshest?.source)
         assertEquals(listOf("api.nasdaq.com"),urls)
         nasdaq = nasdaq.replace("Global Trading Session","Closed")
         pollingClock = java.time.Clock.offset(clock,java.time.Duration.ofMinutes(1))
-        val google = one()
-        assertEquals("Google Finance",google.print?.source)
-        assertEquals(138.81,google.price,0.0)
+        val refreshed = one()
+        assertEquals(freshest, refreshed.print) // The Google fallback has an older trade.
+        assertEquals(138.81,refreshed.price,0.0)
         assertEquals(listOf("api.nasdaq.com","api.nasdaq.com","www.google.com"),urls)
-        assertEquals(2,batches)
+        assertEquals(freshest, one().print) // Same result inside the fallback throttle.
+        assertEquals(3,batches)
     }
 
     @Test fun fridayCandlesStayOutsideMondayAndWeekLabelsUseTheTradeDate() {

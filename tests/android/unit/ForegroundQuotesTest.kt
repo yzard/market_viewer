@@ -51,7 +51,7 @@ class ForegroundQuotesTest {
                     price = 91.0, marketTime = start.instant().epochSecond + 10, yearHigh = null)
                 mapOf(ticker.symbol to incoming.copy(fetched = now.millis()))
             }, { batch ->
-                val merged = mergeQuote(row, batch.getValue(ticker.symbol), true)
+                val merged = mergeQuote(row, batch.getValue(ticker.symbol), marketSchedule(ticker, VenueInfo(), now))
                 if (merged !== row) {
                     changes++
                     row = merged
@@ -67,8 +67,8 @@ class ForegroundQuotesTest {
 
     @Test fun unchangedQuoteReusesStateAndChangedQuoteKeepsStaticFields() {
         val old = Quote(90.0,85.0,listOf(87.0,90.0),1,yearHigh = 100.0)
-        assertSame(old,mergeQuote(old,old.copy(fetched = 2),true))
-        val merged = mergeQuote(old,old.copy(price = 91.0, fetched = 2, yearHigh = null),true)
+        assertSame(old,mergeQuote(old,old.copy(fetched = 2),schedule("10:00")))
+        val merged = mergeQuote(old,old.copy(price = 91.0, fetched = 2, yearHigh = null),schedule("10:00"))
         assertEquals(100.0,merged.yearHigh)
         assertEquals(listOf(87.0,90.0,91.0),merged.closes)
     }

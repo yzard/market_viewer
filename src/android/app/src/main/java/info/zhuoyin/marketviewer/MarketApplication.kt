@@ -93,8 +93,8 @@ open class MarketApplication : Application() {
                 val snapshot = cache.value
                 val changed = rows.mapNotNull { (symbol,row) ->
                     val old = listOfNotNull(live.value[symbol],snapshot.quotes[symbol]).maxByOrNull(Quote::fetched)
-                    val regular = marketSchedule(symbols.first { it.symbol == symbol },row.venue,clock)?.session == Session.REGULAR
-                    val merged = mergeQuote(old,row,regular)
+                    val market = marketSchedule(symbols.first { it.symbol == symbol },row.venue,clock)
+                    val merged = mergeQuote(old,row,market)
                     if (old == merged) null else symbol to merged
                 }.toMap()
                 if (changed.isNotEmpty()) live.update { it + changed }
@@ -201,11 +201,14 @@ open class MarketApplication : Application() {
                     updates.forEach { (symbol, result) ->
                         result.onSuccess { quote ->
                             failed.remove(symbol)
+                            val ticker = tickers.first { it.symbol == symbol }
+                            val cached = old.quotes[symbol]
+                            val market = marketSchedule(ticker, quote?.venue ?: cached?.venue ?: VenueInfo(), clock)
                             if (quote == null) {
-                                if (only == null || symbol !in quotes) quotes.remove(symbol) else failed.add(symbol)
+                                if (cached.activePrint(market) != null || market.waitingSession(cached) != null) failed.add(symbol)
+                                else if (only == null || symbol !in quotes) quotes.remove(symbol) else failed.add(symbol)
                             } else {
-                                val cached = old.quotes[symbol]
-                                quotes[symbol] = quote.copy(yearHigh = quote.yearHigh ?: cached?.yearHigh,
+                                quotes[symbol] = quote.retainPrint(cached, market).retainPrint(live.value[symbol], market).copy(yearHigh = quote.yearHigh ?: cached?.yearHigh,
                                     yearLow = quote.yearLow ?: cached?.yearLow)
                             }
                         }.onFailure { failed.add(symbol) }

@@ -74,6 +74,10 @@ internal fun Quote?.activePrint(schedule: MarketSchedule?) = this?.print?.takeIf
     schedule != null && it.session == schedule.session && schedule.accepts(it.time,it.session)
 }
 
+internal fun MarketSchedule?.waitingSession(quote: Quote?): Session? =
+    this?.session?.takeIf { quote != null && this.venue.kind == CalendarKind.US &&
+        (it == Session.PRE_MARKET || it == Session.AFTER_HOURS) && quote.activePrint(this) == null }
+
 internal fun MarketState.headerSchedule(clock: Clock): MarketSchedule? {
     val markets = tickers.mapNotNull { marketSchedule(it,snapshot.quotes[it.symbol]?.venue ?: VenueInfo(),clock) }
     return markets.firstOrNull { it.venue.kind == CalendarKind.US } ?: markets.firstOrNull()

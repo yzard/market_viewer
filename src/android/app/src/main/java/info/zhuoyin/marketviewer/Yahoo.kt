@@ -169,13 +169,11 @@ class Yahoo internal constructor(
                 val row = result[ticker.symbol]
                 val info = row?.venue ?: VenueInfo(ticker.exchangeCode,ticker.assetType)
                 val schedule = marketSchedule(ticker,info,clock) ?: continue
-                val retained = regularCache[ticker.symbol]?.activePrint(schedule)
-                if (row != null) regularCache[ticker.symbol] = row.copy(print = row.print ?: retained)
                 if (row != null && (schedule.session != Session.OVERNIGHT || row.print != null)) continue
                 if (!schedule.session.active) continue
                 val last = fallbackTimes[ticker.symbol] ?: 0L
                 if (clock.millis() - last in 0 until 60_000) {
-                    regularCache[ticker.symbol]?.takeIf { it.activePrint(schedule) != null }?.let { result[ticker.symbol] = it }
+                    if (row == null) regularCache[ticker.symbol]?.takeIf { it.activePrint(schedule) != null }?.let { result[ticker.symbol] = it }
                     continue
                 }
                 fallbackTimes[ticker.symbol] = clock.millis()
@@ -197,8 +195,17 @@ class Yahoo internal constructor(
                 val print = optional { NasdaqSales.quote(fallbackGet(nasdaqUrl(ticker,info.type,"info")),ticker.symbol,schedule) }
                     ?: html()?.let { optional { GoogleFinance.overnight(it,requireNotNull(listing),schedule) } }
                 val regular = row ?: regularCache[ticker.symbol] ?: googleRegular() ?: continue
-                if (print != null) result[ticker.symbol] = regular.copy(print = print,fetched = clock.millis()).also { regularCache[ticker.symbol] = it }
-                else if (row == null) googleRegular()?.let { result[ticker.symbol] = it }
+                if (print != null) result[ticker.symbol] = regular.copy(print = print,fetched = clock.millis())
+                else if (row == null) {
+                    val fallback = googleRegular() ?: regular.takeIf { it.activePrint(schedule) != null }
+                    if (fallback != null) result[ticker.symbol] = fallback
+                }
+            }
+            for (ticker in batch) {
+                val incoming = result[ticker.symbol] ?: continue
+                result[ticker.symbol] = regularCache.compute(ticker.symbol) { _, old ->
+                    incoming.retainPrint(old, marketSchedule(ticker, incoming.venue, clock))
+                }!!
             }
         }
         result
