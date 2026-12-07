@@ -1,0 +1,56 @@
+package info.zhuoyin.marketviewer
+
+import android.animation.ValueAnimator
+import android.os.SystemClock
+import androidx.test.core.app.ActivityScenario
+import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.uiautomator.UiDevice
+import java.io.File
+import java.time.Clock
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.*
+import org.junit.Test
+
+// Run in a separate instrumentation process with the real Compose frame clock.
+@CaptureOnly
+class IdleRedrawTest {
+    @Test fun idleFrames() {
+        val inst = InstrumentationRegistry.getInstrumentation()
+        val device = UiDevice.getInstance(inst)
+        val app = inst.targetContext.applicationContext as FixtureApplication
+        val ticker = Ticker("NVDA", "NVIDIA Corporation")
+        app.useReplay("2026-12-07T03:56:10")
+        val now = app.clock.instant()
+        val quote = Quote(138.81, 140.0, listOf(139.0,138.81), now.toEpochMilli(),
+            venue = VenueInfo("NMS"), marketTime = app.replay!!.marketTime,
+            print = SessionPrint(Session.OVERNIGHT, 137.02, now.epochSecond - 130, "fixture"))
+        app.testSource = object : MarketData by app.yahoo {
+            override suspend fun news() = emptyList<Article>()
+            override suspend fun sessionQuotes(tickers: List<Ticker>, clock: Clock, liveOnly: Boolean) =
+                mapOf(ticker.symbol to quote)
+        }
+        runBlocking {
+            app.store.editList { listOf(ticker) }
+            app.store.changeSettings { it.copy(theme = Theme.Dark, language = Language.English) }
+            app.store.saveSnapshot { Snapshot(quotes = mapOf(ticker.symbol to quote), attempted = now.toEpochMilli()) }
+        }
+        assertTrue("Animator scale must be on for this regression test", ValueAnimator.areAnimatorsEnabled())
+        ActivityScenario.launch(MainActivity::class.java).use {
+            val deadline = SystemClock.elapsedRealtime() + 10_000
+            while (app.pollStatus.value.success != now.toEpochMilli() && SystemClock.elapsedRealtime() < deadline)
+                SystemClock.sleep(100)
+            assertEquals(now.toEpochMilli(), app.pollStatus.value.success)
+            SystemClock.sleep(2000)
+            val gfx = "dumpsys gfxinfo ${app.packageName}"
+            device.executeShellCommand("$gfx reset")
+            val start = SystemClock.elapsedRealtime()
+            SystemClock.sleep(8000)
+            val elapsed = SystemClock.elapsedRealtime() - start
+            val info = device.executeShellCommand(gfx)
+            val frames = Regex("""Total frames rendered:\s*(\d+)""").find(info)!!.groupValues[1].toInt()
+            val output = File(app.filesDir, "v018").apply { mkdirs() }
+            File(output, "idle.tsv").writeText("frames\telapsed_ms\n$frames\t$elapsed\n")
+            assertTrue("Idle list rendered $frames frames in $elapsed ms", frames <= 2)
+        }
+    }
+}

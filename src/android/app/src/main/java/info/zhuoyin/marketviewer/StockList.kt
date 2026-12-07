@@ -291,11 +291,7 @@ fun LoadingBar(modifier: Modifier) {
     val active = market.session.active && text.isNotEmpty()
     Row(verticalAlignment = Alignment.CenterVertically,horizontalArrangement = Arrangement.spacedBy(5.dp)) {
         if (active) {
-            val alpha = if (!delayed && !status.updating && android.animation.ValueAnimator.areAnimatorsEnabled()) {
-                rememberInfiniteTransition(label="Live").animateFloat(1f,.4f,
-                    infiniteRepeatable(tween(1200),RepeatMode.Reverse),label="Freshness").value
-            } else 1f
-            Spacer(Modifier.size(5.dp).alpha(alpha).background(Color(if (delayed) Session.PAUSED.tint(p) else p.market(1.0,false).stroke),CircleShape))
+            Spacer(Modifier.size(5.dp).background(Color(if (delayed) Session.PAUSED.tint(p) else p.market(1.0,false).stroke),CircleShape))
         }
         Label(listOfNotNull(text.takeIf(String::isNotBlank),attribution).joinToString(" · "),11,p.secondary,lines = 2)
     }

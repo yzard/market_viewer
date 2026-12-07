@@ -1,6 +1,18 @@
 #!/usr/bin/env bash
 set -euo pipefail
 pkg=info.zhuoyin.marketviewer
+if [[ ${MARKET_CAPTURE_SUITES:-} == idleFrames ]]; then
+    mkdir -p /build/v018
+    adb shell settings put global animator_duration_scale 1
+    adb shell cmd connectivity airplane-mode enable
+    result=$(adb shell am instrument -w -e class "$pkg.IdleRedrawTest#idleFrames" "$pkg.test/$pkg.MarketTestRunner")
+    adb exec-out run-as "$pkg" cat files/v018/idle.tsv > /build/v018/idle.tsv
+    if [[ $result != *'OK (1 test)'* ]]; then
+        sed -nE '/AssertionError|^FAILURES/p' <<< "$result"
+        exit 1
+    fi
+    exit 0
+fi
 dest=/screenshots/v0.1.7
 mkdir -p "$dest" /build/v017
 adb shell settings put secure show_ime_with_hard_keyboard 0
