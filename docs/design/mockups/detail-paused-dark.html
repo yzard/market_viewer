@@ -1,0 +1,628 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<title>market_viewer — Stock Detail Daily Pause (Dark)</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 393px;
+    height: 852px;
+    overflow: hidden;
+    background: #000000;
+    color: #FFFFFF;
+    font-family: -apple-system, BlinkMacSystemFont, "Roboto", "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+  .screen {
+    position: relative;
+    width: 393px;
+    height: 852px;
+    background: #000000;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+  .status-bar {
+    height: 36px;
+    padding: 10px 22px 0 22px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-shrink: 0;
+  }
+  .sb-time {
+    font-size: 14px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.2px;
+  }
+  .sb-icons {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .gesture-bar {
+    position: absolute;
+    bottom: 8px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 134px;
+    height: 4px;
+    border-radius: 2px;
+    background: rgba(255,255,255,0.38);
+    z-index: 40;
+  }
+  .tnum { font-variant-numeric: tabular-nums; }
+  .topbar {
+    height: 48px;
+    padding: 0 16px 0 8px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-shrink: 0;
+  }
+  .back-btn {
+    height: 44px;
+    padding: 0 6px 0 2px;
+    display: flex;
+    align-items: center;
+    gap: 1px;
+    color: #0A84FF;
+    font-size: 16px;
+    font-weight: 400;
+    letter-spacing: -0.2px;
+  }
+  .wl-pill {
+    height: 32px;
+    padding: 0 12px;
+    border-radius: 16px;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: -0.1px;
+    background: #2C2C2E;
+    border: 0.5px solid rgba(255,255,255,0.08);
+    color: #FFFFFF;
+  }
+  .header-block {
+    padding: 0 16px;
+    flex-shrink: 0;
+  }
+  .ticker-line {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+  }
+  .detail-ticker {
+    font-size: 28px;
+    font-weight: 700;
+    line-height: 31px;
+    letter-spacing: -0.4px;
+    color: #FFFFFF;
+  }
+  .detail-exchange {
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 16px;
+    letter-spacing: 0.2px;
+    color: #8E8E93;
+  }
+  .detail-company {
+    font-size: 14px;
+    font-weight: 400;
+    line-height: 18px;
+    color: #8E8E93;
+    margin-top: 2px;
+  }
+  .detail-schedule {
+    font-size: 11.5px;
+    font-weight: 500;
+    line-height: 15px;
+    color: #636366;
+    margin-top: 3px;
+  }
+  .hairline {
+    height: 0.5px;
+    background: #262628;
+    margin: 9px 16px 10px 16px;
+    flex-shrink: 0;
+  }
+  .price-block {
+    padding: 0 16px;
+    flex-shrink: 0;
+  }
+  .hero-price {
+    font-size: 36px;
+    font-weight: 700;
+    line-height: 39px;
+    letter-spacing: -0.6px;
+    color: #FFFFFF;
+  }
+  .change-row {
+    margin-top: 3px;
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+  }
+  .change-delta {
+    font-size: 15px;
+    font-weight: 600;
+    line-height: 19px;
+    letter-spacing: -0.1px;
+    color: #30D158;
+  }
+  .change-ctx {
+    font-size: 13px;
+    font-weight: 400;
+    line-height: 18px;
+    color: #8E8E93;
+  }
+  .ext-row {
+    margin-top: 6px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: nowrap;
+  }
+  .session-chip {
+    height: 20px;
+    padding: 0 7px;
+    border-radius: 6px;
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 14px;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    flex-shrink: 0;
+  }
+  .chip-overnight {
+    background: rgba(94,92,230,0.16);
+    border: 0.5px solid rgba(125,122,255,0.25);
+    color: #9E9BFF;
+  }
+  .chip-closed {
+    background: #2C2C2E;
+    border: 0.5px solid rgba(255,255,255,0.08);
+    color: #AEAEB2;
+  }
+  .ext-price {
+    font-size: 13px;
+    font-weight: 600;
+    color: #FFFFFF;
+  }
+  .ext-delta {
+    font-size: 13px;
+    font-weight: 600;
+  }
+  .ext-status-text {
+    font-size: 12.5px;
+    font-weight: 500;
+    color: #8E8E93;
+    white-space: nowrap;
+  }
+  .ext-time {
+    font-size: 12px;
+    font-weight: 400;
+    color: #8E8E93;
+    white-space: nowrap;
+  }
+  .trade-date-row {
+    margin-top: 5px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 16px;
+    color: #8E8E93;
+  }
+  .trade-date-dot {
+    width: 5px;
+    height: 5px;
+    border-radius: 2.5px;
+    flex-shrink: 0;
+  }
+  .range-strip {
+    padding: 9px 16px 4px 16px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px;
+    flex-shrink: 0;
+  }
+  .range-chip {
+    height: 30px;
+    min-width: 48px;
+    padding: 0 10px;
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 13px;
+    font-weight: 600;
+    color: #8E8E93;
+  }
+  .range-chip.selected {
+    background: #2C2C2E;
+    border: 0.5px solid rgba(255,255,255,0.08);
+    color: #FFFFFF;
+    font-weight: 700;
+  }
+  .ohlc-strip {
+    height: 20px;
+    padding: 0 16px;
+    margin-top: 2px;
+    margin-bottom: 4px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 11.5px;
+    font-weight: 500;
+    color: #8E8E93;
+    flex-shrink: 0;
+  }
+  .ohlc-left {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .ohlc-k {
+    color: #636366;
+    font-weight: 600;
+    margin-right: 2px;
+  }
+  .ohlc-right {
+    font-size: 11px;
+    color: #8E8E93;
+    font-weight: 500;
+  }
+  .chart-wrap {
+    padding: 0 16px;
+    flex-shrink: 0;
+  }
+  .legend-strip {
+    height: 18px;
+    margin-top: 4px;
+    padding: 0 16px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-shrink: 0;
+  }
+  .legend-items {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+  }
+  .legend-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 10.5px;
+    font-weight: 500;
+    color: #8E8E93;
+  }
+  .legend-swatch {
+    width: 8px;
+    height: 8px;
+    border-radius: 2px;
+    flex-shrink: 0;
+  }
+  .legend-note {
+    font-size: 10.5px;
+    font-weight: 500;
+    color: #636366;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .stats-section {
+    margin-top: 8px;
+    padding: 0 16px;
+    flex-shrink: 0;
+  }
+  .stats-top-rule {
+    height: 0.5px;
+    background: #262628;
+    margin-bottom: 1px;
+  }
+  .stat-row {
+    height: 33px;
+    display: flex;
+    align-items: center;
+    gap: 20px;
+  }
+  .stat-cell {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-width: 0;
+  }
+  .stat-lbl {
+    font-size: 13px;
+    font-weight: 400;
+    color: #8E8E93;
+  }
+  .stat-val {
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: -0.1px;
+    color: #FFFFFF;
+  }
+  .stat-divider {
+    height: 0.5px;
+    background: #262628;
+  }
+  .footer-attr {
+    margin-top: 9px;
+    padding: 0 16px;
+    text-align: center;
+    font-size: 11px;
+    line-height: 15px;
+    color: #636366;
+  }
+</style>
+</head>
+<body>
+  <div class="screen">
+    <div class="status-bar" style="color:#FFFFFF;">
+      <span class="sb-time">8:30</span>
+      <div class="sb-icons">
+        <svg width="16" height="11" viewBox="0 0 16 11" fill="#FFFFFF">
+          <rect x="0" y="7" width="2.6" height="4" rx="0.8"/>
+          <rect x="4" y="5" width="2.6" height="6" rx="0.8"/>
+          <rect x="8" y="2.5" width="2.6" height="8.5" rx="0.8"/>
+          <rect x="12" y="0" width="2.6" height="11" rx="0.8"/>
+        </svg>
+        <svg width="15" height="11" viewBox="0 0 15 11" fill="none" stroke="#FFFFFF" stroke-width="1.4" stroke-linecap="round">
+          <path d="M1.2 3.6C4.7 0.6 10.3 0.6 13.8 3.6"/>
+          <path d="M3.6 6.2C5.8 4.4 9.2 4.4 11.4 6.2"/>
+          <circle cx="7.5" cy="9.2" r="1.1" fill="#FFFFFF" stroke="none"/>
+        </svg>
+        <svg width="24" height="12" viewBox="0 0 24 12" fill="none">
+          <rect x="0.8" y="1.2" width="19.5" height="9.6" rx="2.5" stroke="#FFFFFF" stroke-opacity="0.45" stroke-width="1.1"/>
+          <rect x="2.4" y="2.8" width="15" height="6.4" rx="1.2" fill="#FFFFFF"/>
+          <path d="M21.8 4.2V7.8C22.6 7.4 23 6.8 23 6C23 5.2 22.6 4.6 21.8 4.2Z" fill="#FFFFFF" fill-opacity="0.5"/>
+        </svg>
+      </div>
+    </div>
+    <div class="topbar">
+      <div class="back-btn">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="15 18 9 12 15 6"/>
+        </svg>
+        <span>Stocks</span>
+      </div>
+      <div class="wl-pill">
+        <svg width="13" height="13" viewBox="0 0 20 20" fill="none" stroke="#30D158" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 10.5 8.2 14.5 16 6"/></svg>
+        <span>Watchlist</span>
+      </div>
+    </div>
+
+    <div class="header-block">
+      <div class="ticker-line">
+        <div class="detail-ticker">NVDA</div>
+        <div class="detail-exchange">NASDAQ · USD</div>
+      </div>
+      <div class="detail-company">NVIDIA Corporation</div>
+      <div class="detail-schedule">Schedule: US 23/5 · Nasdaq</div>
+    </div>
+    <div class="hairline"></div>
+
+    <div class="price-block">
+      <div class="hero-price tnum">141.24</div>
+      <div class="change-row">
+        <span class="change-delta tnum">+2.43 (+1.75%)</span>
+        <span class="change-ctx">At close · Mon Dec 7</span>
+      </div>
+      <div class="ext-row"><span class="session-chip chip-closed">Market closed</span><span class="ext-status-text tnum">Paused · resumes 9:00 PM</span><span class="ext-time tnum">· 8:30 PM EST</span></div>
+      <div class="trade-date-row tnum"><span class="trade-date-dot" style="background:#636366;"></span><span>Mon Dec 7 completed · Tue Dec 8 opens 9:00 PM ET</span></div>
+    </div>
+
+    <div class="range-strip">
+      <div class="range-chip selected tnum">1D</div><div class="range-chip tnum">1W</div><div class="range-chip tnum">1M</div><div class="range-chip tnum">3M</div><div class="range-chip tnum">1Y</div><div class="range-chip tnum">5Y</div>
+    </div>
+
+    <div class="ohlc-strip tnum">
+      <div class="ohlc-left"><span><span class="ohlc-k">O</span>139.20</span><span><span class="ohlc-k">H</span>141.72</span><span><span class="ohlc-k">L</span>138.60</span><span><span class="ohlc-k">C</span>141.24</span></div>
+      <div class="ohlc-right">Mon Dec 7 · 1D</div>
+    </div>
+
+    <div class="chart-wrap">
+<svg width="361" height="244" viewBox="0 0 361 244" xmlns="http://www.w3.org/2000/svg" style="display:block;overflow:visible;">
+<defs>
+  <pattern id="pause_edge_dark" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+    <line x1="0" y1="0" x2="0" y2="6" stroke="rgba(255,255,255,0.16)" stroke-width="1.0"/>
+  </pattern>
+</defs>
+<rect x="0" y="0" width="92.8" height="224" fill="rgba(94,92,230,0.09)"/>
+<line x1="92.8" y1="0" x2="92.8" y2="224" stroke="rgba(125,122,255,0.34)" stroke-width="0.75" stroke-dasharray="2.5 2.5"/>
+<text x="4.5" y="11.5" fill="#9E9BFF" font-size="9" font-weight="600" letter-spacing="0.3" opacity="0.90">OVERNIGHT</text>
+<text x="46.4" y="92" text-anchor="middle" fill="#8E8E93" font-size="10" font-weight="500">No overnight</text>
+<text x="46.4" y="105.5" text-anchor="middle" fill="#8E8E93" font-size="10" font-weight="500">chart data</text>
+<rect x="92.8" y="0" width="72.9" height="224" fill="rgba(50,173,230,0.07)"/>
+<line x1="165.8" y1="0" x2="165.8" y2="224" stroke="rgba(100,210,255,0.32)" stroke-width="0.75" stroke-dasharray="2.5 2.5"/>
+<text x="96.8" y="11.5" fill="#64D2FF" font-size="9" font-weight="600" letter-spacing="0.3" opacity="0.88">PRE</text>
+<rect x="252.0" y="0" width="53.0" height="224" fill="rgba(162,119,255,0.08)"/>
+<line x1="252.0" y1="0" x2="252.0" y2="224" stroke="rgba(162,119,255,0.32)" stroke-width="0.75" stroke-dasharray="2.5 2.5"/>
+<text x="256.0" y="11.5" fill="#BF94FF" font-size="9" font-weight="600" letter-spacing="0.3" opacity="0.88">POST</text>
+<rect x="305.0" y="0" width="8.0" height="224" fill="rgba(255,255,255,0.05)"/>
+<rect x="305.0" y="0" width="8.0" height="224" fill="url(#pause_edge_dark)"/>
+<line x1="305.0" y1="0" x2="305.0" y2="224" stroke="rgba(255,255,255,0.24)" stroke-width="0.75" stroke-dasharray="2.5 2.5"/>
+<line x1="0" y1="12.00" x2="313" y2="12.00" stroke="#1F1F22" stroke-width="0.5"/>
+<text x="361" y="15.50" text-anchor="end" fill="#8E8E93" font-size="11" font-weight="500" style="font-variant-numeric:tabular-nums;">142.30</text>
+<line x1="0" y1="67.33" x2="313" y2="67.33" stroke="#1F1F22" stroke-width="0.5"/>
+<text x="361" y="70.83" text-anchor="end" fill="#8E8E93" font-size="11" font-weight="500" style="font-variant-numeric:tabular-nums;">140.67</text>
+<line x1="0" y1="122.67" x2="313" y2="122.67" stroke="#1F1F22" stroke-width="0.5"/>
+<line x1="0" y1="178.00" x2="313" y2="178.00" stroke="#1F1F22" stroke-width="0.5"/>
+<text x="361" y="181.50" text-anchor="end" fill="#8E8E93" font-size="11" font-weight="500" style="font-variant-numeric:tabular-nums;">137.40</text>
+<line x1="0" y1="188" x2="313" y2="188" stroke="#1F1F22" stroke-width="0.5"/>
+<line x1="0" y1="224" x2="313" y2="224" stroke="#1F1F22" stroke-width="0.5"/>
+<line x1="0" y1="130.23" x2="313" y2="130.23" stroke="rgba(255,255,255,0.35)" stroke-width="1.0" stroke-dasharray="2 3" stroke-linecap="round"/>
+<rect x="317" y="122.23" width="44" height="16" rx="4" fill="#2C2C2E"/>
+<text x="358" y="133.73" text-anchor="end" fill="#FFFFFF" font-size="10" font-weight="600" style="font-variant-numeric:tabular-nums;">138.81</text>
+<text x="2" y="199" fill="#636366" font-size="9.5" font-weight="600" letter-spacing="0.4">VOL</text>
+<line x1="101.40" y1="128.88" x2="101.40" y2="155.98" stroke="#30D158" stroke-width="1.1" stroke-linecap="round" opacity="0.88"/>
+<rect x="98.70" y="133.96" width="5.40" height="11.86" rx="0.8" fill="#30D158" opacity="0.88"/>
+<rect x="98.70" y="218.39" width="5.40" height="4.61" rx="0.6" fill="rgba(48,209,88,0.28)"/>
+<line x1="112.56" y1="120.41" x2="112.56" y2="142.43" stroke="#30D158" stroke-width="1.1" stroke-linecap="round" opacity="0.88"/>
+<rect x="109.86" y="123.80" width="5.40" height="10.16" rx="0.8" fill="#30D158" opacity="0.88"/>
+<rect x="109.86" y="217.41" width="5.40" height="5.59" rx="0.6" fill="rgba(48,209,88,0.28)"/>
+<line x1="123.72" y1="113.63" x2="123.72" y2="133.96" stroke="#FF453A" stroke-width="1.1" stroke-linecap="round" opacity="0.88"/>
+<rect x="121.02" y="123.80" width="5.40" height="5.08" rx="0.8" fill="#FF453A" opacity="0.88"/>
+<rect x="121.02" y="219.05" width="5.40" height="3.95" rx="0.6" fill="rgba(255,69,58,0.28)"/>
+<line x1="134.87" y1="115.33" x2="134.87" y2="135.65" stroke="#30D158" stroke-width="1.1" stroke-linecap="round" opacity="0.88"/>
+<rect x="132.17" y="117.02" width="5.40" height="11.86" rx="0.8" fill="#30D158" opacity="0.88"/>
+<rect x="132.17" y="216.75" width="5.40" height="6.25" rx="0.6" fill="rgba(48,209,88,0.28)"/>
+<line x1="146.03" y1="106.86" x2="146.03" y2="125.49" stroke="#30D158" stroke-width="1.1" stroke-linecap="round" opacity="0.88"/>
+<rect x="143.33" y="110.24" width="5.40" height="6.78" rx="0.8" fill="#30D158" opacity="0.88"/>
+<rect x="143.33" y="215.76" width="5.40" height="7.24" rx="0.6" fill="rgba(48,209,88,0.28)"/>
+<line x1="157.18" y1="101.78" x2="157.18" y2="123.80" stroke="#FF453A" stroke-width="1.1" stroke-linecap="round" opacity="0.88"/>
+<rect x="154.48" y="110.24" width="5.40" height="5.08" rx="0.8" fill="#FF453A" opacity="0.88"/>
+<rect x="154.48" y="214.77" width="5.40" height="8.23" rx="0.6" fill="rgba(255,69,58,0.28)"/>
+<line x1="170.87" y1="95.00" x2="170.87" y2="137.35" stroke="#30D158" stroke-width="1.1" stroke-linecap="round"/>
+<rect x="169.52" y="101.78" width="2.70" height="15.24" rx="0.8" fill="#30D158"/>
+<rect x="169.52" y="197.99" width="2.70" height="25.01" rx="0.6" fill="rgba(48,209,88,0.28)"/>
+<line x1="175.09" y1="84.84" x2="175.09" y2="113.63" stroke="#FF453A" stroke-width="1.1" stroke-linecap="round"/>
+<rect x="173.74" y="101.78" width="2.70" height="6.78" rx="0.8" fill="#FF453A"/>
+<rect x="173.74" y="204.57" width="2.70" height="18.43" rx="0.6" fill="rgba(255,69,58,0.28)"/>
+<line x1="179.31" y1="83.14" x2="179.31" y2="115.33" stroke="#30D158" stroke-width="1.1" stroke-linecap="round"/>
+<rect x="177.96" y="88.22" width="2.70" height="20.33" rx="0.8" fill="#30D158"/>
+<rect x="177.96" y="202.59" width="2.70" height="20.41" rx="0.6" fill="rgba(48,209,88,0.28)"/>
+<line x1="183.53" y1="69.59" x2="183.53" y2="96.69" stroke="#30D158" stroke-width="1.1" stroke-linecap="round"/>
+<rect x="182.18" y="74.67" width="2.70" height="13.55" rx="0.8" fill="#30D158"/>
+<rect x="182.18" y="205.56" width="2.70" height="17.44" rx="0.6" fill="rgba(48,209,88,0.28)"/>
+<line x1="187.75" y1="64.51" x2="187.75" y2="91.61" stroke="#FF453A" stroke-width="1.1" stroke-linecap="round"/>
+<rect x="186.40" y="74.67" width="2.70" height="10.16" rx="0.8" fill="#FF453A"/>
+<rect x="186.40" y="207.86" width="2.70" height="15.14" rx="0.6" fill="rgba(255,69,58,0.28)"/>
+<line x1="191.98" y1="72.98" x2="191.98" y2="100.08" stroke="#FF453A" stroke-width="1.1" stroke-linecap="round"/>
+<rect x="190.62" y="84.84" width="2.70" height="6.78" rx="0.8" fill="#FF453A"/>
+<rect x="190.62" y="209.51" width="2.70" height="13.49" rx="0.6" fill="rgba(255,69,58,0.28)"/>
+<line x1="196.20" y1="74.67" x2="196.20" y2="98.39" stroke="#30D158" stroke-width="1.1" stroke-linecap="round"/>
+<rect x="194.85" y="78.06" width="2.70" height="13.55" rx="0.8" fill="#30D158"/>
+<rect x="194.85" y="208.85" width="2.70" height="14.15" rx="0.6" fill="rgba(48,209,88,0.28)"/>
+<line x1="200.42" y1="57.73" x2="200.42" y2="84.84" stroke="#30D158" stroke-width="1.1" stroke-linecap="round"/>
+<rect x="199.07" y="62.82" width="2.70" height="15.24" rx="0.8" fill="#30D158"/>
+<rect x="199.07" y="206.22" width="2.70" height="16.78" rx="0.6" fill="rgba(48,209,88,0.28)"/>
+<line x1="204.64" y1="50.96" x2="204.64" y2="74.67" stroke="#FF453A" stroke-width="1.1" stroke-linecap="round"/>
+<rect x="203.29" y="62.82" width="2.70" height="5.08" rx="0.8" fill="#FF453A"/>
+<rect x="203.29" y="209.84" width="2.70" height="13.16" rx="0.6" fill="rgba(255,69,58,0.28)"/>
+<line x1="208.86" y1="59.43" x2="208.86" y2="83.14" stroke="#FF453A" stroke-width="1.1" stroke-linecap="round"/>
+<rect x="207.51" y="67.90" width="2.70" height="8.47" rx="0.8" fill="#FF453A"/>
+<rect x="207.51" y="210.49" width="2.70" height="12.51" rx="0.6" fill="rgba(255,69,58,0.28)"/>
+<line x1="213.08" y1="61.12" x2="213.08" y2="84.84" stroke="#30D158" stroke-width="1.1" stroke-linecap="round"/>
+<rect x="211.73" y="64.51" width="2.70" height="11.86" rx="0.8" fill="#30D158"/>
+<rect x="211.73" y="208.19" width="2.70" height="14.81" rx="0.6" fill="rgba(48,209,88,0.28)"/>
+<line x1="217.30" y1="45.88" x2="217.30" y2="69.59" stroke="#30D158" stroke-width="1.1" stroke-linecap="round"/>
+<rect x="215.95" y="50.96" width="2.70" height="13.55" rx="0.8" fill="#30D158"/>
+<rect x="215.95" y="204.90" width="2.70" height="18.10" rx="0.6" fill="rgba(48,209,88,0.28)"/>
+<line x1="221.52" y1="40.80" x2="221.52" y2="62.82" stroke="#FF453A" stroke-width="1.1" stroke-linecap="round"/>
+<rect x="220.17" y="50.96" width="2.70" height="6.78" rx="0.8" fill="#FF453A"/>
+<rect x="220.17" y="207.53" width="2.70" height="15.47" rx="0.6" fill="rgba(255,69,58,0.28)"/>
+<line x1="225.74" y1="49.27" x2="225.74" y2="71.29" stroke="#FF453A" stroke-width="1.1" stroke-linecap="round"/>
+<rect x="224.39" y="57.73" width="2.70" height="8.47" rx="0.8" fill="#FF453A"/>
+<rect x="224.39" y="209.18" width="2.70" height="13.82" rx="0.6" fill="rgba(255,69,58,0.28)"/>
+<line x1="229.96" y1="44.18" x2="229.96" y2="67.90" stroke="#30D158" stroke-width="1.1" stroke-linecap="round"/>
+<rect x="228.61" y="49.27" width="2.70" height="16.94" rx="0.8" fill="#30D158"/>
+<rect x="228.61" y="205.56" width="2.70" height="17.44" rx="0.6" fill="rgba(48,209,88,0.28)"/>
+<line x1="234.18" y1="33.00" x2="234.18" y2="54.35" stroke="#30D158" stroke-width="1.1" stroke-linecap="round"/>
+<rect x="232.83" y="37.41" width="2.70" height="11.86" rx="0.8" fill="#30D158"/>
+<rect x="232.83" y="202.92" width="2.70" height="20.08" rx="0.6" fill="rgba(48,209,88,0.28)"/>
+<line x1="238.40" y1="31.65" x2="238.40" y2="52.65" stroke="#FF453A" stroke-width="1.1" stroke-linecap="round"/>
+<rect x="237.05" y="37.41" width="2.70" height="9.15" rx="0.8" fill="#FF453A"/>
+<rect x="237.05" y="204.24" width="2.70" height="18.76" rx="0.6" fill="rgba(255,69,58,0.28)"/>
+<line x1="242.63" y1="39.10" x2="242.63" y2="57.73" stroke="#FF453A" stroke-width="1.1" stroke-linecap="round"/>
+<rect x="241.27" y="46.56" width="2.70" height="6.10" rx="0.8" fill="#FF453A"/>
+<rect x="241.27" y="201.94" width="2.70" height="21.06" rx="0.6" fill="rgba(255,69,58,0.28)"/>
+<line x1="246.85" y1="39.78" x2="246.85" y2="56.72" stroke="#30D158" stroke-width="1.1" stroke-linecap="round"/>
+<rect x="245.50" y="47.91" width="2.70" height="4.74" rx="0.8" fill="#30D158"/>
+<rect x="245.50" y="197.00" width="2.70" height="26.00" rx="0.6" fill="rgba(48,209,88,0.28)"/>
+<line x1="258.88" y1="37.41" x2="258.88" y2="54.35" stroke="#30D158" stroke-width="1.1" stroke-linecap="round" opacity="0.88"/>
+<rect x="256.37" y="41.81" width="5.02" height="6.10" rx="0.8" fill="#30D158" opacity="0.88"/>
+<rect x="256.37" y="215.76" width="5.02" height="7.24" rx="0.6" fill="rgba(48,209,88,0.28)"/>
+<line x1="266.72" y1="35.04" x2="266.72" y2="49.27" stroke="#FF453A" stroke-width="1.1" stroke-linecap="round" opacity="0.88"/>
+<rect x="264.21" y="41.81" width="5.02" height="2.37" rx="0.8" fill="#FF453A" opacity="0.88"/>
+<rect x="264.21" y="217.41" width="5.02" height="5.59" rx="0.6" fill="rgba(255,69,58,0.28)"/>
+<line x1="274.56" y1="38.42" x2="274.56" y2="49.94" stroke="#30D158" stroke-width="1.1" stroke-linecap="round" opacity="0.88"/>
+<rect x="272.05" y="39.78" width="5.02" height="4.40" rx="0.8" fill="#30D158" opacity="0.88"/>
+<rect x="272.05" y="218.06" width="5.02" height="4.94" rx="0.6" fill="rgba(48,209,88,0.28)"/>
+<line x1="282.40" y1="34.02" x2="282.40" y2="45.88" stroke="#30D158" stroke-width="1.1" stroke-linecap="round" opacity="0.88"/>
+<rect x="279.89" y="37.41" width="5.02" height="2.37" rx="0.8" fill="#30D158" opacity="0.88"/>
+<rect x="279.89" y="218.72" width="5.02" height="4.28" rx="0.6" fill="rgba(48,209,88,0.28)"/>
+<line x1="290.24" y1="34.36" x2="290.24" y2="46.56" stroke="#FF453A" stroke-width="1.1" stroke-linecap="round" opacity="0.88"/>
+<rect x="287.73" y="37.41" width="5.02" height="5.76" rx="0.8" fill="#FF453A" opacity="0.88"/>
+<rect x="287.73" y="219.05" width="5.02" height="3.95" rx="0.6" fill="rgba(255,69,58,0.28)"/>
+<line x1="298.08" y1="37.75" x2="298.08" y2="47.57" stroke="#30D158" stroke-width="1.1" stroke-linecap="round" opacity="0.88"/>
+<rect x="295.57" y="40.46" width="5.02" height="2.71" rx="0.8" fill="#30D158" opacity="0.88"/>
+<rect x="295.57" y="217.73" width="5.02" height="5.27" rx="0.6" fill="rgba(48,209,88,0.28)"/>
+<text x="0" y="239" text-anchor="start" fill="#8E8E93" font-size="11" font-weight="500" style="font-variant-numeric:tabular-nums;">9 PM</text>
+<text x="92.8" y="239" text-anchor="middle" fill="#8E8E93" font-size="11" font-weight="500" style="font-variant-numeric:tabular-nums;">4 AM</text>
+<text x="165.8" y="239" text-anchor="middle" fill="#8E8E93" font-size="11" font-weight="500" style="font-variant-numeric:tabular-nums;">9:30</text>
+<text x="252.0" y="239" text-anchor="middle" fill="#8E8E93" font-size="11" font-weight="500" style="font-variant-numeric:tabular-nums;">4 PM</text>
+<text x="305.0" y="239" text-anchor="end" fill="#8E8E93" font-size="11" font-weight="500" style="font-variant-numeric:tabular-nums;">8 PM</text>
+<text x="361" y="239" text-anchor="end" fill="#636366" font-size="10" font-weight="500">ET</text>
+</svg>
+    </div>
+
+    <div class="legend-strip">
+      <div class="legend-items"><span class="legend-item"><span class="legend-swatch" style="background:rgba(94,92,230,0.18);border:0.5px solid rgba(125,122,255,0.34);"></span>Overnight</span><span class="legend-item"><span class="legend-swatch" style="background:rgba(50,173,230,0.14);border:0.5px solid rgba(100,210,255,0.32);"></span>Pre</span><span class="legend-item"><span class="legend-swatch" style="background:rgba(162,119,255,0.14);border:0.5px solid rgba(162,119,255,0.32);"></span>Post</span></div><span class="legend-note"><svg width="8" height="8" viewBox="0 0 8 8" style="display:block;border-radius:2px;flex-shrink:0;"><rect width="8" height="8" rx="2" fill="rgba(255,255,255,0.05)" stroke="rgba(255,255,255,0.24)" stroke-width="0.8"/><line x1="0" y1="6" x2="6" y2="0" stroke="rgba(255,255,255,0.16)" stroke-width="1.2"/><line x1="2" y1="8" x2="8" y2="2" stroke="rgba(255,255,255,0.16)" stroke-width="1.2"/></svg>8–9 PM pause</span>
+    </div>
+
+    <div class="stats-section">
+      <div class="stats-top-rule"></div>
+        <div class="stat-row">
+          <div class="stat-cell">
+            <span class="stat-lbl">Open</span>
+            <span class="stat-val tnum">139.20</span>
+          </div>
+          <div class="stat-cell">
+            <span class="stat-lbl">Prev Close</span>
+            <span class="stat-val tnum">138.81</span>
+          </div>
+        </div><div class="stat-divider"></div>
+        <div class="stat-row">
+          <div class="stat-cell">
+            <span class="stat-lbl">Day High</span>
+            <span class="stat-val tnum">141.72</span>
+          </div>
+          <div class="stat-cell">
+            <span class="stat-lbl">Day Low</span>
+            <span class="stat-val tnum">138.60</span>
+          </div>
+        </div><div class="stat-divider"></div>
+        <div class="stat-row">
+          <div class="stat-cell">
+            <span class="stat-lbl">52W High</span>
+            <span class="stat-val tnum">153.13</span>
+          </div>
+          <div class="stat-cell">
+            <span class="stat-lbl">52W Low</span>
+            <span class="stat-val tnum">75.61</span>
+          </div>
+        </div><div class="stat-divider"></div>
+        <div class="stat-row">
+          <div class="stat-cell">
+            <span class="stat-lbl">Volume</span>
+            <span class="stat-val tnum">51.6M</span>
+          </div>
+          <div class="stat-cell">
+            <span class="stat-lbl">Exchange</span>
+            <span class="stat-val tnum">NASDAQ</span>
+          </div>
+        </div>
+    </div>
+
+    <div class="footer-attr">
+      Data via Yahoo Finance · Delayed up to 15 min · Pull to refresh
+    </div>
+
+    <div class="gesture-bar"></div>
+  </div>
+</body>
+</html>

@@ -108,6 +108,43 @@ All dimensions are expressed in Android **`dp`** (density-independent pixels) an
 | `color.status.errorBg` | `#2C1616` | `#FEECEB` | Inline fetch error banner background |
 | `color.status.errorText` | `#FF6961` | `#C62828` | Inline fetch error banner text |
 
+### 1.5 US 23/5 Market Session Chips, Chart Shading & Pause Hatch
+
+Non-polarity colors (indigo, cyan, violet, amber, slate) are strictly decoupled from green/red market polarity so they never conflict with `invertGainLoss`. Every chip text/background pairing exceeds WCAG AA (`>= 5.2:1` contrast). Full state matrix and behavior rules live in [sessions.md](sessions.md).
+
+| Token | Dark Theme | Light Theme | Usage |
+|---|---|---|---|
+| `color.session.overnight.chipBg` | `#295E5CE6` (`rgba(94,92,230,0.16)`) | `#144845C7` (`rgba(72,69,199,0.08)`) | `"Overnight"` chip fill (Detail, Watchlist strip, 4×4 Widget) |
+| `color.session.overnight.chipBorder` | `#407D7AFF` (`rgba(125,122,255,0.25)`) | `#334845C7` (`rgba(72,69,199,0.20)`) | `0.5dp` hairline chip border |
+| `color.session.overnight.chipText` | `#9E9BFF` | `#4338CA` | `"Overnight"` label & `OVERNIGHT` zone tag (`7.7:1` D / `7.0:1` L) |
+| `color.session.overnight.glyph` | `#9E9BFF` | `#4338CA` | Crescent moon vector glyph (`11dp` list / `9.5dp` widget / `10dp` chip) |
+| `color.session.overnight.chartBg` | `#145E5CE6` (`rgba(94,92,230,0.08)`) | `#0F4845C7` (`rgba(72,69,199,0.06)`) | `1D` chart overnight band fill (`9:00 PM–4:00 AM ET`) |
+| `color.session.overnight.chartDivider` | `#4D7D7AFF` (`rgba(125,122,255,0.30)`) | `#404845C7` (`rgba(72,69,199,0.25)`) | `0.75dp` dashed boundary entering overnight band |
+| `color.session.preMarket.chipBg` | `#2432ADE6` (`rgba(50,173,230,0.14)`) | `#140071A4` (`rgba(0,113,164,0.08)`) | `"Pre-Market"` chip fill |
+| `color.session.preMarket.chipBorder` | `#405AC8FA` (`rgba(90,200,250,0.25)`) | `#330071A4` (`rgba(0,113,164,0.20)`) | `0.5dp` hairline chip border |
+| `color.session.preMarket.chipText` | `#64D2FF` | `#006B9A` | `"Pre-Market"` label & `PRE` zone tag (`10.5:1` D / `5.3:1` L) |
+| `color.session.preMarket.glyph` | `#64D2FF` | `#006B9A` | Horizon sun vector glyph (`11dp` list / `9.5dp` widget / `10dp` chip) |
+| `color.session.preMarket.chartBg` | `#1232ADE6` (`rgba(50,173,230,0.07)`) | `#0D0071A4` (`rgba(0,113,164,0.05)`) | `1D` chart pre-market band fill (`4:00–9:30 AM ET`) |
+| `color.session.preMarket.chartDivider` | `#4D64D2FF` (`rgba(100,210,255,0.30)`) | `#400071A4` (`rgba(0,113,164,0.25)`) | `0.75dp` dashed boundary at `9:30 AM` regular open |
+| `color.session.afterHours.chipBg` | `#24A277FF` (`rgba(162,119,255,0.14)`) | `#146001D2` (`rgba(96,1,210,0.08)`) | `"After Hours"` chip fill |
+| `color.session.afterHours.chipBorder` | `#40A277FF` (`rgba(162,119,255,0.25)`) | `#336001D2` (`rgba(96,1,210,0.20)`) | `0.5dp` hairline chip border |
+| `color.session.afterHours.chipText` | `#BF94FF` | `#6001D2` | `"After Hours"` label & `POST` zone tag (`7.8:1` D / `7.4:1` L; matches `color.chart.extendedText`) |
+| `color.session.afterHours.glyph` | `#BF94FF` | `#6001D2` | Dusk twilight vector glyph (`11dp` list / `9.5dp` widget / `10dp` chip) |
+| `color.session.afterHours.chartBg` | `#14A277FF` (`rgba(162,119,255,0.08)`) | `#0F6001D2` (`rgba(96,1,210,0.06)`) | `1D` chart after-hours band fill (`4:00–8:00 PM ET`; aliases `color.chart.extendedBg`) |
+| `color.session.afterHours.chartDivider` | `#4DA277FF` (`rgba(162,119,255,0.30)`) | `#406001D2` (`rgba(96,1,210,0.25)`) | `0.75dp` dashed boundary at `4:00 PM` regular close (aliases `color.chart.extendedDivider`) |
+| `color.session.paused.chipBg` | `#24FF9F0A` (`rgba(255,159,10,0.14)`) | `#1A9A6700` (`rgba(154,103,0,0.10)`) | Optional `"Paused"` pill fill during `8:00–9:00 PM ET` Mon–Thu maintenance pause |
+| `color.session.paused.chipBorder` | `#40FF9F0A` (`rgba(255,159,10,0.25)`) | `#339A6700` (`rgba(154,103,0,0.20)`) | `0.5dp` hairline border on pause chip |
+| `color.session.paused.chipText` | `#FFB340` | `#8A5A00` | Pause accent text (`9.9:1` D / `5.2:1` L) |
+| `color.session.paused.hatchBg` | `#0DFFFFFF` (`rgba(255,255,255,0.05)`) | `#08000000` (`rgba(0,0,0,0.03)`) | Subtle neutral wash behind `8:00–9:00 PM` pause gap band |
+| `color.session.paused.hatchStroke` | `#24FFFFFF` (`rgba(255,255,255,0.14)`) | `#1F000000` (`rgba(0,0,0,0.12)`) | `45°` diagonal hatch strokes (`1.0dp` width, `6.0dp` spacing) inside `8:00–9:00 PM` gap |
+| `color.session.paused.chartDivider` | `#38FFFFFF` (`rgba(255,255,255,0.22)`) | `#33000000` (`rgba(0,0,0,0.20)`) | `0.75dp` dashed vertical boundary framing `8:00–9:00 PM` gap |
+| `color.session.closed.chipBg` | `#2C2C2E` | `#EFEFF4` | Neutral `"Market closed"` chip fill (Weekend, Holiday, Pause) |
+| `color.session.closed.chipBorder` | `#14FFFFFF` (`rgba(255,255,255,0.08)`) | `#0F000000` (`rgba(0,0,0,0.06)`) | `0.5dp` hairline border on closed chip |
+| `color.session.closed.chipText` | `#AEAEB2` | `#5A5A5E` | `"Market closed"` label (`6.3:1` D / `6.0:1` L) |
+| `color.session.earlyClose.chipBg` | `#2C2210` | `#FFF7E6` | `"Early close 1:00 PM"` schedule notice chip fill |
+| `color.session.earlyClose.chipBorder` | `#40FFD60A` (`rgba(255,214,10,0.25)`) | `#339A6700` (`rgba(154,103,0,0.20)`) | `0.5dp` hairline border on early-close chip |
+| `color.session.earlyClose.chipText` | `#FFD60A` | `#8A5A00` | `"Early close 1:00 PM"` label (`11.1:1` D / `5.6:1` L) |
+
 ---
 
 ## 2. Typography Scale (`sp`)
@@ -146,6 +183,9 @@ Font family: **Android system sans-serif (`FontFamily.SansSerif`, Roboto / Samsu
 | `type.chartOhlc` | `11.5` | Medium (`500`) | `15` | `0.0` | `tnum` | OHLC readout strip above candlestick plot |
 | `type.statLabel` | `13` | Regular (`400`) | `17` | `0.0` | default | Key Statistics metric label (`Open`, `52W High`, `Volume`) |
 | `type.statValue` | `13` | SemiBold (`600`) | `17` | `-0.1` | `tnum` | Key Statistics metric value (`141.90`, `48.2M`, `—`) |
+| `type.sessionChip` | `11` | SemiBold (`600`) | `14` | `0.0` | default | Inline session pills (`Overnight`, `Pre-Market`, `After Hours`, `Market closed`, `Early close 1:00 PM`) |
+| `type.chartZoneLabel` | `9.5` | SemiBold (`600`) | `12` | `+0.3` | default | Subtle top-of-band `1D` chart zone tags (`PRE`, `POST`, `PAUSE`, `OVERNIGHT`) |
+| `type.chartGapCaption` | `10.5` | Medium (`500`) | `14` | `0.0` | default | Centered caption when overnight chart data is absent (`"No overnight chart data yet"` / `"No overnight chart data"`) |
 
 ---
 
@@ -188,6 +228,11 @@ Font family: **Android system sans-serif (`FontFamily.SansSerif`, Roboto / Samsu
 | `size.detailChartXAxisHeight` | `20` | Bottom time/date tick label row |
 | `size.detailChartYAxisWidth` | `48` | Right-aligned price axis label gutter |
 | `size.detailStatRowHeight` | `36` | Key Statistics 2-column row height |
+| `size.sessionChipHeight` | `20` | Inline session chip height in Stock Detail header and Watchlist status strip |
+| `size.widgetSessionChipHeight` | `17` | Compact session chip height in `4×4` widget header (`W4 >= 290dp`) |
+| `size.rowSessionGlyph` | `11` | Subtle extended-session vector glyph beside ticker in Watchlist rows |
+| `size.widgetSessionGlyph` | `9.5` | Compact extended-session vector glyph beside ticker in `2×4` / `4×4` widgets |
+| `size.chartLegendHeight` | `18` | Compact `1D` session shading legend row below X-axis |
 
 ### 3.3 Corner Radii
 
@@ -229,6 +274,10 @@ Font family: **Android system sans-serif (`FontFamily.SansSerif`, Roboto / Samsu
 | `candlestick.baseline` | `1.0dp` (`2dp` dash / `3dp` gap) | Previous-close dotted reference line on `1D` when within Y bounds |
 | `candlestick.volumeAlpha` | `0.28` (Dark) / `0.24` (Light) | Subtle semantic-colored volume bars aligned with candle bodies |
 | `candlestick.maxCandlesBeforeRollup` | `80` | Client-side OHLC roll-up threshold (e.g., 3-bar `15m` merge on extended `1D`) |
+| `candlestick.sessionOverlay.zoneDivider` | `0.75dp` (`2.5dp` dash / `2.5dp` gap) | Vertical dashed boundary separating Pre-Market, Regular, After Hours, Pause, and Overnight zones |
+| `candlestick.sessionOverlay.pauseHatch` | `45°`, `1.0dp` stroke, `6.0dp` spacing | Diagonal hatch fill inside the `8:00–9:00 PM ET` daily pause band (`color.session.paused.hatchBg` + `hatchStroke`) |
+| `candlestick.sessionOverlay.extendedCandleAlpha` | `0.88` | Subtle opacity attenuation on Pre-Market & After Hours candles so Regular session remains visually dominant |
+| `candlestick.sessionOverlay.bandWidthRatios` | Pause `6%` (w/ Overnight) or `13%` (standalone); Overnight empty `22%` | Reserved plot-width proportions on `1D` chart when Pause and/or candle-less Overnight bands are active |
 
 ---
 

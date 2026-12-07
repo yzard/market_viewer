@@ -1,6 +1,6 @@
 # Screen & Interaction Specification — `market_viewer`
 
-Complete UI, layout, interaction, and state specification for `info.zhuoyin.marketviewer` (Android, Kotlin + Jetpack Compose). All visual tokens are defined in [tokens.md](tokens.md) and [tokens.json](tokens.json). The full Stock Detail & Candlestick (K-line) geometry and Yahoo v8 range/interval mapping are detailed in [detail.md](detail.md). Home-screen widgets and Samsung One UI specs are covered separately in [widgets.md](widgets.md).
+Complete UI, layout, interaction, and state specification for `info.zhuoyin.marketviewer` (Android, Kotlin + Jetpack Compose). All visual tokens are defined in [tokens.md](tokens.md) and [tokens.json](tokens.json). The full Stock Detail & Candlestick (K-line) geometry and Yahoo v8 range/interval mapping are detailed in [detail.md](detail.md). US 23/5 trading sessions, holiday/early-close rules, chart shading, and refresh windows are specified in [sessions.md](sessions.md). Home-screen widgets and Samsung One UI specs are covered separately in [widgets.md](widgets.md).
 
 ---
 
@@ -29,7 +29,7 @@ The Stock List is the single root view. Secondary flows open as **overlays or mo
 
 ## 2. Screen 1: Stock List (Main Screen)
 
-Mockups: [list-dark.html](mockups/list-dark.html) · [list-light.html](mockups/list-light.html)
+Mockups: [list-dark.html](mockups/list-dark.html) · [list-light.html](mockups/list-light.html) · [list-overnight-dark.html](mockups/list-overnight-dark.html)
 
 ### 2.1 Vertical Page Structure (Reference Phone: `393 × 852 dp`)
 1. **System Status Bar**: Edge-to-edge transparent (`WindowInsets.statusBars`), light icons in dark theme, dark icons in light theme.
@@ -46,8 +46,9 @@ Mockups: [list-dark.html](mockups/list-dark.html) · [list-light.html](mockups/l
          3. `Settings` (leading gear icon)
        - **Search**: Magnifier icon (`18dp`, `color.icon.primary`). Opens **Search & Add Ticker** overlay.
    - **Compact Scrolled Header**: When the user scrolls past the large `"Stocks / December 6"` block (`> 68dp`), a compact `52dp` translucent top bar cross-fades in with centered `"Stocks"` (`17sp Bold`) and keeps the top-right `••• / Search` pill pinned and reachable.
-3. **Optional Inline Status Strip** (hidden during normal healthy state):
-   - Renders between the header and the first row only when offline/stale (`"Offline · Updated 14m ago"`) or during a fetch failure.
+3. **23/5 Session Status Strip & Optional Inline Error/Offline Strip**:
+   - **Session Status Strip** (`height = 24dp`, `paddingHorizontal = 16dp`, `marginBottom = 8dp`, hidden during normal Regular trading hours): Displays the active off-hours session chip (`[☾ Overnight]`, `[☀ Pre-Market]`, `[◐ After Hours]`, `[Paused]`, or `[Early close 1:00 PM]`) + `h:mm a EST/EDT · At close prices`. Displays `[Market closed]` **only on weekends and US holidays** (see [sessions.md](sessions.md) §3 & §5).
+   - **Offline / Error Strip** (hidden during normal healthy state): Renders below the header only when offline/stale (`"Offline · Updated 14m ago"`) or during a fetch failure.
 4. **Watchlist `LazyColumn`**:
    - Bottom `contentPadding = 112dp + navigationBars` so the final row (`TSLA`) scrolls cleanly above the docked `"Business News"` sheet.
    - Supports **Pull-to-Refresh** (`PullToRefreshBox`) which triggers an immediate manual quote + chart + news fetch regardless of the configured refresh interval.
@@ -71,7 +72,7 @@ Mockups: [list-dark.html](mockups/list-dark.html) · [list-light.html](mockups/l
 ```
 
 - **Left Column (`weight(1f)`, `minWidth = 104dp`)**:
-  - **Ticker**: `type.rowTicker` (`17sp Bold`), single line, `color.text.primary`.
+  - **Ticker Row**: `type.rowTicker` (`17sp Bold`), single line, `color.text.primary`, followed optionally (`marginStart = 5dp`) by a compact **`11dp` session vector glyph** (`moon` indigo `#9E9BFF`/`#4338CA` for Overnight, `sunrise` cyan for Pre-Market, `twilight` violet for After Hours) **only when that ticker has an active extended/overnight quote** (omitted during Regular/Paused/Closed or on unavailable `SPCX`). Primary price, `%` capsule, and sparkline remain locked to the **official regular session** for visual honesty and compact `68dp` density (full rationale in [sessions.md](sessions.md) §5).
   - **Company Name**: `type.rowCompany` (`13sp Regular`), `marginTop = 2dp`, `color.text.secondary`, `maxLines = 1`, `TextOverflow.Ellipsis`.
 - **Middle Column — Intraday Sparkline (`76dp × 34dp`, `64dp × 34dp` when screen width `< 360dp`)**:
   - Intraday `5m` series (`range=1d&interval=5m`) normalized vertically with `3dp` top/bottom padding.
@@ -190,9 +191,9 @@ Every selectable option and toggle occupies its own full-width row (`minHeight =
 
 ### 5.2 Refresh Cadence Technical Trade-Off (Design-to-Engineering Contract)
 Because Android `WorkManager` enforces `PeriodicWorkRequest.MIN_PERIODIC_INTERVAL_MILLIS = 15 minutes`, the UI clearly distinguishes the three refresh tiers:
-- **1 min / 5 min**: While the app is in the foreground, an in-app coroutine ticker refreshes quotes smoothly at the exact interval. For home-screen widgets in the background, the app schedules `AlarmManager` (`setInexactRepeating` or chained `OneTimeWorkRequest` with initial delay) and transparently informs the user via the section footnote that Android Doze / Samsung Sleeping Apps may coalesce sub-15-minute background ticks.
-- **15 min / 30 min / 1 h**: Uses battery-friendly `WorkManager` `PeriodicWorkRequest` with `NetworkType.CONNECTED` constraint.
-- **Manual only**: Cancels all background schedules; updates only via pull-to-refresh, `••• -> Refresh Now`, or tapping the widget refresh icon.
+- **1 min / 5 min**: While the app is in the foreground, an in-app coroutine ticker refreshes quotes smoothly at the exact interval during **open US 23/5 sessions** (`Pre-Market`, `Regular`, `After Hours`, and `Overnight` quote-only once completed `1D` chart is cached). For home-screen widgets in the background, the app schedules `AlarmManager` (coalescing `1m` → `5m` during `Overnight` `9:00 PM – 4:00 AM ET` to save battery) and automatically suspends rapid polling during the `8:00–9:00 PM ET` Mon–Thu daily pause, weekends, and US holidays (waking at the `9:00 PM ET` open). See [sessions.md](sessions.md) §7 for the full scheduling matrix.
+- **15 min / 30 min / 1 h**: Uses battery-friendly `WorkManager` `PeriodicWorkRequest` with `NetworkType.CONNECTED` constraint (skips redundant chart calls during closed windows).
+- **Manual only**: Cancels all background schedules; updates only via pull-to-refresh, `••• -> Refresh Now`, or tapping the widget refresh icon (manual refresh always works in every session state).
 
 ---
 
@@ -229,8 +230,8 @@ Mockup: [news.html](mockups/news.html)
 
 ## 7. Screen 6: Stock Detail (Candlestick / K-Line View)
 
-Full specification: [detail.md](detail.md)  
-Mockups: [detail-dark-1d.html](mockups/detail-dark-1d.html) · [detail-light-1d.html](mockups/detail-light-1d.html) · [detail-dark-1y.html](mockups/detail-dark-1y.html) · [detail-light-1y.html](mockups/detail-light-1y.html) · [detail-unavailable.html](mockups/detail-unavailable.html)
+Full specification: [detail.md](detail.md) · 23/5 sessions: [sessions.md](sessions.md)  
+Mockups: [detail-dark-1d.html](mockups/detail-dark-1d.html) · [detail-light-1d.html](mockups/detail-light-1d.html) · [detail-overnight-dark.html](mockups/detail-overnight-dark.html) · [detail-overnight-light.html](mockups/detail-overnight-light.html) · [detail-paused-dark.html](mockups/detail-paused-dark.html) · [detail-holiday-light.html](mockups/detail-holiday-light.html) · [detail-dark-1y.html](mockups/detail-dark-1y.html) · [detail-light-1y.html](mockups/detail-light-1y.html) · [detail-unavailable.html](mockups/detail-unavailable.html)
 
 ### 7.1 Overview & Visual Cadence
 Opened from either the **Stock List** (tap any row) or **Search** (tap any result or suggested row body). Shares the exact iOS Stocks dark (`#000000`) and light (`#FFFFFF`) surface language:
@@ -241,14 +242,14 @@ Opened from either the **Stock List** (tap any row) or **Search** (tap any resul
      - In watchlist: elevated pill **`✓ Watchlist`** (`color.bg.surfaceElevated`, semantic green checkmark). Tapping removes from watchlist immediately and shows an Undo snackbar (`"Removed <SYMBOL> from watchlist [Undo]"`).
 2. **Header & Price Lockup (`paddingHorizontal = 16dp`)**:
    - Bold ticker (`28sp Bold`, `-0.4sp` LS) + inline exchange/currency (`NASDAQ · USD`, `12sp SemiBold`), company name (`14sp Regular`), `0.5dp` divider.
-   - Hero price (`36sp Bold tnum`, `-0.6sp` LS), colored absolute + percent delta (`+3.84 (+2.76%)`, `15sp SemiBold tnum`) + range context (`Today`, `Past Year`, etc.).
-   - Optional extended-hours sub-line (`[After Hours]` / `[Pre-Market]` badge + extended price & delta) or `"Market closed"` status line.
+   - Hero price (`36sp Bold tnum`, `-0.6sp` LS) always shows the official regular price, with colored absolute + percent delta (`-11.76 (-7.81%)`, `15sp SemiBold tnum`) + range context (`Today`, `At close`, `Past Year`, etc.).
+   - Dedicated secondary extended/session sub-line shows `[Overnight]` / `[Pre-Market]` / `[After Hours]` chip + extended price, extended delta vs. close, and `9:17 PM EST` timestamp — or `[Market closed]` + `Paused · resumes 9:00 PM` / `Holiday · resumes 9:00 PM` / `Resumes Sun 9:00 PM`, plus `[Early close 1:00 PM]` on early-close days.
 3. **Range Selector Chips (`1D`, `1W`, `1M`, `3M`, `1Y`, `5Y`)**:
    - 6 evenly distributed chips (`30dp` visual height / `48dp` touch height, `r = 8dp`). Active chip uses neutral elevated fill (`color.chip.selectedBg`), never neon chrome that fights with green/red candles.
    - Mapped to Yahoo Finance `/v8/finance/chart/{symbol}` (`1D`=`1d/5m` w/ `includePrePost=true` & rollup >80 bars; `1W`=`5d/30m`; `1M`=`1mo/1d`; `3M`=`3mo/1d`; `1Y`=`1y/1wk`; `5Y`=`5y/1mo`).
 4. **Candlestick (K-Line) Chart Module (`256dp` plot + `20dp` OHLC strip)**:
    - Solid filled green/red bodies (`clamp(slotW × 0.64, 2.0dp, 10.0dp)`, `>= 1.0dp` gap, `1.5dp` min doji height) + `1.2dp` centered high/low wicks.
-   - 4 horizontal `0.5dp` gridlines + right-aligned `48dp` Y-axis price gutter + 4–5 X-axis time ticks + dotted previous-close baseline (`1D`) + subtle purple-tinted after-hours/pre-market zone (`1D`).
+   - 4 horizontal `0.5dp` gridlines + right-aligned `48dp` Y-axis price gutter + schedule-aligned X-axis ticks (`9 PM`, `4 AM`, `9:30`, `4 PM`, `8 PM` `ET` for US 23/5 trading day `D` spanning `9:00 PM D-1 → 8:00 PM D`) + dotted previous-close baseline (`1D`) + multi-session `1D` shading (`OVERNIGHT` indigo leftmost, `PRE` cyan, unshaded `REGULAR` with `9:30`/`4 PM` open/close markers, `POST` violet; `8–9 PM` `45°` hatched right-edge termination strip only during active daily pause) + honest `"No overnight chart data yet"` caption when bars are absent + compact session legend.
    - Integrated `36dp` semantic-colored volume sub-bars below candles (automatically omitted when Yahoo omits volume).
    - Fully honors global **`invertGainLoss`** across header delta, extended-hours delta, candlesticks, and volume bars (colors swap, `+`/`-` signs never swap).
 5. **Key Statistics 2-Column Grid**:
