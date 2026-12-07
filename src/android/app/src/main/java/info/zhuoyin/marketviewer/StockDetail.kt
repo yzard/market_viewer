@@ -4,6 +4,7 @@ import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.*
@@ -53,9 +54,17 @@ fun StockDetail(app: MarketApplication, state: MarketState, ticker: Ticker, orig
     val venueInfo = saved?.venue ?: displayed?.venue ?: VenueInfo()
     val active = marketSchedule(ticker,venueInfo,clock)
     val date = active?.tradeDate
-    val refreshChart = range == ChartRange.Day && state.settings.interval != Interval.Manual &&
-        active?.session in setOf(Session.PRE_MARKET,Session.REGULAR,Session.AFTER_HOURS)
-    val quoteUpdate by rememberUpdatedState(if (refreshChart) saved?.fetched else null)
+    val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    val visible = LocalQuotesVisible.current
+    var reconcile by remember(symbol,range) { mutableIntStateOf(0) }
+    LaunchedEffect(visible,active?.session,range) {
+        if (visible && range == ChartRange.Day && active?.session?.active == true) lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
+            while (true) {
+                kotlinx.coroutines.delay(if (active.session in setOf(Session.PRE_MARKET,Session.AFTER_HOURS)) 120_000L else 60_000L)
+                reconcile++
+            }
+        }
+    }
     var directQuote by remember { mutableStateOf<Quote?>(null) }
     LaunchedEffect(symbol,request,date,if (saved == null) state.snapshot.attempted else 0L) {
         if (saved?.print == null || saved.regularOpen == null || saved.yearHigh == null || saved.yearLow == null || request > 0)
@@ -65,7 +74,7 @@ fun StockDetail(app: MarketApplication, state: MarketState, ticker: Ticker, orig
     var initialHistory by remember { mutableStateOf(true) }
     LaunchedEffect(symbol, range, request, date) {
         // Finish an in-flight read. Coalesce updates for this ticker while it runs.
-        snapshotFlow { quoteUpdate }.collect {
+        snapshotFlow { if (active?.session == Session.OVERNIGHT) 0 else reconcile }.collect {
             val cached = cache[range]
             if (cached != null) displayed = cached
             loading = true
@@ -121,7 +130,7 @@ fun StockDetail(app: MarketApplication, state: MarketState, ticker: Ticker, orig
         range == ChartRange.Day && displayed?.range == range && it.venue.kind == CalendarKind.US
     }
     var salesPending by remember(symbol, range, overnight?.window, request) { mutableStateOf(overnight != null) }
-    LaunchedEffect(symbol, range, overnight?.window, request) {
+    LaunchedEffect(symbol, range, overnight?.window, request, if (active?.session == Session.OVERNIGHT) reconcile else 0) {
         if (overnight == null) return@LaunchedEffect
         val day = cache[ChartRange.Day] ?: return@LaunchedEffect
         try {
@@ -249,7 +258,10 @@ fun StockDetail(app: MarketApplication, state: MarketState, ticker: Ticker, orig
                                 }
                             }
                         }
-                        val chart = displayed
+                        val chart = remember(displayed,quote,schedule?.session) {
+                            val data = displayed
+                            if (data != null && quote != null && schedule != null) data.mergeTick(quote,schedule) else data
+                        }
                         if (failed && chart != null) TextButton(onClick = { request++ }) { Text(ctx.getString(R.string.chart_request_failed)) }
                         var coldSkeleton by remember { mutableStateOf(false) }
                         when {

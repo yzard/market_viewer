@@ -36,6 +36,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
+internal val LocalQuotesVisible = compositionLocalOf { true }
 val LocalPalette = staticCompositionLocalOf { Palette(false) }
 
 @Composable
@@ -48,11 +49,16 @@ fun Label(value: String, size: Int, color: Int, modifier: Modifier = Modifier,
 }
 
 class MainActivity : ComponentActivity() {
+    override fun onStop() {
+        super.onStop()
+        (application as MarketApplication).flushWidgets()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val app = application as MarketApplication
         setContent {
-            val state by remember { app.store.state }.collectAsStateWithLifecycle(initialValue = null)
+            val state by remember { app.screenState }.collectAsStateWithLifecycle(initialValue = null)
             val model = state ?: return@setContent
             val dark = model.settings.theme.dark(isSystemInDarkTheme())
             val p = remember(dark) { Palette(dark) }
@@ -88,16 +94,6 @@ private fun MarketScreen(app: MarketApplication, state: MarketState, fold: Foldi
     val snack = remember { SnackbarHostState() }
     val busy by app.busy.collectAsStateWithLifecycle()
     val lifecycle = LocalLifecycleOwner.current.lifecycle
-    val interval = state.settings.interval
-    LaunchedEffect(lifecycle, interval, state.tickers) {
-        if (interval != Interval.Manual) lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
-            while (true) {
-                val due = refreshDue(app.store.state.first(),app.clock,false)
-                delay((due - app.clock.millis()).coerceAtLeast(0L))
-                app.refresh(trigger = RefreshTrigger.Foreground)
-            }
-        }
-    }
     val refresh: () -> Unit = { if (!app.busy.value) scope.launch { app.refresh() }; Unit }
     var explicit by rememberSaveable { mutableStateOf(false) }
     var coverAnchor by rememberSaveable { mutableIntStateOf(-1) }
@@ -145,6 +141,16 @@ private fun MarketScreen(app: MarketApplication, state: MarketState, fold: Foldi
             if (added != null) { app.store.select(added.symbol); preview = null }
         }
         var searchDetail by rememberSaveable { mutableStateOf<Ticker?>(null) }
+        val visible = searchDetail ?: ticker?.takeIf { showDetail && page == "Stocks" }
+        val watching = !edit && (page == "Stocks" || searchDetail != null)
+        val liveSymbols = (listOfNotNull(visible) + state.tickers).distinctBy(Ticker::symbol)
+        val poller = remember(app.clock) { ForegroundPoller(app.clock) }
+        LaunchedEffect(lifecycle, watching, liveSymbols) {
+            if (watching) lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                app.poll(poller,liveSymbols)
+            }
+        }
+        LaunchedEffect(page) { if (page == "News") app.refreshNewsIfDue() }
         val closePage = { page = "Stocks"; searchDetail = null }
         val closeDetail = {
             if (coverAnchor >= 0) {
@@ -218,7 +224,7 @@ private fun MarketScreen(app: MarketApplication, state: MarketState, fold: Foldi
                     } else Modifier
                     val width = if (wide) Modifier.widthIn(max = 760.dp) else Modifier
                     Box(width.fillMaxSize().then(markRead)) {
-                        StockDetail(app, state, ticker, if (wide) null else "Stocks", if (wide) remove else null, closeDetail)
+                        CompositionLocalProvider(LocalQuotesVisible provides (page == "Stocks" && !edit)) { StockDetail(app, state, ticker, if (wide) null else "Stocks", if (wide) remove else null, closeDetail) }
                     }
                 } else Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
                     Label(ctx.getString(R.string.empty_watchlist_title), 20, p.text, weight = FontWeight.Bold)

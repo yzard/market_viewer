@@ -62,6 +62,7 @@ fun StockList(state: MarketState, list: LazyListState, openDetail: (Ticker) -> U
                     Column(Modifier.padding(start = 16.dp, top = 8.dp, bottom = 12.dp)) {
                         Label(ctx.getString(R.string.stocks), if (sidebar > 0) 26 else 34, p.text, weight = FontWeight.Bold, lineHeight = if (sidebar > 0) 29.sp else 38.sp, letterSpacing = (-.4).sp)
                         Label(LocalDate.now(clock.withZone(ZoneId.systemDefault())).format(locale.dateFormat("MMMM d")), if (sidebar > 0) 22 else 34, p.secondary, Modifier.offset(y = (-2).dp), FontWeight.SemiBold, lineHeight = if (sidebar > 0) 25.sp else 38.sp, letterSpacing = (-.4).sp)
+                        if (schedule != null) LiveStatus(schedule)
                         if (schedule != null && (schedule.session != Session.REGULAR || schedule.window.early)) {
                             val tight = narrow || density.fontScale >= 1.2f
                             val early = schedule.window.early && schedule.session in setOf(Session.PRE_MARKET,Session.REGULAR)
@@ -246,4 +247,23 @@ fun LoadingBar(modifier: Modifier) {
         val x = position * size.width
         drawRect(Brush.horizontalGradient(listOf(base, highlight, base), x, x + size.width))
     })
+}
+
+@Composable internal fun LiveStatus(market: MarketSchedule) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val app = ctx.applicationContext as MarketApplication
+    val status by app.pollStatus.collectAsState()
+    val p = LocalPalette.current
+    val last = status.success
+    if (last == 0L && status.failures == 0) return
+    val text = when {
+        !market.session.active -> ctx.getString(R.string.live_as_of,market.timeLabel(market.window.end))
+        status.failures > 0 -> ctx.getString(R.string.live_delayed_retry)
+        status.updating -> ctx.getString(R.string.live_updating)
+        else -> ctx.getString(R.string.live_updated,market.timeLabel(last/1000,"h:mm:ss a"))
+    }
+    Row(verticalAlignment = Alignment.CenterVertically,horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+        if (market.session.active) Spacer(Modifier.size(5.dp).background(Color(if (status.failures > 0) Session.PAUSED.tint(p) else p.market(1.0,false).stroke),CircleShape))
+        Label(text,11,p.secondary)
+    }
 }

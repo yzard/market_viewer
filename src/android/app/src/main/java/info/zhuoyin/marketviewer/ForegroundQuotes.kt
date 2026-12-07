@@ -1,0 +1,115 @@
+package info.zhuoyin.marketviewer
+
+import java.io.IOException
+import java.time.Clock
+import kotlin.random.Random
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.delay
+
+internal fun MarketSchedule.quoteCadence(): Long? = when {
+    !session.active -> null
+    venue.kind == CalendarKind.CRYPTO -> 15_000L
+    session == Session.REGULAR -> 10_000L
+    session == Session.OVERNIGHT -> 30_000L
+    else -> 15_000L
+}
+
+internal fun retryDelay(failures: Int, jitter: Double): Long {
+    val base = listOf(30_000L, 60_000L, 120_000L, 300_000L)[(failures - 1).coerceIn(0, 3)]
+    return (base * jitter.coerceIn(.85, 1.15)).toLong().coerceAtMost(300_000L)
+}
+
+internal fun mergeQuote(old: Quote?, incoming: Quote, regular: Boolean): Quote {
+    if (old == null) return incoming
+    if (incoming.marketTime != null && old.marketTime != null && incoming.marketTime < old.marketTime) return old
+    val print = if (old.print != null && incoming.print?.session == old.print.session &&
+        incoming.print.time < old.print.time) old.print else incoming.print
+    val closes = when {
+        old.closes.isEmpty() -> incoming.closes
+        regular && incoming.price != old.price -> (old.closes + incoming.price).takeLast(390)
+        else -> old.closes
+    }
+    val merged = old.copy(price = incoming.price, previous = incoming.previous ?: old.previous,
+        print = print, marketTime = incoming.marketTime ?: old.marketTime, closes = closes,
+        regularHigh = incoming.regularHigh ?: old.regularHigh, regularLow = incoming.regularLow ?: old.regularLow,
+        regularVolume = incoming.regularVolume ?: old.regularVolume)
+    return if (merged == old) old else merged.copy(fetched = incoming.fetched)
+}
+
+internal fun ChartHistory.mergeTick(quote: Quote, market: MarketSchedule): ChartHistory {
+    val last = bars.lastOrNull() ?: return this
+    if (range != ChartRange.Day) return this
+    val bounds = when (market.session) {
+        Session.REGULAR -> market.window.regular until market.window.close
+        Session.PRE_MARKET -> market.window.pre until market.window.regular
+        Session.AFTER_HOURS -> market.window.close until market.window.end
+        else -> return this
+    }
+    val print = quote.activePrint(market)
+    val stamp = (if (market.session == Session.REGULAR) quote.marketTime else print?.time) ?: return this
+    val price = (if (market.session == Session.REGULAR) quote.price else print?.price) ?: return this
+    if (stamp !in bounds || last.time !in bounds || stamp < last.time || stamp > market.now.toEpochSecond() || price <= 0) return this
+    val seconds = if (interval == "15m") 900L else 300L
+    val bucket = stamp - stamp.mod(seconds)
+    val next = if (bucket > last.time) bars + Candle(bucket,price,price,price,price,0) else {
+        if (price == last.close) return this
+        bars.dropLast(1) + last.copy(high = maxOf(last.high,price), low = minOf(last.low,price), close = price)
+    }
+    return copy(bars = next)
+}
+
+internal data class PollStatus(val success: Long = 0, val failures: Int = 0, val updating: Boolean = false)
+
+internal class ForegroundPoller(private val clock: Clock) {
+    private val next = mutableMapOf<String,Long>()
+    private val settled = mutableMapOf<String,Long>()
+    private var retryAt = 0L
+    private var failures = 0
+
+    suspend fun run(tickers: List<Ticker>, snapshot: () -> Snapshot,
+                    fetch: suspend (List<Ticker>) -> Map<String,Quote>,
+                    publish: suspend (Map<String,Quote>) -> Unit, status: (PollStatus) -> Unit) {
+        while (true) {
+            currentCoroutineContext().ensureActive()
+            val now = clock.millis()
+            val cached = snapshot()
+            val due = mutableListOf<Ticker>()
+            val deadlines = mutableListOf<Long>()
+            val markets = tickers.associateWith { marketSchedule(it,cached.quotes[it.symbol]?.venue ?: VenueInfo(),clock) }
+            for ((ticker, market) in markets) {
+                val cadence = market?.quoteCadence()
+                val settlement = market?.let { it.window.end * 1000 + 120_000 }
+                if (cadence == null && market != null) {
+                    if (settlement != null && now >= settlement && (settled[ticker.symbol] ?: 0) < settlement &&
+                        (cached.quotes[ticker.symbol]?.fetched ?: 0) < settlement) due += ticker
+                    deadlines += listOfNotNull(settlement,market.nextOpen?.times(1000)).filter { it > now }.minOrNull() ?: now + 300_000
+                } else if ((next[ticker.symbol] ?: 0) <= now) due += ticker
+                else deadlines += next.getValue(ticker.symbol)
+            }
+            if (due.isNotEmpty() && now >= retryAt) {
+                val rows = try { fetch(due) } catch (_: IOException) { emptyMap() }
+                val completed = clock.millis()
+                if (rows.isEmpty()) {
+                    failures++
+                    retryAt = completed + retryDelay(failures, Random.nextDouble(.85,1.15))
+                    status(PollStatus(failures = failures))
+                } else {
+                    failures = 0
+                    retryAt = 0
+                    publish(rows)
+                    status(PollStatus(success = completed))
+                }
+                for (ticker in due) {
+                    val market = markets[ticker]
+                    val deadline = completed + (market?.quoteCadence() ?: 60_000)
+                    next[ticker.symbol] = deadline
+                    if (rows.isNotEmpty() && market != null && !market.session.active) settled[ticker.symbol] = completed
+                    deadlines += deadline
+                }
+            }
+            val wake = if (retryAt > clock.millis()) retryAt else deadlines.minOrNull() ?: now + 60_000
+            delay((wake - clock.millis()).coerceAtLeast(100))
+        }
+    }
+}

@@ -133,8 +133,6 @@ class Round3cDeviceTest {
                 assertEquals(1, batches)
                 assertEquals(1, charts)
                 app.clock = Clock.offset(sunday, Duration.ofSeconds(899))
-                app.refresh(trigger = RefreshTrigger.Foreground)
-                assertEquals(1, batches)
                 app.refreshWidget(15)
                 assertEquals(2, batches)
                 assertEquals(1, charts)

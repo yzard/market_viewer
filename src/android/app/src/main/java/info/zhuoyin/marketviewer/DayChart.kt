@@ -50,6 +50,8 @@ internal fun DayChart(symbol: String, history: ChartHistory, market: MarketSched
     val high = prices?.endInclusive ?: low
     val span = maxOf(high - low, high * .002, .0001)
     val mid = (high + low) / 2
+    val completedBars = remember(bars) { bars.dropLast(1) }
+    val candleLayer = remember(completedBars,low,high,volume,day,invert,p) { CandleLayer() }
     val date = day.date.format(market.dayFormat)
     val description = if (!market.session.active && market.session != Session.PAUSED) "Last session · $date" else "$date · 1D"
     val bands = listOf(Band(Session.OVERNIGHT,day.start,day.overnightEnd,ctx.getString(R.string.chart_zone_overnight)),
@@ -134,16 +136,27 @@ internal fun DayChart(symbol: String, history: ChartHistory, market: MarketSched
                 }
                 clipRect(right = width,bottom = bottom) {
                     val body = (x(day.start + if (history.interval == "15m") 900 else 300)*.7f).coerceIn(1f,8.dp.toPx())
-                    for (bar in bars) {
+                    fun android.graphics.Canvas.candle(bar: Candle, brush: Paint) {
                         val left = x(bar.time)
-                        val color = Color(p.market(bar.close-bar.open,invert).stroke).copy(alpha = if (bar.time in day.regular until day.close) 1f else .88f)
-                        drawLine(color,Offset(left,y(bar.high)),Offset(left,y(bar.low)),1.dp.toPx())
-                        drawRect(color,Offset(left-body/2,minOf(y(bar.open),y(bar.close))),Size(body,abs(y(bar.open)-y(bar.close)).coerceAtLeast(1.dp.toPx())))
-                        if (bar.volume > 0) {
-                            val h = ((bottom - pane - 8.dp.toPx())*bar.volume.toDouble()/volume).toFloat()
-                            drawRect(color.copy(alpha = .28f),Offset(left-body/2,bottom-2.dp.toPx()-h),Size(body,h))
+                        val color = p.market(bar.close-bar.open,invert).stroke
+                        brush.color = color
+                        brush.alpha = if (bar.time in day.regular until day.close) 255 else 224
+                        brush.strokeWidth = 1.dp.toPx()
+                        drawLine(left,y(bar.high),left,y(bar.low),brush)
+                        val top = minOf(y(bar.open),y(bar.close))
+                        drawRect(left-body/2,top,left+body/2,top+abs(y(bar.open)-y(bar.close)).coerceAtLeast(1.dp.toPx()),brush)
+                        if (bar.volume > 0 && volume > 0) {
+                            val h = ((bottom-pane-8.dp.toPx())*bar.volume.toDouble()/volume).toFloat()
+                            brush.alpha = 71
+                            drawRect(left-body/2,bottom-2.dp.toPx()-h,left+body/2,bottom-2.dp.toPx(),brush)
                         }
                     }
+                    val native = drawContext.canvas.nativeCanvas
+                    val brush = Paint(Paint.ANTI_ALIAS_FLAG)
+                    candleLayer.draw(native,size.width.toInt(),size.height.toInt()) { canvas ->
+                        completedBars.forEach { canvas.candle(it,brush) }
+                    }
+                    bars.lastOrNull()?.let { native.candle(it,brush) }
                     val tint = Color(Session.OVERNIGHT.tint(p))
                     for (i in 1 until points.size) {
                         val a = points[i-1]
@@ -227,5 +240,17 @@ internal fun DayChart(symbol: String, history: ChartHistory, market: MarketSched
             else Row(Modifier.fillMaxWidth().heightIn(min = 18.dp),verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween) { source(); legend() }
         }
+    }
+}
+
+
+private class CandleLayer {
+    private val picture = android.graphics.Picture()
+    fun draw(canvas: android.graphics.Canvas, width: Int, height: Int, record: (android.graphics.Canvas) -> Unit) {
+        if (picture.width != width || picture.height != height) {
+            record(picture.beginRecording(width,height))
+            picture.endRecording()
+        }
+        canvas.drawPicture(picture)
     }
 }

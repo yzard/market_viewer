@@ -115,6 +115,8 @@ class Yahoo internal constructor(
         "https://api.nasdaq.com/api/quote/".toHttpUrl().newBuilder().addPathSegment(ticker.symbol).addPathSegment(route)
             .addQueryParameter("assetclass", if (type == "ETF" || ticker.assetType == "ETF" || ticker.symbol in setOf("VOO","QQQ","SPY")) "etf" else "stocks").build()
 
+    private val fallbackTimes = java.util.concurrent.ConcurrentHashMap<String,Long>()
+    private val regularCache = java.util.concurrent.ConcurrentHashMap<String,Quote>()
     private var chartRetryAfter = 0L
 
     @Synchronized
@@ -153,16 +155,31 @@ class Yahoo internal constructor(
                 .addQueryParameter("symbols",batch.joinToString(",") { it.symbol }).addQueryParameter("overnightPrice","true").build()
             result.putAll(optional { fetch(url) { batchQuotes(it,clock.millis(),clock) } }.orEmpty())
             for (ticker in batch) {
+                currentCoroutineContext().ensureActive()
                 val row = result[ticker.symbol]
                 val info = row?.venue ?: VenueInfo(ticker.exchangeCode,ticker.assetType)
                 val schedule = marketSchedule(ticker,info,clock) ?: continue
-                if (schedule.session != Session.OVERNIGHT || row?.print != null) continue
+                if (row != null) regularCache[ticker.symbol] = row
+                if (row != null && (schedule.session != Session.OVERNIGHT || row.print != null)) continue
+                if (!schedule.session.active) continue
+                val last = fallbackTimes[ticker.symbol] ?: 0L
+                if (clock.millis() - last in 0 until 60_000) {
+                    regularCache[ticker.symbol]?.takeIf { it.activePrint(schedule) != null }?.let { result[ticker.symbol] = it }
+                    continue
+                }
+                fallbackTimes[ticker.symbol] = clock.millis()
+                val listing = GoogleFinance.listing(ticker.copy(exchange = info.exchange.ifBlank { ticker.exchange }))
+                val html by lazy { listing?.let { optional { fallbackGet(googleUrl(it)) } } }
+                fun googleRegular() = html?.let { optional { GoogleFinance.quote(it,requireNotNull(listing),clock.millis()) } }
+                if (schedule.session != Session.OVERNIGHT) {
+                    googleRegular()?.let { result[ticker.symbol] = it }
+                    continue
+                }
                 val print = optional { NasdaqSales.quote(fallbackGet(nasdaqUrl(ticker,info.type,"info")),ticker.symbol,schedule) }
-                    ?: GoogleFinance.listing(ticker.copy(exchange = info.exchange.ifBlank { ticker.exchange }))?.let { listing ->
-                        optional { GoogleFinance.overnight(fallbackGet(googleUrl(listing)),listing,schedule) }
-                    } ?: continue
-                val regular = row ?: optional { quote(ticker) } ?: continue
-                result[ticker.symbol] = regular.copy(print = print)
+                    ?: html?.let { optional { GoogleFinance.overnight(it,requireNotNull(listing),schedule) } }
+                val regular = row ?: regularCache[ticker.symbol] ?: googleRegular() ?: continue
+                if (print != null) result[ticker.symbol] = regular.copy(print = print,fetched = clock.millis()).also { regularCache[ticker.symbol] = it }
+                else if (row == null) googleRegular()?.let { result[ticker.symbol] = it }
             }
         }
         result

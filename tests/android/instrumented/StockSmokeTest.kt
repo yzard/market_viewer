@@ -19,9 +19,9 @@ class StockSmokeTest {
         ui.onNodeWithText("VOO", useUnmergedTree = true).assertIsDisplayed()
         ui.onNodeWithContentDescription("More").performClick()
         ui.onNodeWithText("Settings").performClick()
-        ui.onNodeWithText("REFRESH INTERVAL").assertIsDisplayed()
+        ui.onNodeWithText("Widget refresh interval").performClick()
         ui.onNodeWithText("Manual only").performClick()
-        ui.onNodeWithText("Manual only").assertIsSelected()
+        ui.onNodeWithText("Manual only").assertIsDisplayed()
         ui.onNodeWithContentDescription("Back").performClick()
         ui.onNodeWithText("VOO", useUnmergedTree = true).assertIsDisplayed()
     }

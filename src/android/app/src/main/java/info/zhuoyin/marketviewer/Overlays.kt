@@ -39,21 +39,39 @@ fun SettingsScreen(settings: Settings, back: () -> Unit, save: ((Settings) -> Se
             Label(ctx.getString(R.string.menu_settings), 20, p.text, weight = FontWeight.Bold, lineHeight = 24.sp, letterSpacing = (-.2).sp)
         }
         Column(Modifier.padding(horizontal = 16.dp)) {
-            SectionLabel("REFRESH INTERVAL", 4.dp)
-            Column(Modifier.border(.5.dp, Color(if (p.dark) 0x0fffffff else 0x0a000000), RoundedCornerShape(14.dp)).clip(RoundedCornerShape(14.dp)).background(Color(p.surface))) {
-                Interval.entries.forEachIndexed { i, value ->
-                    val detail = when (value) {
-                        Interval.One, Interval.Five -> "Live + scheduled"
-                        Interval.Fifteen -> "Default"
-                        Interval.Manual -> "Pull to refresh"
-                        else -> ""
+            SectionLabel(ctx.getString(R.string.settings_section_widget_refresh), 4.dp)
+            var menu by remember { mutableStateOf(false) }
+            val options = listOf(R.string.interval_1m,R.string.interval_5m,R.string.interval_15m,
+                R.string.interval_30m,R.string.interval_1h,R.string.interval_manual)
+            val chosen = ctx.getString(options[settings.interval.ordinal])
+            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopEnd) {
+                Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).background(Color(p.surface),RoundedCornerShape(14.dp))
+                    .clickable { menu = true }.semantics { stateDescription = chosen }.padding(horizontal = 16.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Label(ctx.getString(R.string.settings_widget_refresh_row),16,p.text,Modifier.weight(1f))
+                    Label(chosen,15,p.secondary)
+                    Label("⌃⌄",14,p.secondary,Modifier.padding(start = 6.dp))
+                }
+                DropdownMenu(menu,{ menu = false },Modifier.width(248.dp),offset = DpOffset((-16).dp,4.dp),
+                    shape = RoundedCornerShape(14.dp),containerColor = Color(p.surface)) {
+                    Interval.entries.forEachIndexed { index, value ->
+                        DropdownMenuItem(text = { Column {
+                            Label(ctx.getString(options[index]),15,p.text)
+                            val hint = when (value) {
+                                Interval.One,Interval.Five -> R.string.interval_hint_scheduled
+                                Interval.Fifteen -> R.string.interval_hint_default
+                                Interval.Manual -> R.string.interval_hint_manual
+                                else -> null
+                            }
+                            hint?.let { Label(ctx.getString(it),12,p.secondary) }
+                        } },trailingIcon = { if (value == settings.interval) Icon(Icons.Default.Check,null,tint = Color(p.accent)) },
+                            onClick = { menu = false; save { it.copy(interval = value) } })
+                        if (index < Interval.entries.lastIndex) Rule()
                     }
-                    Option(value.label, settings.interval == value, detail) { save { it.copy(interval = value) } }
-                    if (i < Interval.entries.lastIndex) Rule()
                 }
             }
-            Label("One- and five-minute refreshes follow each market’s trading hours. US stocks update overnight and pause after close until the next session. Widgets use five-minute alarms overnight. Android can delay alarms to save battery.",
-                12, p.secondary, Modifier.padding(start = 12.dp, end = 12.dp, top = 8.dp), lines = 8, lineHeight = 16.sp)
+            Label(ctx.getString(R.string.settings_widget_refresh_footer),12,p.secondary,
+                Modifier.padding(start = 12.dp,end = 12.dp,top = 8.dp),lines = 8,lineHeight = 16.sp)
             SectionLabel(ctx.getString(R.string.settings_section_colors), 20.dp)
             Row(Modifier.fillMaxWidth().border(.5.dp, Color(if (p.dark) 0x0fffffff else 0x0a000000), RoundedCornerShape(14.dp)).clip(RoundedCornerShape(14.dp)).background(Color(p.surface)).clickable { save { it.copy(invert = !it.invert) } }
                 .heightIn(min = 64.dp).padding(start = 16.dp, end = 14.dp, top = 12.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {

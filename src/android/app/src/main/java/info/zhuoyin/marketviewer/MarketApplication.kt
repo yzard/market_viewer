@@ -10,7 +10,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 
-enum class RefreshTrigger { Manual, Foreground, ShortAlarm, PeriodicWidget, ManualWidget }
+enum class RefreshTrigger { Manual, ShortAlarm, PeriodicWidget, ManualWidget }
 
 open class MarketApplication : Application() {
     open val clock: java.time.Clock = java.time.Clock.systemUTC()
@@ -21,16 +21,90 @@ open class MarketApplication : Application() {
     private val lock = Mutex()
     private val slots = Semaphore(4)
 
+    internal val pollStatus = MutableStateFlow(PollStatus())
+    private val live = MutableStateFlow<Map<String,Quote>>(emptyMap())
+    internal val screenState by lazy { combine(store.state,live) { state, latest ->
+        val quotes = state.snapshot.quotes + latest.filter { (symbol,q) -> q.fetched >= (state.snapshot.quotes[symbol]?.fetched ?: 0) }
+        state.copy(snapshot = state.snapshot.copy(quotes = quotes))
+    } }
+    private var lastWidgetSync = 0L
+    private val sparkSync = mutableMapOf<String,Long>()
+    private var newsAttempt = 0L
+
+    internal suspend fun poll(poller: ForegroundPoller, symbols: List<Ticker>) = coroutineScope {
+        val base = store.state.first()
+        val cache = MutableStateFlow(base.snapshot)
+        val observer = launch { screenState.collect { cache.value = it.snapshot } }
+        val bootstrap = launch {
+          while (true) {
+            val due = symbols.filter { ticker ->
+                val quote = cache.value.quotes[ticker.symbol]
+                val regular = marketSchedule(ticker,quote?.venue ?: VenueInfo(),clock)?.session == Session.REGULAR
+                (quote == null || quote.closes.isEmpty() || regular) && clock.millis() - (sparkSync[ticker.symbol] ?: 0) >= 300_000
+            }
+            due.map { ticker -> async {
+                slots.withPermit {
+                    sparkSync[ticker.symbol] = clock.millis()
+                    val chart = try { yahoo.quote(ticker) } catch (_: IOException) { null }
+                    if (chart != null) store.saveSnapshot { old ->
+                        val fresh = live.value[ticker.symbol] ?: old.quotes[ticker.symbol]
+                        val merged = if (fresh == null) chart else chart.copy(price = fresh.price, print = fresh.print, previous = fresh.previous ?: chart.previous,
+                            marketTime = fresh.marketTime ?: chart.marketTime, fetched = maxOf(fresh.fetched,chart.fetched))
+                        live.update { it + (ticker.symbol to merged) }
+                        old.copy(quotes = old.quotes + (ticker.symbol to merged))
+                    }
+                }
+            } }.awaitAll()
+            delay(300_000)
+          }
+        }
+        val headlines = launch { refreshNewsIfDue() }
+        try {
+            poller.run(symbols, { cache.value }, { yahoo.sessionQuotes(it,clock) }, { rows ->
+                val snapshot = cache.value
+                val changed = rows.mapNotNull { (symbol,row) ->
+                    val old = live.value[symbol] ?: snapshot.quotes[symbol]
+                    val regular = marketSchedule(symbols.first { it.symbol == symbol },row.venue,clock)?.session == Session.REGULAR
+                    val merged = mergeQuote(old,row,regular)
+                    if (old == merged) null else symbol to merged
+                }.toMap()
+                if (changed.isNotEmpty()) live.update { it + changed }
+                if (clock.millis() - lastWidgetSync >= 60_000) {
+                    lastWidgetSync = clock.millis()
+                    persistQuotes()
+                }
+            }, { pollStatus.value = it })
+        } finally { observer.cancel(); bootstrap.cancel(); headlines.cancel() }
+    }
+
+    suspend fun refreshNewsIfDue() {
+        if (clock.millis() - newsAttempt < 900_000) return
+        newsAttempt = clock.millis()
+        val news = try { yahoo.news() } catch (_: IOException) { return }
+        store.saveSnapshot { it.copy(news = news,newsFailed = false) }
+    }
+
+    private suspend fun persistQuotes() {
+        val latest = live.value
+        if (latest.isEmpty()) return
+        store.saveSnapshot { snapshot -> snapshot.copy(quotes = snapshot.quotes + latest.filter { (symbol,q) ->
+            q.fetched >= (snapshot.quotes[symbol]?.fetched ?: 0)
+        }) }
+    }
+
+    fun flushWidgets() { scope.launch { persistQuotes(); StockWidget.updateAll(this@MarketApplication,store.state.first()) } }
+
     override fun onCreate() {
         super.onCreate()
         scope.launch {
-            var interval: Interval? = null
+            var previous: MarketState? = null
             store.state.collect { state ->
-                if (interval != state.settings.interval || state.settings.interval.schedule == Schedule.Alarm) {
-                    WidgetRefresh.configure(this@MarketApplication, state)
-                    interval = state.settings.interval
-                }
-                StockWidget.updateAll(this@MarketApplication, state)
+                val prior = previous
+                if (prior?.settings?.interval != state.settings.interval || prior.tickers != state.tickers)
+                    WidgetRefresh.configure(this@MarketApplication,state)
+                if (prior?.settings != state.settings || prior.tickers != state.tickers || prior.snapshot != state.snapshot)
+                    StockWidget.updateAll(this@MarketApplication,state)
+                previous = state
             }
         }
     }
@@ -45,7 +119,7 @@ open class MarketApplication : Application() {
         val widget = trigger in setOf(RefreshTrigger.PeriodicWidget, RefreshTrigger.ShortAlarm, RefreshTrigger.ManualWidget)
         if (widget && StockWidget.ids(this).isEmpty()) return@withLock
         if (widgetMinutes != null && widgetMinutes != current.settings.interval.minutes) return@withLock
-        val timed = trigger == RefreshTrigger.Foreground || trigger == RefreshTrigger.ShortAlarm
+        val timed = trigger == RefreshTrigger.ShortAlarm
         if (timed && refreshDue(current,clock,widget) > clock.millis()) return@withLock
         busy.value = true
         try {

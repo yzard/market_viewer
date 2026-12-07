@@ -72,3 +72,5 @@ The app never skips a redraw when a sharp spike or drop would clip or mislead. A
 | Static metadata and Key Statistics (52W high/low, prev close, exchange, schedule) | Reuse from loaded snapshot | Initial load, trade-date change, or manual refresh |
 | Position P&L and splits | Recompute P&L locally from merged quote | Split check at most once per trade date |
 | Business News | Reuse cached articles | App start or News open when over 15 minutes old, or manual refresh |
+
+Foreground polling runs inside the activity’s STARTED lifecycle. Settings and the watchlist editor pause it. The visible ticker leads the batch. Failed batches retry after 30, 60, 120 and then 300 seconds, with 15 percent jitter and a 300-second cap. The Yahoo session also honors its own cooldown. Widget interval changes only reconfigure widget work. The app saves changed live quotes for widgets at most once a minute and when the activity stops.
