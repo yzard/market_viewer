@@ -8,9 +8,11 @@ The default interval is 15 minutes. The default theme follows the system. DataSt
 | 15 or 30 minutes, or 1 hour | The same coroutine uses the selected interval. | A unique periodic WorkManager request requires a connected network. |
 | Manual only | Pull down, choose **Refresh Now**, or tap **Retry**. | Tap the header refresh icon or the scrollable footer. |
 
-The app runs its timer while the activity is visible. Returning to a fresh list preserves its scroll position and its next refresh time. Adding a ticker requests that ticker's chart. Each full refresh fetches charts and news and records the attempt time. A shared lock prevents overlapping writes from the activity and workers.
+The app runs its timer while the activity is visible. Returning to a fresh list preserves its scroll position and its next refresh time. Adding a ticker requests that ticker's chart. Manual refresh updates charts, quotes and news in every session. A scheduled overnight refresh reuses regular sparklines when the regular close time matches. A shared lock prevents overlapping writes from the activity and workers.
 
 Widget providers schedule work only while at least one instance exists. Changing the interval replaces or cancels the old schedule. A queued worker reads the current setting before fetching. On boot or app replacement, a receiver restores the schedule. The legacy widget update period is zero.
+
+One- and five-minute timers use the earliest deadline across the watchlist. Overnight, pre-market, regular trading and after hours count as active. Overnight widgets use five minutes. At pre-market open they resume the selected interval. A close schedules a final refresh two minutes later, then the next session open. A crypto ticker can keep a mixed watchlist active during a US holiday.
 
 Android can batch network work and delay alarms in Doze, the low-power state for idle devices. Samsung battery controls can delay work further. A one-minute selection is a requested cadence. It cannot guarantee a one-minute delivery time. Short intervals can use more battery and encounter Yahoo rate limits more often. The app uses inexact alarms without an exact-alarm permission. [Android alarm scheduling](https://developer.android.com/develop/background-work/services/alarms)
 

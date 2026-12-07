@@ -20,7 +20,8 @@ object WidgetRefresh {
         Intent(context, RefreshReceiver::class.java).setAction(action), PendingIntent.FLAG_IMMUTABLE)
 
     @Synchronized
-    fun configure(context: Context, interval: Interval, rearm: Boolean = false) {
+    fun configure(context: Context, state: MarketState) {
+        val interval = state.settings.interval
         val manager = WorkManager.getInstance(context)
         val alarms = context.getSystemService(AlarmManager::class.java)
         val alarm = action(context, ALARM)
@@ -37,13 +38,9 @@ object WidgetRefresh {
                 manager.enqueueUniquePeriodicWork(PERIODIC, ExistingPeriodicWorkPolicy.UPDATE, request)
             }
             Schedule.Alarm -> {
-                // Keep an existing deadline across process starts and widget redraws.
-                val prefs = context.getSharedPreferences("alarm", Context.MODE_PRIVATE)
-                val now = SystemClock.elapsedRealtime()
-                val previous = prefs.getLong("due", 0)
-                val period = interval.minutes * 60_000L
-                val due = if (!rearm && prefs.getInt("minutes", 0) == interval.minutes && previous in now..now+period) previous else now + period
-                prefs.edit().putLong("due", due).putInt("minutes", interval.minutes).apply()
+                val clock = (context.applicationContext as MarketApplication).clock
+                val delay = (refreshDue(state,clock,true)-clock.millis()).coerceAtLeast(1000)
+                val due = SystemClock.elapsedRealtime() + delay
                 alarms.setAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, due, alarm)
             }
             Schedule.None -> Unit
@@ -64,7 +61,8 @@ class QuoteWorker(context: Context, parameters: WorkerParameters) : CoroutineWor
         val minutes = inputData.getInt("minutes", -1)
         if (StockWidget.ids(app).isEmpty()) return Result.success()
         if (minutes >= 0 && app.store.state.first().settings.interval.minutes != minutes) return Result.success()
-        app.refresh(minAge = minutes.coerceAtLeast(0) * 60_000L)
+        app.refresh(scheduled = minutes >= 0,widget = true)
+        WidgetRefresh.configure(app,app.store.state.first())
         StockWidget.updateAll(app, app.store.state.first())
         return Result.success()
     }
@@ -76,14 +74,14 @@ class RefreshReceiver : BroadcastReceiver() {
         val pending = goAsync()
         app.scope.launch {
             try {
-                val interval = app.store.state.first().settings.interval
+                val state = app.store.state.first()
+                val interval = state.settings.interval
                 when (intent.action) {
                     WidgetRefresh.MANUAL -> WidgetRefresh.enqueue(app, -1)
                     WidgetRefresh.ALARM -> {
                         if (interval.schedule == Schedule.Alarm) WidgetRefresh.enqueue(app, interval.minutes)
-                        WidgetRefresh.configure(app, interval, true)
                     }
-                    else -> WidgetRefresh.configure(app, interval, true)
+                    else -> WidgetRefresh.configure(app,state)
                 }
             } finally { pending.finish() }
         }

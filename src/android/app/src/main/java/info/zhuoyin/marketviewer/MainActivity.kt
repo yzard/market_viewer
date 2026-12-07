@@ -52,7 +52,7 @@ class MainActivity : ComponentActivity() {
                     else SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT)
                 enableEdgeToEdge(style, style)
             }
-            CompositionLocalProvider(LocalPalette provides p) {
+            CompositionLocalProvider(LocalPalette provides p, LocalMarketClock provides app.clock) {
                 MaterialTheme(colorScheme = if (dark) darkColorScheme(primary = Color(p.accent), surface = Color(p.surface))
                     else lightColorScheme(primary = Color(p.accent), surface = Color(p.surface))) {
                     MarketScreen(app, model)
@@ -73,12 +73,12 @@ private fun MarketScreen(app: MarketApplication, state: MarketState) {
     val busy by app.busy.collectAsStateWithLifecycle()
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val interval = state.settings.interval
-    LaunchedEffect(lifecycle, interval) {
+    LaunchedEffect(lifecycle, interval, state.tickers) {
         if (interval != Interval.Manual) lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             while (true) {
-                val due = app.store.state.first().snapshot.attempted + interval.minutes * 60_000L
-                delay((due - System.currentTimeMillis()).coerceIn(0, interval.minutes * 60_000L))
-                app.refresh(minAge = interval.minutes * 60_000L)
+                val due = refreshDue(app.store.state.first(),app.clock,false)
+                delay((due - app.clock.millis()).coerceAtLeast(0L))
+                app.refresh(scheduled = true)
             }
         }
     }

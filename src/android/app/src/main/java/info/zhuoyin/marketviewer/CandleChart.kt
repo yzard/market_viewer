@@ -66,7 +66,7 @@ fun CandleChart(symbol: String, history: ChartHistory, invert: Boolean) {
                 val index = bars.lastIndex * i / 3
                 val x = (index + .5f) * slot
                 drawLine(grid, Offset(x, 0f), Offset(x, bottom), .5.dp.toPx(), pathEffect = dashed)
-                label(history.timeLabel(bars[index].time, history.range.axisPattern), x, size.height - 3.dp.toPx(),
+                label(history.axisLabel(symbol,bars[index].time), x, size.height - 3.dp.toPx(),
                     when (i) { 0 -> Paint.Align.LEFT; 3 -> Paint.Align.RIGHT; else -> Paint.Align.CENTER })
             }
             if (base != null) {

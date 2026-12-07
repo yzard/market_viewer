@@ -15,8 +15,8 @@ import android.widget.RemoteViewsService
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
-import java.text.DateFormat
-import java.text.SimpleDateFormat
+import java.time.Instant
+import java.time.format.DateTimeFormatter
 import java.util.*
 import kotlin.math.roundToInt
 
@@ -47,7 +47,7 @@ data class Cell(val width: Int, val height: Int, val size: WidgetSize) {
 private fun Context.px(dp: Int) = (dp * resources.displayMetrics.density).roundToInt()
 fun Context.systemDark() = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
 private fun updated(state: MarketState): String = state.snapshot.quotes.filterKeys { key -> state.tickers.any { it.symbol == key } }
-    .values.maxOfOrNull(Quote::fetched)?.let { DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(it)) }.orEmpty()
+    .values.maxOfOrNull(Quote::fetched)?.let { Instant.ofEpochMilli(it).atZone(eastern).format(DateTimeFormatter.ofPattern("h:mm a",Locale.US)) }.orEmpty()
 
 open class StockWidget : AppWidgetProvider() {
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) = redraw(context)
@@ -59,7 +59,7 @@ open class StockWidget : AppWidgetProvider() {
         app.scope.launch {
             try {
                 val state = app.store.state.first()
-                WidgetRefresh.configure(app, state.settings.interval)
+                WidgetRefresh.configure(app,state)
                 updateAll(app, state)
             } finally { pending.finish() }
         }
@@ -109,9 +109,21 @@ open class StockWidget : AppWidgetProvider() {
                     setViewVisibility(indicator, if (show) View.VISIBLE else View.GONE)
                     setImageViewResource(indicator, if (dark) R.drawable.thumb_dark else R.drawable.thumb_light)
                 }
-                setTextViewText(R.id.date, SimpleDateFormat("MMM d", Locale.getDefault()).format(Date()))
+                val clock = (context.applicationContext as MarketApplication).clock
+                val market = state.headerSchedule(clock)
+                setTextViewText(R.id.date,clock.instant().atZone(market?.venue?.zone ?: eastern)
+                    .format(DateTimeFormatter.ofPattern("MMM d",Locale.US)))
                 setTextViewText(R.id.timestamp, if (cell.compact) "" else updated(state))
                 setTextColor(R.id.widget_title, p.text)
+                val session = market?.session
+                setViewVisibility(R.id.session_tag, if (session != null && session != Session.REGULAR) View.VISIBLE else View.GONE)
+                if (session != null) {
+                    val tag = if (!session.active) (if (session == Session.PAUSED) "Paused" else "Closed")
+                        else if (cell.tier < 3) session.glyph else "${session.glyph} ${session.label}"
+                    setTextViewText(R.id.session_tag,tag)
+                    setTextColor(R.id.session_tag,session.tint(p))
+                    setInt(R.id.session_tag,"setBackgroundResource",R.drawable.session_tag)
+                }
                 listOf(R.id.date, R.id.timestamp).forEach { setTextColor(it, p.secondary) }
                 setInt(R.id.refresh, "setColorFilter", p.secondary)
                 if (id == null) return@apply
@@ -135,7 +147,8 @@ open class StockWidget : AppWidgetProvider() {
             if (ticker == null) return RemoteViews(context.packageName, R.layout.widget_footer).apply {
                 setInt(R.id.footer, "setMinimumHeight", context.px(if (cell.compact) 28 else 30))
                 setTextColor(R.id.footer, p.secondary)
-                setTextViewText(R.id.footer, if (cell.compact) "${updated(state)} ↻" else "Updated ${updated(state)} · Tap to refresh ↻")
+                val session = state.headerSchedule((context.applicationContext as MarketApplication).clock)?.session
+                setTextViewText(R.id.footer, if (session == Session.CLOSED_WEEKEND || session == Session.CLOSED_HOLIDAY) "Closed · ${updated(state)} ↻" else if (cell.compact) "${updated(state)} ↻" else "Updated ${updated(state)} · Tap to refresh ↻")
                 setOnClickFillInIntent(R.id.footer, Intent().putExtra("refresh", true))
             }
             val quote = state.snapshot.availableQuote(ticker.symbol)
@@ -156,6 +169,13 @@ open class StockWidget : AppWidgetProvider() {
                 setInt(R.id.columns, "setMinimumHeight", context.px(cell.rowHeight) - (context.resources.displayMetrics.density * .5f).roundToInt().coerceAtLeast(1))
                 setInt(R.id.rule, "setBackgroundColor", p.divider)
                 setViewVisibility(R.id.rule, if (cell.header && position == state.tickers.lastIndex) View.INVISIBLE else View.VISIBLE)
+                val schedule = marketSchedule(ticker,quote?.venue ?: VenueInfo(),(context.applicationContext as MarketApplication).clock)
+                val session = quote.activePrint(schedule)?.session
+                setViewVisibility(R.id.session_glyph,if (!cell.compact && session != null) View.VISIBLE else View.GONE)
+                session?.icon?.let { icon ->
+                    setImageViewResource(R.id.session_glyph,icon)
+                    setInt(R.id.session_glyph,"setColorFilter",session.tint(p))
+                }
                 setTextViewText(R.id.symbol, ticker.symbol)
                 setTextViewText(R.id.company, ticker.name)
                 setTextViewText(R.id.price, formatPrice(quote?.price))

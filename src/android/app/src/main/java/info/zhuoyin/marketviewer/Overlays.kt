@@ -51,7 +51,7 @@ fun SettingsScreen(settings: Settings, back: () -> Unit, save: ((Settings) -> Se
                     if (i < Interval.entries.lastIndex) Rule()
                 }
             }
-            Label("Android limits standard periodic background jobs to 15 minutes. Selecting 1 or 5 minutes refreshes live while the app is open and uses scheduled alarms for widgets, which increases battery usage and may be deferred by Doze mode.",
+            Label("One- and five-minute refreshes follow each market’s trading hours. US stocks update overnight and pause after close until the next session. Widgets use five-minute alarms overnight. Android can delay alarms to save battery.",
                 12, p.secondary, Modifier.padding(start = 12.dp, end = 12.dp, top = 8.dp), lines = 8, lineHeight = 16.sp)
             SectionLabel("COLORS", 20.dp)
             Row(Modifier.fillMaxWidth().border(.5.dp, Color(if (p.dark) 0x0fffffff else 0x0a000000), RoundedCornerShape(14.dp)).clip(RoundedCornerShape(14.dp)).background(Color(p.surface)).clickable { save { it.copy(invert = !it.invert) } }

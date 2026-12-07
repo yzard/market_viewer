@@ -33,6 +33,8 @@ import kotlinx.coroutines.launch
 fun StockList(state: MarketState, list: LazyListState, openDetail: (Ticker) -> Unit, busy: Boolean, edit: Boolean, snack: SnackbarHostState, refresh: () -> Unit,
               open: (String) -> Unit, toggleEdit: () -> Unit, restore: () -> Unit, remove: (Ticker) -> Unit) {
     val p = LocalPalette.current
+    val clock = displayClock()
+    val schedule = state.headerSchedule(clock)
     val density = LocalDensity.current
     val compact by remember { derivedStateOf { list.firstVisibleItemIndex > 0 || list.firstVisibleItemScrollOffset > with(density) { 68.dp.toPx() } } }
     var points by rememberSaveable { mutableStateOf(false) }
@@ -47,7 +49,13 @@ fun StockList(state: MarketState, list: LazyListState, openDetail: (Ticker) -> U
                 item(key = "header") {
                     Column(Modifier.padding(start = 16.dp, top = 8.dp, bottom = 12.dp)) {
                         Label("Stocks", 34, p.text, weight = FontWeight.Bold, lineHeight = 38.sp, letterSpacing = (-.4).sp)
-                        Label(LocalDate.now().format(DateTimeFormatter.ofPattern("MMMM d", Locale.getDefault())), 34, p.secondary, Modifier.offset(y = (-2).dp), FontWeight.SemiBold, lineHeight = 38.sp, letterSpacing = (-.4).sp)
+                        Label(LocalDate.now(clock.withZone(schedule?.venue?.zone ?: eastern)).format(DateTimeFormatter.ofPattern("MMMM d", Locale.getDefault())), 34, p.secondary, Modifier.offset(y = (-2).dp), FontWeight.SemiBold, lineHeight = 38.sp, letterSpacing = (-.4).sp)
+                        if (schedule != null && schedule.session != Session.REGULAR) Row(Modifier.fillMaxWidth().height(26.dp).padding(end = 16.dp),
+                            verticalAlignment = Alignment.CenterVertically,horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            SessionChip(schedule.session)
+                            Label(if (schedule.session.active) schedule.timeLabel() else schedule.status,11,p.secondary,Modifier.weight(1f))
+                            if (schedule.session.active) Label("At close prices",11,p.secondary)
+                        }
                     }
                     Rule()
                 }
@@ -64,7 +72,7 @@ fun StockList(state: MarketState, list: LazyListState, openDetail: (Ticker) -> U
                 itemsIndexed(state.tickers, key = { _, ticker -> ticker.symbol }) { index, ticker ->
                     val quote = state.snapshot.availableQuote(ticker.symbol)
                     val row: @Composable () -> Unit = {
-                        StockRow(ticker, quote, narrow, points, edit, state.settings.invert,
+                        StockRow(ticker, quote, quote.activePrint(marketSchedule(ticker,quote?.venue ?: VenueInfo(),clock))?.session, narrow, points, edit, state.settings.invert,
                             busy && quote == null && state.snapshot.attempted == 0L, index < state.tickers.lastIndex, {
                                 if (quote != null) points = !points else scope.launch {
                                     snack.currentSnackbarData?.dismiss()
@@ -158,7 +166,7 @@ fun age(time: Long): String {
 }
 
 @Composable
-private fun StockRow(ticker: Ticker, quote: Quote?, narrow: Boolean, points: Boolean, edit: Boolean, invert: Boolean,
+private fun StockRow(ticker: Ticker, quote: Quote?, session: Session?, narrow: Boolean, points: Boolean, edit: Boolean, invert: Boolean,
                      loading: Boolean, divider: Boolean, changeClick: () -> Unit, click: () -> Unit) {
     val p = LocalPalette.current
     val market = p.market(quote?.percent, invert)
@@ -169,7 +177,10 @@ private fun StockRow(ticker: Ticker, quote: Quote?, narrow: Boolean, points: Boo
             horizontalArrangement = Arrangement.spacedBy(if (narrow) 8.dp else 12.dp)) {
             if (edit) Box(Modifier.size(22.dp).background(Color(0xffe53830), CircleShape), contentAlignment = Alignment.Center) { Label("−", 18, -1) }
             Column(Modifier.weight(1f)) {
-                Label(ticker.symbol, 17, p.text, weight = FontWeight.Bold, lineHeight = 21.sp, letterSpacing = (-.2).sp)
+                Row(verticalAlignment = Alignment.CenterVertically,horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Label(ticker.symbol, 17, p.text, weight = FontWeight.Bold, lineHeight = 21.sp, letterSpacing = (-.2).sp)
+                    if (session != null) SessionIcon(session,11.dp)
+                }
                 Label(ticker.name, 13, p.secondary, Modifier.padding(top = 2.dp), lineHeight = 16.sp)
             }
             if (!edit) {

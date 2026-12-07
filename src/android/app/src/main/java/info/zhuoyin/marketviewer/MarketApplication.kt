@@ -11,6 +11,7 @@ import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 
 open class MarketApplication : Application() {
+    open val clock: java.time.Clock = java.time.Clock.systemUTC()
     val store by lazy { MarketStore(marketPreferences) }
     open val yahoo: MarketData = Yahoo()
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -23,8 +24,8 @@ open class MarketApplication : Application() {
         scope.launch {
             var interval: Interval? = null
             store.state.collect { state ->
-                if (interval != state.settings.interval) {
-                    WidgetRefresh.configure(this@MarketApplication, state.settings.interval)
+                if (interval != state.settings.interval || state.settings.interval.schedule == Schedule.Alarm) {
+                    WidgetRefresh.configure(this@MarketApplication, state)
                     interval = state.settings.interval
                 }
                 StockWidget.updateAll(this@MarketApplication, state)
@@ -37,18 +38,43 @@ open class MarketApplication : Application() {
         scope.launch { StockWidget.updateAll(this@MarketApplication, store.state.first()) }
     }
 
-    suspend fun refresh(only: String? = null, minAge: Long = 0) = lock.withLock {
+    suspend fun refresh(only: String? = null, scheduled: Boolean = false, widget: Boolean = false) = lock.withLock {
         val current = store.state.first()
-        if (minAge > 0 && System.currentTimeMillis() - current.snapshot.attempted in 0 until minAge) return@withLock
+        if (scheduled && refreshDue(current,clock,widget) > clock.millis()) return@withLock
         busy.value = true
         try {
             val tickers = current.tickers.filter { only == null || it.symbol == only }
             coroutineScope {
-                val headlines = if (only == null) async { try { yahoo.news() } catch (_: IOException) { null } } else null
+                val listings = tickers.map { ticker ->
+                    val info = current.snapshot.quotes[ticker.symbol]?.venue
+                    ticker.copy(exchangeCode = info?.exchange?.ifBlank { ticker.exchangeCode } ?: ticker.exchangeCode,
+                        assetType = info?.type?.ifBlank { ticker.assetType } ?: ticker.assetType)
+                }
+                val batch = async { yahoo.sessionQuotes(listings,clock) }
+                val quoteOnly = scheduled && tickers.isNotEmpty() && tickers.all {
+                    val old = current.snapshot.quotes[it.symbol]
+                    old != null && old.closes.isNotEmpty() && marketSchedule(it,old.venue,clock)?.session == Session.OVERNIGHT
+                }
+                val headlines = if (only == null && !quoteOnly) async { try { yahoo.news() } catch (_: IOException) { null } } else null
                 val updates = tickers.map { ticker -> async {
                     slots.withPermit {
-                        try { ticker.symbol to Result.success(yahoo.quote(ticker)) }
-                        catch (error: IOException) { ticker.symbol to Result.failure(error) }
+                        try {
+                            val official = batch.await()[ticker.symbol]
+                            val old = current.snapshot.quotes[ticker.symbol]
+                            val chart = when {
+                                official != null && official.closes.isNotEmpty() -> official
+                                quoteOnly && official != null && old?.marketTime == official.marketTime -> old
+                                else -> yahoo.quote(ticker)
+                            }
+                            val quote = official?.copy(closes = chart?.closes.orEmpty(),
+                                previous = official.previous ?: chart?.previous,
+                                venue = official.venue.copy(periods = chart?.venue?.periods.orEmpty())) ?: chart
+                            ticker.symbol to Result.success(quote)
+                        }
+                        catch (error: IOException) {
+                            val official = batch.await()[ticker.symbol]
+                            ticker.symbol to (official?.let { Result.success(it) } ?: Result.failure(error))
+                        }
                     }
                 } }.awaitAll()
                 val news = headlines?.await()
@@ -61,8 +87,8 @@ open class MarketApplication : Application() {
                             if (quote == null) quotes.remove(symbol) else quotes[symbol] = quote
                         }.onFailure { failed.add(symbol) }
                     }
-                    Snapshot(quotes, news ?: old.news, failed, if (only == null) news == null else old.newsFailed,
-                        if (only == null) System.currentTimeMillis() else old.attempted)
+                    Snapshot(quotes, news ?: old.news, failed, if (headlines != null) news == null else old.newsFailed,
+                        if (only == null) clock.millis() else old.attempted)
                 }
             }
         } finally { busy.value = false }
