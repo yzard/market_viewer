@@ -16,6 +16,16 @@ One- and five-minute timers use the earliest deadline across the watchlist. Over
 
 Android can batch network work and delay alarms in Doze, the low-power state for idle devices. Samsung battery controls can delay work further. A one-minute selection is a requested cadence. It cannot guarantee a one-minute delivery time. Short intervals can use more battery and encounter Yahoo rate limits more often. The app uses inexact alarms without an exact-alarm permission. [Android alarm scheduling](https://developer.android.com/develop/background-work/services/alarms)
 
+## Periodic widget timing in 0.1.4
+
+At the 15-minute setting, all pinned widgets share one WorkManager 2.10.0 request. Its period is 900,000 ms (`900_000`). Omitting the flex interval gives it the full 900,000 ms period. The request uses `NetworkType.CONNECTED` and `ExistingPeriodicWorkPolicy.UPDATE`.
+
+A first pin renders the cache immediately. New work is eligible immediately. Updating existing work keeps its schedule. After a successful periodic run, the next run becomes eligible about 15 minutes after worker completion. Under prompt dispatch, add the time to fetch quotes and redraw the widget. The displayed Eastern timestamp comes from the newest cached quote fetch.
+
+Android sets no hard maximum for a visible update, even on an awake phone. Doze can defer work across multiple intervals. Network delays, failed fetches, and launcher redraws can also delay a new timestamp.
+
+In 0.1.3, a manual refresh at 10:52 PM could cause a periodic worker at 11:06:59 PM to skip its fetch. The next run could then start around 11:22 PM, almost 30 minutes after the manual refresh. Version 0.1.4 fetches on each valid periodic invocation, even shortly after a manual refresh. Foreground timers and short widget alarms still check their own deadlines. [Investigation of version 0.1.3](round3c-refresh-findings.md)
+
 ## Widget layout
 
 Each provider uses a native `ListView` backed by a `RemoteViewsService`. The service supplies each row with the current ticker, price, change, and a small chart bitmap. This supports launcher scrolling on API 26 and gives each width tier control over the bitmap and columns. Compose and widgets use the same sparkline drawer and color mapping. Android deprecated the service-based adapter API in API 35. It remains available for this collection design. [Android collection widgets](https://developer.android.com/develop/ui/views/appwidgets/collections) · [RemoteViews API](https://developer.android.com/reference/android/widget/RemoteViews)

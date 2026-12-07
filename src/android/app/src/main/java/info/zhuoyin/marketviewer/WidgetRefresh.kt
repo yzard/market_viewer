@@ -55,13 +55,22 @@ object WidgetRefresh {
     }
 }
 
+internal suspend fun MarketApplication.refreshWidget(minutes: Int) {
+    val trigger = if (minutes == -1) RefreshTrigger.ManualWidget else {
+        when (Interval.entries.find { it.minutes == minutes }?.schedule) {
+            Schedule.Alarm -> RefreshTrigger.ShortAlarm
+            Schedule.Periodic -> RefreshTrigger.PeriodicWidget
+            else -> return
+        }
+    }
+    refresh(trigger = trigger, widgetMinutes = minutes.takeIf { it >= 0 })
+}
+
 class QuoteWorker(context: Context, parameters: WorkerParameters) : CoroutineWorker(context, parameters) {
     override suspend fun doWork(): Result {
         val app = applicationContext as MarketApplication
         val minutes = inputData.getInt("minutes", -1)
-        if (StockWidget.ids(app).isEmpty()) return Result.success()
-        if (minutes >= 0 && app.store.state.first().settings.interval.minutes != minutes) return Result.success()
-        app.refresh(scheduled = minutes >= 0,widget = true)
+        app.refreshWidget(minutes)
         WidgetRefresh.configure(app,app.store.state.first())
         StockWidget.updateAll(app, app.store.state.first())
         return Result.success()

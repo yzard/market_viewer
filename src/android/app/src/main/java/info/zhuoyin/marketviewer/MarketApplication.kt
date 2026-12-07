@@ -10,6 +10,8 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 
+enum class RefreshTrigger { Manual, Foreground, ShortAlarm, PeriodicWidget, ManualWidget }
+
 open class MarketApplication : Application() {
     open val clock: java.time.Clock = java.time.Clock.systemUTC()
     val store by lazy { MarketStore(marketPreferences) }
@@ -38,9 +40,13 @@ open class MarketApplication : Application() {
         scope.launch { StockWidget.updateAll(this@MarketApplication, store.state.first()) }
     }
 
-    suspend fun refresh(only: String? = null, scheduled: Boolean = false, widget: Boolean = false) = lock.withLock {
+    suspend fun refresh(only: String? = null, trigger: RefreshTrigger = RefreshTrigger.Manual, widgetMinutes: Int? = null) = lock.withLock {
         val current = store.state.first()
-        if (scheduled && refreshDue(current,clock,widget) > clock.millis()) return@withLock
+        val widget = trigger in setOf(RefreshTrigger.PeriodicWidget, RefreshTrigger.ShortAlarm, RefreshTrigger.ManualWidget)
+        if (widget && StockWidget.ids(this).isEmpty()) return@withLock
+        if (widgetMinutes != null && widgetMinutes != current.settings.interval.minutes) return@withLock
+        val timed = trigger == RefreshTrigger.Foreground || trigger == RefreshTrigger.ShortAlarm
+        if (timed && refreshDue(current,clock,widget) > clock.millis()) return@withLock
         busy.value = true
         try {
             val tickers = current.tickers.filter { only == null || it.symbol == only }
@@ -51,7 +57,7 @@ open class MarketApplication : Application() {
                         assetType = info?.type?.ifBlank { ticker.assetType } ?: ticker.assetType)
                 }
                 val batch = async { yahoo.sessionQuotes(listings,clock) }
-                val quoteOnly = scheduled && tickers.isNotEmpty() && tickers.all {
+                val quoteOnly = (timed || trigger == RefreshTrigger.PeriodicWidget) && tickers.isNotEmpty() && tickers.all {
                     val old = current.snapshot.quotes[it.symbol]
                     old != null && old.closes.isNotEmpty() && marketSchedule(it,old.venue,clock)?.session == Session.OVERNIGHT
                 }

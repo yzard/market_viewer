@@ -78,7 +78,7 @@ private fun MarketScreen(app: MarketApplication, state: MarketState) {
             while (true) {
                 val due = refreshDue(app.store.state.first(),app.clock,false)
                 delay((due - app.clock.millis()).coerceAtLeast(0L))
-                app.refresh(scheduled = true)
+                app.refresh(trigger = RefreshTrigger.Foreground)
             }
         }
     }

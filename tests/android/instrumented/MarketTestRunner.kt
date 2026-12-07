@@ -31,7 +31,9 @@ class FixtureApplication : MarketApplication() {
             regular = window.regular until window.close,extended = null)
     }
     private val live = Yahoo()
-    override val yahoo: MarketData = object : MarketData by live {
+    var testSource: MarketData? = null
+    override val yahoo: MarketData get() = testSource ?: fixtureSource
+    private val fixtureSource = object : MarketData by live {
         override suspend fun sessionQuotes(tickers: List<Ticker>, clock: java.time.Clock) =
             if (replay != null) emptyMap() else live.sessionQuotes(tickers.filter { it.symbol != UNLISTED },clock)
         override suspend fun lastSales(ticker: Ticker, info: VenueInfo, schedule: MarketSchedule) =
