@@ -32,10 +32,32 @@ case "$1" in
         adb shell wm dismiss-keyguard
         if [[ $1 != instrumented-test ]]; then
             "${gradle[@]}" :app:installDebug :app:installDebugAndroidTest
-            bash /workspace/docker/capture_screenshots.sh "$1"
+            if [[ $1 == screenshots ]]; then bash /workspace/docker/capture_v016.sh; else bash /workspace/docker/capture_screenshots.sh "$1"; fi
         else
             adb shell cmd connectivity airplane-mode enable
             "${gradle[@]}" :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.notAnnotation=info.zhuoyin.marketviewer.CaptureOnly
+            # Gradle removes its installed APKs after connected tests.
+            adb install -r /build/app/outputs/apk/debug/app-debug.apk >/dev/null
+            adb install -r /build/app/outputs/apk/androidTest/debug/app-debug-androidTest.apk >/dev/null
+            # The Google APIs image allows root inside this disposable guest.
+            adb root >/dev/null
+            adb wait-for-device
+            adb shell settings put system system_locales zh-CN
+            adb shell setprop persist.sys.locale zh-CN
+            adb shell setprop sys.boot_completed 0
+            adb shell stop
+            adb shell start
+            timeout 180 sh -c 'until adb shell getprop sys.boot_completed | tr -d "\r" | grep -qx 1; do sleep 2; done'
+            timeout 90 sh -c 'until adb shell cmd activity get-config 2>/dev/null | grep -q zh; do sleep 2; done'
+            adb shell input keyevent KEYCODE_WAKEUP
+            adb shell wm dismiss-keyguard
+            test_pkg=info.zhuoyin.marketviewer
+            result=$(adb shell am instrument -w -e class "$test_pkg.SystemLanguageTest" "$test_pkg.test/$test_pkg.MarketTestRunner")
+            if [[ $result != *'OK (1 test)'* ]]; then
+                sed -nE '/AssertionError|^at info.zhuoyin.marketviewer|^FAILURES/p' <<< "$result"
+                exit 1
+            fi
+            echo 'Chinese system locale: 1 instrumentation test passed.'
         fi
         ;;
 esac

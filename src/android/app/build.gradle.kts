@@ -12,7 +12,7 @@ android {
         applicationId = "info.zhuoyin.marketviewer"
         minSdk = 26
         targetSdk = 35
-        versionCode = 6
+        versionCode = 7
         versionName = rootProject.file("version.txt").readText().trim()
         testInstrumentationRunner = "info.zhuoyin.marketviewer.MarketTestRunner"
     }

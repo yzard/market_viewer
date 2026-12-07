@@ -37,7 +37,7 @@ elif [[ $1 == screenshots ]]; then
     devices+=(-v "$PWD/docs/screenshots:/screenshots")
 fi
 docker run --rm --name "$container" --init "${devices[@]}" \
-    -u "$(id -u):$(id -g)" -e HOME=/state -e GRADLE_USER_HOME=/cache/gradle \
+    -u "$(id -u):$(id -g)" -e MARKET_CAPTURE_SUITES -e HOME=/state -e GRADLE_USER_HOME=/cache/gradle \
     -e JAVA_TOOL_OPTIONS=-Duser.home=/state -e ANDROID_USER_HOME=/state/.android \
     -v "$PWD/docker:/workspace/docker:ro" -v "$PWD/src/android:/workspace/src/android:ro" -v "$PWD/tests:/workspace/tests:ro" -v "$PWD/build/android:/build" \
     -v "$PWD/build/android/cache:/cache" -v "$state:/state" -v "$PWD/dist/android:/dist" \
