@@ -34,11 +34,11 @@ class HandoffTest {
                 held = mergeQuote(held, base.copy(print = lastArca), waiting)
                 assertNull(held.activePrint(waiting))
                 assertEquals(Session.PRE_MARKET, waiting.waitingSession(held))
-                assertNull(Cell(168,162,WidgetSize.Small).sessionLine(held,waiting,false))
+                assertNull(Cell(168,162,WidgetSize.Small).sessionLine(held,waiting,false,0))
                 for (size in listOf(WidgetSize.Medium,WidgetSize.Large)) {
-                    assertEquals("☀ Pre · Awaiting quote", Cell(336,162,size).sessionLine(held,waiting,false)?.text)
-                    assertEquals("☀ Pre · Awaiting", Cell(268,162,size).sessionLine(held,waiting,false)?.text)
-                    assertEquals("☀ 盘前 · 等待报价", Cell(268,162,size).sessionLine(held,waiting,true)?.text)
+                    assertEquals("☀ Awaiting", Cell(336,162,size).sessionLine(held,waiting,false,0)?.text)
+                    assertEquals("☀ Awaiting", Cell(268,162,size).sessionLine(held,waiting,false,0)?.text)
+                    assertEquals("☀ —", Cell(268,162,size).sessionLine(held,waiting,true,1)?.text)
                 }
             }
             val open = market("04:00:36", exchange)

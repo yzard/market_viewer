@@ -241,8 +241,8 @@ class ReleaseCapture {
                                 card.layoutParams = card.layoutParams.apply { width += dx; height += dy }
                             }
                             val ready = dx == 0 && dy == 0 && list.childCount == 4 &&
-                                list.getChildAt(0)?.findViewById<TextView>(R.id.symbol)?.text == "VOO" &&
-                                list.getChildAt(2)?.findViewById<TextView>(R.id.symbol)?.text == "IBKR" &&
+                                list.getChildAt(0)?.findViewById<TextView>(R.id.symbol)?.text?.toString() == "VOO" &&
+                                list.getChildAt(2)?.findViewById<TextView>(R.id.symbol)?.text?.toString() == "IBKR" &&
                                 list.getChildAt(3).bottom == list.height
                             if (!ready) stableSince = 0L
                             else if (stableSince == 0L) stableSince = SystemClock.elapsedRealtime()
@@ -258,7 +258,7 @@ class ReleaseCapture {
                         val radius = frame.resources.getDimension(android.R.dimen.system_app_widget_background_radius) / density
                         for (i in 0 until list.childCount) {
                             val row = list.getChildAt(i)
-                            val subtitle = row.findViewById<TextView>(R.id.company)
+                            val subtitle = row.findViewById<TextView>(R.id.session_quote)
                             val expected = prints.getOrNull(i)
                             if (expected == null) assertEquals(View.GONE, subtitle.visibility) else {
                                 assertEquals(View.VISIBLE, subtitle.visibility)
@@ -301,7 +301,7 @@ class ReleaseCapture {
                         }
                         ui.waitUntil(5_000) { ui.runOnUiThread {
                             card.findViewById<ListView>(R.id.ticker_list).getChildAt(3)
-                                ?.findViewById<TextView>(R.id.symbol)?.text == "SPCX"
+                                ?.findViewById<TextView>(R.id.symbol)?.text?.toString() == "SPCX"
                         } }
                         shot("widget-2x2-corners-dark", bounds)
                     }

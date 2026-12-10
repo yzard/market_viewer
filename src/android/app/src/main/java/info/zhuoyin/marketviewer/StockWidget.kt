@@ -47,8 +47,8 @@ data class Cell(val width: Int, val height: Int, val size: WidgetSize, val radiu
     }
     val chartWidth get() = when (size) {
         WidgetSize.Small -> if (tier == 0) 0 else 28
-        WidgetSize.Medium -> if (tier == 2) 48 else 56
-        WidgetSize.Large -> if (tier == 2) 50 else 58
+        WidgetSize.Medium -> if (width < 330) 48 else 56
+        WidgetSize.Large -> if (width < 330) 48 else 58
     }
     val chartHeight get() = when (size) {
         WidgetSize.Small -> 16
@@ -57,7 +57,7 @@ data class Cell(val width: Int, val height: Int, val size: WidgetSize, val radiu
     }
 }
 
-internal data class WidgetRows(val count: Int,val bodyPixels: Int,val extraPadding: Int, val peek: Boolean) {
+internal data class WidgetRows(val count: Int,val bodyPixels: Int,val extraPadding: Int) {
     fun height(index: Int): Int {
         val i = index.mod(count)
         return ((i+1)*bodyPixels.toFloat()/count).roundToInt() - (i*bodyPixels.toFloat()/count).roundToInt()
@@ -73,8 +73,7 @@ private fun Cell.rowPixels(extended: Boolean,density: Float): WidgetRows {
     val dividers = (count-1)*divider
     val body = minOf((count*rowHeight(extended)*density).roundToInt(),available-dividers).coerceAtLeast(count)
     val extra = (available-body-dividers).coerceAtLeast(0)
-    val peek = header && extra >= px(12)
-    return WidgetRows(count, body, if (peek) 0 else extra, peek)
+    return WidgetRows(count, body, extra)
 }
 
 private fun Context.radiusDp(): Float = if (Build.VERSION.SDK_INT >= 31)
@@ -100,38 +99,54 @@ private val MarketSchedule?.showWidgetCaption get() =
     this != null && (session != Session.REGULAR || window.early)
 
 internal data class WidgetSessionLine(val tag: String, val price: String, val change: String?) {
-    val text = listOfNotNull(tag, price, change).joinToString(" ")
+    val text = listOfNotNull(tag.takeIf(String::isNotEmpty), price, change).joinToString(" ")
 }
 
-internal fun Cell.sessionLine(quote: Quote?, schedule: MarketSchedule?, chinese: Boolean): WidgetSessionLine? {
+internal fun Cell.sessionLine(quote: Quote?, schedule: MarketSchedule?, chinese: Boolean, level: Int): WidgetSessionLine? {
     val print = quote.activePrint(schedule)
     if (print == null) {
         val waiting = schedule.waitingSession(quote) ?: return null
         if (size == WidgetSize.Small) return null
-        val tag = if (chinese) "${waiting.glyph} ${waiting.chineseTitle()}" else waiting.widgetLabel(true)
-        val label = if (chinese) "等待报价" else if (tier < 3) "Awaiting" else "Awaiting quote"
-        return WidgetSessionLine(tag, "· $label", null)
+        return WidgetSessionLine(waiting.glyph, if (level != 0) "—" else if (chinese) "等待报价" else "Awaiting", null)
     }
-    val session = print.session
-    val tag = when {
-        !header && (size == WidgetSize.Small || width < 260) -> session.glyph
-        chinese -> "${session.glyph} ${session.chineseTitle()}"
-        else -> session.widgetLabel(tier < 3)
-    }
-    val percent = print.percentFrom(quote)
-    val showChange = size != WidgetSize.Small || width >= 188
-    val change = if (showChange && (header || percent?.isFinite() == true)) formatChange(percent, true) else null
-    return WidgetSessionLine(tag, formatPrice(print.price), change)
+    val change = print.percentFrom(quote)?.takeIf { level == 0 }?.let { formatChange(it,true) }
+    return WidgetSessionLine(if (level >= 3) "" else print.session.glyph,formatPrice(print.price),change)
 }
 
-private fun WidgetSessionLine.styled(context: Context, cell: Cell, palette: Palette, session: Session, changeColor: Int) =
-    // Request the monochrome sun so the launcher can draw it in the session color.
-    SpannableString(if (!cell.header && session == Session.PRE_MARKET) text.replaceFirst("☀", "☀\uFE0E") else text).apply {
-        val flags = Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
-        if (cell.header) setSpan(StyleSpan(Typeface.BOLD), 0, length, flags)
-        else setSpan(android.text.style.TextAppearanceSpan(context, R.style.WidgetSessionSubtitle), 0, length, flags)
-        setSpan(ForegroundColorSpan(session.tint(palette)), 0, indexOf(price) - 1, flags)
-        change?.let { setSpan(ForegroundColorSpan(changeColor), length - it.length, length, flags) }
+private val Cell.small get() = size == WidgetSize.Small
+private val Cell.capWidth get() = if (tier == 0) 44 else if (small) 48 else if (header) 64 else 62
+private val Cell.symbolSize get() = if (small) 14f else 15f
+private val Cell.quoteSize get() = if (small) 10.5f else 11.5f
+
+private fun Cell.fitLevel(state: MarketState, clock: java.time.Clock, chinese: Boolean): Int {
+    if (width < 155) return 4
+    val paint = android.text.TextPaint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+    val lines = state.tickers.map { ticker ->
+        val quote = state.snapshot.availableQuote(ticker.symbol)
+        Triple(ticker.symbol, quote, marketSchedule(ticker,quote?.venue ?: VenueInfo(),clock))
+    }
+    for (level in 0..2) {
+        val budget = width - 2 * horizontal - capWidth - 4 - if (level < 2) chartWidth + 4 else 0
+        val fits = lines.all { (symbol, quote, schedule) ->
+            paint.typeface = Typeface.DEFAULT_BOLD
+            paint.textSize = symbolSize
+            val symbolWidth = minOf(paint.measureText(symbol), if (small) 56f else 64f)
+            val line = sessionLine(quote,schedule,chinese,level)
+            paint.typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            paint.textSize = quoteSize
+            val sessionWidth = line?.let { paint.measureText(it.text) + 4 } ?: 0f
+            symbolWidth + sessionWidth <= budget
+        }
+        if (fits) return level
+    }
+    return 3
+}
+
+private fun WidgetSessionLine.styled(palette: Palette, session: Session, changeColor: Int) =
+    SpannableString(text.replaceFirst("☀", "☀\uFE0E")).apply {
+        val tagEnd = if (tag.isEmpty()) length else indexOf(' ')
+        setSpan(ForegroundColorSpan(session.tint(palette)), 0, tagEnd, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        change?.let { setSpan(ForegroundColorSpan(changeColor), length - it.length, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE) }
     }
 
 internal fun widgetCaption(cell: Cell, market: MarketSchedule?, close: String, updated: String): Pair<String,String> {
@@ -346,44 +361,59 @@ open class StockWidget : AppWidgetProvider() {
                 setInt(R.id.columns,"setMinimumHeight",bodyHeight)
                 if (Build.VERSION.SDK_INT >= 31) setViewLayoutHeight(R.id.columns,bodyHeight.toFloat(),TypedValue.COMPLEX_UNIT_PX)
                 setInt(R.id.rule, "setBackgroundColor", p.divider)
-                setViewVisibility(R.id.rule, if (!rows.peek && (position+1) % rows.count == 0) View.GONE else View.VISIBLE)
+                setViewVisibility(R.id.rule, if ((position+1) % rows.count == 0) View.GONE else View.VISIBLE)
                 val schedule = marketSchedule(ticker,quote?.venue ?: VenueInfo(),clock)
-                val line = cell.sessionLine(quote, schedule, locale.language == "zh")
+                val level = cell.fitLevel(state, clock, locale.language == "zh")
+                val line = cell.sessionLine(quote, schedule, locale.language == "zh", level)
                 val print = quote.activePrint(schedule)
-                val subtitle = if (line != null && schedule != null) {
-                    val percent = print?.percentFrom(quote)
-                    val ink = p.market(percent, state.settings.invert)
-                    line.styled(context, cell, p, schedule.session, if (!cell.header && percent == 0.0) ink.text else ink.stroke)
-                } else if (cell.header) ticker.name else null
-                setViewVisibility(R.id.session_glyph, View.GONE)
-                setTextViewText(R.id.symbol, ticker.symbol)
-                setTextViewText(R.id.company, subtitle)
-                setViewVisibility(R.id.company, if (subtitle == null) View.GONE else View.VISIBLE)
-                if (!cell.header) {
-                    val lineHeight = if (cell.size == WidgetSize.Small) 11.5f else 12f
-                    setInt(R.id.company, "setMinimumHeight", (lineHeight * density).roundToInt())
+                val sessionText = if (line != null && schedule != null)
+                    line.styled(p, schedule.session, p.market(print?.percentFrom(quote),state.settings.invert).stroke) else null
+                val company = ticker.name.takeIf { cell.header }
+                val chartWidth = if (level < 2) cell.chartWidth else 0
+                val quoteWidth = if (sessionText == null) 0 else {
+                    val paint = android.text.TextPaint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                        typeface = Typeface.create("sans-serif-medium",Typeface.NORMAL)
+                        textSize = cell.quoteSize * density
+                    }
+                    kotlin.math.ceil(paint.measureText(sessionText.toString()) / density).toInt() + 5
                 }
+                val symbolBudget = cell.width - 2*cell.horizontal - cell.capWidth - 4 - quoteWidth -
+                    (if (chartWidth > 0) chartWidth + 4 else 0)
+                val symbol = SpannableString(ticker.symbol)
+                if (level == 4 && sessionText != null) {
+                    val paint = android.text.TextPaint().apply { typeface = Typeface.DEFAULT_BOLD; textSize = cell.symbolSize }
+                    val scale = ((symbolBudget - 1) / paint.measureText(ticker.symbol).coerceAtLeast(1f)).coerceIn(.68f,1f)
+                    symbol.setSpan(android.text.style.ScaleXSpan(scale),0,symbol.length,Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                }
+                setTextViewText(R.id.symbol,symbol)
+                setInt(R.id.symbol,"setMaxWidth",context.px(symbolBudget.coerceIn(1,if (cell.small) 56 else 64)))
+                setTextViewText(R.id.session_quote, sessionText)
+                setTextColor(R.id.session_quote, p.secondary)
+                setViewVisibility(R.id.session_quote, if (sessionText != null) View.VISIBLE else View.GONE)
+                setTextViewText(R.id.company, company)
+                setViewVisibility(R.id.company, if (company == null) View.GONE else View.VISIBLE)
                 setTextViewText(R.id.price, formatPrice(quote?.price))
                 setTextViewText(R.id.change, if (cell.compact && quote?.percent == null) "—" else formatChange(quote?.percent, true))
-                setTextColor(R.id.symbol, p.text); setTextColor(R.id.company, if (cell.header && print != null) p.text else p.secondary)
+                setTextColor(R.id.symbol, p.text); setTextColor(R.id.company, p.secondary)
                 setTextColor(R.id.price, if (quote == null) p.secondary else p.text)
                 setTextColor(R.id.change, color.text)
                 setInt(R.id.change, "setBackgroundResource", cap)
-                val capWidth = listOf(48, 46, 56, 60)[cell.tier]
+                val capWidth = cell.capWidth
                 setInt(R.id.change, "setWidth", context.px(capWidth))
-                setInt(R.id.change, "setHeight", ((if (cell.compact || cell.height < 152) 15f else if (cell.header) 16f else 15.5f) * context.resources.displayMetrics.density).roundToInt())
+                setInt(R.id.change, "setHeight", ((if (cell.header) 17f else 15.5f) * context.resources.displayMetrics.density).roundToInt())
                 setViewPadding(R.id.price,0,0,0,if (cell.header) (1.5f*density).toInt() else 0)
                 setInt(R.id.price, "setMaxWidth", context.px(if (cell.size == WidgetSize.Small) 48 else capWidth+6))
                 val capPad = context.px(if (cell.compact) 4 else 5)
                 setViewPadding(R.id.change, capPad, 0, capPad, 0)
-                val gap = context.px(listOf(6, 6, 8, 10)[cell.tier])
-                setViewPadding(R.id.identity, 0, 0, if (cell.chartWidth == 0) 0 else if (cell.size == WidgetSize.Small) context.px(4) else gap, 0)
+                val gap = context.px(4)
+                setViewPadding(R.id.identity, 0, 0, if (chartWidth > 0) gap else 0, 0)
                 setViewPadding(R.id.numbers, gap, 0, 0, 0)
-                listOf(R.id.symbol to if (cell.compact) 12.5f else 13.5f, R.id.company to if (!cell.header || cell.compact || line != null) 9.5f else 10.5f,
-                    R.id.price to if (cell.compact || cell.height < 152) 11.5f else 12.5f, R.id.change to if (cell.compact) 9.5f else 10f)
+                listOf(R.id.symbol to cell.symbolSize, R.id.session_quote to cell.quoteSize, R.id.company to 10.5f,
+                    R.id.price to if (cell.small) 13f else if (cell.header) 14f else 13.5f,
+                    R.id.change to if (cell.small) 10f else if (cell.header) 11f else 10.5f)
                     .forEach { (id, size) -> setTextViewTextSize(id, TypedValue.COMPLEX_UNIT_DIP, size) }
-                setViewVisibility(R.id.chart, if (cell.chartWidth > 0) View.VISIBLE else View.GONE)
-                if (cell.chartWidth > 0) setImageViewBitmap(R.id.chart, Sparkline.bitmap(cell.chartWidth, cell.chartHeight,
+                setViewVisibility(R.id.chart, if (chartWidth > 0) View.VISIBLE else View.GONE)
+                if (chartWidth > 0) setImageViewBitmap(R.id.chart, Sparkline.bitmap(chartWidth, cell.chartHeight,
                     context.resources.displayMetrics.density, quote, p, state.settings.invert))
                 setOnClickFillInIntent(R.id.item, Intent().putExtra("symbol", ticker.symbol))
             }

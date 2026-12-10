@@ -18,24 +18,10 @@ class WidgetSessionLineTest {
             val now = clock(at)
             val quote = quote(session, now)
             val schedule = marketSchedule(ticker, venue, now)
-            val (glyph, full, short, zh) = when (session) {
-                Session.OVERNIGHT -> listOf("☾", "Overnight", "Night", "夜盘")
-                Session.PRE_MARKET -> listOf("☀", "Pre", "Pre", "盘前")
-                else -> listOf("◐", "Post", "Post", "盘后")
-            }
-            for (chinese in listOf(false, true)) {
-                for (width in listOf(132, 168, 187, 188, 196, 240, 259, 260, 289, 290, 336)) {
-                    val size = if (width < 240) WidgetSize.Small else WidgetSize.Medium
-                    val cell = Cell(width, 162, size)
-                    val tag = when {
-                        width < 260 -> glyph
-                        chinese -> "$glyph $zh"
-                        width < 290 -> "$glyph $short"
-                        else -> "$glyph $full"
-                    }
-                    assertEquals("$tag 101.25" + if (width >= 188) " +1.25%" else "",
-                        cell.sessionLine(quote, schedule, chinese)?.text)
-                }
+            val glyph = session.glyph
+            val cell = Cell(336,162,WidgetSize.Medium)
+            for ((level, text) in listOf("$glyph 101.25 +1.25%", "$glyph 101.25", "$glyph 101.25", "101.25", "101.25").withIndex()) {
+                assertEquals(text,cell.sessionLine(quote,schedule,false,level)?.text)
             }
         }
     }
@@ -46,11 +32,11 @@ class WidgetSessionLineTest {
         for (size in listOf(WidgetSize.Small, WidgetSize.Medium)) {
             val cell = Cell(if (size == WidgetSize.Small) 168 else 336, 162, size)
             val active = marketSchedule(ticker, venue, now)
-            assertNull(cell.sessionLine(null, active, false))
-            assertNull(cell.sessionLine(overnight.copy(print = null), active, false))
+            assertNull(cell.sessionLine(null, active, false, 0))
+            assertNull(cell.sessionLine(overnight.copy(print = null), active, false, 0))
             for (at in listOf("2026-12-07T12:00", "2026-12-07T20:30", "2026-12-07T22:48",
                     "2026-12-12T12:00", "2026-12-25T12:00")) {
-                assertNull(cell.sessionLine(overnight, marketSchedule(ticker, venue, clock(at)), false))
+                assertNull(cell.sessionLine(overnight, marketSchedule(ticker, venue, clock(at)), false, 0))
             }
         }
     }

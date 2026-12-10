@@ -60,7 +60,7 @@ class WidgetPreviewTest {
                     val parent = android.widget.FrameLayout(context)
                     for (cell in listOf(Cell(168,162,WidgetSize.Small), Cell(336,162,WidgetSize.Medium),
                             Cell(336,346,WidgetSize.Large), Cell(132,140,WidgetSize.Small),
-                            Cell(268,140,WidgetSize.Medium), Cell(268,292,WidgetSize.Large))) {
+                            Cell(268,140,WidgetSize.Medium), Cell(268,292,WidgetSize.Large), Cell(196,156,WidgetSize.Small), Cell(396,320,WidgetSize.Large))) {
                         val card = StockWidget.frame(context, null, cell, state, true).apply(context, parent)
                         fun exact(px: Int) = View.MeasureSpec.makeMeasureSpec(px, View.MeasureSpec.EXACTLY)
                         card.measure(exact(cell.width * dpi / 160), exact(cell.height * dpi / 160))
@@ -77,11 +77,20 @@ class WidgetPreviewTest {
                             used += row.height
                             heights += row.height
                             count++
-                            for (id in listOf(R.id.symbol, R.id.company, R.id.price, R.id.change)) {
+                            val symbol = row.findViewById<TextView>(R.id.symbol)
+                            val session = row.findViewById<TextView>(R.id.session_quote)
+                            val company = row.findViewById<TextView>(R.id.company)
+                            assertEquals(if (cell.header) View.VISIBLE else View.GONE, company.visibility)
+                            if (extended && state.snapshot.availableQuote(state.tickers[index].symbol) != null) {
+                                assertEquals(View.VISIBLE,session.visibility)
+                                assertTrue(session.left >= symbol.right)
+                                assertEquals(symbol.parent,session.parent)
+                            }
+                            for (id in listOf(R.id.symbol, R.id.session_quote, R.id.company, R.id.price, R.id.change)) {
                                 val text = row.findViewById<TextView>(id)
                                 if (text.visibility == View.GONE) continue
                                 assertTrue("Text clipped: ${text.text}", text.height >= text.layout.height)
-                                if (id == R.id.change || (id == R.id.company && !cell.header)) assertEquals(0, text.layout.getEllipsisCount(0))
+                                if (id == R.id.session_quote || id == R.id.price || id == R.id.change || (id == R.id.company && !cell.header)) assertEquals(0, text.layout.getEllipsisCount(0))
                             }
                         }
                         measures += "$dpi $extended $cell $heights $count"
@@ -120,8 +129,8 @@ class WidgetPreviewTest {
                         assertEquals(right,card.findViewById<TextView>(R.id.caption_right).text.toString())
                         val row = StockWidget.row(ui.activity,cell,data,true,0).apply(ui.activity,parent)
                         assertEquals("-7.81%",row.findViewById<TextView>(R.id.change).text.toString())
-                        assertEquals(if (size == WidgetSize.Small) "☾ 138.07" else "☾ Overnight 138.07 -0.53%",
-                            row.findViewById<TextView>(R.id.company).text.toString())
+                        assertEquals(if (size == WidgetSize.Small) "☾ 138.07" else "☾ 138.07 -0.53%",
+                            row.findViewById<TextView>(R.id.session_quote).text.toString())
                     }
                 }
             }
@@ -149,16 +158,17 @@ class WidgetPreviewTest {
                     val views = StockWidget.row(ui.activity, cell, state, true, 0)
                     val view = row?.also { views.reapply(ui.activity, it) } ?: views.apply(ui.activity, null)
                     row = view
-                    val subtitle = view.findViewById<TextView>(R.id.company)
+                    val subtitle = view.findViewById<TextView>(R.id.session_quote)
+                    assertEquals(if (cell.header) ticker.name else "",view.findViewById<TextView>(R.id.company).text.toString())
                     val expected = when (session) {
-                        Session.OVERNIGHT -> if (size == WidgetSize.Small) "☾ 101.00" else "☾ 夜盘 101.00 +1.00%"
+                        Session.OVERNIGHT -> if (size == WidgetSize.Small) "☾ 101.00" else "☾ 101.00 +1.00%"
                         Session.PRE_MARKET -> when {
-                            at == "04:00:03" -> if (size == WidgetSize.Small) "" else "☀ 盘前 · 等待报价"
+                            at == "04:00:03" -> if (size == WidgetSize.Small) "" else "☀ 等待报价"
                             size == WidgetSize.Small -> "☀ 101.00"
-                            else -> "☀ 盘前 101.00 +1.00%"
+                            else -> "☀ 101.00 +1.00%"
                         }
-                        Session.AFTER_HOURS -> if (size == WidgetSize.Small) "◐ 101.00" else "◐ 盘后 101.00 +1.00%"
-                        else -> if (cell.header) ticker.name else ""
+                        Session.AFTER_HOURS -> if (size == WidgetSize.Small) "◐ 101.00" else "◐ 101.00 +1.00%"
+                        else -> ""
                     }
                     assertEquals(expected, subtitle.text.toString().replace("\uFE0E", ""))
                     assertEquals(if (expected.isEmpty()) View.GONE else View.VISIBLE, subtitle.visibility)
