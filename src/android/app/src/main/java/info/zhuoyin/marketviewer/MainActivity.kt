@@ -278,7 +278,8 @@ private fun MarketScreen(app: MarketApplication, state: MarketState, fold: Foldi
                     .clickable(interactionSource = null, indication = null, onClick = closePage))
                 val card = if (pnlPane) Modifier.padding(start = sidebar + gutter) else if (wide) Modifier.align(Alignment.Center).padding(24.dp).widthIn(max = 560.dp)
                     .heightIn(max = 720.dp).fillMaxHeight(.88f).clip(RoundedCornerShape(20.dp)) else Modifier
-                Box(card.fillMaxSize().background(Color(if (page == "Settings") p.grouped else p.canvas))) {
+                Box(card.fillMaxSize().background(Color(if (page == "Settings") p.grouped else p.canvas))
+                    .pointerInput(Unit) {}) {
                     when (page) {
                         "PnL", "Positions" -> Box(if (searchDetail != null) Modifier.clearAndSetSemantics {} else Modifier) {
                             PortfolioScreen(app,state,page == "Positions",pnlPane,attemptFinished,refresh,closePage,{ page = "Search" }) { searchDetail = it }

@@ -2,6 +2,23 @@
 set -euo pipefail
 pkg=info.zhuoyin.marketviewer
 suites=${MARKET_CAPTURE_SUITES:-round8}
+if [[ $suites == round8i-nav ]]; then
+    dest=/screenshots/v0.1.9-splits
+    mkdir -p "$dest"
+    adb shell cmd connectivity airplane-mode enable
+    adb shell cmd uimode night yes
+    adb shell cmd overlay disable --user 0 com.android.systemui.emulation.pixel_6
+    for method in pnlStaysAndKeepsScrollAcrossRefreshes pnlIgnoresTapsOnStaticAreas editPositionsKeepsInputAcrossRefreshesAndTaps detailLotsSheetSurvivesRefreshes; do
+        result=$(adb shell am instrument -w -e releaseShots yes -e class "$pkg.RefreshNavigationDeviceTest#$method" "$pkg.test/$pkg.MarketTestRunner")
+        echo "$result"
+        [[ $result == *'OK ('* ]]
+    done
+    for name in $(adb shell run-as "$pkg" ls files/round8i-nav | tr -d '\r'); do
+        [[ $name == *.png ]] || continue
+        adb exec-out run-as "$pkg" cat "files/round8i-nav/$name" > "$dest/$name"
+    done
+    exit 0
+fi
 if [[ $suites == round8i ]]; then
     dest=/screenshots/v0.1.9-splits
     mkdir -p "$dest"

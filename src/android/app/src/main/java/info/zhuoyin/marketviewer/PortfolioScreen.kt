@@ -12,6 +12,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.*
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.*
@@ -71,14 +72,23 @@ internal fun PortfolioScreen(app: MarketApplication, state: MarketState, edit: B
     val updateTable: UpdateTable = { transform ->
         app.scope.launch(Dispatchers.Main.immediate) { app.store.updatePnlTable(transform) }
     }
-    val sorted = if (edit) rows else state.pnlTable.sorted(rows)
+    var reorder by remember { mutableIntStateOf(0) }
+    val explicitRefresh: () -> Unit = {
+        reorder++
+        refresh()
+    }
+    val order = remember(edit, state.pnlTable.orderKey(rows), reorder) {
+        state.pnlTable.sorted(rows).map { it.ticker.symbol }
+    }
+    val sorted = if (edit) rows else rows.inOrder(order)
     val unheld = state.tickers.filterNot { it.symbol in state.positions }
     val total = totals(rows)
-    BoxWithConstraints(Modifier.fillMaxSize().background(Color(p.canvas))) {
+    BoxWithConstraints(Modifier.fillMaxSize().background(Color(p.canvas)).pointerInput(Unit) {}) {
         val wideSummary = maxWidth >= 600.dp
         val inset = if (maxWidth < 360.dp) 14.dp else 16.dp
         val viewport = maxWidth
         val scroll = rememberScrollState()
+        val pnlList = rememberLazyListState()
         val layout = remember(state.pnlTable, viewport, scroll) { PnlLayout(state.pnlTable, scroll, viewport, inset) }
         val section = Modifier.padding(horizontal = inset)
         Column(Modifier.fillMaxSize()) {
@@ -98,17 +108,17 @@ internal fun PortfolioScreen(app: MarketApplication, state: MarketState, edit: B
                     modifier = Modifier.weight(1f),
                 )
             } else {
-                LazyColumn(contentPadding = PaddingValues(bottom = 24.dp)) {
-                    if (state.quoteBanner(clock.millis(),attemptFinished) != null) item {
-                        Box(section) { QuoteStatusBanner(state,clock.millis(),refresh) }
+                LazyColumn(state = pnlList, modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
+                    if (state.quoteBanner(clock.millis(),attemptFinished) != null) item(key = "pnl:banner") {
+                        Box(section) { QuoteStatusBanner(state,clock.millis(),explicitRefresh) }
                     }
-                    if (rows.isEmpty()) item {
+                    if (rows.isEmpty()) item(key = "pnl:empty") {
                         Column(Modifier.fillMaxWidth().then(section).padding(vertical = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                             Label(ctx.getString(R.string.pnl_empty_title), 20, p.text, weight = FontWeight.Bold)
                             Label(ctx.getString(R.string.pnl_empty_body), 14, p.secondary, Modifier.padding(12.dp), lines = 4)
                             if (unheld.isEmpty()) TextButton(onClick = search) { Text(ctx.getString(R.string.empty_search_cta)) }
                         }
-                    } else item {
+                    } else item(key = "pnl:summary") {
                         Column(Modifier.fillMaxWidth().then(section).padding(vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Label(ctx.getString(if (rows.size == 1) R.string.pnl_one_holding else R.string.pnl_eyebrow, rows.size), 11, p.secondary, Modifier.weight(1f))
@@ -145,7 +155,7 @@ internal fun PortfolioScreen(app: MarketApplication, state: MarketState, edit: B
                                 yearEnd.format(locale.dateFormat("MMM d, yyyy"))), 11, p.secondary, lines = 2)
                         }
                     }
-                    if (rows.isNotEmpty()) item {
+                    if (rows.isNotEmpty()) item(key = "pnl:holdingsHeader") {
                         Row(section.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                             Label(ctx.getString(R.string.pnl_holdings),
                                 12, p.secondary, Modifier.weight(1f), FontWeight.SemiBold)
@@ -157,11 +167,11 @@ internal fun PortfolioScreen(app: MarketApplication, state: MarketState, edit: B
                             }
                         }
                     }
-                    if (rows.isNotEmpty()) stickyHeader { PnlTableHeader(layout, updateTable) }
+                    if (rows.isNotEmpty()) stickyHeader(key = "pnl:tableHeader") { PnlTableHeader(layout, updateTable) }
                     items(sorted, key = { it.ticker.symbol }) { h ->
                         PnlHoldingRow(layout, h, state.settings.invert, busy, h.ticker.symbol in awaiting) { detail(h.ticker) }
                     }
-                    if (rows.isNotEmpty()) item {
+                    if (rows.isNotEmpty()) item(key = "pnl:footer") {
                         Column(section.padding(vertical = 8.dp)) {
                             val missing = rows.filter { it.mark.mark == null }
                             val noYear = rows.filter { it.mark.mark != null && it.ytd == null && it.ticker.symbol !in awaiting }
@@ -174,7 +184,7 @@ internal fun PortfolioScreen(app: MarketApplication, state: MarketState, edit: B
                         }
                     }
                     if (unheld.isNotEmpty() && rows.isEmpty()) {
-                        item { Label(ctx.getString(R.string.pnl_empty_add_from),12,p.secondary,section) }
+                        item(key = "pnl:addFrom") { Label(ctx.getString(R.string.pnl_empty_add_from),12,p.secondary,section) }
                         items(unheld.take(6), key = Ticker::symbol) { ticker ->
                             Row(Modifier.fillMaxWidth().then(section).heightIn(min = 52.dp).clickable { editor = ticker }, verticalAlignment = Alignment.CenterVertically) {
                                 Column(Modifier.weight(1f)) { Label(ticker.symbol,16,p.text,weight = FontWeight.Bold); Label(ticker.name,12,p.secondary) }
