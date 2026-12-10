@@ -195,10 +195,14 @@ Mockup: [two-pane-edit-dark.html](mockups/two-pane-edit-dark.html)
 - **Layout**: Preserves the exact **"one option per row"** grouped card specification from [design-spec.md](design-spec.md) §5 (`56dp` rows, `Refresh Interval` + WorkManager/AlarmManager footer note, `Invert Gain / Loss Colors` with live swatch preview, `Theme`).
 - **Close**: Top-left close `×` (or back arrow), scrim tap, or system Back returns immediately to Two-Pane with all changes (theme, color inversion, refresh cadence) already applied live to both panes and all widgets.
 
-### 5.4 Business News (Modal Sheet Overlay)
-- **Entry**: Tap or drag upward on the compact `72dp` frosted `"Business News"` dock at the bottom of the left sidebar.
-- **Presentation**: Centered modal bottom sheet (`maxWidth = 600dp`, `height = 88%` viewport, top corners `24dp`, `color.bg.scrim` backdrop over both panes).
-- **Article Detail**: Still opens via themed **Chrome Custom Tab**; closing the Custom Tab returns to the expanded News sheet at the exact scroll position, and dismissing the sheet returns cleanly to the two-pane layout.
+### 5.4 Business News — Hidden in v0.1.9
+- **v0.1.9**: The sidebar `"Business News"` dock and the modal News sheet are **removed** (no peek, no swipe/tap trigger, no auto-open on launch). A restored `page = "News"` is coerced to `"Stocks"`. See [round8-v019.md](round8-v019.md) §3. If News returns later, articles open through `openNews(url)` (plain `ACTION_VIEW`, http/https only), not Custom Tabs ([round8-v019.md](round8-v019.md) §9).
+- *(Superseded v0.1.x behavior: a `72dp` frosted dock opened a centered `600dp` sheet, and articles opened in a themed Chrome Custom Tab.)*
+
+### 5.5 Positions & P&L (v0.1.9)
+- **Edit Positions**: a centered modal card (`560dp`, like Settings), with the detail pane live underneath. See [round8-v019.md](round8-v019.md) §7.
+- **P&L**: replaces the right Detail pane in place. See [pnl.md](pnl.md) §2.2.
+- **Narrow sidebar header**: the wall clock wraps to a second line that always includes the zone. See [round8-v019.md](round8-v019.md) N1.
 
 ---
 

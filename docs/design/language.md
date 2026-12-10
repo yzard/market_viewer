@@ -138,7 +138,7 @@ Every user-visible string across the entire application—audited from all 24 Ko
 | `action_more` | `More` | `更多` | Overflow button contentDescription |
 | `action_search` | `Search` | `搜索` | Search button contentDescription, Detail back origin |
 | `menu_edit_watchlist` | `Edit Watchlist` | `编辑自选股` | Overflow menu |
-| `menu_refresh_now` | `Refresh Now` | `立即刷新` | Overflow menu |
+| `menu_refresh_now` | ~~`Refresh Now`~~ | ~~`立即刷新`~~ | **Retired in v0.1.9** (§4.10) |
 | `menu_settings` | `Settings` | `设置` | Overflow menu & Settings top bar |
 | `action_delete` | `Delete` | `删除` | Swipe-to-delete reveal |
 | `action_retry` | `Retry` | `重试` | Offline banner, News error, Detail error |
@@ -148,7 +148,7 @@ Every user-visible string across the entire application—audited from all 24 Ko
 | `action_restore` | `Restore` | `恢复` | Restore defaults dialog confirm |
 | `list_capsules_prefix` | `Capsules: %1$s` | `涨跌幅基准：%1$s` | Stock List session strip line 2 |
 | `list_error_load` | `Couldn’t load market data` | `无法加载行情数据` | Stock List error banner |
-| `list_offline_age` | `Offline · Showing quotes from %1$s` | `离线 · 显示 %1$s 的行情` | Stock List stale banner |
+| `list_offline_age` | ~~`Offline · Showing quotes from %1$s`~~ | ~~`离线 · 显示 %1$s 的行情`~~ | **Retired in v0.1.9** → `list_stale_age` (§4.10) |
 | `list_quote_unavailable_snack` | `%1$s: Quote currently unavailable from Yahoo Finance` | `%1$s：Yahoo Finance 暂未提供该行情` | Unavailable capsule tap snackbar |
 | `list_removed_snack` | `Removed %1$s` | `已移除 %1$s` | Watchlist removal snackbar |
 | `empty_watchlist_title` | `Your watchlist is empty` | `自选股列表为空` | Empty Stock List & Two-Pane right pane |
@@ -375,7 +375,7 @@ Every user-visible string across the entire application—audited from all 24 Ko
 | `news_showing_saved` | `Showing saved news` | `显示已缓存新闻` | Offline saved news row |
 | `news_no_browser` | `No browser app found` | `未找到浏览器应用` | Snackbar |
 | `news_copy_link` | `Copy Link` | `复制链接` | Snackbar action |
-| `news_footer_hint` | `Tap any headline to read in Chrome Custom Tabs` | `点击标题在应用内浏览器阅读` | Sheet bottom footer |
+| `news_footer_hint` | `Tap any headline to open it in your browser` | `点击任意标题在浏览器中打开` | Sheet bottom footer (v0.1.9; News panel hidden, see [round8-v019.md](round8-v019.md) §3, §9) |
 
 ### 4.9 Positions & Split Adjustments (v0.1.6 — see [positions.md](positions.md))
 
@@ -419,6 +419,37 @@ Every user-visible string across the entire application—audited from all 24 Ko
 | `pos_remove_confirm` | `Remove` | `清除` | Clear confirm button |
 | `pos_saved_snack` | `Saved %1$s position` | `已保存 %1$s 持仓` | Snackbar |
 | `pos_removed_snack` | `Removed %1$s position` | `已清除 %1$s 持仓` | Snackbar |
+
+### 4.10 v0.1.9 Additions, Changes & Retirements (see [round8-v019.md](round8-v019.md) §10)
+
+| Key | `en` | `zh-CN` | Surface / Source |
+|---|---|---|---|
+| `menu_edit_positions` | `Edit Positions` | `编辑持仓` | Overflow menu item 3 |
+| `positions_title` | `Positions` | `持仓` | Positions page title |
+| `positions_section_held` | `HELD · %1$d` | `持仓 · %1$d` | Section eyebrow |
+| `positions_section_unheld` | `WATCHLIST · NO POSITION` | `自选股 · 无持仓` | Section eyebrow |
+| `positions_row_summary` | `%1$s sh · Avg %2$s` | `%1$s 股 · 均价 %2$s` | Held row line 2 |
+| `positions_row_cost` | `Cost %1$s` | `成本 %1$s` | Held row trailing |
+| `positions_not_in_watchlist` | `Not in watchlist` | `未在自选股` | Pill |
+| `positions_watch` | `+ Watch` | `+ 自选` | Add held symbol back to watchlist |
+| `positions_add` | `+ Add` | `+ 添加` | Add position |
+| `positions_empty` | `No positions yet` | `暂无持仓` | Empty state |
+| `list_removed_kept_snack` | `Removed %1$s · position kept` | `已移除 %1$s · 持仓已保留` | Watchlist removal of a held ticker |
+| `list_stale_age` | `Quotes may be out of date · Updated %1$s` | `行情可能已过时 · 更新于%1$s` | Yellow banner (age ≥ 2 h only) |
+| `a11y_refresh` | `Refresh` | `刷新` | List header accessibility action |
+| `pos_remove_short` | `Remove` | `移除` | Position form sticky footer |
+| `chart_day_today` | `Today` | `今日` | 1D page indicator, page 0 |
+| `chart_vs_close` | `vs %1$s close %2$s` | `较 %1$s 收盘 %2$s` | Prior-day readout |
+| `chart_no_overnight` | `No overnight data` | `无夜盘数据` | Prior-day overnight band |
+| `chart_now` | `Now` | `现价` | Prior-day current-price line label |
+| `chart_page_earlier` | `Earlier trading day` | `更早交易日` | `‹` button / a11y action |
+| `chart_page_later` | `Later trading day` | `较晚交易日` | `›` button / a11y action |
+| `chart_page_a11y` | `%1$s, page %2$d of %3$d` | `%1$s，第 %2$d 页，共 %3$d 页` | Pager semantics |
+| `widget_session_awaiting_inline` | `Awaiting` | `等待报价` | Widget L0 pre-market waiting |
+
+Retired: `menu_refresh_now`, `list_offline_age`. P&L keys (`menu_pnl`, `pnl_*`) are in [pnl.md](pnl.md) §10.
+
+**Narrow header zone line (N1)**: In compact headers (sidebar `< 360dp` or font scale `>= 1.2`), the wall clock moves to its own second line and always carries the zone: `Sun 10:48 PM EST` / `EDT` (en) and `周日 22:48 美东时间` (zh-CN). It falls back to `ET` / `美东` only if a measurement overflows. No new keys; it uses `timeLabel(…, "EEE h:mm a z")`.
 
 ---
 

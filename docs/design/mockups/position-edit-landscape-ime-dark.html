@@ -1,0 +1,54 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"/><title>market_viewer — edit position landscape IME (dark, N2/N3)</title><style>* { box-sizing:border-box; margin:0; padding:0; }
+html,body { background:#000; color:#fff; font-family:-apple-system, BlinkMacSystemFont, "Roboto", "Segoe UI", "Noto Sans CJK SC", "PingFang SC", "Microsoft YaHei UI", "Helvetica Neue", Arial, sans-serif; -webkit-font-smoothing:antialiased; overflow:hidden; }
+.tnum { font-variant-numeric: tabular-nums; }
+.ann { position:absolute; font-size:10px; font-weight:600; color:#FF9F0A; font-family:-apple-system, BlinkMacSystemFont, "Roboto", "Segoe UI", "Noto Sans CJK SC", "PingFang SC", "Microsoft YaHei UI", "Helvetica Neue", Arial, sans-serif; white-space:nowrap; }
+.annbox { position:absolute; border:1px dashed #FF9F0A; pointer-events:none; }
+
+html,body { width:852px; height:393px; }
+.app { position:absolute; inset:0; background:#000; opacity:.45; padding:24px 60px; }
+.app .h { font-size:26px; font-weight:700; } .app .p { font-size:13px; color:#8E8E93; margin-top:6px; }
+.scrim { position:absolute; inset:0; background:rgba(0,0,0,.5); }
+.sheet { position:absolute; left:146px; width:560px; top:22px; bottom:180px; background:#1C1C1E; border-radius:24px 24px 0 0; display:flex; flex-direction:column; overflow:hidden; }
+.hd { padding:6px 18px 4px 18px; flex-shrink:0; }
+.hr { display:flex; align-items:center; justify-content:space-between; }
+.ttl { font-size:17px; font-weight:700; } .x { color:#0A84FF; font-size:18px; padding:4px 10px; }
+.cp { font-size:12px; color:#8E8E93; }
+.fields { flex:1; overflow:hidden; padding:2px 18px; position:relative; }
+.fl { border:1px solid #48484A; border-radius:6px; height:44px; margin-top:8px; position:relative; padding:0 12px; display:flex; align-items:center; font-size:15px; }
+.fl.f { border:2px solid #0A84FF; }
+.fl label { position:absolute; top:-8px; left:10px; background:#1C1C1E; padding:0 4px; font-size:11px; color:#8E8E93; }
+.fl.f label { color:#0A84FF; }
+.caret { width:1.5px; height:18px; background:#0A84FF; margin-left:1px; }
+.tot { margin-top:8px; background:#2C2C2E; border-radius:10px; padding:8px 10px; display:flex; justify-content:space-between; font-size:13px; color:#8E8E93; }
+.tot b { color:#fff; font-weight:400; font-size:15px; }
+.fade { position:absolute; left:0; right:0; bottom:0; height:18px; background:linear-gradient(180deg,rgba(28,28,30,0),#1C1C1E); }
+.foot { flex-shrink:0; border-top:.5px solid #38383A; padding:8px 18px 8px 18px; display:flex; gap:12px; }
+.btnsave { flex:1; height:44px; border-radius:12px; background:#0A84FF; color:#fff; font-size:15px; font-weight:600; display:flex; align-items:center; justify-content:center; }
+.btnrm { min-width:88px; height:44px; border-radius:12px; color:#FF453A; font-size:15px; font-weight:600; display:flex; align-items:center; justify-content:center; padding:0 12px; }
+.ime { position:absolute; left:0; right:0; bottom:0; height:180px; background:#2A2A2C; padding:8px 120px 10px; border-top:.5px solid #3a3a3c; }
+.kr { display:flex; gap:8px; margin-bottom:7px; }
+.k { flex:1; height:34px; border-radius:7px; background:#4A4A4D; color:#fff; font-size:18px; display:flex; align-items:center; justify-content:center; }
+.imetag { position:absolute; right:10px; top:6px; font-size:10px; color:#8E8E93; }
+.mline { position:absolute; left:120px; right:120px; height:0; border-top:1px dashed #FF9F0A; }
+</style></head><body>
+<div class="app"><div class="h">NVDA</div><div class="p">NVIDIA Corporation · 138.81</div></div>
+<div class="scrim"></div>
+<div class="sheet" id="sheet">
+ <div class="hd"><div class="hr"><div class="ttl">Edit NVDA Position</div><div class="x">×</div></div><div class="cp tnum">Current price $138.81</div></div>
+ <div class="fields">
+  <div class="fl tnum"><label>Shares</label>120</div>
+  <div class="fl f tnum"><label>Avg Cost</label>98.40<span class="caret"></span></div>
+  <div class="tot tnum">Total cost <b>$11,808.00</b></div>
+  <div style="font-size:13px;color:#8E8E93;margin-top:10px">Acquired date</div>
+  <div class="fade"></div>
+ </div>
+ <div class="foot" id="foot"><div class="btnrm">Remove</div><div class="btnsave">Save Position</div></div>
+</div>
+<div class="ime"><div class="imetag">IME · 180dp</div><div class="kr"><div class="k">1</div><div class="k">2</div><div class="k">3</div><div class="k">−</div></div><div class="kr"><div class="k">4</div><div class="k">5</div><div class="k">6</div><div class="k">⏎</div></div><div class="kr"><div class="k">7</div><div class="k">8</div><div class="k">9</div><div class="k">⌫</div></div><div class="kr"><div class="k">,</div><div class="k">0</div><div class="k">.</div><div class="k">✓</div></div></div>
+<div class="mline" style="top:213px"></div><div class="mline" style="top:205px;border-top-style:dotted;opacity:.7"></div><div class="ann" style="left:712px;top:207px;font-size:9px">↕ 8dp · IME top</div>
+<div class="ann" style="left:712px;top:180px">Save.bottom = imeTop − 8dp</div>
+<div class="ann" style="left:712px;top:192px;color:#8E8E93;font-weight:500">Remove + Save both above IME</div>
+<div class="ann" style="left:712px;top:160px">sticky footer (outside scroll)</div>
+<div class="ann" style="left:712px;top:52px">header + fields scroll</div>
+<div class="ann" style="left:6px;top:4px">N2 / N3 · Pixel landscape 852×393 · Edit · ModalBottomSheet</div>
+</body></html>

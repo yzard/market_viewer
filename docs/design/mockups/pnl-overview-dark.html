@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"/><title>market_viewer — P&amp;L overview (en dark)</title>
+<style>* { box-sizing:border-box; margin:0; padding:0; }
+html,body { width:393px; height:852px; overflow:hidden; background:#000000; color:#FFFFFF; font-family:-apple-system, BlinkMacSystemFont, "Roboto", "Segoe UI", "Microsoft YaHei UI", "PingFang SC", "Noto Sans CJK SC", "Helvetica Neue", Arial, sans-serif; -webkit-font-smoothing:antialiased; }
+.tnum { font-variant-numeric: tabular-nums; }
+.screen { position:relative; width:393px; height:852px; overflow:hidden; display:flex; flex-direction:column; background:#000000; }
+.sb { height:36px; padding:10px 22px 0 22px; display:flex; align-items:center; justify-content:space-between; color:#FFFFFF; flex-shrink:0; }
+.sbt { font-size:14px; font-weight:600; } .sbi { display:flex; gap:6px; align-items:center; }
+.gesture { position:absolute; bottom:8px; left:50%; transform:translateX(-50%); width:134px; height:4px; border-radius:2px; background:rgba(255,255,255,0.38); }
+.topbar { height:44px; padding:0 4px 0 8px; display:flex; align-items:center; justify-content:space-between; position:relative; flex-shrink:0; }
+.back { display:flex; align-items:center; color:#0A84FF; font-size:15.5px; height:40px; }
+.ttl { position:absolute; left:50%; transform:translateX(-50%); font-size:17px; font-weight:700; }
+.iconbtn { width:48px; height:44px; display:flex; align-items:center; justify-content:center; }
+.eyerow { display:flex; justify-content:space-between; align-items:center; height:16px; margin-top:8px; }
+.eyebrow { font-size:11px; font-weight:600; letter-spacing:0.4px; color:#8E8E93; }
+.live { display:flex; align-items:center; gap:5px; font-size:11px; color:#8E8E93; }
+.dot { width:5px; height:5px; border-radius:2.5px; background:#30D158; }
+.tvl { font-size:12px; color:#8E8E93; margin-top:10px; }
+.tv { font-size:34px; font-weight:700; line-height:38px; letter-spacing:-0.4px; }
+.costl { font-size:13px; color:#8E8E93; margin-top:2px; }
+.tiles { margin-top:12px; display:flex; background:#1C1C1E; border:0.5px solid rgba(255,255,255,0.08); border-radius:14px; min-height:76px;  }
+.tile { flex:1; padding:10px 12px; position:relative; }
+.tile + .tile::before { content:""; position:absolute; left:0; top:12px; bottom:12px; width:0.5px; background:#262628; }
+.tlbl { font-size:11.5px; font-weight:500; color:#8E8E93; }
+.tval { font-size:17px; font-weight:700; margin-top:3px; letter-spacing:-0.2px; }
+.tpct { font-size:13px; font-weight:600; margin-top:1px; }
+.basis { margin-top:8px; font-size:11px; color:#636366; }
+.sechdr { margin-top:20px; height:28px; display:flex; align-items:center; border-bottom:0.5px solid #262628; }
+.secttl { width:25%; font-size:12px; font-weight:600; letter-spacing:0.4px; color:#8E8E93; }
+.capgrid { flex:1; display:flex; }
+.cap { flex:1; text-align:right; font-size:10.5px; font-weight:600; color:#636366; }
+.row { padding:12px 0; border-bottom:0.5px solid #262628; }
+.l1 { display:flex; justify-content:space-between; align-items:baseline; height:22px; }
+.tk { font-size:17px; font-weight:700; letter-spacing:-0.2px; }
+.mv { font-size:16px; font-weight:600; }
+.l2 { display:flex; justify-content:space-between; align-items:center; height:17px; font-size:12.5px; color:#8E8E93; }
+.l2l { display:flex; align-items:center; gap:6px; }
+.tag { font-size:10px; font-weight:600; padding:1.5px 5px; border-radius:4px; background:#2C2C2E; color:#8E8E93; }
+.l3 { margin-top:8px; display:flex; }
+.l3pad { width:25%; }
+.cell { flex:1; text-align:right; }
+.cv { font-size:13.5px; font-weight:600; } .cp { font-size:11.5px; font-weight:500; margin-top:1px; }
+.foot { margin-top:14px; font-size:11px; line-height:15px; color:#636366; }
+.samp { position:absolute; right:10px; bottom:18px; font-size:9px; color:#636366; opacity:0.7; }
+</style></head>
+<body><div class="screen"><div class="sb"><span class="sbt">2:14</span><div class="sbi">
+<svg width="16" height="11" viewBox="0 0 16 11" fill="#FFFFFF"><rect x="0" y="7" width="2.6" height="4" rx="0.8"/><rect x="4" y="5" width="2.6" height="6" rx="0.8"/><rect x="8" y="2.5" width="2.6" height="8.5" rx="0.8"/><rect x="12" y="0" width="2.6" height="11" rx="0.8"/></svg>
+<svg width="15" height="11" viewBox="0 0 15 11" fill="none" stroke="#FFFFFF" stroke-width="1.4" stroke-linecap="round"><path d="M1.2 3.6C4.7 0.6 10.3 0.6 13.8 3.6"/><path d="M3.6 6.2C5.8 4.4 9.2 4.4 11.4 6.2"/><circle cx="7.5" cy="9.2" r="1.1" fill="#FFFFFF" stroke="none"/></svg>
+<svg width="24" height="12" viewBox="0 0 24 12" fill="none"><rect x="0.8" y="1.2" width="19.5" height="9.6" rx="2.5" stroke="#FFFFFF" stroke-opacity="0.45" stroke-width="1.1"/><rect x="2.4" y="2.8" width="15" height="6.4" rx="1.2" fill="#FFFFFF"/></svg></div></div>
+<div class="topbar"><div class="back"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#0A84FF" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg><span>Stocks</span></div><div class="ttl">P&amp;L</div><div class="iconbtn"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4v16M7 20l-3-3M7 20l3-3M17 20V4M17 4l-3 3M17 4l3 3"/></svg></div></div>
+<div style="padding:0 16px;">
+<div class="eyerow"><span class="eyebrow">PORTFOLIO · 6 HOLDINGS</span><span class="live tnum"><span class="dot"></span>Live · 2:14 PM EST</span></div>
+<div class="tvl">Total Value</div><div class="tv tnum">$57,080.65</div><div class="costl tnum">Cost $49,657.50</div>
+<div class="tiles"><div class="tile"><div class="tlbl">Today</div><div class="tval tnum" style="color:#30D158">+$131.20</div><div class="tpct tnum" style="color:#30D158">+0.23%</div></div><div class="tile"><div class="tlbl">YTD</div><div class="tval tnum" style="color:#30D158">+$2,015.85</div><div class="tpct tnum" style="color:#30D158">+3.66%</div></div><div class="tile"><div class="tlbl">Since Open</div><div class="tval tnum" style="color:#30D158">+$7,423.15</div><div class="tpct tnum" style="color:#30D158">+14.95%</div></div></div>
+<div class="basis tnum">Wed Dec 9 trading day · YTD vs Dec 31, 2025 close</div>
+<div class="sechdr"><span class="secttl">HOLDINGS</span><div class="capgrid"><span class="cap">Today</span><span class="cap">YTD</span><span class="cap">Since Open</span></div></div>
+<div class="row"><div class="l1"><span class="tk">VOO</span><span class="mv tnum">$16,734.25</span></div>
+<div class="l2"><span class="l2l tnum">25 sh · Avg $512.30</span><span class="tnum">669.37</span></div>
+<div class="l3"><div class="l3pad"></div><div class="cell"><div class="cv tnum" style="color:#FF453A">-$253.00</div><div class="cp tnum" style="color:#FF453A">-1.49%</div></div><div class="cell"><div class="cv tnum" style="color:#30D158">+$1,414.25</div><div class="cp tnum" style="color:#30D158">+9.23%</div></div><div class="cell"><div class="cv tnum" style="color:#30D158">+$3,926.75</div><div class="cp tnum" style="color:#30D158">+30.66%</div></div></div></div><div class="row"><div class="l1"><span class="tk">NVDA</span><span class="mv tnum">$13,881.00</span></div>
+<div class="l2"><span class="l2l tnum">100 sh · Avg $118.40</span><span class="tnum">138.81</span></div>
+<div class="l3"><div class="l3pad"></div><div class="cell"><div class="cv tnum" style="color:#30D158">+$384.00</div><div class="cp tnum" style="color:#30D158">+2.85%</div></div><div class="cell"><div class="cv tnum" style="color:#30D158">+$456.00</div><div class="cp tnum" style="color:#30D158">+3.40%</div></div><div class="cell"><div class="cv tnum" style="color:#30D158">+$2,041.00</div><div class="cp tnum" style="color:#30D158">+17.24%</div></div></div></div><div class="row"><div class="l1"><span class="tk">AAPL</span><span class="mv tnum">$9,804.00</span></div>
+<div class="l2"><span class="l2l tnum">40 sh · Avg $228.50<span class="tag">Opened Feb 10, 2026</span></span><span class="tnum">245.10</span></div>
+<div class="l3"><div class="l3pad"></div><div class="cell"><div class="cv tnum" style="color:#30D158">+$56.00</div><div class="cp tnum" style="color:#30D158">+0.57%</div></div><div class="cell"><div class="cv tnum" style="color:#30D158">+$664.00</div><div class="cp tnum" style="color:#30D158">+7.26%</div></div><div class="cell"><div class="cv tnum" style="color:#30D158">+$664.00</div><div class="cp tnum" style="color:#30D158">+7.26%</div></div></div></div><div class="row"><div class="l1"><span class="tk">QQQ</span><span class="mv tnum">$7,082.40</span></div>
+<div class="l2"><span class="l2l tnum">12 sh · Avg $455.00</span><span class="tnum">590.20</span></div>
+<div class="l3"><div class="l3pad"></div><div class="cell"><div class="cv tnum" style="color:#30D158">+$25.20</div><div class="cp tnum" style="color:#30D158">+0.36%</div></div><div class="cell"><div class="cv tnum" style="color:#30D158">+$837.60</div><div class="cp tnum" style="color:#30D158">+13.41%</div></div><div class="cell"><div class="cv tnum" style="color:#30D158">+$1,622.40</div><div class="cp tnum" style="color:#30D158">+29.71%</div></div></div></div><div class="row"><div class="l1"><span class="tk">TSLA</span><span class="mv tnum">$5,286.00</span></div>
+<div class="l2"><span class="l2l tnum">15 sh · Avg $410.00</span><span class="tnum">352.40</span></div>
+<div class="l3"><div class="l3pad"></div><div class="cell"><div class="cv tnum" style="color:#FF453A">-$114.00</div><div class="cp tnum" style="color:#FF453A">-2.11%</div></div><div class="cell"><div class="cv tnum" style="color:#FF453A">-$1,389.00</div><div class="cp tnum" style="color:#FF453A">-20.81%</div></div><div class="cell"><div class="cv tnum" style="color:#FF453A">-$864.00</div><div class="cp tnum" style="color:#FF453A">-14.05%</div></div></div></div><div class="row"><div class="l1"><span class="tk">AMD</span><span class="mv tnum">$4,293.00</span></div>
+<div class="l2"><span class="l2l tnum">30 sh · Avg $142.00<span class="tag">Opened today</span></span><span class="tnum">143.10</span></div>
+<div class="l3"><div class="l3pad"></div><div class="cell"><div class="cv tnum" style="color:#30D158">+$33.00</div><div class="cp tnum" style="color:#30D158">+0.77%</div></div><div class="cell"><div class="cv tnum" style="color:#30D158">+$33.00</div><div class="cp tnum" style="color:#30D158">+0.77%</div></div><div class="cell"><div class="cv tnum" style="color:#30D158">+$33.00</div><div class="cp tnum" style="color:#30D158">+0.77%</div></div></div></div>
+<div class="foot">Today follows the US 23/5 trading day. YTD compares with each stock’s last regular close of 2025 (or your cost if opened in 2026). Since Open compares with your split-adjusted average cost. Price change only; dividends are not included. Quotes from Yahoo Finance.</div>
+</div>
+<div class="gesture"></div></div></body></html>

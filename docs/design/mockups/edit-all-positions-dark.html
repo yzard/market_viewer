@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"/><title>market_viewer — Edit Positions page (v0.1.9 item 7, Dark)</title><style>* { box-sizing:border-box; margin:0; padding:0; }
+html,body { width:393px; height:852px; overflow:hidden; background:#000; color:#FFF; font-family:-apple-system,BlinkMacSystemFont,"Roboto","Segoe UI","Helvetica Neue",Arial,sans-serif; -webkit-font-smoothing:antialiased; }
+.tnum { font-variant-numeric:tabular-nums; }
+.screen { position:relative; width:393px; height:852px; overflow:hidden; display:flex; flex-direction:column; background:#000; }
+.sb { height:36px; padding:10px 22px 0 22px; display:flex; align-items:center; justify-content:space-between; flex-shrink:0; }
+.sbt { font-size:14px; font-weight:600; }
+.gesture { position:absolute; bottom:8px; left:50%; transform:translateX(-50%); width:134px; height:4px; border-radius:2px; background:rgba(255,255,255,0.38); z-index:40; }
+.header { padding:6px 16px 8px 16px; display:flex; justify-content:space-between; align-items:flex-start; }
+.t1 { font-size:34px; font-weight:700; line-height:36px; letter-spacing:-0.5px; }
+.t2 { font-size:34px; font-weight:600; line-height:36px; letter-spacing:-0.5px; color:#8E8E93; }
+.pill { margin-top:4px; height:36px; width:84px; border-radius:18px; background:#2C2C2E; border:0.5px solid rgba(255,255,255,0.08); display:flex; align-items:center; justify-content:space-evenly; }
+.strip { padding:0 16px 7px 16px; display:flex; flex-direction:column; gap:3px; }
+.stop { height:20px; display:flex; align-items:center; gap:6px; }
+.chip { height:20px; padding:0 7px; border-radius:6px; background:rgba(94,92,230,0.16); border:0.5px solid rgba(125,122,255,0.25); color:#9E9BFF; font-size:11px; font-weight:600; display:inline-flex; align-items:center; gap:4px; }
+.stime { font-size:11px; color:#8E8E93; white-space:nowrap; }
+.shint { font-size:10px; color:#8E8E93; display:flex; justify-content:space-between; }
+.live { display:inline-flex; align-items:center; gap:5px; }
+.dot { width:5px; height:5px; border-radius:50%; background:#30D158; }
+.hdiv { height:0.5px; background:#262628; margin-left:16px; }
+.row { position:relative; height:74px; padding:0 16px; }
+.row.reg { height:68px; }
+.main { position:absolute; left:16px; right:16px; top:0; bottom:16px; display:flex; align-items:center; gap:12px; }
+.row.reg .main { bottom:0; }
+.left { flex:1; min-width:0; }
+.tk { font-size:17px; font-weight:700; line-height:21px; letter-spacing:-0.2px; }
+.co { font-size:13px; line-height:16px; color:#8E8E93; margin-top:2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.right { width:88px; display:flex; flex-direction:column; align-items:flex-end; }
+.price { font-size:16px; font-weight:600; line-height:20px; }
+.cap { margin-top:4px; width:74px; height:24px; border-radius:6px; padding:0 6px; display:flex; align-items:center; justify-content:flex-end; font-size:13px; font-weight:600; }
+.ext { position:absolute; left:16px; right:16px; bottom:0; height:18px; display:flex; align-items:center; gap:4px; font-size:11px; font-weight:600; }
+.rdiv { position:absolute; left:16px; right:0; bottom:0; height:0.5px; background:#262628; }
+.banner { margin:8px 16px 2px 16px; border-radius:10px; background:#2C2210; display:flex; align-items:center; padding-left:12px; height:44px; }
+.banner .msg { flex:1; font-size:13px; color:#FFD60A; }
+.banner .btn { font-size:14px; font-weight:500; color:#0A84FF; padding:0 14px; height:40px; display:flex; align-items:center; }
+.scrim { position:absolute; inset:0; background:rgba(0,0,0,0.0); }
+.menu { position:absolute; top:88px; right:16px; width:216px; border-radius:14px; background:#1C1C1E; box-shadow:0 10px 30px rgba(0,0,0,0.6), 0 0 0 0.5px rgba(255,255,255,0.1); padding:6px 0; z-index:50; }
+.mi { height:46px; display:flex; align-items:center; gap:14px; padding:0 16px; font-size:16px; }
+.mi svg { flex-shrink:0; }
+.mdiv { height:0.5px; background:#38383A; margin:4px 14px; }
+.note { position:absolute; left:16px; right:16px; bottom:22px; font-size:11px; color:#636366; text-align:center; }
+</style></head><body><div class="screen"><div class="sb"><span class="sbt tnum">10:48</span><svg width="56" height="12" viewBox="0 0 56 12"><rect x="0" y="7" width="2.6" height="4" rx=".8" fill="#fff"/><rect x="4" y="5" width="2.6" height="6" rx=".8" fill="#fff"/><rect x="8" y="2.5" width="2.6" height="8.5" rx=".8" fill="#fff"/><rect x="12" y="0" width="2.6" height="11" rx=".8" fill="#fff"/><rect x="32.8" y="1.2" width="19.5" height="9.6" rx="2.5" stroke="#fff" stroke-opacity=".45" fill="none"/><rect x="34.4" y="2.8" width="15" height="6.4" rx="1.2" fill="#fff"/></svg></div><style>.top{height:44px;display:flex;align-items:center;padding:0 4px 0 8px;position:relative}.back{color:#0A84FF;font-size:15.5px;display:flex;align-items:center;gap:2px}.ttl{position:absolute;left:50%;transform:translateX(-50%);font-size:17px;font-weight:700}
+.eb{font-size:11px;font-weight:600;letter-spacing:.4px;color:#8E8E93;padding:18px 16px 6px 32px}
+.card{margin:0 16px;background:#1C1C1E;border-radius:14px;border:.5px solid rgba(255,255,255,.08);overflow:hidden}
+.pr{height:64px;display:flex;align-items:center;padding:0 12px 0 16px;position:relative}.pr+.pr::before,.ur+.ur::before{content:"";position:absolute;left:16px;right:0;top:0;height:.5px;background:#38383A}
+.pl{flex:1;min-width:0}.ps{font-size:17px;font-weight:700;display:flex;align-items:center;gap:6px}.tag{font-size:10px;font-weight:600;color:#AEAEB2;background:#2C2C2E;border-radius:4px;padding:2px 5px}
+.pd{font-size:13px;color:#8E8E93;margin-top:2px}.pc{font-size:13px;text-align:right}.chev{color:#636366;font-size:20px;margin-left:8px}
+.watch{color:#0A84FF;font-size:14px;font-weight:600;padding:0 8px;height:48px;display:flex;align-items:center}
+.ur{height:52px;display:flex;align-items:center;padding:0 8px 0 16px;position:relative}.us{font-size:16px;font-weight:700;width:58px}.uc{flex:1;font-size:13px;color:#8E8E93;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.add{color:#0A84FF;font-size:14px;font-weight:600;padding:0 10px;height:48px;display:flex;align-items:center}
+.foot{font-size:12px;color:#8E8E93;padding:12px 32px;line-height:16px}</style><div class="top"><span class="back"><svg width="12" height="20" viewBox="0 0 12 20"><path d="M10 2 2 10l8 8" stroke="#0A84FF" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>Stocks</span><span class="ttl">Positions</span></div><div class="eb">HELD · 4</div><div class="card"><div class="pr"><div class="pl"><div class="ps">VOO</div><div class="pd tnum">40 sh · Avg $512.30</div></div><div class="pc tnum"><div style="color:#8E8E93;font-size:11px">Cost</div>$20,492.00</div><span class="chev">›</span></div><div class="pr"><div class="pl"><div class="ps">NVDA</div><div class="pd tnum">120 sh · Avg $98.40</div></div><div class="pc tnum"><div style="color:#8E8E93;font-size:11px">Cost</div>$11,808.00</div><span class="chev">›</span></div><div class="pr"><div class="pl"><div class="ps">AAPL</div><div class="pd tnum">60 sh · Avg $201.75</div></div><div class="pc tnum"><div style="color:#8E8E93;font-size:11px">Cost</div>$12,105.00</div><span class="chev">›</span></div><div class="pr"><div class="pl"><div class="ps">TSLA<span class=tag>Not in watchlist</span></div><div class="pd tnum">12 sh · Avg $271.04</div></div><span class="watch">+ Watch</span><div class="pc tnum"><div style="color:#8E8E93;font-size:11px">Cost</div>$3,252.50</div><span class="chev">›</span></div></div><div class="foot">Tap a holding to edit shares, average cost or acquired date, or to remove it. Removing a ticker from the watchlist keeps its position.</div><div class="eb" style="padding-top:6px">WATCHLIST · NO POSITION</div><div class="card"><div class="ur"><span class="us">QQQ</span><span class="uc">Invesco QQQ Trust</span><span class="add">+ Add</span></div><div class="ur"><span class="us">IBKR</span><span class="uc">Interactive Brokers Group</span><span class="add">+ Add</span></div><div class="ur"><span class="us">SPCX</span><span class="uc">SPAC &amp; New Issue ETF</span><span class="add">+ Add</span></div><div class="ur"><span class="us">AMD</span><span class="uc">Advanced Micro Devices</span><span class="add">+ Add</span></div><div class="ur"><span class="us">GOOG</span><span class="uc">Alphabet Inc. Class C</span><span class="add">+ Add</span></div><div class="ur"><span class="us">AMZN</span><span class="uc">Amazon.com, Inc.</span><span class="add">+ Add</span></div><div class="ur"><span class="us">META</span><span class="uc">Meta Platforms, Inc.</span><span class="add">+ Add</span></div></div><div class="gesture"></div></div></body></html>

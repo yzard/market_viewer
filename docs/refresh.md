@@ -68,10 +68,37 @@ The app never skips a redraw when a sharp spike or drop would clip or mislead. A
 | Watchlist sparklines | Reuse series and append live price in regular/crypto | Full sync every 5 minutes in regular/crypto, reused in extended/overnight |
 | Static metadata and Key Statistics (52W high/low, prev close, exchange, schedule) | Reuse from loaded snapshot | Initial load, trade-date change, or manual refresh |
 | Position P&L and splits | Recompute P&L locally from merged quote | Split check at most once per trade date |
-| Business News | Reuse cached articles | App start or News open when over 15 minutes old, or manual refresh |
+| Business News | Not fetched in v0.1.9 (panel hidden) | — |
 
-Foreground polling runs inside the activity’s STARTED lifecycle. Full overlays that leave the market screen (Settings, News, and Search without an opened detail view) pause it, while **Edit Watchlist keeps foreground polling active** so in-place edits and the visible Two-Pane Detail pane stay live without falsely showing `"Delayed · Retrying"`. The visible ticker leads the batch. Failed batches retry after 30, 60, 120 and then 300 seconds, with 15 percent jitter and a 300-second cap. The Yahoo session also honors its own cooldown. Widget interval changes only reconfigure widget work. The app saves changed live quotes for widgets at most once a minute and when the activity stops.
+Foreground polling runs inside the activity’s STARTED lifecycle. Full overlays that leave the market screen (Settings, Edit Positions, and Search without an opened detail view) pause it, while the P&L page keeps it running, while **Edit Watchlist keeps foreground polling active** so in-place edits and the visible Two-Pane Detail pane stay live without falsely showing `"Delayed · Retrying"`. The visible ticker leads the batch. Failed batches retry after 30, 60, 120 and then 300 seconds, with 15 percent jitter and a 300-second cap. The Yahoo session also honors its own cooldown. Widget interval changes only reconfigure widget work. The app saves changed live quotes for widgets at most once a minute and when the activity stops.
 
 ### Idle redraw and animation invariant (v0.1.8)
 
 Steady-state screens (`StockList`, `StockDetail`, `EditWatchlist` at rest) must not run infinite animations or redraw continuously when quotes are unchanged (`0 fps` idle target, allowing battery conservation and deterministic accessibility/UI-automation settling). The `LiveStatus` indicator uses a **static `5dp` green dot** at rest (no `rememberInfiniteTransition`; an optional bounded `360ms` one-shot pulse is permitted only when displayed quote values actually change, never on no-op polls). Transient loading shimmers (`ChartSkeleton`, `LoadingBar`) run strictly while their loading state is active and unmount immediately on completion or error. The display clock ticks once per minute, never per second. See [round7-v018.md](design/round7-v018.md) §1.
+
+## Launch refresh and the stale banner (v0.1.9)
+
+Each time the activity starts, the app runs one full quote refresh right away. That covers a cold launch, a return from the background, and recreation after fold or unfold. Starts within 10 seconds of the last full refresh are skipped. The poller also resets, so its first tick runs immediately. Rows keep their cached values while the refresh runs. The overflow menu no longer has a Refresh Now item. Pull-to-refresh, the banner's Retry button, and the widget refresh icon remain.
+
+Quote data is fresh when the newest successful quote is less than two hours old (`STALE_AFTER_MS = 7_200_000`). A quote counts as successful when it was written from a network response, either a full refresh or a live poll; its `fetched` time is when the response arrived. The yellow banner (`Quotes may be out of date · Updated 3h ago`) appears only when the data isn't fresh **and** at least one attempt in this foreground session has finished. A failure on some rows alone never shows the banner. The red banner remains for an empty cache after a failed attempt. Short delays under two hours appear only as the `Delayed · Retrying` live status. [Round 8 §4](design/round8-v019.md)
+
+Removing a watchlist ticker keeps its position. Cached quotes are kept for the watchlist and for every held symbol, so a re-add or the P&L page shows values at once.
+
+## Screen-on widget refresh (v0.1.9)
+
+Android only delivers `ACTION_SCREEN_ON` to receivers registered at runtime. A manifest declaration is ignored. The app registers one receiver for `ACTION_SCREEN_ON` and `ACTION_USER_PRESENT` in `MarketApplication.onCreate()`, with `RECEIVER_NOT_EXPORTED`. On each broadcast:
+
+1. If no widget is pinned, it stops.
+2. Widgets redraw from the cache right away. Captions, trade dates, and closed or paused labels change with the clock, so this keeps them correct without a network request.
+3. A quote fetch is skipped if one started less than 60 seconds ago, or if the newest widget quote is less than 60 seconds old. It is also skipped when every market is closed and the cache already includes the post-close settlement.
+4. Otherwise the receiver enqueues a unique expedited one-time `QuoteWorker` (`widget-screen-on`, `KEEP`, `NetworkType.CONNECTED`, `RUN_AS_NON_EXPEDITED_WORK_REQUEST` when quota runs out). Its trigger is `ScreenOn`, which ignores the interval deadline, like the widget refresh action.
+
+Delivery is best effort.
+
+- While the process is cached, Android 14 and later queue context-registered broadcasts and may merge them. The Broadcasts overview names `ACTION_SCREEN_ON` as an example of a deferred broadcast. Queued broadcasts arrive when the process leaves the cached state. [Android 14 behavior changes](https://developer.android.com/about/versions/14/behavior-changes-all) · [Broadcasts overview](https://developer.android.com/guide/components/broadcasts)
+- If the process has been killed, no receiver exists. This includes Samsung sleeping and deep-sleeping apps. Nothing happens until the next scheduled run starts the process and registers the receiver again.
+- The app does not use a foreground service to stay alive. The battery cost and persistent notification are not justified for this feature.
+
+The periodic WorkManager request and the inexact alarms are unchanged. They remain the guaranteed refresh path.
+
+**Battery and Doze.** Turning the screen on ends Doze, so the network constraint is met within seconds. Each unlock costs at most one batched quote request (`v7/finance/quote`) and one widget redraw. Overnight with cached charts, it refetches no charts. With the 60-second debounce, frequent unlocks cost at most about one request per minute. On API 31 and later, expedited work needs no notification. On earlier versions, `QuoteWorker` supplies a minimal silent notification through `getForegroundInfo()`.

@@ -1,0 +1,79 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8"/><title>market_viewer — Two-pane narrow header (zh dark, N1)</title><style>* { box-sizing:border-box; margin:0; padding:0; }
+html,body { background:#000; color:#fff; font-family:-apple-system, BlinkMacSystemFont, "Roboto", "Segoe UI", "Noto Sans CJK SC", "PingFang SC", "Microsoft YaHei UI", "Helvetica Neue", Arial, sans-serif; -webkit-font-smoothing:antialiased; overflow:hidden; }
+.tnum { font-variant-numeric: tabular-nums; }
+.ann { position:absolute; font-size:10px; font-weight:600; color:#FF9F0A; font-family:-apple-system, BlinkMacSystemFont, "Roboto", "Segoe UI", "Noto Sans CJK SC", "PingFang SC", "Microsoft YaHei UI", "Helvetica Neue", Arial, sans-serif; white-space:nowrap; }
+.annbox { position:absolute; border:1px dashed #FF9F0A; pointer-events:none; }
+
+html,body { width:760px; height:560px; }
+.frame { position:absolute; left:20px; top:20px; width:700px; height:520px; display:flex; background:#000; border-radius:14px; overflow:hidden; box-shadow:0 0 0 1px #2c2c2e; }
+.side { width:264px; background:#0e0e10; position:relative; flex-shrink:0; }
+.gut { width:1px; background:#262628; }
+.detail { flex:1; padding:64px 22px 18px; position:relative; }
+.hdr { padding:8px 16px 12px 16px; }
+.t1 { font-size:26px; font-weight:700; line-height:29px; letter-spacing:-.4px; }
+.t2 { font-size:22px; font-weight:600; line-height:25px; color:#8E8E93; letter-spacing:-.4px; margin-top:-2px; }
+.status { display:flex; gap:6px; align-items:flex-start; margin-top:6px; padding-right:0; position:relative; }
+.chip { height:20px; padding:0 8px; border-radius:10px; background:rgba(158,155,255,.16); color:#9E9BFF; font-size:11px; font-weight:600; display:flex; align-items:center; white-space:nowrap; flex-shrink:0; }
+.lines { flex:1; min-width:0; }
+.ln { font-size:11px; line-height:14px; color:#8E8E93; }
+.ln2 { margin-top:1px; white-space:nowrap; }
+.row2 { display:flex; justify-content:space-between; margin-top:4px; font-size:10px; color:#8E8E93; }
+.live { display:flex; gap:5px; align-items:center; font-size:11px; color:#8E8E93; }
+.dot { width:5px; height:5px; border-radius:3px; background:#30D158; }
+.pill { position:absolute; right:16px; top:10px; height:36px; width:84px; border-radius:18px; background:#1c1c1e; border:.5px solid #38383a; display:flex; align-items:center; justify-content:space-around; color:#fff; font-size:16px; }
+.rule { height:.5px; background:#262628; }
+.row { height:74px; position:relative; padding:0 16px; display:flex; flex-direction:column; justify-content:center; }
+.acc { position:absolute; left:4px; top:23px; width:3px; height:28px; border-radius:2px; background:#0A84FF; }
+.top { display:flex; align-items:center; }
+.id { flex:1; min-width:0; }
+.sym { font-size:17px; font-weight:700; line-height:21px; }
+.nm { font-size:13px; color:#8E8E93; line-height:16px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.num { width:72px; display:flex; flex-direction:column; align-items:flex-end; }
+.pr { font-size:16px; font-weight:600; }
+.cap { margin-top:4px; width:68px; height:22px; border-radius:6px; font-size:13px; font-weight:600; display:flex; align-items:center; justify-content:flex-end; padding-right:6px; }
+.sub { display:flex; gap:4px; font-size:11px; font-weight:600; margin-top:3px; }
+.ph { font-size:13px; color:#8E8E93; }
+.big { font-size:28px; font-weight:700; margin-top:6px; }
+.chart { margin-top:16px; height:170px; border-radius:10px; background:linear-gradient(180deg,rgba(48,209,88,.12),rgba(48,209,88,0)); border:.5px solid #262628; }
+.note { position:absolute; left:22px; bottom:18px; right:22px; font-size:11px; color:#8E8E93; line-height:15px; background:#1c1c1e; border-radius:10px; padding:10px 12px; border:.5px solid #2c2c2e; }
+.note b { color:#FF9F0A; }
+</style></head><body>
+<div class="frame">
+ <div class="side">
+  <div class="hdr">
+   <div class="t1">股票</div><div class="t2">12月6日</div>
+   <div class="status" id="st"><div class="chip">☾ 夜盘</div>
+    <div class="lines"><div class="ln">12/7 周一交易日</div><div class="ln ln2 tnum" id="l2">周日 22:48 美东时间</div></div></div>
+   <div class="row2"><span>收盘 · 12月4日 周五</span><span class="live"><span class="dot"></span>22:48:12</span></div>
+  </div>
+  <div class="pill">⋯ &nbsp;⌕</div>
+  <div class="rule"></div>
+  <div class="row" style=""><div class="top"><div class="id"><div class="sym">VOO</div><div class="nm">Vanguard S&P 500 ETF</div></div>
+<div class="num"><div class="pr tnum">626.14</div><div class="cap tnum" style="background:rgba(48,209,88,.18);color:#30D158">+0.42%</div></div></div><div class="sub"><span style="color:#9E9BFF">☾ 夜盘</span><span style="flex:1"></span><span class="tnum">612.80</span><span class="tnum" style="color:#30D158">+0.18%</span></div></div><div class="row" style=""><div class="top"><div class="id"><div class="sym">QQQ</div><div class="nm">Invesco QQQ Trust</div></div>
+<div class="num"><div class="pr tnum">611.02</div><div class="cap tnum" style="background:rgba(255,69,58,.18);color:#FF453A">-0.31%</div></div></div><div class="sub"><span style="color:#9E9BFF">☾ 夜盘</span><span style="flex:1"></span><span class="tnum">610.47</span><span class="tnum" style="color:#FF453A">-0.09%</span></div></div><div class="row" style="background:#242428;border:.5px solid rgba(255,255,255,.1);border-radius:12px;margin:2px 8px;"><div class="acc"></div><div class="top"><div class="id"><div class="sym">NVDA</div><div class="nm">NVIDIA Corporation</div></div>
+<div class="num"><div class="pr tnum">138.81</div><div class="cap tnum" style="background:rgba(48,209,88,.18);color:#30D158">+1.12%</div></div></div><div class="sub"><span style="color:#9E9BFF">☾ 夜盘</span><span style="flex:1"></span><span class="tnum">137.02</span><span class="tnum" style="color:#FF453A">-1.29%</span></div></div><div class="row" style=""><div class="top"><div class="id"><div class="sym">AAPL</div><div class="nm">Apple Inc.</div></div>
+<div class="num"><div class="pr tnum">271.86</div><div class="cap tnum" style="background:rgba(255,69,58,.18);color:#FF453A">-0.44%</div></div></div><div class="sub"><span style="color:#9E9BFF">☾ 夜盘</span><span style="flex:1"></span><span class="tnum">272.10</span><span class="tnum" style="color:#30D158">+0.09%</span></div></div><div class="row" style=""><div class="top"><div class="id"><div class="sym">AMD</div><div class="nm">Advanced Micro Devices</div></div>
+<div class="num"><div class="pr tnum">214.30</div><div class="cap tnum" style="background:rgba(48,209,88,.18);color:#30D158">+2.06%</div></div></div><div class="sub"><span style="color:#9E9BFF">☾ 夜盘</span><span style="flex:1"></span><span style="color:#8E8E93">等待报价</span></div></div>
+ </div>
+ <div class="gut"></div>
+ <div class="detail">
+  <div class="ph">NVDA · 英伟达</div>
+  <div class="big tnum">138.81</div>
+  <div class="ph tnum" style="margin-top:2px"><span style="color:#9E9BFF">☾ 夜盘</span> 137.02 <span style="color:#FF453A">-1.79 (-1.29%)</span></div>
+  <div class="ph" style="margin-top:2px">12/7 周一交易日 · 周日 22:48 美东时间</div>
+  <div class="chart"></div>
+  <div class="note"><b>N1 · 两栏窄侧栏 264dp</b><br>
+  第 2 行始终显示时区（美东时间），11sp，maxLines 1，不省略；与第 1 行文字左对齐（芯片宽度 + 6dp）。<br>
+  行高 14sp，行间距 1dp；1.3× 字号下约 130dp ≤ 162dp 列宽。</div>
+ </div>
+</div>
+<div class="annbox" style="left:20px;top:20px;width:264px;height:520px;border-color:rgba(255,159,10,.5)"></div>
+<div class="ann" style="left:24px;top:6px">264dp sidebar</div>
+<div class="annbox" id="b2"></div><div class="ann" id="a2"></div>
+<script>
+const rg=document.createRange();rg.selectNodeContents(document.getElementById('l2'));const l=rg.getBoundingClientRect();const b=document.getElementById('b2');
+b.style.left=(l.left-2)+'px';b.style.top=(l.top-1)+'px';b.style.width=(l.width+4)+'px';b.style.height=(l.height+2)+'px';
+const a=document.getElementById('a2');a.textContent='line 2 · 11sp · '+Math.round(l.width)+'dp · zone';a.style.left='292px';a.style.top=(l.top+1)+'px';a.textContent='← '+a.textContent;
+const lines=document.querySelector('.lines').getBoundingClientRect();
+</script>
+</body></html>
