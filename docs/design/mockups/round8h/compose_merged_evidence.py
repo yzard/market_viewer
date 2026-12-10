@@ -18,15 +18,27 @@ FONT_ZH = "/usr/share/fonts/windows_fonts/msyh.ttc"   # any CJK sans works (Noto
 FONT_EN = os.path.expanduser("~/.fonts/Roboto-Regular.ttf")
 FONT_EN_MED = os.path.expanduser("~/.fonts/Roboto-Medium.ttf")
 
-# (crop box, highlight box in source px) per viewport
+# (crop box, highlight box in source px) per viewport and language
 GEOM = {
     "cover": {
-        "edit": ((0, 196, 720, 845), (18, 333, 702, 633)),
-        "pnl":  ((0, 655, 720, 1130), (18, 823, 716, 921)),
+        "zh": {
+            "edit": ((0, 196, 720, 845), (18, 333, 702, 633)),
+            "pnl":  ((0, 655, 720, 1130), (18, 823, 716, 921)),
+        },
+        "en": {
+            "edit": ((0, 196, 720, 845), (18, 327, 702, 627)),
+            "pnl":  ((0, 627, 720, 1102), (18, 795, 716, 892)),
+        },
     },
     "inner": {
-        "edit": ((430, 110, 1270, 535), (439, 187, 1259, 354)),
-        "pnl":  ((420, 270, 1280, 580), (424, 368, 1278, 423)),
+        "zh": {
+            "edit": ((430, 110, 1270, 535), (439, 187, 1259, 354)),
+            "pnl":  ((420, 270, 1280, 580), (424, 378, 1278, 434)),
+        },
+        "en": {
+            "edit": ((430, 110, 1270, 535), (439, 184, 1259, 351)),
+            "pnl":  ((420, 270, 1280, 580), (424, 368, 1278, 423)),
+        },
     },
 }
 
@@ -78,9 +90,18 @@ def panel(src, crop, box, title, lang, scale):
 
 def calc_card(lines, lang, width):
     # Roboto has no U+2192; the en strings avoid it. Labels in a fixed column, values left-aligned.
-    f = font(lang, 24)
-    col = 40 + max(ImageDraw.Draw(Image.new("RGB", (1, 1))).textlength(k, font=f) for k, _ in lines) + 18
-    lh = 36
+    # Auto-fit font size <= 24 px so no line clips against the right border of the card.
+    measure = ImageDraw.Draw(Image.new("RGB", (1, 1)))
+    size = 24
+    while size > 14:
+        f = font(lang, size)
+        col = 40 + max(measure.textlength(k, font=f) for k, _ in lines) + 18
+        if col + max(measure.textlength(v, font=f) for _, v in lines) <= width - 36:
+            break
+        size -= 1
+    f = font(lang, size)
+    col = 40 + max(measure.textlength(k, font=f) for k, _ in lines) + 18
+    lh = round(size * 1.5)
     h = 28 + lh * len(lines) + 20
     card = Image.new("RGB", (width, h), BG)
     d = ImageDraw.Draw(card)
@@ -103,7 +124,7 @@ def arrow(width, lang, horizontal=False):
 
 
 def compose(shots, out, prefix, vp, lang):
-    g, t = GEOM[vp], TEXTS[lang]
+    g, t = GEOM[vp][lang], TEXTS[lang]
     edit = panel(f"{shots}/{prefix}-edit-multilot-{vp}-{lang}.png", *g["edit"], t["edit"], lang, 1)
     pnl = panel(f"{shots}/{prefix}-pnl-merged-{vp}-{lang}.png", *g["pnl"], t["pnl"], lang, 1)
     if vp == "cover":  # stacked: edit, arrow, calc, arrow, pnl
