@@ -407,4 +407,116 @@ class PnlTableTest {
         val reordered = afterSwap.inOrder(prefs.sorted(afterSwap).map { it.ticker.symbol })
         assertEquals(liveSorted.map { it.ticker.symbol }, reordered.map { it.ticker.symbol })
     }
+
+    @Test fun everySortTapChangesOrderKey() {
+        val date = LocalDate.parse("2026-12-09")
+        fun row(sym: String, shares: Double, price: Double) = holding(
+            Ticker(sym, sym),
+            listOf(Lot("l-$sym", sym, shares, 100.0, "2025-01-03", basisDate = "2026-12-09")),
+            Quote(price, 100.0, emptyList(), 0),
+            null,
+            date,
+            null,
+        )
+        val rows = listOf(
+            row("NVDA", 100.0, 138.81),
+            row("VOO", 25.0, 669.37),
+            row("QQQ", 12.0, 590.20),
+            row("AAPL", 40.0, 245.10),
+        )
+        for (hidden in listOf(emptySet(), setOf(PnlColumn.MARKET_VALUE.id))) {
+            val visible = PnlColumn.entries.filterNot { it.id in hidden }
+            for (startCol in visible) {
+                for (startAsc in listOf(true, false)) {
+                    val p = PnlTablePrefs(
+                        hidden = hidden,
+                        sortColumn = startCol.id,
+                        sortAscending = startAsc,
+                    ).normalized()
+                    for (col in visible) {
+                        assertNotEquals(
+                            "hidden=$hidden start=${startCol.id}/$startAsc tap=${col.id}",
+                            p.orderKey(rows),
+                            p.sort(col).normalized().orderKey(rows),
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    @Test fun cycleAfterPriceChangeSortsByNewValues() {
+        val date = LocalDate.parse("2026-12-09")
+        val lots = mapOf(
+            "NVDA" to Lot("nvda-1", "NVDA", 100.0, 118.40, "2024-06-03", basisDate = "2026-12-09"),
+            "VOO" to Lot("voo-1", "VOO", 25.0, 512.30, "2025-03-14", basisDate = "2026-12-09"),
+            "QQQ" to Lot("qqq-1", "QQQ", 12.0, 455.00, "2024-11-20", basisDate = "2026-12-09"),
+            "AAPL" to Lot("aapl-1", "AAPL", 40.0, 228.50, "2026-02-10", basisDate = "2026-12-09"),
+        )
+        val phases = mapOf(
+            "A" to mapOf("NVDA" to 138.81, "VOO" to 669.37, "QQQ" to 590.20, "AAPL" to 245.10),
+            "B" to mapOf("NVDA" to 700.0, "VOO" to 100.0, "QQQ" to 300.0, "AAPL" to 50.0),
+            "C" to mapOf("NVDA" to 60.0, "VOO" to 500.0, "QQQ" to 900.0, "AAPL" to 200.0),
+            "D" to mapOf("NVDA" to 20.0, "VOO" to 300.0, "QQQ" to 100.0, "AAPL" to 400.0),
+            "E" to mapOf("NVDA" to 200.0, "VOO" to 40.0, "QQQ" to 1500.0, "AAPL" to 80.0),
+            "F" to mapOf("NVDA" to 50.0, "VOO" to 800.0, "QQQ" to 100.0, "AAPL" to 300.0),
+        )
+        fun rowsFor(phase: String): List<Holding> {
+            val prices = phases.getValue(phase)
+            return listOf("NVDA", "VOO", "QQQ", "AAPL").map { sym ->
+                holding(
+                    Ticker(sym, sym),
+                    listOf(lots.getValue(sym)),
+                    Quote(prices.getValue(sym), 100.0, emptyList(), 0),
+                    null,
+                    date,
+                    null,
+                )
+            }
+        }
+
+        // Mirror PortfolioScreen.kt:80-83 remember(state.pnlTable.orderKey(rows)) + rows.inOrder(order).
+        var key: Any? = null
+        var order: List<String> = emptyList()
+        fun show(p: PnlTablePrefs, rows: List<Holding>): List<String> {
+            val nextKey = p.orderKey(rows)
+            if (nextKey != key) {
+                key = nextKey
+                order = p.sorted(rows).map { it.ticker.symbol }
+            }
+            return rows.inOrder(order).map { it.ticker.symbol }
+        }
+
+        var prefs = PnlTablePrefs()
+        // Step 0: open P&L (phase A, default MV desc)
+        assertEquals(listOf("VOO", "NVDA", "AAPL", "QQQ"), show(prefs, rowsFor("A")))
+        // Step 1: refresh to phase B -> stays frozen
+        assertEquals(listOf("VOO", "NVDA", "AAPL", "QQQ"), show(prefs, rowsFor("B")))
+        // Step 2: tap price (1st, asc) -> sorted by B prices
+        prefs = prefs.sort(PnlColumn.PRICE).normalized()
+        assertEquals(listOf("AAPL", "VOO", "QQQ", "NVDA"), show(prefs, rowsFor("B")))
+        // Step 3: refresh to phase C -> stays frozen
+        assertEquals(listOf("AAPL", "VOO", "QQQ", "NVDA"), show(prefs, rowsFor("C")))
+        // Step 4: tap price (2nd, desc) -> sorted by C prices
+        prefs = prefs.sort(PnlColumn.PRICE).normalized()
+        assertEquals(listOf("QQQ", "VOO", "AAPL", "NVDA"), show(prefs, rowsFor("C")))
+        // Step 5: refresh to phase D -> stays frozen
+        assertEquals(listOf("QQQ", "VOO", "AAPL", "NVDA"), show(prefs, rowsFor("D")))
+        // Step 6: tap price (3rd, default MV desc) -> sorted by D market values
+        prefs = prefs.sort(PnlColumn.PRICE).normalized()
+        assertEquals(PnlColumn.MARKET_VALUE.id to false, prefs.sortColumn to prefs.sortAscending)
+        assertEquals(listOf("AAPL", "VOO", "NVDA", "QQQ"), show(prefs, rowsFor("D")))
+        // Step 7: refresh to phase E -> stays frozen
+        assertEquals(listOf("AAPL", "VOO", "NVDA", "QQQ"), show(prefs, rowsFor("E")))
+        // Step 8: tap market_value (asc) -> sorted by E market values
+        prefs = prefs.sort(PnlColumn.MARKET_VALUE).normalized()
+        assertEquals(PnlColumn.MARKET_VALUE.id to true, prefs.sortColumn to prefs.sortAscending)
+        assertEquals(listOf("VOO", "AAPL", "QQQ", "NVDA"), show(prefs, rowsFor("E")))
+        // Step 9: refresh to phase F -> stays frozen
+        assertEquals(listOf("VOO", "AAPL", "QQQ", "NVDA"), show(prefs, rowsFor("F")))
+        // Step 10: tap market_value (desc) -> sorted by F market values
+        prefs = prefs.sort(PnlColumn.MARKET_VALUE).normalized()
+        assertEquals(PnlColumn.MARKET_VALUE.id to false, prefs.sortColumn to prefs.sortAscending)
+        assertEquals(listOf("VOO", "AAPL", "NVDA", "QQQ"), show(prefs, rowsFor("F")))
+    }
 }
