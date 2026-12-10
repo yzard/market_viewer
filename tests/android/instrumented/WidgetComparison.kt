@@ -16,10 +16,16 @@ class WidgetComparison {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val app = instrumentation.targetContext.applicationContext as FixtureApplication
         val suite = InstrumentationRegistry.getArguments().getString("widgetSuite") ?: "v019"
+        val prefix = InstrumentationRegistry.getArguments().getString("widgetPrefix") ?: "after"
+        val r8g = suite == "widget-r8g"
         val tall = suite == "widget-tall"
-        val icons = suite == "widget-icons" || tall
+        val icons = suite == "widget-icons" || tall || r8g
         val followup = suite != "v019"
         val directory = File(app.filesDir, suite).apply { mkdirs() }
+        if (r8g) {
+            renderRound8g(app, instrumentation, directory, prefix)
+            return
+        }
         val windows = mutableMapOf("reference" to listOf(168 to 162,336 to 162,336 to 346),
             "cover" to listOf(132 to 140,268 to 140,268 to 292), "inner" to listOf(196 to 156,396 to 156,396 to 320))
         if (icons) {
@@ -89,9 +95,22 @@ class WidgetComparison {
         val first = list.getChildAt(0)
         fun textSize(id: Int) = first.findViewById<TextView>(id).textSize / density
         val chart = first.findViewById<View>(R.id.chart)
+        var minGapDp = Float.MAX_VALUE
+        for (idx in 0 until list.childCount) {
+            val r = list.getChildAt(idx)
+            val iconR = r.findViewById<View>(R.id.session_icon)
+            if (iconR.visibility != View.VISIBLE) continue
+            val sym = r.findViewById<TextView>(R.id.symbol)
+            fun leftIn(v: View): Int {
+                var x = v.left; var p = v.parent as View
+                while (p != r) { x += p.left; p = p.parent as View }; return x
+            }
+            minGapDp = minOf(minGapDp, (leftIn(iconR) - (leftIn(sym) + sym.paint.measureText(sym.text.toString()))) / density)
+        }
+        val gapStr = if (minGapDp == Float.MAX_VALUE) "-" else String.format(java.util.Locale.US, "%.1f", minGapDp)
         val geometry = File(file.parentFile, "geometry.tsv")
         geometry.appendText("${file.name}\t${textSize(R.id.symbol)}\t${textSize(R.id.session_quote)}\t" +
-            "${textSize(R.id.price)}\t${textSize(R.id.change)}\t${chart.width / density}\t${list.childCount}\n")
+            "${textSize(R.id.price)}\t${textSize(R.id.change)}\t${chart.width / density}x${chart.height / density}\t${list.childCount}\t$gapStr\n")
         assertEquals(list.height, list.getChildAt(list.childCount - 1).bottom)
         for (i in 0 until list.childCount) {
             val row = list.getChildAt(i)
@@ -105,5 +124,76 @@ class WidgetComparison {
         card.draw(Canvas(bitmap))
         file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG,100,it) }
         bitmap.recycle()
+    }
+
+    private fun renderRound8g(app: FixtureApplication, instrumentation: android.app.Instrumentation, directory: File, prefix: String) {
+        val windows = listOf(
+            "reference" to (168 to 162),
+            "cover" to (132 to 140),
+            "cover-4x5" to (152 to 180),
+            "inner-portrait" to (168 to 200),
+            "inner-landscape" to (196 to 156),
+            "132x200" to (132 to 200),
+            "132x240" to (132 to 240),
+            "152x240" to (152 to 240),
+            "168x260" to (168 to 260),
+            "196x300" to (196 to 300),
+            "220x360" to (220 to 360),
+            "fold-inner-257x217" to (257 to 217),
+            "fold-cover-272x234" to (272 to 234),
+        )
+        val sessions = listOf(
+            Triple("overnight", Session.OVERNIGHT, "2026-12-06T22:48"),
+            Triple("regular", Session.REGULAR, "2026-12-07T12:00"),
+        )
+        val preview = previewMarketState()
+        for ((period, session, at) in sessions) {
+            app.useReplay(at)
+            val stamp = app.clock.instant()
+            val quotes = preview.snapshot.quotes.mapValues { (symbol, q) ->
+                q.copy(
+                    fetched = stamp.toEpochMilli(),
+                    venue = VenueInfo("NMS"),
+                    marketTime = app.replay!!.marketTime,
+                    print = if (symbol == "IBKR" || session == Session.REGULAR) null
+                    else SessionPrint(session, q.price * .9986, stamp.epochSecond, "fixture"),
+                )
+            }
+            for ((label, dim) in windows) {
+                val isFold = label.startsWith("fold-")
+                if (session == Session.REGULAR && !isFold) continue
+                val cell = Cell(dim.first, dim.second, WidgetSize.Small)
+                for (dark in listOf(true, false)) {
+                    val language = if (dark) Language.English else Language.Chinese
+                    val state = preview.copy(settings = preview.settings.copy(language = language), snapshot = Snapshot(quotes = quotes))
+                    val theme = if (dark) "en-dark" else "zh-light"
+                    val name = "$prefix-2x2-$label-$period-$theme"
+                    instrumentation.runOnMainSync { capture(app, cell, state, dark, File(directory, "$name.png")) }
+                }
+            }
+        }
+        // 4-digit stress fixture on real Fold sizes (after build)
+        if (prefix == "after") {
+            app.useReplay("2026-12-06T22:48")
+            val stamp = app.clock.instant()
+            val stressQuotes = preview.snapshot.quotes.mapValues { (symbol, q) ->
+                val p = 1000.0 + (q.price % 900.0)
+                q.copy(
+                    price = p,
+                    previous = p * 1.016,
+                    fetched = stamp.toEpochMilli(),
+                    venue = VenueInfo("NMS"),
+                    marketTime = app.replay!!.marketTime,
+                    print = if (symbol == "IBKR") null else SessionPrint(Session.OVERNIGHT, p * .9986, stamp.epochSecond, "fixture"),
+                )
+            }
+            val stressState = preview.copy(settings = preview.settings.copy(language = Language.English), snapshot = Snapshot(quotes = stressQuotes))
+            for ((label, dim) in listOf("inner" to (257 to 217), "cover" to (272 to 234))) {
+                val cell = Cell(dim.first, dim.second, WidgetSize.Small)
+                instrumentation.runOnMainSync {
+                    capture(app, cell, stressState, true, File(directory, "after-2x2-fold-$label-stress4digit-en-dark.png"))
+                }
+            }
+        }
     }
 }

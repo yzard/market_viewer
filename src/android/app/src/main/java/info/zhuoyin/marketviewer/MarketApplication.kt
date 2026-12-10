@@ -14,7 +14,7 @@ enum class RefreshTrigger { Manual, ShortAlarm, PeriodicWidget, ManualWidget, Sc
 
 open class MarketApplication : Application() {
     open val clock: java.time.Clock = java.time.Clock.systemUTC()
-    val store by lazy { MarketStore(marketPreferences) }
+    val store by lazy { MarketStore(marketPreferences) { java.time.LocalDate.now(clock.withZone(eastern)) } }
     open val yahoo: MarketData = Yahoo()
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     val busy = MutableStateFlow(false)
@@ -49,24 +49,9 @@ open class MarketApplication : Application() {
         state.copy(snapshot = state.snapshot.copy(quotes = quotes))
     } }
     private val splitLock = Mutex()
-    private val splitAttempts = mutableMapOf<String,Pair<String,Position>>()
+    private val splitAttempts = mutableMapOf<String,Pair<String,List<Lot>>>()
     internal suspend fun checkSplits() = splitLock.withLock {
-        val state = store.state.first()
-        for ((symbol,position) in state.positions) {
-            val ticker = state.tickers.find { it.symbol == symbol } ?: Ticker(symbol,"")
-            val venue = resolveVenue(ticker,state.snapshot.quotes[symbol]?.venue ?: VenueInfo())
-            val date = venue.tradeDate(clock.instant())
-            if (position.entryDate >= date.toString() || position.checkedDate == date.toString()) continue
-            val attempt = date.toString() to position
-            if (splitAttempts[symbol] == attempt) continue
-            val events = try { yahoo.splits(symbol,java.time.LocalDate.parse(position.entryDate),venue.zone,clock) }
-                catch (_: IOException) { splitAttempts[symbol] = attempt; continue }
-            splitAttempts[symbol] = attempt
-            if (events.isEmpty()) continue
-            store.position(symbol) { current ->
-                if (current != position) current else position.adjust(symbol,events,date).copy(checkedDate = date.toString())
-            }
-        }
+        checkSplits(store, yahoo, clock, splitAttempts)
     }
 
     private var lastWidgetSync = 0L
@@ -149,6 +134,7 @@ open class MarketApplication : Application() {
         super.onCreate()
         WidgetRefresh.listen(this)
         scope.launch {
+            store.migratePositions(java.time.LocalDate.now(clock.withZone(eastern)))
             var previous: MarketState? = null
             store.state.collect { state ->
                 val prior = previous
@@ -231,5 +217,31 @@ open class MarketApplication : Application() {
                 }
             }
         } finally { busy.value = false }
+    }
+}
+
+internal suspend fun checkSplits(
+    store: MarketStore,
+    yahoo: MarketData,
+    clock: java.time.Clock,
+    splitAttempts: MutableMap<String, Pair<String, List<Lot>>>,
+) {
+    val state = store.state.first()
+    for ((symbol, group) in state.lots.groupBy(Lot::symbol)) {
+        val ticker = state.tickers.find { it.symbol == symbol } ?: Ticker(symbol, "")
+        val venue = resolveVenue(ticker, state.snapshot.quotes[symbol]?.venue ?: VenueInfo())
+        val date = venue.tradeDate(clock.instant())
+        val due = group.filter { it.date < date.toString() && it.checkedDate != date.toString() }
+        if (due.isEmpty()) continue
+        val attempt = date.toString() to due
+        if (splitAttempts[symbol] == attempt) continue
+        val earliest = due.mapNotNull { parseIsoDate(it.date) }.minOrNull() ?: continue
+        val events = try { yahoo.splits(symbol, earliest, venue.zone, clock) }
+            catch (_: IOException) { splitAttempts[symbol] = attempt; continue }
+        splitAttempts[symbol] = attempt
+        if (events.isEmpty()) continue
+        for (lot in due) store.updateLot(lot.id) { current ->
+            if (current != lot) current else lot.adjust(events, date).copy(checkedDate = date.toString())
+        }
     }
 }

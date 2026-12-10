@@ -224,7 +224,7 @@ private fun MarketScreen(app: MarketApplication, state: MarketState, fold: Foldi
         }
         Box(Modifier.fillMaxSize().safeDrawingPadding()) {
             val covered = page != "Stocks"
-            val pnlPane = wide && page == "PnL"
+            val pnlPane = wide && (page == "PnL" || page == "Positions")
             val hideList = covered && !pnlPane || (!wide && showDetail && ticker != null)
             Box((if (wide) Modifier.width(sidebar) else Modifier.fillMaxWidth()).fillMaxHeight()
                 .then(if (hideList) Modifier.clearAndSetSemantics {} else Modifier)) {
@@ -256,7 +256,7 @@ private fun MarketScreen(app: MarketApplication, state: MarketState, fold: Foldi
                     } else Modifier
                     val width = if (wide) Modifier.widthIn(max = 760.dp) else Modifier
                     Box(width.fillMaxSize().then(markRead)) {
-                        CompositionLocalProvider(LocalQuotesVisible provides (page == "Stocks")) { StockDetail(app, ticker, state.snapshot.quotes[ticker.symbol],state.tickers.indexOfFirst { it.symbol == ticker.symbol },state.positions[ticker.symbol],state.settings.invert, if (wide) null else "Stocks", if (wide) remove else null, closeDetail) }
+                        CompositionLocalProvider(LocalQuotesVisible provides (page == "Stocks")) { StockDetail(app, state, ticker, state.snapshot.quotes[ticker.symbol],state.tickers.indexOfFirst { it.symbol == ticker.symbol },state.positions[ticker.symbol],state.settings.invert, if (wide) null else "Stocks", if (wide) remove else null, closeDetail) }
                     }
                 } else Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
                     Label(ctx.getString(R.string.empty_watchlist_title), 20, p.text, weight = FontWeight.Bold)
@@ -287,7 +287,7 @@ private fun MarketScreen(app: MarketApplication, state: MarketState, fold: Foldi
                         "Search" -> Box(if (searchDetail != null) Modifier.clearAndSetSemantics {} else Modifier) {
                             SearchScreen(app, state.tickers, closePage, { result ->
                                 if (wide) { closePage(); openDetail(result) } else searchDetail = result
-                            }) { symbol ->
+                            }, view = { symbol ->
                                 closePage()
                                 scope.launch {
                                     val latest = app.store.state.first()
@@ -297,11 +297,11 @@ private fun MarketScreen(app: MarketApplication, state: MarketState, fold: Foldi
                                         list.scrollToItem(index + 1 + if (latest.quoteBanner(app.clock.millis(),attemptFinished) == null) 0 else 1)
                                     }
                                 }
-                            }
+                            })
                         }
                     }
                     searchDetail?.let { result -> key(result.symbol) {
-                        StockDetail(app, result, state.snapshot.quotes[result.symbol],state.tickers.indexOfFirst { it.symbol == result.symbol },state.positions[result.symbol],state.settings.invert, if (page == "PnL") "PnL" else "Search", null) { searchDetail = null }
+                        StockDetail(app, state, result, state.snapshot.quotes[result.symbol],state.tickers.indexOfFirst { it.symbol == result.symbol },state.positions[result.symbol],state.settings.invert, if (page == "PnL") "PnL" else "Search", null) { searchDetail = null }
                     } }
                 }
             }

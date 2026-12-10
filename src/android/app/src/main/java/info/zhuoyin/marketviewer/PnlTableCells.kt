@@ -16,8 +16,28 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.*
 import java.text.NumberFormat
 import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
 import java.util.Locale
 import kotlin.math.abs
+
+private val zhDate = DateTimeFormatter.ofPattern("yyyy/MM/dd", Locale.SIMPLIFIED_CHINESE)
+private val zhDateCompact = DateTimeFormatter.ofPattern("yy/MM/dd", Locale.SIMPLIFIED_CHINESE)
+private val enDate = DateTimeFormatter.ofPattern("MMM d, yyyy", Locale.US)
+private val enDateCompact = DateTimeFormatter.ofPattern("M/d/yy", Locale.US)
+
+/** Display candidates, widest first, for the auto-shrink ladder. */
+internal fun openDateTexts(date: LocalDate?, today: LocalDate, chinese: Boolean, todayLabel: String): List<String> = when {
+    date == null -> listOf("—")
+    date == today -> listOf(todayLabel)
+    chinese -> listOf(date.format(zhDate), date.format(zhDateCompact))
+    else -> listOf(date.format(enDate), date.format(enDateCompact))
+}
+
+/** Full spoken date for TalkBack. */
+internal fun openDateSpoken(date: LocalDate, chinese: Boolean): String =
+    date.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.LONG)
+        .withLocale(if (chinese) Locale.SIMPLIFIED_CHINESE else Locale.US))
 
 internal fun gainPercent(value: Double?) = when {
     value == null -> "—"
@@ -63,18 +83,59 @@ internal fun PnlColumn.formats(value: Double?, currency: String, chinese: Boolea
 }
 
 @Composable
+internal fun FitText(
+    texts: List<String>,
+    base: Float,
+    weight: FontWeight,
+    color: Int,
+    spoken: String? = null,
+    modifier: Modifier = Modifier,
+    align: TextAlign = TextAlign.End,
+) {
+    val style = TextStyle(fontWeight = weight, fontFeatureSettings = "tnum")
+    val measurer = rememberTextMeasurer()
+    BoxWithConstraints(modifier, contentAlignment = if (align == TextAlign.Start) Alignment.CenterStart else Alignment.CenterEnd) {
+        val width = constraints.maxWidth
+        val (text, size) = remember(texts, width, measurer, base, style) {
+            for (candidate in texts) {
+                for (step in (base * 2).toInt() downTo 19) {
+                    val sp = (step / 2f).sp
+                    val measured = measurer.measure(candidate, style.copy(fontSize = sp), softWrap = false,
+                        constraints = Constraints(maxWidth = width), maxLines = 1)
+                    if (!measured.hasVisualOverflow && measured.multiParagraph.maxIntrinsicWidth <= width)
+                        return@remember candidate to sp
+                }
+            }
+            texts.last() to 9.5.sp
+        }
+        val textMod = Modifier.fillMaxWidth().clipToBounds()
+            .then(if (spoken != null) Modifier.semantics { contentDescription = spoken } else Modifier)
+        BasicText(text, textMod,
+            style = style.copy(fontSize = size, color = Color(color), textAlign = align),
+            maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+@Composable
 internal fun HoldingCell(col: PnlColumn, h: Holding, invert: Boolean, loading: Boolean, waitingYear: Boolean) {
     val p = LocalPalette.current
     val locale = LocalAppLocale.current
     val ctx = LocalContext.current
     if (col.locked) {
-        Column {
-            Label(h.ticker.symbol, 16, p.text, weight = FontWeight.Bold)
-            if (h.openedThisYear) Label(if (h.mark.sameDay) ctx.getString(R.string.pnl_tag_opened_today)
-                else ctx.getString(R.string.pnl_tag_opened_on,
-                    LocalDate.parse(h.position.entryDate).format(locale.dateFormat(if (locale.language == "zh") "M/d" else "MMM d"))),
-                10, p.secondary)
+        Label(h.ticker.symbol, 16, p.text, weight = FontWeight.Bold)
+        return
+    }
+    if (col == PnlColumn.OPEN_DATE) {
+        val chinese = locale.language == "zh"
+        val todayLabel = ctx.getString(R.string.pnl_open_date_today)
+        val texts = remember(h.openDate, h.date, chinese, todayLabel) { openDateTexts(h.openDate, h.date, chinese, todayLabel) }
+        val spoken = ctx.getString(col.label) + ", " + when (val d = h.openDate) {
+            null -> ctx.getString(R.string.pnl_unavailable_a11y)
+            h.date -> todayLabel + ", " + openDateSpoken(d, chinese)
+            else -> openDateSpoken(d, chinese)
         }
+        FitText(texts, base = 13f, FontWeight.Medium,
+            color = if (h.openDate == null) p.market(null, false).stroke else p.secondary, spoken)
         return
     }
     val raw = col.number(h)
@@ -97,30 +158,12 @@ internal fun HoldingCell(col: PnlColumn, h: Holding, invert: Boolean, loading: B
     }
     val bold = col.ordinal >= PnlColumn.MARKET_VALUE.ordinal
     val base = if (bold && col !in listOf(PnlColumn.TODAY_PCT, PnlColumn.YTD_PCT, PnlColumn.OPEN_PCT)) 13.5f else 13f
-    val style = TextStyle(fontWeight = if (bold) FontWeight.SemiBold else FontWeight.Medium, fontFeatureSettings = "tnum")
-    val measurer = rememberTextMeasurer()
-    BoxWithConstraints(contentAlignment = Alignment.CenterEnd) {
-        val width = constraints.maxWidth
-        val (text, size) = remember(texts, width, measurer, base, style) {
-            for (candidate in texts) {
-                for (step in (base * 2).toInt() downTo 19) {
-                    val sp = (step / 2f).sp
-                    val measured = measurer.measure(candidate, style.copy(fontSize = sp), softWrap = false,
-                        constraints = Constraints(maxWidth = width), maxLines = 1)
-                    if (!measured.hasVisualOverflow && measured.multiParagraph.maxIntrinsicWidth <= width)
-                        return@remember candidate to sp
-                }
-            }
-            texts.last() to 9.5.sp
-        }
-        val direction = when {
-            raw == null || gain == null || gain.amount == 0.0 -> ""
-            gain.amount > 0.0 -> ctx.getString(R.string.pnl_up) + " "
-            else -> ctx.getString(R.string.pnl_down) + " "
-        }
-        val spoken = ctx.getString(col.label) + ", " + direction +
-            if (raw == null) ctx.getString(R.string.pnl_unavailable_a11y) else texts.first()
-        BasicText(text, Modifier.fillMaxWidth().clipToBounds().semantics { contentDescription = spoken },
-            style = style.copy(fontSize = size, color = Color(color), textAlign = TextAlign.End), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+    val direction = when {
+        raw == null || gain == null || gain.amount == 0.0 -> ""
+        gain.amount > 0.0 -> ctx.getString(R.string.pnl_up) + " "
+        else -> ctx.getString(R.string.pnl_down) + " "
     }
+    val spoken = ctx.getString(col.label) + ", " + direction +
+        if (raw == null) ctx.getString(R.string.pnl_unavailable_a11y) else texts.first()
+    FitText(texts, base, if (bold) FontWeight.SemiBold else FontWeight.Medium, color, spoken)
 }

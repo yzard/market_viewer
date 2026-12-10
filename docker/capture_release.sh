@@ -2,6 +2,46 @@
 set -euo pipefail
 pkg=info.zhuoyin.marketviewer
 suites=${MARKET_CAPTURE_SUITES:-round8}
+if [[ $suites == round8g || $suites == round8g-before ]]; then
+    dest=/screenshots/v0.1.9-pnl-opendate
+    mkdir -p "$dest"
+    adb shell cmd connectivity airplane-mode enable
+    adb shell cmd uimode night yes
+    adb shell cmd overlay disable --user 0 com.android.systemui.emulation.pixel_6
+    if [[ $suites == round8g-before ]]; then
+        result=$(adb shell am instrument -w -e widgetSuite widget-r8g -e widgetPrefix before -e releaseShots yes -e class "$pkg.WidgetComparison" "$pkg.test/$pkg.MarketTestRunner")
+        echo "$result"
+        [[ $result == *'OK ('* ]]
+        for name in $(adb shell run-as "$pkg" ls files/widget-r8g | tr -d '\r'); do
+            if [[ $name == geometry.tsv ]]; then
+                adb exec-out run-as "$pkg" cat "files/widget-r8g/$name" > /build/widget-r8g-before-geometry.tsv
+            fi
+            [[ $name == *.png ]] || continue
+            adb exec-out run-as "$pkg" cat "files/widget-r8g/$name" > "$dest/$name"
+        done
+        exit 0
+    fi
+    for test in PnlTableDeviceTest LotTableDeviceTest ChartCrosshairAndSwipeTest; do
+        result=$(adb shell am instrument -w -e releaseShots yes -e class "$pkg.$test" "$pkg.test/$pkg.MarketTestRunner")
+        echo "$result"
+        [[ $result == *'OK ('* ]]
+    done
+    for name in $(adb shell run-as "$pkg" ls files/round8g | tr -d '\r'); do
+        [[ $name == *.png ]] || continue
+        adb exec-out run-as "$pkg" cat "files/round8g/$name" > "$dest/$name"
+    done
+    result=$(adb shell am instrument -w -e widgetSuite widget-r8g -e widgetPrefix after -e releaseShots yes -e class "$pkg.WidgetComparison" "$pkg.test/$pkg.MarketTestRunner")
+    echo "$result"
+    [[ $result == *'OK ('* ]]
+    for name in $(adb shell run-as "$pkg" ls files/widget-r8g | tr -d '\r'); do
+        if [[ $name == geometry.tsv ]]; then
+            adb exec-out run-as "$pkg" cat "files/widget-r8g/$name" > /build/widget-r8g-after-geometry.tsv
+        fi
+        [[ $name == *.png ]] || continue
+        adb exec-out run-as "$pkg" cat "files/widget-r8g/$name" > "$dest/$name"
+    done
+    exit 0
+fi
 if [[ $suites == pnl-columns ]]; then
     dest=/screenshots/v0.1.9-widgets3
     mkdir -p "$dest"

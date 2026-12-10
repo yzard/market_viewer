@@ -4,60 +4,177 @@ import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.*
 import androidx.datastore.preferences.preferencesDataStore
+import java.time.LocalDate
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.json.Json
 
 val Context.marketPreferences by preferencesDataStore("market")
 private val codec = Json { ignoreUnknownKeys = true }
 
-class MarketStore(private val data: DataStore<Preferences>) {
+class MarketStore(
+    private val data: DataStore<Preferences>,
+    private val today: () -> LocalDate = { LocalDate.now(eastern) },
+) {
     private val selection = stringPreferencesKey("lastOpenedSymbol")
     private val watchlist = stringPreferencesKey("watchlist")
     private val settings = stringPreferencesKey("settings")
     private val cache = stringPreferencesKey("snapshot")
     private inline fun <reified T> Preferences.read(key: Preferences.Key<String>, initial: T): T =
         this[key]?.let { codec.decodeFromString<T>(it) } ?: initial
+    private inline fun <reified T> Preferences.readOrNull(key: Preferences.Key<String>): T? =
+        this[key]?.let { try { codec.decodeFromString<T>(it) } catch (_: IllegalArgumentException) { null } }
 
     private val positions = stringPreferencesKey("positions.v1")
+    private val lotsKey = stringPreferencesKey("positions.v2")
+    private val corruptLotsKey = stringPreferencesKey("positions.v2.corrupt")
     private val yearEnds = stringPreferencesKey("yearEndCloses.v1")
     private val pnlTableKey = stringPreferencesKey("pnlTable.v1")
-    private fun Preferences.pnlTable() = try {
-        read(pnlTableKey, PnlTablePrefs()).normalized()
-    } catch (_: kotlinx.serialization.SerializationException) {
-        PnlTablePrefs()
+
+    private fun Preferences.pnlTable() = PnlTablePrefs.decode(this[pnlTableKey])
+
+    private fun Preferences.lotBook(): LotBook =
+        decodeLots(this[lotsKey])
+            ?: readOrNull<PositionBook>(positions)?.let { migrateLots(it, read(watchlist, defaults).map(Ticker::symbol), today()) }
+            ?: LotBook()
+
+    private fun MutablePreferences.writeLots(next: LotBook) {
+        val existing = this[lotsKey]
+        if (existing != null && decodeLots(existing) == null && this[corruptLotsKey] == null) {
+            this[corruptLotsKey] = existing
+        }
+        this[lotsKey] = encodeLots(next)
+    }
+
+    suspend fun migratePositions(today: LocalDate) {
+        data.edit { prefs ->
+            if (prefs[lotsKey] != null) return@edit
+            val v1 = prefs.readOrNull<PositionBook>(positions) ?: return@edit
+            prefs[lotsKey] = encodeLots(migrateLots(v1, prefs.read(watchlist, defaults).map(Ticker::symbol), today))
+        }
     }
 
     suspend fun updatePnlTable(transform: (PnlTablePrefs) -> PnlTablePrefs) {
         data.edit { prefs ->
             val current = prefs.pnlTable()
             val next = transform(current).normalized()
-            if (next != current) prefs[pnlTableKey] = codec.encodeToString(next)
+            if (next != current) prefs[pnlTableKey] = PnlTablePrefs.encode(next)
         }
     }
 
-    suspend fun saveYearEnd(symbol: String, expected: Position, close: YearEndClose) {
+    suspend fun saveYearEnd(symbol: String, expected: List<Lot>, close: YearEndClose) {
         data.edit {
-            if (it.read(positions, PositionBook()).positions[symbol] == expected) {
+            if (it.lotBook().lots.filter { l -> l.symbol == symbol } == expected) {
                 val saved = it.read(yearEnds, emptyMap<String, YearEndClose>())
                 it[yearEnds] = codec.encodeToString(saved + (symbol to close))
             }
         }
     }
-    suspend fun position(symbol: String, transform: (Position?) -> Position?) {
+
+    suspend fun addLot(lot: Lot) {
         data.edit { prefs ->
-            val book = prefs.read(positions,PositionBook())
-            val old = book.positions[symbol]
-            val next = transform(old)
-            if (next == null && old != null) {
-                prefs[cache] = codec.encodeToString(prefs.read(cache, Snapshot()).forList(prefs.read(watchlist,defaults),book.positions.keys - symbol))
-                prefs[yearEnds] = codec.encodeToString(prefs.read(yearEnds, emptyMap<String, YearEndClose>()) - symbol)
-            }
-            if (next != old) prefs[positions] = codec.encodeToString(book.copy(positions =
-                if (next == null) book.positions - symbol else book.positions + (symbol to next)))
+            val book = prefs.lotBook()
+            prefs.writeLots(book.copy(lots = book.lots + lot))
         }
     }
+
+    suspend fun updateLot(id: String, transform: (Lot) -> Lot) {
+        data.edit { prefs ->
+            val book = prefs.lotBook()
+            val index = book.lots.indexOfFirst { it.id == id }
+            if (index < 0) return@edit
+            val old = book.lots[index]
+            val next = transform(old)
+            if (next != old) {
+                val updated = book.lots.toMutableList().apply { set(index, next) }
+                prefs.writeLots(book.copy(lots = updated))
+            }
+        }
+    }
+
+    suspend fun deleteLot(id: String): Pair<Int, Lot>? {
+        var removed: Pair<Int, Lot>? = null
+        data.edit { prefs ->
+            val book = prefs.lotBook()
+            val index = book.lots.indexOfFirst { it.id == id }
+            if (index < 0) return@edit
+            val lot = book.lots[index]
+            val remaining = book.lots.toMutableList().apply { removeAt(index) }
+            removed = index to lot
+            prefs.writeLots(book.copy(lots = remaining))
+            if (remaining.none { it.symbol == lot.symbol }) {
+                prefs[cache] = codec.encodeToString(prefs.read(cache, Snapshot())
+                    .forList(prefs.read(watchlist, defaults), remaining.map(Lot::symbol).toSet()))
+                prefs[yearEnds] = codec.encodeToString(prefs.read(yearEnds, emptyMap<String, YearEndClose>()) - lot.symbol)
+            }
+        }
+        return removed
+    }
+
+    suspend fun restoreLot(index: Int, lot: Lot) {
+        data.edit { prefs ->
+            val book = prefs.lotBook()
+            if (book.lots.any { it.id == lot.id }) return@edit
+            val restored = book.lots.toMutableList().apply { add(index.coerceIn(0, size), lot) }
+            prefs.writeLots(book.copy(lots = restored))
+        }
+    }
+
+    suspend fun moveLot(id: String, toIndex: Int) {
+        data.edit { prefs ->
+            val book = prefs.lotBook()
+            val from = book.lots.indexOfFirst { it.id == id }
+            if (from < 0) return@edit
+            val clamped = toIndex.coerceIn(0, book.lots.lastIndex)
+            if (from == clamped) return@edit
+            val moved = book.lots.toMutableList().apply { add(clamped, removeAt(from)) }
+            prefs.writeLots(book.copy(lots = moved))
+        }
+    }
+
+    suspend fun dismissSplit(symbol: String, eventId: String) {
+        data.edit { prefs ->
+            val book = prefs.lotBook()
+            var changed = false
+            val updated = book.lots.map { lot ->
+                if (lot.symbol == symbol && lot.history.any { it.event.id == eventId } && lot.dismissed != eventId) {
+                    changed = true
+                    lot.copy(dismissed = eventId)
+                } else lot
+            }
+            if (changed) prefs.writeLots(book.copy(lots = updated))
+        }
+    }
+
+    /** Compatibility shim: treats the symbol's lots as ONE position. */
+    suspend fun position(symbol: String, transform: (Position?) -> Position?) {
+        data.edit { prefs ->
+            val book = prefs.lotBook()
+            val group = book.lots.filter { it.symbol == symbol }
+            val old = if (group.isEmpty()) null else group.mergedPosition()
+            val next = transform(old)
+            if (next == null) {
+                if (group.isEmpty()) return@edit
+                val remaining = book.lots.filterNot { it.symbol == symbol }
+                prefs.writeLots(book.copy(lots = remaining))
+                prefs[cache] = codec.encodeToString(prefs.read(cache, Snapshot())
+                    .forList(prefs.read(watchlist, defaults), remaining.map(Lot::symbol).toSet()))
+                prefs[yearEnds] = codec.encodeToString(prefs.read(yearEnds, emptyMap<String, YearEndClose>()) - symbol)
+            } else if (next != old || group.size != 1) {
+                val firstIndex = book.lots.indexOfFirst { it.symbol == symbol }
+                val id = group.firstOrNull()?.id ?: "v1-$symbol"
+                val date = parseIsoDate(next.entryDate)?.toString() ?: today().toString()
+                val lot = Lot(id, symbol, next.shares, next.avgCost, date, next.totalCost, next.history, next.dismissed, next.checkedDate)
+                val updated = book.lots.filterNot { it.symbol == symbol }.toMutableList()
+                if (firstIndex >= 0) updated.add(firstIndex.coerceAtMost(updated.size), lot) else updated.add(lot)
+                prefs.writeLots(book.copy(lots = updated))
+            }
+        }
+    }
+
     val state = data.data.map {
-        MarketState(it.read(watchlist, defaults), it.read(settings, Settings()), it.read(cache, Snapshot()), it[selection],it.read(positions,PositionBook()).positions,it.read(yearEnds, emptyMap()), it.pnlTable())
+        val lots = it.lotBook().lots
+        MarketState(it.read(watchlist, defaults), it.read(settings, Settings()), it.read(cache, Snapshot()),
+            it[selection], lots.merged(), it.read(yearEnds, emptyMap()), it.pnlTable(), lots)
     }
 
     suspend fun select(symbol: String) {
@@ -78,7 +195,7 @@ class MarketStore(private val data: DataStore<Preferences>) {
                 if (neighbor == null) it.remove(selection) else it[selection] = neighbor.symbol
             }
             it[watchlist] = codec.encodeToString(tickers)
-            it[cache] = codec.encodeToString(it.read(cache, Snapshot()).forList(tickers, it.read(positions, PositionBook()).positions.keys))
+            it[cache] = codec.encodeToString(it.read(cache, Snapshot()).forList(tickers, it.lotBook().lots.map(Lot::symbol).toSet()))
         }
     }
     suspend fun move(symbol: String, target: String) = editList { tickers ->
@@ -103,7 +220,7 @@ class MarketStore(private val data: DataStore<Preferences>) {
         request(ticker.symbol)
     }
     suspend fun saveSnapshot(transform: (Snapshot) -> Snapshot) {
-        data.edit { it[cache] = codec.encodeToString(transform(it.read(cache, Snapshot())).forList(it.read(watchlist, defaults), it.read(positions, PositionBook()).positions.keys)) }
+        data.edit { it[cache] = codec.encodeToString(transform(it.read(cache, Snapshot())).forList(it.read(watchlist, defaults), it.lotBook().lots.map(Lot::symbol).toSet())) }
     }
     private fun Snapshot.forList(tickers: List<Ticker>, held: Set<String>): Snapshot {
         val symbols = tickers.map(Ticker::symbol).toSet() + held

@@ -37,7 +37,7 @@ private fun deltaText(change: Double, base: Double) =
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun StockDetail(app: MarketApplication, ticker: Ticker, quote: Quote?, member: Int, position: Position?, invert: Boolean, origin: String?, paneRemove: ((Ticker) -> Unit)?, back: () -> Unit) {
+fun StockDetail(app: MarketApplication, state: MarketState, ticker: Ticker, quote: Quote?, member: Int, position: Position?, invert: Boolean, origin: String?, paneRemove: ((Ticker) -> Unit)?, back: () -> Unit) {
     val ctx = androidx.compose.ui.platform.LocalContext.current
     val locale = LocalAppLocale.current
     val p = LocalPalette.current
@@ -221,7 +221,7 @@ fun StockDetail(app: MarketApplication, ticker: Ticker, quote: Quote?, member: I
                                 previous = reg.previous,marketTime = reg.time,print = print)
                         } ?: quote
                         val currency = current?.currency?.takeIf(String::isNotBlank) ?: quote?.currency.orEmpty()
-                        PositionCard(app,ticker,position,positionQuote,schedule,currency,invert)
+                        PositionCard(app, state, ticker, positionQuote, schedule, currency, invert)
                         DetailNews(app,symbol,compact,request)
                         val sources = listOfNotNull(quote?.source ?: "Yahoo Finance",print?.source).distinct().joinToString(" · ")
                         val attribution = if (schedule?.session?.active == true) sources else ctx.getString(R.string.detail_footer_pull,sources)

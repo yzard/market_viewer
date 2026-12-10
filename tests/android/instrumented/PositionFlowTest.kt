@@ -22,7 +22,7 @@ class PositionFlowTest {
         app.useReplay("2026-12-07T11:00")
         app.testSource = object : MarketData by app.yahoo {
             override suspend fun splits(symbol: String, from: LocalDate, zone: ZoneId, clock: Clock) =
-                listOf(SplitEvent(symbol,"2024-06-10",10.0,1.0))
+                listOf(SplitEvent(symbol, "2024-06-10", 10.0, 1.0))
         }
         fun click(text: String) = ui.onNodeWithText(text).performScrollTo().performClick()
         try {
@@ -32,22 +32,26 @@ class PositionFlowTest {
                 app.store.changeSettings { it.copy(language = Language.English) }
             }
             ActivityScenario.launch(MainActivity::class.java).use {
-                ui.onNodeWithContentDescription("NVDA,",substring = true).performClick()
+                ui.onNodeWithContentDescription("NVDA,", substring = true).performClick()
                 click("Add position")
-                ui.onNodeWithTag("positionShares").performTextInput("10")
-                ui.onNodeWithTag("positionCost").performTextInput("1184")
-                ui.onNodeWithText("Save Position").performClick()
-                click("Edit")
-                ui.onNodeWithTag("positionShares").performTextReplacement("12")
-                ui.onNodeWithText("Save Position").performClick()
-                ui.waitUntil { runBlocking { app.store.state.first().positions["NVDA"]?.shares == 12.0 } }
-                runBlocking { app.store.position("NVDA") { it!!.copy(entryDate = "2024-06-03",checkedDate = null) }; app.checkSplits() }
+                ui.onNodeWithTag("lotEntryCost").performTextInput("1184")
+                ui.onNodeWithTag("lotEntryShares").performTextInput("10")
+                ui.onNodeWithTag("lotEntryShares").performImeAction()
+                ui.waitUntil(6000) { runBlocking { app.store.state.first().positions["NVDA"]?.shares == 10.0 } }
+                val lotId = runBlocking { app.store.state.first().lots.single { it.symbol == "NVDA" }.id }
+                ui.onNodeWithTag("lotShares_$lotId").performTextReplacement("12")
+                ui.onNodeWithTag("lotShares_$lotId").performImeAction()
+                ui.waitUntil(6000) { runBlocking { app.store.state.first().positions["NVDA"]?.shares == 12.0 } }
+                ui.onNodeWithText("Done").performClick()
+                runBlocking {
+                    app.store.updateLot(lotId) { it.copy(date = "2024-06-03", checkedDate = null) }
+                    app.checkSplits()
+                }
                 ui.onNodeWithText("Adjusted for 10-for-1 split on Jun 10, 2024").performScrollTo().assertIsDisplayed()
                 click("Edit")
-                ui.onNodeWithTag("positionRemove").performClick()
-                ui.onNodeWithText("Cancel").performClick()
-                ui.onNodeWithTag("positionRemove").performClick()
-                ui.onNodeWithTag("confirmRemovePosition").performClick()
+                ui.onNodeWithTag("lotDelete_$lotId").performClick()
+                ui.waitUntil(6000) { runBlocking { app.store.state.first().lots.none { it.symbol == "NVDA" } } }
+                ui.onNodeWithText("Done").performClick()
                 ui.onNodeWithText("Add position").performScrollTo().assertIsDisplayed()
             }
         } finally {

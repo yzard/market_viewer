@@ -2,11 +2,16 @@ package info.zhuoyin.marketviewer
 
 import java.util.Locale
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonObject
 
 enum class PnlColumn(val label: Int, val defaultWidth: Int, val minWidth: Int, val maxWidth: Int) {
     SYMBOL(R.string.pnl_col_symbol, 76, 64, 132),
     SHARES(R.string.pnl_col_shares, 72, 52, 140),
     AVG_COST(R.string.pnl_col_avg_cost, 80, 60, 148),
+    OPEN_DATE(R.string.pnl_col_open_date, 96, 64, 140),
     PRICE(R.string.pnl_col_price, 78, 60, 148),
     MARKET_VALUE(R.string.pnl_col_market_value, 96, 72, 180),
     TODAY_PNL(R.string.pnl_col_today_pnl, 92, 68, 180),
@@ -27,6 +32,7 @@ enum class PnlColumn(val label: Int, val defaultWidth: Int, val minWidth: Int, v
         SYMBOL -> null
         SHARES -> h.position.shares
         AVG_COST -> h.position.avgCost
+        OPEN_DATE -> h.openDate?.toEpochDay()?.toDouble()
         PRICE -> h.mark.mark
         MARKET_VALUE -> h.mark.value
         TODAY_PNL -> h.today?.amount
@@ -40,7 +46,7 @@ enum class PnlColumn(val label: Int, val defaultWidth: Int, val minWidth: Int, v
 
 @Serializable
 data class PnlTablePrefs(
-    val version: Int = 1,
+    val version: Int = VERSION,
     val order: List<String> = PnlColumn.defaults,
     val hidden: Set<String> = emptySet(),
     val widthsDp: Map<String, Int> = emptyMap(),
@@ -50,22 +56,40 @@ data class PnlTablePrefs(
     fun normalized(): PnlTablePrefs {
         val known = PnlColumn.byId
         val symbol = PnlColumn.SYMBOL.id
-        val visibleOrder = (listOf(symbol) + order.filter(known::containsKey) + PnlColumn.defaults).distinct()
-        val hiddenIds = hidden.intersect(known.keys) - symbol
+        val openDate = PnlColumn.OPEN_DATE.id
+        // Migration 1 -> 2: decided on the RAW stored order, before any normalization.
+        val insertOpenDate = version < 2 && openDate !in order
+        val base = (listOf(symbol) + order.filter(known::containsKey) +
+            PnlColumn.defaults.filterNot { insertOpenDate && it == openDate }).distinct()
+        val ordered = if (!insertOpenDate) base
+            else base.toMutableList().apply { add(indexOf(PnlColumn.AVG_COST.id) + 1, openDate) }
+        val hiddenIds = hidden.intersect(known.keys) - symbol - (if (insertOpenDate) setOf(openDate) else emptySet())
         val widths = widthsDp.mapNotNull { (id, width) ->
             val col = known[id] ?: return@mapNotNull null
+            if (insertOpenDate && id == openDate) return@mapNotNull null
             val clamped = width.coerceIn(col.minWidth, col.maxWidth)
             if (clamped == col.defaultWidth) null else id to clamped
         }.toMap()
         val fallback = if (PnlColumn.MARKET_VALUE.id in hiddenIds) symbol else PnlColumn.MARKET_VALUE.id
         val sort = sortColumn.takeIf { it in known && it !in hiddenIds } ?: fallback
-        return copy(version = 1, order = visibleOrder, hidden = hiddenIds, widthsDp = widths,
+        return copy(version = VERSION, order = ordered, hidden = hiddenIds, widthsDp = widths,
             sortColumn = sort, sortAscending = if (sort == sortColumn) sortAscending else sort == symbol)
     }
 
+    fun defaultSort(): Pair<String, Boolean> =
+        if (PnlColumn.MARKET_VALUE.id in hidden) PnlColumn.SYMBOL.id to true else PnlColumn.MARKET_VALUE.id to false
+
     fun width(col: PnlColumn) = widthsDp[col.id] ?: col.defaultWidth
     fun resize(col: PnlColumn, dp: Int) = copy(widthsDp = widthsDp + (col.id to dp))
-    fun sort(col: PnlColumn) = copy(sortColumn = col.id, sortAscending = sortColumn != col.id || !sortAscending)
+    fun sort(col: PnlColumn): PnlTablePrefs {
+        val (defaultColumn, defaultAscending) = defaultSort()
+        return when {
+            sortColumn != col.id -> copy(sortColumn = col.id, sortAscending = true)
+            col.id == defaultColumn -> copy(sortAscending = !sortAscending)
+            sortAscending -> copy(sortAscending = false)
+            else -> copy(sortColumn = defaultColumn, sortAscending = defaultAscending)
+        }
+    }
     fun toggle(col: PnlColumn) = if (col.locked) this else copy(hidden =
         if (col.id in hidden) hidden - col.id else hidden + col.id)
     fun move(col: PnlColumn, to: String): PnlTablePrefs {
@@ -81,5 +105,24 @@ data class PnlTablePrefs(
         val numbers = compareBy<Holding> { col.number(it) }
         return rows.sortedWith(compareBy<Holding> { col.number(it) == null }
             .then(if (sortAscending) numbers else numbers.reversed()).then(symbols))
+    }
+
+    companion object {
+        const val VERSION = 2
+        private val codec = Json { ignoreUnknownKeys = true; encodeDefaults = true }
+
+        /** Never throws. null -> defaults; corrupt -> defaults; missing "version" -> treated as 1. */
+        fun decode(raw: String?): PnlTablePrefs {
+            if (raw == null) return PnlTablePrefs()
+            return try {
+                val obj = codec.parseToJsonElement(raw).jsonObject
+                val versioned = if ("version" in obj) obj else JsonObject(obj + ("version" to JsonPrimitive(1)))
+                codec.decodeFromJsonElement(serializer(), versioned).normalized()
+            } catch (_: IllegalArgumentException) {
+                PnlTablePrefs()
+            }
+        }
+
+        fun encode(prefs: PnlTablePrefs): String = codec.encodeToString(serializer(), prefs)
     }
 }

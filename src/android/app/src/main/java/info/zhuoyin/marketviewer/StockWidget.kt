@@ -309,7 +309,12 @@ internal class WidgetRowSet(base: Context, bounds: Cell, private val state: Mark
         WidgetEntry(ticker, quote, marketSchedule(ticker, quote?.venue ?: VenueInfo(), clock),
             if (cell.compact && quote == null) "—" else formatChange(quote?.percent, true))
     }
-    private val fit = cell.fit(entries, density)
+    private val fit = cell.fit(entries, density).also { chosen ->
+        if (base.debugWidget) android.util.Log.d("MVWidgetSize",
+            "trigger=fit cell=$cell rows=${rows.count} scale=${String.format(Locale.US, "%.2f", chosen.scale)} " +
+                "change=${chosen.style.showSessionChange} gap=${String.format(Locale.US, "%.1f", chosen.gapDp)}dp " +
+                "sym=${chosen.style.symbol} price=${chosen.style.price} spark=${chosen.style.sparkWidth}x${chosen.style.sparkHeight}")
+    }
 
     private val icons = entries.mapNotNull { it.quote.activePrint(it.schedule)?.session }.distinct().associateWith { session ->
         val size = (fit.style.icon * density).roundToInt()

@@ -1,5 +1,8 @@
 package info.zhuoyin.marketviewer
 
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.VisibilityThreshold
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.pager.*
 import androidx.compose.foundation.background
@@ -16,6 +19,9 @@ import java.io.IOException
 import java.time.Instant
 import java.time.LocalDate
 import kotlinx.coroutines.launch
+
+internal data class PagerStatus(val page: Int, val offsetFraction: Float, val scrolling: Boolean)
+internal val PagerStatusKey = SemanticsPropertyKey<PagerStatus>("PagerStatus")
 
 internal fun priorWindows(venue: Venue, current: TradeWindow): List<TradeWindow> {
     if (venue.kind == CalendarKind.PROVIDER) return emptyList()
@@ -51,8 +57,18 @@ internal fun historicalGain(mark: Double?, close: Double?): Gain? =
     }
     Column {
         HorizontalPager(pager, reverseLayout = true, beyondViewportPageCount = 1, userScrollEnabled = !scrubbing,
-            flingBehavior = PagerDefaults.flingBehavior(pager, snapPositionalThreshold = .25f),
-            modifier = Modifier.fillMaxWidth().testTag("tradeDayPager")) { index ->
+            pageSpacing = 16.dp,
+            verticalAlignment = Alignment.Top,
+            flingBehavior = PagerDefaults.flingBehavior(pager,
+                snapPositionalThreshold = .25f,
+                snapAnimationSpec = spring(
+                    dampingRatio = Spring.DampingRatioNoBouncy,
+                    stiffness = Spring.StiffnessMedium,
+                    visibilityThreshold = Int.VisibilityThreshold.toFloat(),
+                )),
+            modifier = Modifier.fillMaxWidth().testTag("tradeDayPager").semantics {
+                this[PagerStatusKey] = PagerStatus(pager.currentPage, pager.currentPageOffsetFraction, pager.isScrollInProgress)
+            }) { index ->
             val window = days[index]
             if (index == 0) DayChart(symbol,history,market,print,regular,invert,pending,days.size > 1,false,null,null) { scrubbing = it }
             else {

@@ -80,8 +80,8 @@ private fun TableStrip(layout: PnlLayout, modifier: Modifier, cell: @Composable 
 internal fun PnlHoldingRow(layout: PnlLayout, h: Holding, invert: Boolean, busy: Boolean, waitingYear: Boolean, open: () -> Unit) {
     Column {
         TableStrip(layout, Modifier.testTag("pnlScrollRow_${h.ticker.symbol}").clickable(onClick = open)) { col ->
-            Box(Modifier.width(layout.width(col)).heightIn(min = 56.dp).testTag("pnlCell_${h.ticker.symbol}_${col.id}")
-                .padding(start = if (col.locked) layout.inset else 8.dp, end = 8.dp),
+            Box(Modifier.width(layout.width(col)).heightIn(min = 48.dp).testTag("pnlCell_${h.ticker.symbol}_${col.id}")
+                .padding(start = if (col.locked) layout.inset else 8.dp, end = 8.dp, top = 4.dp, bottom = 4.dp),
                 contentAlignment = if (col.locked) Alignment.CenterStart else Alignment.CenterEnd) {
                 HoldingCell(col, h, invert, busy && h.mark.mark == null, waitingYear && h.ytd == null)
             }
@@ -207,10 +207,27 @@ internal fun PnlTableHeader(layout: PnlLayout, update: UpdateTable) {
                     })
                 }
             }
+            val (defaultColumn, defaultAscending) = layout.prefs.defaultSort()
+            val isResetTap = sorted && col.id != defaultColumn && !layout.prefs.sortAscending
+            val nextAction = when {
+                !sorted -> ctx.getString(R.string.pnl_a11y_action_sort_asc)
+                col.id == defaultColumn -> ctx.getString(
+                    if (layout.prefs.sortAscending) R.string.pnl_a11y_action_sort_desc else R.string.pnl_a11y_action_sort_asc)
+                layout.prefs.sortAscending -> ctx.getString(R.string.pnl_a11y_action_sort_desc)
+                else -> {
+                    val defCol = PnlColumn.byId.getValue(defaultColumn)
+                    ctx.getString(
+                        if (defaultAscending) R.string.pnl_a11y_action_sort_reset_symbol else R.string.pnl_a11y_action_sort_reset,
+                        ctx.getString(defCol.label))
+                }
+            }
             Box(Modifier.width(layout.width(col)).heightIn(min = 44.dp)
                 .then(if (col.locked) Modifier.background(Color(if (p.dark) 0xff141416 else 0xfff2f2f7)) else Modifier)
                 .testTag("pnlHeader_${col.id}")
-                .clickable(role = Role.Button) { update { it.sort(col) } }
+                .clickable(role = Role.Button, onClickLabel = nextAction) {
+                    update { it.sort(col) }
+                    if (isResetTap) view.announceForAccessibility(ctx.getString(R.string.pnl_a11y_sort_reset_done))
+                }
                 .semantics { contentDescription = description; customActions = actions }) {
                 Row(Modifier.align(if (col.locked) Alignment.CenterStart else Alignment.CenterEnd)
                     .then(if (col.locked) Modifier.offset { IntOffset(nudge.value.dp.roundToPx(), 0) } else Modifier)

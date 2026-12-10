@@ -24,6 +24,94 @@ data class Position(val shares: Double, val avgCost: Double, val entryDate: Stri
 @Serializable
 data class PositionBook(val version: Int = 1, val positions: Map<String,Position> = emptyMap())
 
+@Serializable
+data class Lot(
+    val id: String,
+    val symbol: String,
+    val shares: Double,
+    val unitCost: Double,
+    val date: String,
+    val totalCost: Double = shares * unitCost,
+    val history: List<AppliedSplit> = emptyList(),
+    val dismissed: String? = null,
+    val checkedDate: String? = null,
+)
+
+@Serializable
+data class LotBook(val version: Int = VERSION, val lots: List<Lot> = emptyList()) {
+    companion object { const val VERSION = 2 }
+}
+
+private val lotCodec = Json { ignoreUnknownKeys = true; encodeDefaults = true }
+
+internal fun Lot.asPosition() = Position(shares, unitCost, date, totalCost, history, dismissed, checkedDate)
+
+internal fun List<Lot>.merged(): Map<String, Position> =
+    groupBy(Lot::symbol).mapValues { (_, group) -> group.mergedPosition() }
+
+internal fun List<Lot>.mergedPosition(): Position {
+    val shares = sumOf(Lot::shares)
+    val cost = sumOf(Lot::totalCost)
+    val history = flatMap(Lot::history).groupBy { it.event.id }.map { (_, applied) ->
+        val before = applied.sumOf(AppliedSplit::beforeShares)
+        val after = applied.sumOf(AppliedSplit::afterShares)
+        AppliedSplit(
+            applied.first().event,
+            before,
+            if (before > 0) applied.sumOf { it.beforeShares * it.beforeCost } / before else 0.0,
+            after,
+            if (after > 0) applied.sumOf { it.afterShares * it.afterCost } / after else 0.0,
+        )
+    }.sortedBy { it.event.date }
+    val latest = history.lastOrNull()?.event?.id
+    val dismissed = latest?.takeIf { id -> filter { l -> l.history.any { it.event.id == id } }.all { it.dismissed == id } }
+    val avgCost = when {
+        size == 1 && first().totalCost == first().shares * first().unitCost -> first().unitCost
+        shares > 0 -> cost / shares
+        else -> 0.0
+    }
+    return Position(
+        shares = shares,
+        avgCost = avgCost,
+        entryDate = minOf(Lot::date),
+        totalCost = cost,
+        history = history,
+        dismissed = dismissed,
+        checkedDate = mapNotNull(Lot::checkedDate).minOrNull(),
+    )
+}
+
+internal fun migrateLots(v1: PositionBook, watchlist: List<String>, today: LocalDate): LotBook {
+    val held = v1.positions.keys
+    val order = watchlist.filter(held::contains) + (held - watchlist.toSet()).sorted()
+    return LotBook(lots = order.map { symbol ->
+        val p = v1.positions.getValue(symbol)
+        Lot(
+            id = "v1-$symbol",
+            symbol = symbol,
+            shares = p.shares,
+            unitCost = p.avgCost,
+            date = parseIsoDate(p.entryDate)?.toString() ?: today.toString(),
+            totalCost = p.totalCost,
+            history = p.history,
+            dismissed = p.dismissed,
+            checkedDate = p.checkedDate,
+        )
+    })
+}
+
+internal fun decodeLots(raw: String?): LotBook? = raw?.let {
+    try {
+        val book = lotCodec.decodeFromString<LotBook>(it)
+        book.copy(lots = book.lots.distinctBy(Lot::id))
+    } catch (_: IllegalArgumentException) {
+        null
+    }
+}
+
+internal fun encodeLots(book: LotBook): String =
+    lotCodec.encodeToString(LotBook.serializer(), book.copy(version = LotBook.VERSION))
+
 internal data class Returns(val mark: Double?, val value: Double?, val day: Double?, val dayPercent: Double?,
     val unrealized: Double?, val unrealizedPercent: Double?, val basisSession: Session?, val sameDay: Boolean)
 
@@ -42,6 +130,51 @@ internal fun returns(position: Position, quote: Quote?, market: MarketSchedule?)
     return Returns(mark,value,day,if (day != null && basis != null && basis > 0) day / (basis*position.shares)*100 else null,
         unrealized,if (unrealized != null && position.totalCost > 0) unrealized / position.totalCost * 100 else null,
         print?.session,sameDay)
+}
+
+internal fun returns(lots: List<Lot>, quote: Quote?, market: MarketSchedule?): Returns {
+    if (lots.isEmpty()) return Returns(null, null, null, null, null, null, null, false)
+    val print = quote.activePrint(market)
+    val mark = print?.price ?: quote?.price
+    val totalShares = lots.sumOf(Lot::shares)
+    val totalCost = lots.sumOf(Lot::totalCost)
+    val value = mark?.times(totalShares)
+    val unrealized = value?.minus(totalCost)
+    val perLot = lots.map { returns(it.asPosition(), quote, market) }
+    val sameDay = perLot.any { it.sameDay }
+    val day = if (mark != null && perLot.all { it.day != null }) perLot.sumOf { requireNotNull(it.day) } else null
+    val dayBasis = if (day != null && value != null) value - day else null
+    return Returns(
+        mark = mark,
+        value = value,
+        day = day,
+        dayPercent = if (day != null && dayBasis != null && dayBasis > 0) day / dayBasis * 100 else null,
+        unrealized = unrealized,
+        unrealizedPercent = if (unrealized != null && totalCost > 0) unrealized / totalCost * 100 else null,
+        basisSession = print?.session,
+        sameDay = sameDay,
+    )
+}
+
+internal fun Lot.adjust(events: List<SplitEvent>, today: LocalDate): Lot {
+    var result = this
+    for (event in events.sortedBy { it.date }) {
+        if (event.symbol != symbol || event.date <= date || event.date > today.toString() ||
+            !event.numerator.isFinite() || !event.denominator.isFinite() || event.numerator <= 0 ||
+            event.denominator <= 0 || event.numerator == event.denominator ||
+            result.history.any { it.event.id == event.id }) continue
+        val ratio = event.numerator / event.denominator
+        if (!(result.shares * ratio).isFinite() || !(result.unitCost / ratio).isFinite()) continue
+        val shares = roundShares(result.shares * ratio)
+        if (shares <= 0) continue
+        val cost = roundShares(result.unitCost / ratio)
+        result = result.copy(
+            shares = shares,
+            unitCost = cost,
+            history = result.history + AppliedSplit(event, result.shares, result.unitCost, shares, cost),
+        )
+    }
+    return result
 }
 
 internal fun Position.adjust(symbol: String, events: List<SplitEvent>, today: LocalDate): Position {

@@ -63,7 +63,8 @@ class WidgetPreviewTest {
                             Cell(268,140,WidgetSize.Medium), Cell(268,292,WidgetSize.Large), Cell(196,156,WidgetSize.Small), Cell(396,320,WidgetSize.Large),
                             Cell(152,180,WidgetSize.Small), Cell(168,200,WidgetSize.Small), Cell(132,200,WidgetSize.Small),
                             Cell(132,240,WidgetSize.Small), Cell(152,240,WidgetSize.Small), Cell(168,260,WidgetSize.Small),
-                            Cell(196,300,WidgetSize.Small), Cell(220,360,WidgetSize.Small))) {
+                            Cell(196,300,WidgetSize.Small), Cell(220,360,WidgetSize.Small),
+                            Cell(257,217,WidgetSize.Small), Cell(272,234,WidgetSize.Small))) {
                         val card = StockWidget.frame(context, null, cell, state, true).apply(context, parent)
                         fun exact(px: Int) = View.MeasureSpec.makeMeasureSpec(px, View.MeasureSpec.EXACTLY)
                         card.measure(exact(cell.width * dpi / 160), exact(cell.height * dpi / 160))
@@ -136,6 +137,31 @@ class WidgetPreviewTest {
                             assertEquals(5, count)
                             assertTrue(heights.max() - heights.min() <= 1)
                             assertTrue(card.findViewById<View>(R.id.content).let { it.paddingBottom + it.paddingTop } <= 23 * dpi / 160)
+                        }
+                        if (cell.size == WidgetSize.Small) {
+                            assertEquals(View.GONE, card.findViewById<View>(R.id.caption_bar).visibility)
+                            assertEquals(0, list.footerViewsCount)
+                        }
+                        if (extended && (cell.width == 257 && cell.height == 217 || cell.width == 272 && cell.height == 234)) {
+                            var minGapDp = Float.MAX_VALUE
+                            var symSp = 0f
+                            for (idx in state.tickers.indices) {
+                                if (quotes[state.tickers[idx].symbol]?.print == null) continue
+                                val r = rows.row(idx).apply(context, list)
+                                r.measure(exact(list.width), View.MeasureSpec.UNSPECIFIED)
+                                r.layout(0, 0, list.width, r.measuredHeight)
+                                val sym = r.findViewById<TextView>(R.id.symbol)
+                                val iconR = r.findViewById<View>(R.id.session_icon)
+                                fun leftR(v: View): Int {
+                                    var x = v.left; var p = v.parent as View
+                                    while (p != r) { x += p.left; p = p.parent as View }; return x
+                                }
+                                val g = (leftR(iconR) - (leftR(sym) + sym.paint.measureText(sym.text.toString()))) * 160f / dpi
+                                minGapDp = minOf(minGapDp, g)
+                                symSp = sym.textSize * 160f / dpi
+                            }
+                            assertTrue("$cell dpi=$dpi minGap=$minGapDp", minGapDp <= 6.5f)
+                            assertTrue("$cell dpi=$dpi sym=$symSp", symSp >= 15f)
                         }
                         assertEquals(1, chartEdges.size)
                         assertEquals(if (extended) 1 else 0, sessionEdges.size)

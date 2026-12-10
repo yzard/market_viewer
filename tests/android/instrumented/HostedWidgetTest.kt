@@ -78,6 +78,88 @@ class HostedWidgetTest {
         }
     }
 
+    @Test fun smallWidgetScrollFitsPageOneExactly() {
+        val activity = ui.activity
+        val app = activity.application as FixtureApplication
+        val before = runBlocking { app.store.state.first() }
+        val manager = AppWidgetManager.getInstance(app)
+        val host = AppWidgetHost(activity, 643)
+        val device = androidx.test.uiautomator.UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
+        device.executeShellCommand("appwidget grantbind --package ${app.packageName}")
+        host.startListening()
+        try {
+            runBlocking { app.store.editList { defaults } }
+            for ((w, h) in listOf(168 to 162, 257 to 217, 272 to 234)) {
+                val id = host.allocateAppWidgetId()
+                val options = Bundle().apply {
+                    putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, w)
+                    putInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, w)
+                    putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, h)
+                    putInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, h)
+                    putParcelableArrayList(AppWidgetManager.OPTION_APPWIDGET_SIZES, arrayListOf(SizeF(w.toFloat(), h.toFloat())))
+                }
+                assertTrue(manager.bindAppWidgetIdIfAllowed(id, ComponentName(app, SmallWidget::class.java), options))
+                val density = app.resources.displayMetrics.density
+                val card = ui.runOnUiThread {
+                    host.createView(activity, id, manager.getAppWidgetInfo(id)).also {
+                        it.setPadding(0, 0, 0, 0)
+                        activity.addContentView(it, FrameLayout.LayoutParams((w * density).roundToInt(), (h * density).roundToInt()))
+                    }
+                }
+                ui.waitUntil(15_000) {
+                    ui.runOnUiThread {
+                        val list = card.findViewById<ListView>(R.id.ticker_list)
+                        list != null && list.count == defaults.size && list.childCount >= 5
+                    }
+                }
+                ui.runOnUiThread {
+                    val list = card.findViewById<ListView>(R.id.ticker_list)
+                    list.setSelection(0)
+                    assertTrue("$w x $h bottom", kotlin.math.abs((list.height - list.paddingBottom) - list.getChildAt(4).bottom) <= 1)
+                    assertTrue("$w x $h should scroll with 11 tickers", list.canScrollVertically(1))
+                    (card.parent as android.view.ViewGroup).removeView(card)
+                }
+                host.deleteAppWidgetId(id)
+            }
+            // With 5 tickers, page 1 fits with no scrolling needed.
+            runBlocking { app.store.editList { defaults.take(5) } }
+            val id5 = host.allocateAppWidgetId()
+            val opt5 = Bundle().apply {
+                putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 257)
+                putInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, 257)
+                putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 217)
+                putInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 217)
+                putParcelableArrayList(AppWidgetManager.OPTION_APPWIDGET_SIZES, arrayListOf(SizeF(257f, 217f)))
+            }
+            assertTrue(manager.bindAppWidgetIdIfAllowed(id5, ComponentName(app, SmallWidget::class.java), opt5))
+            val density = app.resources.displayMetrics.density
+            val card5 = ui.runOnUiThread {
+                host.createView(activity, id5, manager.getAppWidgetInfo(id5)).also {
+                    it.setPadding(0, 0, 0, 0)
+                    activity.addContentView(it, FrameLayout.LayoutParams((257 * density).roundToInt(), (217 * density).roundToInt()))
+                }
+            }
+            ui.waitUntil(15_000) {
+                ui.runOnUiThread {
+                    val list = card5.findViewById<ListView>(R.id.ticker_list)
+                    list != null && list.count == 5 && list.childCount == 5
+                }
+            }
+            ui.runOnUiThread {
+                val list = card5.findViewById<ListView>(R.id.ticker_list)
+                assertFalse(list.canScrollVertically(1))
+                assertFalse(list.canScrollVertically(-1))
+                (card5.parent as android.view.ViewGroup).removeView(card5)
+            }
+            host.deleteAppWidgetId(id5)
+        } finally {
+            host.stopListening()
+            host.deleteHost()
+            device.executeShellCommand("appwidget revokebind --package ${app.packageName}")
+            runBlocking { app.store.editList { before.tickers } }
+        }
+    }
+
     @Test fun frameworkHostBindsServiceAndReceivesWatchlistEdits() {
         val activity = ui.activity
         val app = activity.application as FixtureApplication

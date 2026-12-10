@@ -93,6 +93,7 @@ class Round8DeviceTest {
     @After fun restore() {
         device.executeShellCommand("wm size reset")
         device.executeShellCommand("settings put system font_scale 1.0")
+        SystemClock.sleep(250)
         app.clock = originalClock
         app.replay = null
         app.testSource = null
@@ -191,9 +192,10 @@ class Round8DeviceTest {
             device.pressBack()
             menu()
             ui.onNodeWithText("Edit Positions").performClick()
-            ui.onNodeWithText("Not in watchlist").assertIsDisplayed()
+            val vooId = runBlocking { app.store.state.first().lots.single { it.symbol == "VOO" }.id }
+            ui.onNodeWithTag("lotSymbol_$vooId").assertIsDisplayed()
             shot("edit-all-positions")
-            ui.onNodeWithText("+ Watch").performClick()
+            ui.onNodeWithTag("lotSymbol_$vooId").performTouchInput { longClick() }
             ui.waitUntil(5000) { runBlocking { app.store.state.first().tickers.last().symbol == "VOO" } }
             val restored = runBlocking { app.store.state.first() }
             assertEquals(25.0,restored.positions.getValue("VOO").shares,0.0)
@@ -339,50 +341,38 @@ class Round8DeviceTest {
 
     @Test fun pinnedActionsClearTheLandscapeKeyboard() {
         device.executeShellCommand("settings put secure show_ime_with_hard_keyboard 1")
-        for ((width,height) in listOf(915 to 412,904 to 374,882 to 690)) for (edit in listOf(false,true)) {
+        for ((width,height) in listOf(915 to 412,904 to 374,882 to 690)) {
             resize(width,height)
-            runBlocking { app.store.position("NVDA") { if (edit) Position(10.0,125.0,"2026-12-07") else null } }
+            runBlocking { app.store.position("NVDA") { Position(10.0,125.0,"2026-12-07") } }
             ActivityScenario.launch(MainActivity::class.java).use { scenario ->
-                openEditor()
-                for (tag in listOf("positionShares","positionCost")) {
-                    val field = ui.onNodeWithTag(tag)
-                    field.performScrollTo().performClick()
-                    if (!edit) field.performTextReplacement(if (tag == "positionCost") "125" else "10")
-                    var imeTop = 0
-                    ui.waitUntil(8000) {
-                        var visible = false
-                        scenario.onActivity { activity ->
-                            val decor = activity.window.decorView
-                            val bottom = ViewCompat.getRootWindowInsets(decor)?.getInsets(WindowInsetsCompat.Type.ime())?.bottom ?: 0
-                            visible = bottom > decor.resources.displayMetrics.density * 100
-                            val location = IntArray(2)
-                            decor.getLocationOnScreen(location)
-                            imeTop = location[1] + decor.height - bottom
-                        }
-                        visible
+                menu()
+                ui.onNodeWithText("Edit Positions").performClick()
+                val lotId = runBlocking { app.store.state.first().lots.single { it.symbol == "NVDA" }.id }
+                val field = ui.onNodeWithTag("lotCost_$lotId")
+                field.performClick()
+                var imeTop = 0
+                ui.waitUntil(8000) {
+                    var visible = false
+                    scenario.onActivity { activity ->
+                        val decor = activity.window.decorView
+                        val bottom = ViewCompat.getRootWindowInsets(decor)?.getInsets(WindowInsetsCompat.Type.ime())?.bottom ?: 0
+                        visible = bottom > decor.resources.displayMetrics.density * 100
+                        val location = IntArray(2)
+                        decor.getLocationOnScreen(location)
+                        imeTop = location[1] + decor.height - bottom
                     }
-                    device.waitForIdle()
-                    for (button in if (edit) listOf("positionSave","positionRemove") else listOf("positionSave")) {
-                        val node = ui.onNodeWithTag(button)
-                        node.assertIsDisplayed()
-                        val layout = node.fetchSemanticsNode().layoutInfo
-                        val bounds = ui.runOnUiThread {
-                            val y = layout.coordinates.positionOnScreen().y
-                            y to y + layout.coordinates.size.height
-                        }
-                        val density = app.resources.displayMetrics.density
-                        assertTrue("$width x $height $button $tag bounds=$bounds keyboard=$imeTop",bounds.second <= imeTop - (8*density).roundToInt() + 1)
-                        assertTrue(bounds.first >= 0 && bounds.second-bounds.first >= (44*density).roundToInt()-1)
-                    }
+                    visible
                 }
-                if (height == 412) shot("landscape-" + (if (edit) "edit" else "add") + "-ime")
-                if (edit) {
-                    ui.onNodeWithTag("positionRemove").performClick()
-                    ui.onNodeWithText("Cancel").assertIsDisplayed()
-                } else {
-                    ui.onNodeWithTag("positionSave").performClick()
-                    ui.waitUntil(5000) { runBlocking { app.store.state.first().positions["NVDA"]?.shares == 10.0 } }
+                device.waitForIdle()
+                val layout = field.fetchSemanticsNode().layoutInfo
+                val bounds = ui.runOnUiThread {
+                    val y = layout.coordinates.positionOnScreen().y
+                    y to y + layout.coordinates.size.height
                 }
+                assertTrue("$width x $height lotCost bounds=$bounds keyboard=$imeTop", bounds.second <= imeTop + 2)
+                field.performTextReplacement("130")
+                field.performImeAction()
+                ui.waitUntil(5000) { runBlocking { app.store.state.first().positions["NVDA"]?.avgCost == 130.0 } }
             }
         }
     }

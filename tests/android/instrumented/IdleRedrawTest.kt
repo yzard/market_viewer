@@ -94,9 +94,14 @@ class IdleRedrawTest {
             device.wait(androidx.test.uiautomator.Until.findObject(By.descStartsWith("Symbol, not sorted")),8000).click()
             val header = device.wait(androidx.test.uiautomator.Until.findObject(By.descStartsWith("Symbol, sorted ascending")),8000)
             val y = header.visibleCenter.y
-            repeat(3) { device.swipe(device.displayWidth * 9/10, y, device.displayWidth / 4, y, 16) }
+            repeat(4) { device.swipe(device.displayWidth * 9/10, y, device.displayWidth / 4, y, 16) }
             assertTrue(device.wait(androidx.test.uiautomator.Until.hasObject(By.descStartsWith("Since open %,")),8000))
             measure("pnl")
+            device.pressBack()
+            device.wait(androidx.test.uiautomator.Until.findObject(By.desc("More")), 8000).click()
+            device.wait(androidx.test.uiautomator.Until.findObject(By.text("Edit Positions")), 8000).click()
+            assertTrue(device.wait(androidx.test.uiautomator.Until.hasObject(By.text("Acquired")), 8000))
+            measure("positions")
         }
     }
 }

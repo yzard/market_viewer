@@ -14,7 +14,7 @@ class PortfolioTest {
         fun row(s: String, qty: Int, cost: Double, entry: String, price: Double, prev: Double, ye: Double?): Holding {
             val ticker = Ticker(s,s)
             val cached = ye?.let { YearEndClose(2025,"2025-12-31",it,date.toString()) }
-            return holding(ticker,Position(qty.toDouble(),cost,entry),Quote(price,prev,emptyList(),0),market,date,cached)
+            return holding(ticker,listOf(Lot("v1-$s",s,qty.toDouble(),cost,entry)),Quote(price,prev,emptyList(),0),market,date,cached)
         }
         val rows = listOf(row("NVDA",100,118.40,"2024-06-03",138.81,134.97,134.25),
             row("VOO",25,512.30,"2025-03-14",669.37,679.49,612.80),
@@ -41,11 +41,11 @@ class PortfolioTest {
         assertEquals(137.0,ye.close,0.0)
         assertEquals("2025-12-31",ye.date)
         assertNull(parseYearEnd(body,"VOO",date,eastern))
-        val p = Position(12.0,45.0,"2024-06-02")
-        assertTrue(ye.usable(p,date))
-        val split = p.adjust("NVDA",listOf(SplitEvent("NVDA","2026-07-06",2.0,1.0)),date)
-        assertFalse(ye.copy(fetchedOn="2026-06-01").usable(split,date))
-        assertNull(holding(nvda,p,null,market,date,null).today)
+        val lot = Lot("v1-NVDA","NVDA",12.0,45.0,"2024-06-02")
+        assertTrue(ye.usable(listOf(lot),date))
+        val split = lot.adjust(listOf(SplitEvent("NVDA","2026-07-06",2.0,1.0)),date)
+        assertFalse(ye.copy(fetchedOn="2026-06-01").usable(listOf(split),date))
+        assertNull(holding(nvda,listOf(lot),null,market,date,null).today)
     }
 
     @Test fun staleThresholdUsesNewestWatchedResponseAfterForegroundAttempt() {

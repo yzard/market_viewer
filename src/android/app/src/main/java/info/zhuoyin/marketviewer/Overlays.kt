@@ -231,9 +231,18 @@ private val suggestions = listOf(
 )
 
 @Composable
-fun SearchScreen(app: MarketApplication, watchlist: List<Ticker>, close: () -> Unit, detail: (Ticker) -> Unit, view: (String) -> Unit) {
+fun SearchScreen(
+    app: MarketApplication,
+    watchlist: List<Ticker>,
+    close: () -> Unit,
+    detail: (Ticker) -> Unit,
+    view: (String) -> Unit,
+    pick: ((Ticker) -> Unit)? = null,
+) {
     val ctx = androidx.compose.ui.platform.LocalContext.current
     val p = LocalPalette.current
+    val pickMode = pick != null
+    val placeholder = ctx.getString(if (pickMode) R.string.lot_search_placeholder else R.string.search_placeholder)
     var query by rememberSaveable { mutableStateOf("") }
     var rows by remember { mutableStateOf(emptyList<Ticker>()) }
     var loading by remember { mutableStateOf(false) }
@@ -259,6 +268,7 @@ fun SearchScreen(app: MarketApplication, watchlist: List<Ticker>, close: () -> U
                 view(ticker.symbol)
         }
     }
+    val onRowClick: (Ticker) -> Unit = if (pick != null) ({ ticker -> pick(ticker); close() }) else detail
     Box(Modifier.fillMaxSize()) {
     Column(Modifier.fillMaxSize().background(Color(p.canvas)).pointerInput(Unit) {}) {
         Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -266,9 +276,9 @@ fun SearchScreen(app: MarketApplication, watchlist: List<Ticker>, close: () -> U
                 verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Default.Search, null, Modifier.size(18.dp), tint = Color(p.secondary))
                 BasicTextField(query, { query = it }, modifier = Modifier.weight(1f).padding(start = 6.dp).focusRequester(focus)
-                    .semantics { contentDescription = ctx.getString(R.string.search_placeholder) }, singleLine = true, textStyle = TextStyle(color = Color(p.text), fontSize = 16.sp),
+                    .semantics { contentDescription = placeholder }, singleLine = true, textStyle = TextStyle(color = Color(p.text), fontSize = 16.sp),
                     cursorBrush = SolidColor(Color(p.accent)), decorationBox = { inner -> Box {
-                        if (query.isEmpty()) Label(ctx.getString(R.string.search_placeholder), 16, p.secondary)
+                        if (query.isEmpty()) Label(placeholder, 16, p.secondary)
                         inner()
                     } })
                 if (query.isNotEmpty()) IconButton(onClick = { query = "" }, modifier = Modifier.width(40.dp).semantics { contentDescription = ctx.getString(R.string.search_clear) }) {
@@ -284,14 +294,19 @@ fun SearchScreen(app: MarketApplication, watchlist: List<Ticker>, close: () -> U
             if (term.isNotEmpty()) item { SectionLabel(ctx.getString(R.string.search_section_yahoo), 14.dp) }
             if (failed) item { TextButton(onClick = { retry++ }) { Text(ctx.getString(R.string.search_unavailable_retry)) } }
             val custom = term.uppercase(Locale.ROOT).takeIf { !loading && rows.isEmpty() && it.matches(Regex("[A-Z0-9.^=-]{1,15}")) }
-            items(rows, key = { "found-" + it.symbol }) { ticker -> SearchRow(ticker, watchlist, add, detail, false) }
+            items(rows, key = { "found-" + it.symbol }) { ticker -> SearchRow(ticker, watchlist, add, onRowClick, false, pickMode) }
             if (custom != null) item {
-                SearchRow(Ticker(custom, custom), watchlist, add, detail, true)
+                SearchRow(Ticker(custom, custom), watchlist, add, onRowClick, true, pickMode)
             } else if (!loading && !failed && term.isNotEmpty() && rows.isEmpty()) item {
                 Label(ctx.getString(R.string.search_no_matches), 14, p.secondary, Modifier.padding(16.dp))
             }
+            if (pickMode && term.isEmpty() && watchlist.isNotEmpty()) {
+                item { SectionLabel(ctx.getString(R.string.search_section_watchlist), 14.dp) }
+                items(watchlist, key = { "watch-" + it.symbol }) { ticker -> SearchRow(ticker, watchlist, add, onRowClick, false, true) }
+            }
             item { SectionLabel(if (term.isEmpty()) ctx.getString(R.string.search_section_suggested_all) else ctx.getString(R.string.search_section_suggested), 14.dp) }
-            items(suggestions.filter { choice -> rows.none { it.symbol == choice.symbol } }) { SearchRow(it, watchlist, add, detail, false) }
+            val exclude = (rows + if (pickMode && term.isEmpty()) watchlist else emptyList()).map(Ticker::symbol).toSet()
+            items(suggestions.filter { it.symbol !in exclude }) { SearchRow(it, watchlist, add, onRowClick, false, pickMode) }
             item {
                 Text(buildAnnotatedString {
                     withStyle(SpanStyle(color = Color(p.text), fontWeight = FontWeight.SemiBold)) { append(ctx.getString(R.string.search_unlisted_bold)) }
@@ -310,7 +325,7 @@ fun SearchScreen(app: MarketApplication, watchlist: List<Ticker>, close: () -> U
     }
 }
 
-@Composable private fun SearchRow(ticker: Ticker, list: List<Ticker>, add: (Ticker) -> Unit, detail: (Ticker) -> Unit, manual: Boolean) {
+@Composable private fun SearchRow(ticker: Ticker, list: List<Ticker>, add: (Ticker) -> Unit, detail: (Ticker) -> Unit, manual: Boolean, pickMode: Boolean) {
     val ctx = androidx.compose.ui.platform.LocalContext.current
     val p = LocalPalette.current
     val added = list.any { it.symbol == ticker.symbol }
@@ -322,13 +337,15 @@ fun SearchScreen(app: MarketApplication, watchlist: List<Ticker>, close: () -> U
             }
             Label(if (manual) ctx.getString(R.string.search_manual_desc) else ticker.name, 13, p.secondary, lines = 2)
         }
-        if (added) Row(Modifier.height(26.dp).background(Color(p.surface), CircleShape).border(.5.dp, Color(p.divider), CircleShape)
-            .padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            val green = p.market(1.0, false).stroke
-            Icon(Icons.Default.Check, null, Modifier.size(13.dp), tint = Color(green))
-            Label(ctx.getString(R.string.search_added_badge), 12, green, weight = FontWeight.SemiBold)
-        } else IconButton(onClick = { add(ticker) }, modifier = Modifier.semantics { contentDescription = ctx.getString(R.string.a11y_add_symbol, ticker.symbol) }) {
-            Box(Modifier.size(30.dp).background(Color(p.accent), CircleShape), contentAlignment = Alignment.Center) { Label("+", 22, -1) }
+        if (!pickMode) {
+            if (added) Row(Modifier.height(26.dp).background(Color(p.surface), CircleShape).border(.5.dp, Color(p.divider), CircleShape)
+                .padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                val green = p.market(1.0, false).stroke
+                Icon(Icons.Default.Check, null, Modifier.size(13.dp), tint = Color(green))
+                Label(ctx.getString(R.string.search_added_badge), 12, green, weight = FontWeight.SemiBold)
+            } else IconButton(onClick = { add(ticker) }, modifier = Modifier.semantics { contentDescription = ctx.getString(R.string.a11y_add_symbol, ticker.symbol) }) {
+                Box(Modifier.size(30.dp).background(Color(p.accent), CircleShape), contentAlignment = Alignment.Center) { Label("+", 22, -1) }
+            }
         }
     }
     Rule()

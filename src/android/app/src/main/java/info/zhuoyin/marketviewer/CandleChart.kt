@@ -1,6 +1,7 @@
 package info.zhuoyin.marketviewer
 
 import android.graphics.Paint
+import android.graphics.Typeface
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
@@ -8,6 +9,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.*
@@ -56,12 +58,36 @@ internal fun CandleChart(symbol: String, history: ChartHistory, regular: Regular
     val locale = LocalAppLocale.current
     val ctx = androidx.compose.ui.platform.LocalContext.current
     val p = LocalPalette.current
+    val density = LocalDensity.current
     val bars = history.bars
     var selected by remember(history) { mutableStateOf<Int?>(null) }
+    val total = LocalChartHeight.current
+    val volume = remember(bars) { bars.maxOf(Candle::volume) }
+    val low = remember(bars) { bars.minOf(Candle::low) }
+    val high = remember(bars) { bars.maxOf(Candle::high) }
+    val span = (high - low).coerceAtLeast(high * .0001)
+    val mid = (high + low) / 2
+    val base = history.previous?.takeIf { history.range == ChartRange.Day && it in low..high }
+    val scrubPrice = selected?.let { bars[it].close }
+    val tags = remember(base, scrubPrice, mid, span, total, volume, density) {
+        with(density) {
+            val bottom = total.toPx() - 20.dp.toPx()
+            val pane = bottom - chartVolumeHeight(total, volume > 0).toPx()
+            val pad = 16.dp.toPx()
+            val half = 8.dp.toPx()
+            gutterTags(
+                reference = base,
+                liveMark = null,
+                scrubPrice = scrubPrice,
+                y = { value -> pane / 2 - ((value - mid) / span).toFloat() * (pane - pad) },
+                pane = pane,
+                half = half,
+            )
+        }
+    }
     Column {
         ChartReadout(regular,selected?.let { bars[it] },null,history)
-        val total = LocalChartHeight.current
-        Canvas(Modifier.fillMaxWidth().height(total).pointerInput(bars) {
+        Canvas(Modifier.fillMaxWidth().height(total).testTag("candleChartCanvas").pointerInput(bars) {
             val width = size.width - 48.dp.toPx()
             fun select(x: Float) { selected = if (x in 0f..width) (x / width * bars.size).toInt().coerceIn(bars.indices) else null }
             awaitEachGesture {
@@ -74,27 +100,23 @@ internal fun CandleChart(symbol: String, history: ChartHistory, regular: Regular
                 selected = null
             }
         }.semantics {
+            this[GutterTagsKey] = tags
             contentDescription = if (locale.language == "zh") "$symbol ${history.range.title(ctx)}K线图，${bars.size} 根K线" else "Candlestick chart for $symbol, ${history.range.label} range, ${bars.size} candles"
         }) {
             val width = size.width - 48.dp.toPx()
-            val volume = bars.maxOf(Candle::volume)
             val bottom = size.height - 20.dp.toPx()
             val pane = bottom - chartVolumeHeight(total, volume > 0).toPx()
             val slot = width / bars.size
             val body = (slot * .64f).coerceIn(2.dp.toPx(), 10.dp.toPx()).coerceAtMost((slot - 1.dp.toPx()).coerceAtLeast(1f))
-            val low = bars.minOf(Candle::low)
-            val high = bars.maxOf(Candle::high)
-            val span = (high - low).coerceAtLeast(high * .0001)
-            val mid = (high + low) / 2
             fun y(value: Double) = pane / 2 - ((value - mid) / span).toFloat() * (pane - 16.dp.toPx())
             val grid = Color(if (p.dark) 0xff1f1f22 else 0xffebebf0)
             val dashed = PathEffect.dashPathEffect(floatArrayOf(2.dp.toPx(), 3.dp.toPx()))
             val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = p.secondary; textSize = 11.sp.toPx() }
+            val semibold = if (android.os.Build.VERSION.SDK_INT >= 28) Typeface.create(Typeface.DEFAULT, 600, false) else Typeface.DEFAULT_BOLD
             fun label(text: String, x: Float, baseline: Float, align: Paint.Align) {
                 paint.textAlign = align
                 drawContext.canvas.nativeCanvas.drawText(text, x, baseline, paint)
             }
-            val base = history.previous?.takeIf { history.range == ChartRange.Day && it in low..high }
             val session = history.regular
             if (history.range == ChartRange.Day && session != null) {
                 val shade = Color(if (p.dark) 0x14a277ff else 0x0f6001d2)
@@ -122,8 +144,10 @@ internal fun CandleChart(symbol: String, history: ChartHistory, regular: Regular
             if (base != null) {
                 val pos = y(base)
                 drawLine(Color(p.baseline), Offset(0f,pos), Offset(width,pos), 1.dp.toPx(), pathEffect = dashed)
-                drawRoundRect(Color(p.elevated), Offset(width,pos-8.dp.toPx()), Size(size.width-width,16.dp.toPx()), CornerRadius(4.dp.toPx()))
-                label(formatPrice(base), size.width - 2.dp.toPx(), pos + paint.textSize/3, Paint.Align.RIGHT)
+                if (selected == null) {
+                    drawRoundRect(Color(p.elevated), Offset(width,pos-8.dp.toPx()), Size(size.width-width,16.dp.toPx()), CornerRadius(4.dp.toPx()))
+                    label(formatPrice(base), size.width - 2.dp.toPx(), pos + paint.textSize/3, Paint.Align.RIGHT)
+                }
             }
             if (volume > 0) drawLine(grid, Offset(0f,pane), Offset(width,pane), .5.dp.toPx())
             bars.forEachIndexed { index, bar ->
@@ -144,7 +168,19 @@ internal fun CandleChart(symbol: String, history: ChartHistory, regular: Regular
             }
             selected?.let { i ->
                 val x = (i+.5f)*slot
+                val cy = y(bars[i].close)
                 drawLine(Color(p.secondary),Offset(x,0f),Offset(x,bottom),.75.dp.toPx(),pathEffect = dashed)
+                drawLine(Color(p.secondary),Offset(0f,cy),Offset(width,cy),.75.dp.toPx(),pathEffect = dashed)
+                val chipY = cy.coerceIn(8.dp.toPx(), (pane - 8.dp.toPx()).coerceAtLeast(8.dp.toPx()))
+                drawRoundRect(Color(p.text), Offset(width, chipY - 8.dp.toPx()),
+                    Size(size.width - width, 16.dp.toPx()), CornerRadius(4.dp.toPx()))
+                paint.color = p.canvas
+                paint.textSize = 10.sp.toPx()
+                paint.typeface = semibold
+                label(formatPrice(bars[i].close), size.width - 2.dp.toPx(), chipY + 3.dp.toPx(), Paint.Align.RIGHT)
+                paint.color = p.secondary
+                paint.textSize = 11.sp.toPx()
+                paint.typeface = Typeface.DEFAULT
             }
             if (volume > 0) label(ctx.getString(R.string.chart_vol), 2.dp.toPx(), pane + 13.dp.toPx(), Paint.Align.LEFT)
         }
