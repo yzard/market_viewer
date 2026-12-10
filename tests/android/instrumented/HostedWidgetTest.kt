@@ -20,6 +20,64 @@ import kotlin.math.roundToInt
 class HostedWidgetTest {
     @get:Rule val ui = createAndroidComposeRule<MainActivity>()
 
+    @Test fun exactSizesRejectShorterGuessesAtTheSameWidth() {
+        val options = Bundle().apply {
+            putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH,132)
+            putInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT,200)
+            putParcelableArrayList(AppWidgetManager.OPTION_APPWIDGET_SIZES,
+                arrayListOf(SizeF(132f,240f),SizeF(152f,140f),SizeF(0f,0f)))
+        }
+        val landscape = Cell(152,140,WidgetSize.Small)
+        val keys = listOf(SizeF(132f,240f), SizeF(152f,140f))
+        assertEquals(keys, options.sizeKeys(Cell(132,200,WidgetSize.Small),landscape))
+        assertEquals(keys + SizeF(132f,260f), options.sizeKeys(Cell(132,260,WidgetSize.Small),landscape))
+    }
+
+    @Test fun smallPortraitHostsUseMaxHeightAndKeepOversizedViewportsBounded() {
+        val activity = ui.activity
+        val app = activity.application
+        val manager = AppWidgetManager.getInstance(app)
+        val host = AppWidgetHost(activity, 642)
+        val device = androidx.test.uiautomator.UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
+        device.executeShellCommand("appwidget grantbind --package ${app.packageName}")
+        host.startListening()
+        try {
+            for ((w,h,actual) in listOf(Triple(132,240,240),Triple(168,260,260),Triple(168,260,360))) {
+                val id = host.allocateAppWidgetId()
+                val options = Bundle().apply {
+                    putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH,w)
+                    putInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH,w + 28)
+                    putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT,140)
+                    putInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT,h)
+                }
+                assertTrue(manager.bindAppWidgetIdIfAllowed(id,ComponentName(app,SmallWidget::class.java),options))
+                val density = app.resources.displayMetrics.density
+                val card = ui.runOnUiThread {
+                    host.createView(activity,id,manager.getAppWidgetInfo(id)).also {
+                        it.setPadding(0,0,0,0)
+                        activity.addContentView(it,FrameLayout.LayoutParams((w*density).roundToInt(),(actual*density).roundToInt()))
+                    }
+                }
+                ui.waitUntil(15_000) {
+                    ui.runOnUiThread {
+                        val list = card.findViewById<ListView>(R.id.ticker_list)
+                        list?.childCount == 5 && list.getChildAt(4).bottom == list.height &&
+                            list.getChildAt(0).findViewById<TextView>(R.id.symbol)?.text?.toString() == "VOO"
+                    }
+                }
+                ui.runOnUiThread {
+                    assertEquals((h*density).roundToInt(),card.findViewById<android.view.View>(R.id.card).height)
+                    (card.parent as android.view.ViewGroup).removeView(card)
+                }
+                host.deleteAppWidgetId(id)
+            }
+        } finally {
+            host.stopListening()
+            host.deleteHost()
+            device.executeShellCommand("appwidget revokebind --package ${app.packageName}")
+        }
+    }
+
     @Test fun frameworkHostBindsServiceAndReceivesWatchlistEdits() {
         val activity = ui.activity
         val app = activity.application as FixtureApplication

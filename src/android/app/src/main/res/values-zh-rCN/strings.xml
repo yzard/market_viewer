@@ -304,4 +304,11 @@
     <string name="pnl_price">价格</string>
     <string name="pnl_up">盈利</string>
     <string name="pnl_down">亏损</string>
+    <string name="detail_news_title">相关新闻</string>
+    <string name="detail_news_empty">暂无 %1$s 相关新闻</string>
+    <string name="a11y_expanded">已展开</string>
+    <string name="a11y_collapsed">已折叠</string>
+    <string name="settings_exact_alarm_title">允许精确闹钟以按分钟刷新</string>
+    <string name="settings_exact_alarm_body">未开启权限时，Android 可能会将 1 分钟小组件刷新延迟数分钟。</string>
+    <string name="settings_exact_alarm_action">去开启 ›</string>
 </resources>

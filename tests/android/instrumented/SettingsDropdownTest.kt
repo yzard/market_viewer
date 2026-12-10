@@ -12,6 +12,52 @@ import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 
+@CaptureOnly
+class ExactAlarmHintTest {
+    @get:Rule val ui = createEmptyComposeRule()
+
+    @Test fun exactAlarmHintOpensAppAccessForOneMinuteOnly() {
+        val inst = InstrumentationRegistry.getInstrumentation()
+        val device = androidx.test.uiautomator.UiDevice.getInstance(inst)
+        val app = inst.targetContext.applicationContext as FixtureApplication
+        val original = runBlocking { app.store.state.first().settings }
+        val op = "SCHEDULE_EXACT_ALARM"
+        try {
+            runBlocking { app.store.changeSettings { Settings(language = Language.English) } }
+            ActivityScenario.launch(MainActivity::class.java).use {
+                ui.onNodeWithContentDescription("More").performClick()
+                ui.onNodeWithText("Settings").performClick()
+                val hint = ui.onNodeWithTag("exactAlarmHint")
+                hint.assertDoesNotExist()
+                ui.onNodeWithText("15 minutes").performClick()
+                ui.onNode(hasAnyAncestor(isPopup()) and hasText("1 minute")).performClick()
+                hint.assertIsDisplayed()
+                if (InstrumentationRegistry.getArguments().getString("releaseShots") == "yes")
+                    captureReleaseFrame(inst,java.io.File(app.filesDir,"v019").apply { mkdirs() },"settings-exact-alarm-hint")
+                var dispatched: android.content.Intent? = null
+                val monitor = object : android.app.Instrumentation.ActivityMonitor() {
+                    override fun onStartActivity(intent: android.content.Intent): android.app.Instrumentation.ActivityResult? {
+                        if (intent.action != android.provider.Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM) return null
+                        dispatched = intent
+                        return android.app.Instrumentation.ActivityResult(android.app.Activity.RESULT_CANCELED,null)
+                    }
+                }
+                inst.addMonitor(monitor)
+                try {
+                    hint.performClick()
+                    assertEquals("package:${app.packageName}", dispatched?.dataString)
+                } finally { inst.removeMonitor(monitor) }
+                device.executeShellCommand("cmd appops set ${app.packageName} $op allow")
+                it.moveToState(androidx.lifecycle.Lifecycle.State.CREATED)
+                it.moveToState(androidx.lifecycle.Lifecycle.State.RESUMED)
+                hint.assertDoesNotExist()
+            }
+        } finally {
+            runBlocking { app.store.changeSettings { original } }
+        }
+    }
+}
+
 class SettingsDropdownTest {
     @get:Rule val ui = createEmptyComposeRule()
 

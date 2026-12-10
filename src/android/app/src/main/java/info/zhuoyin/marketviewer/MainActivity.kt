@@ -177,6 +177,7 @@ private fun MarketScreen(app: MarketApplication, state: MarketState, fold: Foldi
                 app.pollStatus.value = PollStatus()
             }
         }
+        var newsRequested by remember { mutableStateOf(false) }
         LaunchedEffect(Unit) { if (page == "News") page = "Stocks" }
         val closePage = { page = "Stocks"; searchDetail = null }
         val closeDetail = {
@@ -234,7 +235,7 @@ private fun MarketScreen(app: MarketApplication, state: MarketState, fold: Foldi
                     }
                     if (pnlPane) closePage()
                     openDetail(next)
-                }, busy, edit, snack, refresh, { searchDetail = null; page = it }, { if (pnlPane) closePage(); edit = !edit },
+                }, busy, edit, snack, refresh, { searchDetail = null; newsRequested = it == "News"; page = it }, { if (pnlPane) closePage(); edit = !edit },
                     { restore = true }, { from, to -> scope.launch { app.store.move(from.symbol, to.symbol) } },
                     tier, ticker?.symbol.takeUnless { pnlPane }, attemptFinished, remove)
             }
@@ -264,7 +265,15 @@ private fun MarketScreen(app: MarketApplication, state: MarketState, fold: Foldi
                     TextButton(onClick = { restore = true }) { Text(ctx.getString(R.string.empty_restore_cta)) }
                 }
             }
-            if (covered) {
+            if (page == "News" && newsRequested) {
+                var reload by remember { mutableIntStateOf(0) }
+                var loading by remember { mutableStateOf(true) }
+                LaunchedEffect(reload) {
+                    loading = true
+                    try { app.marketHeadlines(reload > 0) } finally { loading = false }
+                }
+                NewsScreen(state, loading, { reload++ }, closePage)
+            } else if (covered && page != "News") {
                 if (!pnlPane) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = .55f))
                     .clickable(interactionSource = null, indication = null, onClick = closePage))
                 val card = if (pnlPane) Modifier.padding(start = sidebar + gutter) else if (wide) Modifier.align(Alignment.Center).padding(24.dp).widthIn(max = 560.dp)

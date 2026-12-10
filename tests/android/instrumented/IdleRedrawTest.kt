@@ -26,7 +26,7 @@ class IdleRedrawTest {
             venue = VenueInfo("NMS"), marketTime = app.replay!!.marketTime,
             print = SessionPrint(Session.OVERNIGHT, 137.02, now.epochSecond - 130, "fixture"))
         app.testSource = object : MarketData by app.yahoo {
-            override suspend fun news() = emptyList<Article>()
+            override suspend fun symbolNews(symbol: String) = listOf(Article("Market update", "https://example.com/story", "Fixture", 0, null))
             override suspend fun sessionQuotes(tickers: List<Ticker>, clock: Clock, liveOnly: Boolean) =
                 mapOf(ticker.symbol to quote)
         }
@@ -60,6 +60,32 @@ class IdleRedrawTest {
             device.findObject(By.descStartsWith("NVDA,")).click()
             assertTrue(device.wait(androidx.test.uiautomator.Until.hasObject(By.desc("Back to Stocks")), 8000))
             measure("detail")
+            fun reveal(text: String): androidx.test.uiautomator.UiObject2 {
+                val selector = By.textContains(text)
+                repeat(6) {
+                    device.waitForIdle()
+                    device.findObject(selector)?.let { return it }
+                    device.swipe(device.displayWidth/2, device.displayHeight*3/4, device.displayWidth/2, device.displayHeight/3, 24)
+                }
+                val hierarchy = java.io.ByteArrayOutputStream().also { device.dumpWindowHierarchy(it) }.toString()
+                throw AssertionError("Could not reveal $text. Visible labels: " +
+                    Regex("text=\"([^\"]+)\"").findAll(hierarchy).map { it.groupValues[1] }.joinToString())
+            }
+            reveal("News")
+            // Compose exposes virtual descendants. Traverse them to activate the disclosure
+            // even when its text first enters the viewport during a fling.
+            fun newsButton(node: android.view.accessibility.AccessibilityNodeInfo): android.view.accessibility.AccessibilityNodeInfo? {
+                if (node.isClickable && node.stateDescription == "Collapsed") return node
+                for (index in 0 until node.childCount) {
+                    val child = node.getChild(index) ?: continue
+                    newsButton(child)?.let { return it }
+                }
+                return null
+            }
+            val button = requireNotNull(newsButton(inst.uiAutomation.rootInActiveWindow)) { "Missing collapsed News action" }
+            assertTrue("Expand the News disclosure", button.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK))
+            reveal("Market update")
+            measure("detail-expanded")
             device.pressBack()
             runBlocking { app.store.position(ticker.symbol) { Position(10.0,120.0,"2026-12-07") } }
             device.wait(androidx.test.uiautomator.Until.findObject(By.desc("More")),8000).click()

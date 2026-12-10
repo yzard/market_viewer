@@ -2,7 +2,7 @@
 set -euo pipefail
 pkg=info.zhuoyin.marketviewer
 suites=${MARKET_CAPTURE_SUITES:-round8}
-if [[ $suites == round8 || $suites == widget-columns || $suites == widget-icons ]]; then
+if [[ $suites == round8 || $suites == widget-columns || $suites == widget-icons || $suites == widget-tall ]]; then
     dest=/screenshots/v0.1.9
     tests=(WidgetComparison Round8DeviceTest)
     directory=v019
@@ -11,6 +11,12 @@ if [[ $suites == round8 || $suites == widget-columns || $suites == widget-icons 
         dest=/screenshots/v0.1.9-widgets
         tests=(WidgetComparison)
         if [[ $suites == widget-icons ]]; then dest=/screenshots/v0.1.9-widgets2; fi
+        if [[ $suites == widget-tall ]]; then
+            dest=/screenshots/v0.1.9-widgets3
+            tests+=(Round8DeviceTest#chartHorizontalFlingPagesBetweenTradingDays
+                Round8DeviceTest#bothNewsEntriesOpenOnDemandAndArticlesOpenInBrowser
+                ExactAlarmHintTest#exactAlarmHintOpensAppAccessForOneMinuteOnly)
+        fi
         directory=$suites
         args=(-e widgetSuite "$suites")
     fi
@@ -19,6 +25,10 @@ if [[ $suites == round8 || $suites == widget-columns || $suites == widget-icons 
     adb shell cmd uimode night yes
     adb shell cmd overlay disable --user 0 com.android.systemui.emulation.pixel_6
     for test in "${tests[@]}"; do
+        if [[ $suites == widget-tall && $test != WidgetComparison ]]; then directory=v019; fi
+        if [[ $test == ExactAlarmHintTest#exactAlarmHintOpensAppAccessForOneMinuteOnly ]]; then
+            adb shell cmd appops set "$pkg" SCHEDULE_EXACT_ALARM deny
+        fi
         result=$(adb shell am instrument -w "${args[@]}" -e releaseShots yes -e class "$pkg.$test" "$pkg.test/$pkg.MarketTestRunner")
         for name in $(adb shell run-as "$pkg" ls "files/$directory" | tr -d '\r'); do
             if [[ $suites != round8 && $name == geometry.tsv ]]; then
@@ -32,6 +42,21 @@ if [[ $suites == round8 || $suites == widget-columns || $suites == widget-icons 
             exit 1
         fi
     done
+    if [[ $suites == widget-tall ]]; then
+        adb shell cmd connectivity airplane-mode disable
+        for access in deny allow; do
+            adb shell cmd appops set "$pkg" SCHEDULE_EXACT_ALARM "$access"
+            result=$(adb shell am instrument -w -e alarmAccess "$access" -e class "$pkg.AlarmTimingCapture" "$pkg.test/$pkg.MarketTestRunner")
+            if [[ $result != *'OK (1 test)'* ]]; then echo "$result"; exit 1; fi
+        done
+        adb exec-out run-as "$pkg" cat files/round8-timing.tsv > /build/round8-timing.tsv
+        for exact in true false; do
+            for minutes in 1 5; do
+                file="alarm-$exact-$minutes.txt"
+                adb exec-out run-as "$pkg" cat "files/$file" > "/build/$file"
+            done
+        done
+    fi
     exit 0
 fi
 if [[ $suites =~ (^|[[:space:]])(idleFrames|handoff|editLive|keyboard)($|[[:space:]]) ]]; then

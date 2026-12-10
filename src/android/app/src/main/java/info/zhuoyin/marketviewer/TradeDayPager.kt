@@ -32,6 +32,7 @@ internal fun historicalGain(mark: Double?, close: Double?): Gain? =
     val p = LocalPalette.current
     val days = remember(market.venue,market.window) { listOf(market.window) + priorWindows(market.venue,market.window) }
     val pager = rememberPagerState { days.size }
+    var scrubbing by remember(symbol) { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val cache = remember(symbol,market.window.date) { mutableStateMapOf<LocalDate,ChartHistory>() }
     var daily by remember(symbol, market.window.date) { mutableStateOf(month) }
@@ -49,10 +50,11 @@ internal fun historicalGain(mark: Double?, close: Double?): Gain? =
         }
     }
     Column {
-        HorizontalPager(pager, reverseLayout = true, beyondViewportPageCount = 1,
+        HorizontalPager(pager, reverseLayout = true, beyondViewportPageCount = 1, userScrollEnabled = !scrubbing,
+            flingBehavior = PagerDefaults.flingBehavior(pager, snapPositionalThreshold = .25f),
             modifier = Modifier.fillMaxWidth().testTag("tradeDayPager")) { index ->
             val window = days[index]
-            if (index == 0) DayChart(symbol,history,market,print,regular,invert,pending,days.size > 1,false,null,null)
+            if (index == 0) DayChart(symbol,history,market,print,regular,invert,pending,days.size > 1,false,null,null) { scrubbing = it }
             else {
                 var failed by remember(window) { mutableStateOf(false) }
                 var retry by remember(window) { mutableIntStateOf(0) }
@@ -72,7 +74,7 @@ internal fun historicalGain(mark: Double?, close: Double?): Gain? =
                         ?: data.bars.lastOrNull { it.time in window.regular until window.close }?.close
                     val selected = market.copy(window = window,tradeDate = window.date,session = Session.AFTER_HOURS,
                         now = Instant.ofEpochSecond(window.end).atZone(market.venue.zone))
-                    DayChart(symbol,data,selected,null,null,invert,false,true,true,close,print?.price ?: regular?.close)
+                    DayChart(symbol,data,selected,null,null,invert,false,true,true,close,print?.price ?: regular?.close) { scrubbing = it }
                 }
             }
         }

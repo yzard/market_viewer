@@ -3,7 +3,11 @@ package info.zhuoyin.marketviewer
 import android.app.AlarmManager
 import android.app.PendingIntent
 import android.content.*
+import android.os.Build
+import android.os.PowerManager
 import android.os.SystemClock
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 import androidx.work.*
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -14,6 +18,7 @@ object WidgetRefresh {
     const val MANUAL = "info.zhuoyin.marketviewer.REFRESH"
     private const val PERIODIC = "widget-periodic"
     private const val SHORT = "widget-short"
+    private const val COMPANION = "widget-short-companion"
     private val network = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
 
     fun action(context: Context, action: String) = PendingIntent.getBroadcast(context, 0,
@@ -29,6 +34,7 @@ object WidgetRefresh {
         if (schedule != Schedule.Alarm) {
             alarms.cancel(alarm)
             manager.cancelUniqueWork(SHORT)
+            manager.cancelUniqueWork(COMPANION)
         }
         if (schedule != Schedule.Periodic) manager.cancelUniqueWork(PERIODIC)
         when (schedule) {
@@ -39,8 +45,20 @@ object WidgetRefresh {
             }
             Schedule.Alarm -> {
                 val clock = (context.applicationContext as MarketApplication).clock
-                val delay = (refreshDue(state,clock,true)-clock.millis()).coerceAtLeast(1000)
+                val interactive = context.getSystemService(PowerManager::class.java).isInteractive
+                val delay = (shortRefreshDue(state, clock, interactive) - clock.millis()).coerceAtLeast(1000)
                 val due = SystemClock.elapsedRealtime() + delay
+                val exact = tryScheduleExact(canUseExact(context)) {
+                    alarms.setExactAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, due, alarm)
+                }
+                if (exact) {
+                    manager.cancelUniqueWork(COMPANION)
+                    return
+                }
+                val companion = OneTimeWorkRequestBuilder<ShortRefreshTrigger>()
+                    .setInitialDelay(delay, TimeUnit.MILLISECONDS).setConstraints(network)
+                    .setInputData(workDataOf("minutes" to interval.minutes)).build()
+                manager.enqueueUniqueWork(COMPANION, ExistingWorkPolicy.REPLACE, companion)
                 alarms.setAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, due, alarm)
             }
             Schedule.None -> Unit
@@ -58,6 +76,7 @@ object WidgetRefresh {
                         val state = app.store.state.first()
                         StockWidget.updateAll(app, state)
                         if (needsWakeRefresh(state, app.clock)) enqueueWake(app)
+                        if (state.settings.interval.schedule == Schedule.Alarm) configure(app, state)
                     } finally { pending.finish() }
                 }
             }
@@ -77,10 +96,11 @@ object WidgetRefresh {
         WorkManager.getInstance(context).enqueueUniqueWork("widget-screen-on", ExistingWorkPolicy.KEEP, request)
     }
 
-    fun enqueue(context: Context, minutes: Int) {
+    fun enqueue(context: Context, minutes: Int): Operation {
         val request = OneTimeWorkRequestBuilder<QuoteWorker>().setConstraints(network)
+            .apply { if (minutes > 0) setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST) }
             .setInputData(workDataOf("minutes" to minutes)).build()
-        WorkManager.getInstance(context).enqueueUniqueWork(if (minutes < 0) "widget-manual" else SHORT,
+        return WorkManager.getInstance(context).enqueueUniqueWork(if (minutes < 0) "widget-manual" else SHORT,
             ExistingWorkPolicy.KEEP, request)
     }
 }
@@ -94,6 +114,35 @@ internal suspend fun MarketApplication.refreshWidget(minutes: Int) {
         }
     }
     refresh(trigger = trigger, widgetMinutes = minutes.takeIf { it >= 0 })
+}
+
+internal inline fun tryScheduleExact(permitted: Boolean, schedule: () -> Unit): Boolean {
+    if (!permitted) return false
+    return try {
+        schedule()
+        true
+    } catch (_: SecurityException) {
+        // Permission can change between canScheduleExactAlarms() and scheduling.
+        false
+    }
+}
+
+internal fun canUseExact(context: Context) = Build.VERSION.SDK_INT < 31 ||
+    context.getSystemService(AlarmManager::class.java).canScheduleExactAlarms()
+
+internal fun shortRefreshDue(state: MarketState, clock: java.time.Clock, interactive: Boolean): Long {
+    val due = refreshDue(state, clock, true)
+    if (state.settings.interval != Interval.One || interactive) return due
+    val freshest = state.tickers.maxOfOrNull { state.snapshot.quotes[it.symbol]?.fetched ?: 0L } ?: 0L
+    return maxOf(due, maxOf(state.snapshot.attempted, freshest) + 300_000L)
+}
+
+// Delayed work cannot be expedited. Both triggers submit the same immediate, unique fetch.
+class ShortRefreshTrigger(context: Context, parameters: WorkerParameters) : CoroutineWorker(context, parameters) {
+    override suspend fun doWork(): Result {
+        WidgetRefresh.enqueue(applicationContext, inputData.getInt("minutes", 1)).await()
+        return Result.success()
+    }
 }
 
 class QuoteWorker(context: Context, parameters: WorkerParameters) : CoroutineWorker(context, parameters) {
@@ -110,9 +159,12 @@ class QuoteWorker(context: Context, parameters: WorkerParameters) : CoroutineWor
     override suspend fun doWork(): Result {
         val app = applicationContext as MarketApplication
         val minutes = inputData.getInt("minutes", -1)
-        app.refreshWidget(minutes)
-        WidgetRefresh.configure(app,app.store.state.first())
-        StockWidget.updateAll(app, app.store.state.first())
+        try {
+            app.refreshWidget(minutes)
+            StockWidget.updateAll(app, app.store.state.first())
+        } finally {
+            withContext(NonCancellable) { WidgetRefresh.configure(app, app.store.state.first()) }
+        }
         return Result.success()
     }
 }
@@ -126,9 +178,9 @@ class RefreshReceiver : BroadcastReceiver() {
                 val state = app.store.state.first()
                 val interval = state.settings.interval
                 when (intent.action) {
-                    WidgetRefresh.MANUAL -> WidgetRefresh.enqueue(app, -1)
+                    WidgetRefresh.MANUAL -> WidgetRefresh.enqueue(app, -1).await()
                     WidgetRefresh.ALARM -> {
-                        if (interval.schedule == Schedule.Alarm) WidgetRefresh.enqueue(app, interval.minutes)
+                        if (interval.schedule == Schedule.Alarm) WidgetRefresh.enqueue(app, interval.minutes).await()
                     }
                     else -> WidgetRefresh.configure(app,state)
                 }

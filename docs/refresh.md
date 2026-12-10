@@ -12,7 +12,7 @@ The widget interval defaults to 15 minutes. The visible app polls even when widg
 
 | Widget interval | Background work |
 | --- | --- |
-| 1 or 5 minutes | An inexact alarm starts a network-constrained worker. Overnight alarms use five minutes. |
+| 1 or 5 minutes | An exact alarm starts expedited work when access allows it. Otherwise an inexact alarm and delayed work share one fetch. Overnight uses five minutes. |
 | 15 or 30 minutes, or 1 hour | A periodic WorkManager request requires a connected network. |
 | Manual only | The 4×4 refresh control starts a worker. Tapping a ticker opens the app for a foreground refresh on any size. |
 
@@ -20,7 +20,7 @@ Widget providers schedule work only while at least one instance exists. Changing
 
 One- and five-minute timers use the earliest deadline across the watchlist. Overnight, pre-market, regular trading and after hours count as active. Overnight widgets use five minutes. At pre-market open they resume the selected interval. A close schedules a final refresh two minutes later, then the next session open. A crypto ticker can keep a mixed watchlist active during a US holiday.
 
-Android can batch network work and delay alarms in Doze, the low-power state for idle devices. Samsung battery controls can delay work further. A one-minute selection is a requested cadence. It cannot guarantee a one-minute delivery time. Short intervals can use more battery and encounter Yahoo rate limits more often. The app uses inexact alarms without an exact-alarm permission. [Android alarm scheduling](https://developer.android.com/develop/background-work/services/alarms)
+Android can batch network work and delay alarms in Doze, the low-power state for idle devices. Samsung battery controls can delay work further. A one-minute selection is a requested cadence. It cannot guarantee a one-minute delivery time. Short intervals can use more battery and encounter Yahoo rate limits more often. On Android 12 and later, the one-minute setting offers a link to Alarms & reminders when the app lacks access. While the screen is off, the one-minute setting uses a five-minute minimum between attempts. Waking the screen restores the selected interval. [Android alarm scheduling](https://developer.android.com/develop/background-work/services/alarms)
 
 ## Periodic widget timing in 0.1.4
 
@@ -36,7 +36,13 @@ In 0.1.3, a manual refresh at 10:52 PM could cause a periodic worker at 11:06:59
 
 Each provider uses a native `ListView` backed by a `RemoteViewsService`. The service supplies each row with the current ticker, price, change, and a small chart bitmap. This supports launcher scrolling on API 26 and gives each width tier control over the bitmap and columns. Compose and widgets use the same sparkline drawer and color mapping. Android deprecated the service-based adapter API in API 35. It remains available for this collection design. [Android collection widgets](https://developer.android.com/develop/ui/views/appwidgets/collections) · [RemoteViews API](https://developer.android.com/reference/android/widget/RemoteViews)
 
-API 31 and later receive a size-to-layout map for the launcher's reported sizes. Older launchers use the minimum dimensions from the widget options. Resizing a widget rebuilds the layout. The adapter identity includes the widget ID, dimensions, theme, color setting, and language.
+The app normalizes the two valid widths and heights from the launcher. Portrait uses the narrower width and taller height. Landscape uses the wider width and shorter height. Missing values use the other valid dimension or the provider default. With no exact sizes, Android selects a layout by orientation.
+
+On API 31 and later, exact reported sizes take priority. A distinct orientation pair can supplement them when its height reaches the shortest reported height. AOSP selects the fitting key with the smallest squared distance in width and height. With no fit, AOSP chooses the smallest area. A guessed tall, narrow key can win in a wide cell. The app therefore omits guessed tall sizes. [AOSP RemoteViews selection](https://android.googlesource.com/platform/frameworks/base/+/refs/heads/android15-release/core/java/android/widget/RemoteViews.java#5995)
+
+The 2×2 lists up to five whole tickers. Its scrollable list keeps the full watchlist. A centered sizing view bounds the list to the selected layout on every supported API. Extra host height adds equal space at both ends if the launcher underreports its height. A shorter host can trim the last row. Exact five-row fill requires accurate bounds from the launcher.
+
+When row height exceeds 35 dp, the widget can use larger text. Android measures the prices and symbols before it selects a font size. Font growth stops at a row height of 56 dp. The adapter identity includes the widget ID, dimensions, density, theme, color setting, and language. Debug builds log launcher sizes, orientation, provider and adapter dimensions under `MVWidgetSize`.
 
 At the 162 dp reference height, the 2×2 and 2×4 widgets fit five whole tickers between their corner insets. Both show a sparkline even on the narrow cover. All sizes reserve the same space before the sparkline on rows with and without an extended quote. During regular hours, the symbol gets that space back. The 4×4 widget also shows the company name on the second line.
 
@@ -70,7 +76,7 @@ The app never skips a redraw when a sharp spike or drop would clip or mislead. A
 | Watchlist sparklines | Reuse series and append live price in regular/crypto | Full sync every 5 minutes in regular/crypto, reused in extended/overnight |
 | Static metadata and Key Statistics (52W high/low, prev close, exchange, schedule) | Reuse from loaded snapshot | Initial load, trade-date change, or manual refresh |
 | Position P&L and splits | Recompute P&L locally from merged quote | Split check at most once per trade date |
-| Business News | Not fetched in v0.1.9 (panel hidden) | — |
+| Business News | No requests | Open More → Business News, or expand News below My Position for ticker headlines. Cached headlines last five minutes. |
 
 Foreground polling runs inside the activity’s STARTED lifecycle. Full overlays that leave the market screen (Settings, Edit Positions, and Search without an opened detail view) pause it, while the P&L page keeps it running, while **Edit Watchlist keeps foreground polling active** so in-place edits and the visible Two-Pane Detail pane stay live without falsely showing `"Delayed · Retrying"`. The visible ticker leads the batch. Failed batches retry after 30, 60, 120 and then 300 seconds, with 15 percent jitter and a 300-second cap. The Yahoo session also honors its own cooldown. Widget interval changes only reconfigure widget work. The app saves changed live quotes for widgets at most once a minute and when the activity stops.
 
@@ -101,6 +107,6 @@ Delivery is best effort.
 - If the process has been killed, no receiver exists. This includes Samsung sleeping and deep-sleeping apps. Nothing happens until the next scheduled run starts the process and registers the receiver again.
 - The app does not use a foreground service to stay alive. The battery cost and persistent notification are not justified for this feature.
 
-Periodic work and inexact alarms provide the fallback for timed intervals. Android controls when they run. Manual mode has no scheduled fallback.
+Periodic work and the short-interval schedulers provide the fallback for timed intervals. Android controls when they run. Manual mode has no scheduled fallback.
 
 Doze can delay a refresh until the device wakes and the network returns. The connected-network constraint keeps work queued while the device is offline. Screen-on requests share a 60-second debounce window. A fetch can include extra chart or fallback requests when a quote is missing. Android can downgrade expedited work when the app uses its quota. Devices below API 31 use a silent notification for expedited work.

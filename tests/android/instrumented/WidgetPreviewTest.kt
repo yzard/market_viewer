@@ -61,7 +61,9 @@ class WidgetPreviewTest {
                     for (cell in listOf(Cell(168,162,WidgetSize.Small), Cell(336,162,WidgetSize.Medium),
                             Cell(336,346,WidgetSize.Large), Cell(132,140,WidgetSize.Small),
                             Cell(268,140,WidgetSize.Medium), Cell(268,292,WidgetSize.Large), Cell(196,156,WidgetSize.Small), Cell(396,320,WidgetSize.Large),
-                            Cell(152,180,WidgetSize.Small), Cell(168,200,WidgetSize.Small))) {
+                            Cell(152,180,WidgetSize.Small), Cell(168,200,WidgetSize.Small), Cell(132,200,WidgetSize.Small),
+                            Cell(132,240,WidgetSize.Small), Cell(152,240,WidgetSize.Small), Cell(168,260,WidgetSize.Small),
+                            Cell(196,300,WidgetSize.Small), Cell(220,360,WidgetSize.Small))) {
                         val card = StockWidget.frame(context, null, cell, state, true).apply(context, parent)
                         fun exact(px: Int) = View.MeasureSpec.makeMeasureSpec(px, View.MeasureSpec.EXACTLY)
                         card.measure(exact(cell.width * dpi / 160), exact(cell.height * dpi / 160))
@@ -85,6 +87,7 @@ class WidgetPreviewTest {
                                 count++
                             }
                             val symbol = row.findViewById<TextView>(R.id.symbol)
+                            if (cell.width == 220 && cell.height == 360) assertTrue(symbol.textSize * 160 / dpi >= 14f)
                             val session = row.findViewById<TextView>(R.id.session_quote)
                             val company = row.findViewById<TextView>(R.id.company)
                             assertEquals(if (cell.header) View.VISIBLE else View.GONE, company.visibility)
@@ -129,6 +132,11 @@ class WidgetPreviewTest {
                             }
                         }
                         assertEquals("Last whole row in $cell at $dpi dpi", list.height, lastWholeBottom)
+                        if (cell.size == WidgetSize.Small && cell.height >= 200) {
+                            assertEquals(5, count)
+                            assertTrue(heights.max() - heights.min() <= 1)
+                            assertTrue(card.findViewById<View>(R.id.content).let { it.paddingBottom + it.paddingTop } <= 23 * dpi / 160)
+                        }
                         assertEquals(1, chartEdges.size)
                         assertEquals(if (extended) 1 else 0, sessionEdges.size)
                         measures += "$dpi $extended $cell $heights $count"

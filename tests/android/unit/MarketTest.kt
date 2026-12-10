@@ -166,8 +166,8 @@ class MarketTest {
         for (size in WidgetSize.entries) {
             for ((width, height, extended, regular) in if (size == WidgetSize.Large) large else compact) {
                 val cell = Cell(width, height, size, 28f)
-                assertEquals(extended, cell.visibleRows(true))
-                assertEquals(regular, cell.visibleRows(false))
+                assertEquals(if (size == WidgetSize.Small) minOf(5, extended) else extended, cell.visibleRows(true))
+                assertEquals(if (size == WidgetSize.Small) minOf(5, regular) else regular, cell.visibleRows(false))
             }
         }
     }

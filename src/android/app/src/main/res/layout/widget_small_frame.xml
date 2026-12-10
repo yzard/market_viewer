@@ -1,0 +1,11 @@
+<RelativeLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/small_frame"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:clipToOutline="true">
+    <!-- A RemoteViews setter can size this anchor on Android 8 and later. -->
+    <TextView android:id="@+id/height_anchor" android:layout_width="1dp"
+        android:layout_height="wrap_content" android:layout_centerVertical="true"
+        android:importantForAccessibility="no" />
+    <include layout="@layout/widget" android:layout_width="match_parent" android:layout_height="match_parent"
+        android:layout_alignTop="@id/height_anchor" android:layout_alignBottom="@id/height_anchor" />
+</RelativeLayout>

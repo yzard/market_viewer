@@ -23,7 +23,7 @@ Each Yahoo URL below uses HTTPS and the session described above. For an ordinary
 | --- | --- | --- |
 | Quote and chart | `https://query1.finance.yahoo.com/v8/finance/chart/{symbol}?range=1d&interval=5m&crumb={crumb}` | Price from `chart.result[0].meta.regularMarketPrice`. Baseline from `meta.chartPreviousClose` or `meta.previousClose`. |
 | Ticker search | `https://query1.finance.yahoo.com/v1/finance/search?q={query}&quotesCount=12&newsCount=0&crumb={crumb}` | `quotes[].symbol`, `longname` or `shortname`, `exchDisp`, and `quoteType`. |
-| Business News *(not requested in v0.1.9; panel hidden)* | `https://query1.finance.yahoo.com/v1/finance/search?q=market&quotesCount=0&newsCount=15&crumb={crumb}` | `news[].title`, `link`, `publisher`, and `providerPublishTime` in epoch seconds. Optional `thumbnail.resolutions[].url` and `relatedTickers`. |
+| Business News (on demand) | `https://query1.finance.yahoo.com/v1/finance/search?q=market&quotesCount=0&newsCount=15&crumb={crumb}` | `news[].title`, `link`, `publisher`, and `providerPublishTime` in epoch seconds. Optional `thumbnail.resolutions[].url` and `relatedTickers`. |
 | Prior trading day (v0.1.9 1D pager) | `https://query1.finance.yahoo.com/v8/finance/chart/{symbol}?period1={21:00 ET D−1}&period2={20:00 ET D}&interval=5m&includePrePost=true&crumb={crumb}` | 5-minute bars from 4:00 AM to 8:00 PM ET. Yahoo returns no overnight (9 PM–4 AM) bars for past days. The day's regular close comes from the `1d` bar `close` in the cached 1M history (split-adjusted; not `adjclose`). The app caches up to 5 prior days in memory. |
 | Fallback quote | `https://www.google.com/finance/quote/{SYMBOL}:{EXCHANGE}?hl=en` | The listing page includes a price, previous close, and optional regular-session history. |
 | Fallback news | `https://feeds.finance.yahoo.com/rss/2.0/headline?s=SPY&region=US&lang=en-US` | RSS item title, link, publication date, and optional source. The feed covers SPY and the broader market. |
@@ -38,7 +38,7 @@ The Google fallback uses a recognized NASDAQ, NYSE, or NYSE Arca listing from th
 
 Ticker search waits 300 milliseconds after typing stops. Built-in suggestions and manual entry remain available if Yahoo search fails. News parsing requires a title and an HTTP or HTTPS link. In v0.1.9 an article opens only through `openNews(url)`: a plain `ACTION_VIEW` for http and https links. It never throws. RSS items without a named source display the feed name. The RSS fallback supplies no ticker tags or thumbnails.
 
-A refresh saves quote results. Version 0.1.9 retains older cached headlines and makes no news requests. A failed request preserves the last saved value and enables retry. A missing Yahoo chart on both query hosts clears the old quote. The watchlist keeps its row. The displayed update time records when the app fetched the data.
+A refresh saves quote results. Opening Business News fetches market headlines. Expanding News in Stock Detail fetches up to ten headlines with the ticker as the search query. An RSS request for the same ticker supplies the fallback. Both views reuse headlines for five minutes. A failed request preserves the last saved value and enables retry. A missing Yahoo chart on both query hosts clears the old quote. The watchlist keeps its row. The displayed update time records when the app fetched the data.
 
 ## Live observations on December 6, 2026
 

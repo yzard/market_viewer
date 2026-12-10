@@ -304,4 +304,11 @@
     <string name="pnl_price">Price</string>
     <string name="pnl_up">up</string>
     <string name="pnl_down">down</string>
+    <string name="detail_news_title">News</string>
+    <string name="detail_news_empty">No recent news for %1$s</string>
+    <string name="a11y_expanded">Expanded</string>
+    <string name="a11y_collapsed">Collapsed</string>
+    <string name="settings_exact_alarm_title">Allow exact alarms for 1-minute updates</string>
+    <string name="settings_exact_alarm_body">Android can delay 1-minute widget updates by several minutes without this permission.</string>
+    <string name="settings_exact_alarm_action">Allow ›</string>
 </resources>

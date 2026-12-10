@@ -222,6 +222,7 @@ fun StockDetail(app: MarketApplication, ticker: Ticker, quote: Quote?, member: I
                         } ?: quote
                         val currency = current?.currency?.takeIf(String::isNotBlank) ?: quote?.currency.orEmpty()
                         PositionCard(app,ticker,position,positionQuote,schedule,currency,invert)
+                        DetailNews(app,symbol,compact,request)
                         val sources = listOfNotNull(quote?.source ?: "Yahoo Finance",print?.source).distinct().joinToString(" · ")
                         val attribution = if (schedule?.session?.active == true) sources else ctx.getString(R.string.detail_footer_pull,sources)
                         Box(Modifier.fillMaxWidth().testTag("attribution").padding(top = if (compact) 6.dp else 10.dp,

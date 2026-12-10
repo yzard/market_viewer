@@ -21,6 +21,27 @@ open class MarketApplication : Application() {
     private val lock = Mutex()
     private val slots = Semaphore(4)
 
+    private val headlines = android.util.LruCache<String, Pair<Long, List<Article>>>(12)
+    private val newsLock = Mutex()
+
+    internal suspend fun symbolHeadlines(symbol: String, refresh: Boolean): List<Article> = newsLock.withLock {
+        val cached = headlines.get(symbol)
+        if (!refresh && cached != null && clock.millis() - cached.first in 0 until 300_000L) cached.second
+        else yahoo.symbolNews(symbol).also { headlines.put(symbol, clock.millis() to it) }
+    }
+
+    internal suspend fun marketHeadlines(refresh: Boolean) = newsLock.withLock {
+        val snapshot = store.state.first().snapshot
+        if (!refresh && !snapshot.newsFailed && snapshot.newsFetched > 0 && clock.millis() - snapshot.newsFetched in 0 until 300_000L)
+            return@withLock
+        try {
+            val articles = yahoo.news()
+            store.saveSnapshot { it.copy(news = articles, newsFetched = clock.millis(), newsFailed = false) }
+        } catch (_: IOException) {
+            store.saveSnapshot { it.copy(newsFailed = true) }
+        }
+    }
+
     internal val pollStatus = MutableStateFlow(PollStatus())
     private val live = MutableStateFlow<Map<String,Quote>>(emptyMap())
     internal val screenState by lazy { combine(store.state,live) { state, latest ->
@@ -151,7 +172,7 @@ open class MarketApplication : Application() {
         if (widget && StockWidget.ids(this).isEmpty()) return@withLock
         if (widgetMinutes != null && widgetMinutes != current.settings.interval.minutes) return@withLock
         val timed = trigger == RefreshTrigger.ShortAlarm
-        if (timed && refreshDue(current,clock,widget) > clock.millis()) return@withLock
+        if (timed && shortRefreshDue(current, clock, getSystemService(android.os.PowerManager::class.java).isInteractive) > clock.millis()) return@withLock
         busy.value = true
         try {
             val tickers = (if (widget) current.tickers else current.portfolioTickers()).filter { only == null || it.symbol == only }

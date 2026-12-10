@@ -16,6 +16,11 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.*
+import androidx.compose.ui.platform.testTag
+import android.content.Intent
+import android.os.Build
+import android.provider.Settings as AndroidSettings
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.*
 import androidx.compose.ui.graphics.*
@@ -26,6 +31,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.*
 import java.io.IOException
 import java.util.Locale
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -33,6 +39,17 @@ import kotlinx.coroutines.launch
 fun SettingsScreen(settings: Settings, back: () -> Unit, save: ((Settings) -> Settings) -> Unit) {
     val ctx = androidx.compose.ui.platform.LocalContext.current
     val p = LocalPalette.current
+    val host = androidx.activity.compose.LocalActivity.current ?: ctx
+    var exact by remember { mutableStateOf(canUseExact(ctx)) }
+    LifecycleResumeEffect(ctx) {
+        val allowed = canUseExact(ctx)
+        if (allowed != exact) {
+            val app = ctx.applicationContext as MarketApplication
+            app.scope.launch { WidgetRefresh.configure(app, app.store.state.first()) }
+        }
+        exact = allowed
+        onPauseOrDispose {}
+    }
     Column(Modifier.fillMaxSize().background(Color(p.grouped)).pointerInput(Unit) {}.verticalScroll(rememberScrollState())) {
         Row(Modifier.height(56.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = back, modifier = Modifier.semantics { contentDescription = ctx.getString(R.string.nav_back) }) { BackChevron() }
@@ -55,6 +72,18 @@ fun SettingsScreen(settings: Settings, back: () -> Unit, save: ((Settings) -> Se
                             else -> null
                         }
                     }) { value -> save { it.copy(interval = value) } }
+                if (Build.VERSION.SDK_INT >= 31 && settings.interval == Interval.One && !exact) {
+                    Rule()
+                    Row(Modifier.fillMaxWidth().testTag("exactAlarmHint").clickable { host.openExactAlarmSettings() }
+                        .heightIn(min = 56.dp).padding(horizontal = 16.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Column(Modifier.weight(1f)) {
+                            Label(ctx.getString(R.string.settings_exact_alarm_title), 14, p.text, weight = FontWeight.SemiBold, lines = 2)
+                            Label(ctx.getString(R.string.settings_exact_alarm_body), 12, p.secondary, lines = 3, lineHeight = 16.sp)
+                        }
+                        Label(ctx.getString(R.string.settings_exact_alarm_action), 13, p.accent, weight = FontWeight.SemiBold)
+                    }
+                }
             }
             Label(ctx.getString(R.string.settings_widget_refresh_footer),12,p.secondary,
                 Modifier.padding(start = 12.dp,end = 12.dp,top = 8.dp),lines = 8,lineHeight = 16.sp)
@@ -82,6 +111,21 @@ fun SettingsScreen(settings: Settings, back: () -> Unit, save: ((Settings) -> Se
                     { ctx.getString(it.labelResource) }) { value -> save { it.copy(language = value) } }
             }
             Text(ctx.getString(R.string.settings_global_footer), Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 16.dp), fontSize = 12.sp, lineHeight = 16.sp, color = Color(p.secondary), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+        }
+    }
+}
+
+@androidx.annotation.RequiresApi(31)
+private fun android.content.Context.openExactAlarmSettings() {
+    val host = activity()
+    for (uri in listOf(android.net.Uri.fromParts("package", packageName, null), null)) {
+        val intent = Intent(AndroidSettings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, uri)
+        if (host == null) intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        try {
+            (host ?: this).startActivity(intent)
+            return
+        } catch (_: android.content.ActivityNotFoundException) {
+        } catch (_: SecurityException) {
         }
     }
 }

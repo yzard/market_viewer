@@ -15,6 +15,7 @@ import androidx.compose.ui.semantics.*
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.buildAnnotatedString
@@ -57,7 +58,7 @@ fun NewsHeader(modifier: Modifier, close: (() -> Unit)?) {
     }
 }
 
-private tailrec fun Context.activity(): Activity? = when (this) {
+internal tailrec fun Context.activity(): Activity? = when (this) {
     is Activity -> this
     is ContextWrapper -> baseContext.activity()
     else -> null
@@ -81,9 +82,8 @@ internal fun Context.openNews(url: String): Boolean {
 fun NewsScreen(state: MarketState, busy: Boolean, refresh: () -> Unit, close: () -> Unit) {
     val ctx = androidx.compose.ui.platform.LocalContext.current
     val p = LocalPalette.current
-    val context = androidx.activity.compose.LocalActivity.current ?: ctx
     val snack = remember { SnackbarHostState() }
-    val scope = rememberCoroutineScope()
+    val openArticle = articleOpener(snack)
     var selected by rememberSaveable { mutableStateOf("All") }
     val filters = listOf("All") + state.tickers.map { it.symbol }.filter { symbol -> state.snapshot.news.any { symbol in it.symbols } }
     val filter = selected.takeIf { it in filters } ?: "All"
@@ -122,33 +122,17 @@ fun NewsScreen(state: MarketState, busy: Boolean, refresh: () -> Unit, close: ()
                         }
                     }
                     items(articles, key = Article::link) { article ->
-                        Row(Modifier.fillMaxWidth().clickable {
-                            if (!context.openNews(article.link)) scope.launch {
-                                if (snack.showSnackbar(ctx.getString(R.string.news_no_browser), ctx.getString(R.string.news_copy_link)) == SnackbarResult.ActionPerformed)
-                                    context.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("Article", article.link))
-                            }
-                        }.padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.Top) {
-                            Column(Modifier.weight(1f)) {
-                                Text(buildAnnotatedString {
-                                    withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) { append(article.publisher) }
-                                    if (article.time > 0) append(" · ${ctx.age(article.time * 1000)}")
-                                }, fontSize = 12.sp, lineHeight = 16.sp, color = Color(p.secondary))
-                                Label(article.title, 16, p.text, Modifier.padding(top = 4.dp), FontWeight.SemiBold, 3, lineHeight = 21.sp, letterSpacing = (-.1).sp)
-                                val symbols = article.symbols.filter { key -> state.tickers.any { it.symbol == key } }.take(2)
-                                if (symbols.isNotEmpty()) Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    symbols.forEach { symbol ->
-                                        val value = state.snapshot.quotes[symbol]?.percent
-                                        val color = p.market(value, state.settings.invert)
-                                        Label(if (value == null) symbol else "$symbol ${formatChange(value, true)}",
-                                            11, color.stroke, Modifier.background(Color(color.stroke).copy(alpha = if (p.dark) .14f else .12f), RoundedCornerShape(5.dp))
-                                                .height(20.dp).padding(horizontal = 7.dp, vertical = 2.dp), FontWeight.SemiBold)
-                                    }
+                        ArticleRow(article, Modifier, true, 76.dp, openArticle) {
+                            val symbols = article.symbols.filter { key -> state.tickers.any { it.symbol == key } }.take(2)
+                            if (symbols.isNotEmpty()) Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                symbols.forEach { symbol ->
+                                    val value = state.snapshot.quotes[symbol]?.percent
+                                    val color = p.market(value, state.settings.invert)
+                                    Label(if (value == null) symbol else "$symbol ${formatChange(value, true)}",
+                                        11, color.stroke, Modifier.background(Color(color.stroke).copy(alpha = if (p.dark) .14f else .12f), RoundedCornerShape(5.dp))
+                                            .height(20.dp).padding(horizontal = 7.dp, vertical = 2.dp), FontWeight.SemiBold)
                                 }
                             }
-                            var imageFailed by remember(article.image) { mutableStateOf(false) }
-                            if (article.image != null && !imageFailed) AsyncImage(model = article.image, contentDescription = null,
-                                modifier = Modifier.padding(start = 12.dp, top = 2.dp).size(76.dp).clip(RoundedCornerShape(10.dp)).background(Color(p.elevated)),
-                                contentScale = ContentScale.Crop, onError = { imageFailed = true })
                         }
                         Rule()
                     }
@@ -161,6 +145,89 @@ fun NewsScreen(state: MarketState, busy: Boolean, refresh: () -> Unit, close: ()
                 }
             }
             SnackbarHost(snack, Modifier.align(Alignment.BottomCenter))
+        }
+    }
+}
+
+@Composable private fun articleOpener(snack: SnackbarHostState): (String) -> Unit {
+    val ctx = LocalContext.current
+    val context = androidx.activity.compose.LocalActivity.current ?: ctx
+    val scope = rememberCoroutineScope()
+    return { link ->
+        if (!context.openNews(link)) scope.launch {
+            if (snack.showSnackbar(ctx.getString(R.string.news_no_browser), ctx.getString(R.string.news_copy_link)) == SnackbarResult.ActionPerformed)
+                context.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("Article", link))
+        }
+    }
+}
+
+@Composable private fun ArticleRow(article: Article, modifier: Modifier, showImage: Boolean, imageSize: Dp,
+    open: (String) -> Unit, chips: @Composable () -> Unit) {
+    val ctx = LocalContext.current
+    val p = LocalPalette.current
+    Row(modifier.fillMaxWidth().clickable {
+        open(article.link)
+    }.padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.Top) {
+        Column(Modifier.weight(1f)) {
+            Text(buildAnnotatedString {
+                withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) { append(article.publisher) }
+                if (article.time > 0) append(" · ${ctx.age(article.time * 1000)}")
+            }, fontSize = 12.sp, lineHeight = 16.sp, color = Color(p.secondary))
+            Label(article.title, 16, p.text, Modifier.padding(top = 4.dp), FontWeight.SemiBold, 3, lineHeight = 21.sp, letterSpacing = (-.1).sp)
+            chips()
+        }
+        var imageFailed by remember(article.image) { mutableStateOf(false) }
+        if (showImage && article.image != null && !imageFailed) AsyncImage(model = article.image, contentDescription = null,
+            modifier = Modifier.padding(start = 12.dp, top = 2.dp).size(imageSize).clip(RoundedCornerShape(10.dp)).background(Color(p.elevated)),
+            contentScale = ContentScale.Crop, onError = { imageFailed = true })
+    }
+}
+
+@Composable internal fun DetailNews(app: MarketApplication, symbol: String, compact: Boolean, refresh: Int) {
+    val ctx = LocalContext.current
+    val p = LocalPalette.current
+    val shape = RoundedCornerShape(14.dp)
+    val snack = remember { SnackbarHostState() }
+    val open = articleOpener(snack)
+    var expanded by remember(symbol) { mutableStateOf(false) }
+    var articles by remember(symbol) { mutableStateOf<List<Article>?>(null) }
+    var failed by remember(symbol) { mutableStateOf(false) }
+    var retry by remember(symbol) { mutableIntStateOf(0) }
+    var lastRefresh by remember(symbol) { mutableIntStateOf(refresh) }
+    LaunchedEffect(symbol, expanded, refresh, retry) {
+        val force = lastRefresh != refresh
+        lastRefresh = refresh
+        if (expanded) {
+            failed = false
+            try { articles = app.symbolHeadlines(symbol, force) } catch (_: java.io.IOException) { failed = true }
+        }
+    }
+    Column(Modifier.fillMaxWidth().padding(top = 8.dp).clip(shape).background(Color(p.surface)).border(.5.dp, Color(p.divider), shape)) {
+        Row(Modifier.fillMaxWidth().testTag("detailNewsToggle").clickable(role = Role.Button) { expanded = !expanded }
+            .semantics { stateDescription = ctx.getString(if (expanded) R.string.a11y_expanded else R.string.a11y_collapsed) }
+            .heightIn(min = 48.dp).padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Label(ctx.getString(R.string.detail_news_title), 15, p.text, weight = FontWeight.SemiBold)
+            Label(" · Yahoo Finance", 12, p.secondary, Modifier.weight(1f))
+            Label(if (expanded) "⌃" else "⌄", 16, p.secondary)
+        }
+        if (expanded) {
+            Rule()
+            if (failed) Row(Modifier.padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                Label(ctx.getString(R.string.news_unable_load), 13, p.secondary)
+                TextButton(onClick = { retry++ }) { Text(ctx.getString(R.string.action_retry)) }
+            } else if (articles == null) Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                repeat(3) { LoadingBar(Modifier.fillMaxWidth(.7f).height(12.dp)) }
+            } else if (articles.isNullOrEmpty()) Label(ctx.getString(R.string.detail_news_empty, symbol), 13, p.secondary, Modifier.padding(14.dp))
+            articles.orEmpty().take(8).forEachIndexed { index, article ->
+                ArticleRow(article, Modifier.testTag("detailNewsItem-$index"), !compact, 56.dp, open) {}
+                Rule()
+            }
+            if (!articles.isNullOrEmpty()) Row(Modifier.padding(12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                ExternalLink(Color(p.secondary))
+                Label(ctx.getString(R.string.news_footer_hint), 12, p.secondary)
+            }
+            SnackbarHost(snack)
         }
     }
 }

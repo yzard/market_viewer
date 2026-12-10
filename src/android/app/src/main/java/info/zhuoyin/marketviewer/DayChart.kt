@@ -9,6 +9,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.*
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.shape.CircleShape
@@ -27,7 +31,7 @@ private data class Band(val session: Session, val start: Long, val end: Long, va
 
 @Composable
 internal fun DayChart(symbol: String, history: ChartHistory, market: MarketSchedule, print: SessionPrint?,
-    regular: RegularSession?, invert: Boolean, salesPending: Boolean, pageable: Boolean, historical: Boolean, dayClose: Double?, liveMark: Double?) {
+    regular: RegularSession?, invert: Boolean, salesPending: Boolean, pageable: Boolean, historical: Boolean, dayClose: Double?, liveMark: Double?, onScrubChange: (Boolean) -> Unit) {
     val ctx = androidx.compose.ui.platform.LocalContext.current
     val p = LocalPalette.current
     val day = market.window
@@ -70,33 +74,47 @@ internal fun DayChart(symbol: String, history: ChartHistory, market: MarketSched
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             val compact = maxWidth < 345.dp
             val total = LocalChartHeight.current
-            Canvas(Modifier.fillMaxWidth().height(total).pointerInput(bars.lastOrNull()?.time,points.lastOrNull()?.time,day) {
-                val stamps = (bars.map { it.time } + points.map { it.time }).sorted()
-                if (stamps.isEmpty()) return@pointerInput
-                val width = size.width - 44.dp.toPx()
+            val stamps by rememberUpdatedState(remember(bars, points) { (bars.map { it.time } + points.map { it.time }).sorted() })
+            val canPage by rememberUpdatedState(pageable)
+            val scrub by rememberUpdatedState(onScrubChange)
+            val haptic = LocalHapticFeedback.current
+            Canvas(Modifier.fillMaxWidth().height(total).testTag("dayChartCanvas").pointerInput(symbol, day) {
                 fun select(x: Float) {
+                    val width = size.width - 44.dp.toPx()
+                    if (width <= 0f) return
                     val stamp = day.start + (x / width * (day.end - day.start)).toLong()
                     selection = stamps.minByOrNull { abs(it-stamp) }?.takeIf {
                         abs(it-stamp) <= (day.end-day.start)*12.dp.toPx()/width
                     }
                 }
                 awaitEachGesture {
-                    val down = awaitFirstDown()
-                    if (pageable) {
-                        val endedOrDragged = withTimeoutOrNull(200L) {
+                    val down = awaitFirstDown(requireUnconsumed = false)
+                    var position = down.position
+                    if (canPage) {
+                        val aborted = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis.coerceIn(300L, 500L)) {
                             do {
-                                val move = awaitPointerEvent().changes.first()
-                            } while (move.pressed && !move.isConsumed && (move.position-down.position).getDistance() < viewConfiguration.touchSlop)
+                                val move = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
+                                position = move.position
+                                if (!move.pressed || move.isConsumed || (position - down.position).getDistance() >= viewConfiguration.touchSlop) break
+                            } while (awaitPointerEvent(PointerEventPass.Final).changes.none { it.isConsumed })
                             true
                         }
-                        if (endedOrDragged == true) return@awaitEachGesture
+                        if (aborted == true) return@awaitEachGesture
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                     }
-                    select(down.position.x)
-                    do {
-                        val touch = awaitPointerEvent().changes.first()
-                        if (touch.pressed) { select(touch.position.x); touch.consume() }
-                    } while (touch.pressed)
-                    selection = null
+                    try {
+                        scrub(true)
+                        select(position.x)
+                        while (true) {
+                            val touch = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
+                            if (!touch.pressed) break
+                            select(touch.position.x)
+                            touch.consume()
+                        }
+                    } finally {
+                        selection = null
+                        scrub(false)
+                    }
                 }
             }.semantics {
                 contentDescription = if (market.chinese) "$symbol 1日K线图，$date，${bars.size} 根K线，${points.size} 笔纳斯达克成交" else "Candlestick chart for $symbol, 1D range, $description, ${bars.size} candles, ${points.size} Nasdaq last sale points" +

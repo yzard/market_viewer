@@ -35,6 +35,8 @@ class Round8DeviceTest {
     private val out = File(app.filesDir,"v019").apply { mkdirs() }
     private val stocks = listOf("NVDA","VOO","QQQ","AMD").map { s -> defaults.first { it.symbol == s } }
     private var fullCalls = 0
+    private var symbolNewsCalls = 0
+    private val article = Article("NVDA earnings preview", "https://example.com/nvda-earnings", "Fixture News", 0, null)
     private var newsCalls = 0
     private val capturing = InstrumentationRegistry.getArguments().getString("releaseShots") == "yes"
     private fun shot(name: String) {
@@ -70,7 +72,12 @@ class Round8DeviceTest {
             }
             override suspend fun yearEnd(symbol: String,date: LocalDate,zone: ZoneId) =
                 YearEndClose(date.year-1,"2025-12-31",if (symbol == "NVDA") 134.25 else 612.80,date.toString())
-            override suspend fun news(): List<Article> { newsCalls++; return emptyList() }
+            override suspend fun news(): List<Article> { newsCalls++; return listOf(article) }
+            override suspend fun symbolNews(symbol: String): List<Article> {
+                assertEquals("NVDA", symbol)
+                symbolNewsCalls++
+                return listOf(article)
+            }
             override suspend fun search(query: String) = emptyList<Ticker>()
         }
         app.lastLaunchRefresh = Long.MIN_VALUE
@@ -201,6 +208,116 @@ class Round8DeviceTest {
             shot("prior-day-chart")
         }
     }
+    private fun openNvda() {
+        ui.onNodeWithContentDescription("NVDA,", substring = true).performClick()
+        page(1)
+    }
+
+    private fun page(number: Int) {
+        ui.onNodeWithContentDescription("page $number of 6", substring = true).assertIsDisplayed()
+    }
+
+    private fun chart() = ui.onNode(hasTestTag("dayChartCanvas") and isDisplayedOnScreen())
+
+    private fun isDisplayedOnScreen() = SemanticsMatcher("within pager viewport") { node ->
+        node.boundsInRoot.width > 0 && node.boundsInRoot.height > 0
+    }
+
+    @Test fun chartHorizontalFlingPagesBetweenTradingDays() {
+        resize(393,852)
+        ActivityScenario.launch(MainActivity::class.java).use {
+            openNvda()
+            shot("chart-before-fling")
+            chart().performTouchInput { swipe(percentOffset(.20f,.5f), percentOffset(.80f,.5f),120L) }
+            page(2)
+            ui.onAllNodesWithText("+1.23 (+0.89%)").onFirst().assertExists()
+            shot("chart-after-fling")
+            chart().performTouchInput {
+                down(percentOffset(.20f,.5f))
+                advanceEventTime(220)
+                for (i in 1..8) moveTo(percentOffset(.20f + i * .075f,.5f),20)
+                up()
+            }
+            page(3)
+            for (expected in listOf(2,1)) {
+                chart().performTouchInput { swipe(percentOffset(.8f,.5f),percentOffset(.2f,.5f),120L) }
+                page(expected)
+            }
+        }
+    }
+
+    @Test fun chartHoldAndDragChangesCandleWithoutPaging() {
+        resize(393,852)
+        app.useReplay("2026-12-07T16:30")
+        ActivityScenario.launch(MainActivity::class.java).use {
+            openNvda()
+            val candle = hasText("Candle ·", substring = true) and isDisplayedOnScreen()
+            chart().performTouchInput { down(percentOffset(.53f,.5f)) }
+            ui.mainClock.advanceTimeBy(600)
+            fun readout() = ui.onNode(candle).fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsProperties.Text].single().text
+            val first = readout()
+            chart().performTouchInput { moveTo(percentOffset(.69f,.5f),80) }
+            assertNotEquals(first, readout())
+            page(1)
+            chart().performTouchInput { up() }
+            ui.onNode(candle).assertDoesNotExist()
+            chart().performTouchInput { swipeRight() }
+            page(2)
+        }
+    }
+
+    @Test fun bothNewsEntriesOpenOnDemandAndArticlesOpenInBrowser() {
+        resize(393,852)
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            openNvda()
+            val toggle = ui.onNodeWithTag("detailNewsToggle")
+            toggle.performScrollTo().assertIsDisplayed()
+            toggle.assert(SemanticsMatcher.expectValue(androidx.compose.ui.semantics.SemanticsProperties.StateDescription,"Collapsed"))
+            assertEquals(0, symbolNewsCalls)
+            ui.onNodeWithText(article.title).assertDoesNotExist()
+            shot("news-collapsed")
+            toggle.performTouchInput { click() }
+            val headline = ui.onNodeWithText(article.title)
+            headline.performScrollTo().assertIsDisplayed()
+            assertEquals(1, symbolNewsCalls)
+            shot("news-expanded")
+            fun tapArticle() {
+                var dispatched: android.content.Intent? = null
+                val monitor = object : android.app.Instrumentation.ActivityMonitor() {
+                    override fun onStartActivity(intent: android.content.Intent): android.app.Instrumentation.ActivityResult? {
+                        if (intent.action != android.content.Intent.ACTION_VIEW) return null
+                        dispatched = intent
+                        return android.app.Instrumentation.ActivityResult(android.app.Activity.RESULT_CANCELED,null)
+                    }
+                }
+                inst.addMonitor(monitor)
+                try {
+                    headline.performClick()
+                    assertEquals(article.link, dispatched?.dataString)
+                    assertTrue(dispatched?.hasCategory(android.content.Intent.CATEGORY_BROWSABLE) == true)
+                } finally { inst.removeMonitor(monitor) }
+            }
+            tapArticle()
+            toggle.performScrollTo().performClick()
+            headline.assertDoesNotExist()
+            toggle.performClick()
+            headline.assertExists()
+            assertEquals(1, symbolNewsCalls)
+            device.pressBack()
+            ui.onNodeWithText("Business News").assertDoesNotExist()
+            assertEquals(0, newsCalls)
+            menu()
+            ui.onNodeWithText("Business News").performClick()
+            headline.assertIsDisplayed()
+            assertEquals(1, newsCalls)
+            tapArticle()
+            scenario.recreate()
+            ui.onNodeWithContentDescription("More").assertIsDisplayed()
+            headline.assertDoesNotExist()
+            assertEquals(1, newsCalls)
+        }
+    }
+
     @Test fun narrowHeaderKeepsZone() {
         resize(680,890)
         for (scale in listOf(1f,1.3f)) {

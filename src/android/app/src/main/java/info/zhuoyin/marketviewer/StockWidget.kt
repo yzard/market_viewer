@@ -40,11 +40,13 @@ data class Cell(val width: Int, val height: Int, val size: WidgetSize, val radiu
     val bottom get() = top
     val headerHeight get() = if (header) 27.5f else 0f
     private fun available(extended: Boolean) = height - top - bottom - headerHeight - if (header && extended) 16.5f else 0f
-    fun visibleRows(extended: Boolean) = ((available(extended) + .5f) / if (header) 33.5f else 28.5f).toInt().coerceAtLeast(1)
+    fun visibleRows(extended: Boolean) = ((available(extended) + .5f) / if (header) 33.5f else 28.5f).toInt()
+        .coerceIn(1, if (size == WidgetSize.Small) 5 else Int.MAX_VALUE)
     fun rowHeight(extended: Boolean): Float {
         val count = visibleRows(extended)
         val exact = (available(extended) - (count-1)*.5f) / count
-        return kotlin.math.floor(2f*exact).coerceIn(0f,80f)/2f
+        val snapped = kotlin.math.floor(2f * exact).coerceAtLeast(0f) / 2f
+        return if (size == WidgetSize.Small) snapped else minOf(40f, snapped)
     }
     val chartWidth get() = when (size) {
         WidgetSize.Small -> 28
@@ -58,10 +60,12 @@ data class Cell(val width: Int, val height: Int, val size: WidgetSize, val radiu
     }
 }
 
-internal data class WidgetRows(val count: Int,val bodyPixels: Int,val extraPadding: Int) {
+internal data class WidgetRows(val count: Int,val bodyPixels: Int,val extraPadding: Int, val evenDivider: Int) {
     fun height(index: Int): Int {
         val i = index.mod(count)
-        return ((i+1)*bodyPixels.toFloat()/count).roundToInt() - (i*bodyPixels.toFloat()/count).roundToInt()
+        val total = bodyPixels + evenDivider * (count - 1)
+        val pitch = ((i + 1) * total.toFloat() / count).roundToInt() - (i * total.toFloat() / count).roundToInt()
+        return pitch - if (i < count - 1) evenDivider else 0
     }
 }
 
@@ -74,7 +78,7 @@ private fun Cell.rowPixels(extended: Boolean,density: Float): WidgetRows {
     val dividers = (count-1)*divider
     val body = minOf((count*rowHeight(extended)*density).roundToInt(),available-dividers).coerceAtLeast(count)
     val extra = (available-body-dividers).coerceAtLeast(0)
-    return WidgetRows(count, body, extra)
+    return WidgetRows(count, body, extra, if (size == WidgetSize.Small && rowHeight(extended) > 35f) divider else 0)
 }
 
 private fun Context.radiusDp(): Float = if (Build.VERSION.SDK_INT >= 31)
@@ -123,9 +127,45 @@ internal fun widgetCaption(cell: Cell, market: MarketSchedule, close: String, up
         "◐ Ends ${market.timeLabel(market.window.end, "h:mm a")} ET" else "${session.glyph} $day trading day"
 }
 
+internal fun orientationCells(size: WidgetSize, minW: Int, maxW: Int, minH: Int, maxH: Int): Pair<Cell, Cell> {
+    val widths = listOf(minW, maxW).filter { it >= 60 }.ifEmpty { listOf(if (size == WidgetSize.Small) 132 else 268) }
+    val heights = listOf(minH, maxH).filter { it >= 60 }.ifEmpty { listOf(if (size == WidgetSize.Large) 292 else 140) }
+    return Cell(widths.min(), heights.max(), size) to Cell(widths.max(), heights.min(), size)
+}
+
+private fun Bundle.reportedSizes() = if (Build.VERSION.SDK_INT >= 31)
+    getParcelableArrayList<SizeF>(AppWidgetManager.OPTION_APPWIDGET_SIZES).orEmpty() else emptyList()
+
+internal fun Bundle.sizeKeys(portrait: Cell, landscape: Cell): List<SizeF> {
+    val reported = reportedSizes().filter { it.width >= 60f && it.height >= 60f }.distinct()
+    if (reported.isEmpty()) return emptyList()
+    val keys = reported.toMutableList()
+    val hasWidth = maxOf(getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH), getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH)) >= 60
+    val hasHeight = maxOf(getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT), getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT)) >= 60
+    if (hasWidth && hasHeight) {
+        for (cell in listOf(portrait, landscape)) {
+            val similarWidth = keys.filter { kotlin.math.abs(it.width - cell.width) <= 3 }
+            if (cell.height >= reported.minOf { it.height } && similarWidth.none { cell.height <= it.height + 3 })
+                keys.add(SizeF(cell.width.toFloat(), cell.height.toFloat()))
+        }
+    }
+    return keys.take(16)
+}
+
+private val Context.debugWidget get() = applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0
+
+private inline fun Context.logWidgetSize(trigger: String, id: Int, provider: String, options: Bundle, resolved: () -> String) {
+    if (debugWidget) android.util.Log.d("MVWidgetSize", "trigger=$trigger id=$id provider=$provider orientation=${resources.configuration.orientation} " +
+        "dpi=${resources.displayMetrics.densityDpi} radius=${radiusDp()} min=${options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH)}x${options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT)} " +
+        "max=${options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH)}x${options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT)} sizes=${options.reportedSizes()} ${resolved()}")
+}
+
 open class StockWidget : AppWidgetProvider() {
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) = redraw(context)
-    override fun onAppWidgetOptionsChanged(context: Context, manager: AppWidgetManager, id: Int, options: Bundle) = redraw(context)
+    override fun onAppWidgetOptionsChanged(context: Context, manager: AppWidgetManager, id: Int, options: Bundle) {
+        context.logWidgetSize("optionsChanged", id, javaClass.simpleName, options) { "" }
+        redraw(context)
+    }
     override fun onDisabled(context: Context) = redraw(context)
     private fun redraw(context: Context) {
         val app = context.applicationContext as MarketApplication
@@ -151,16 +191,25 @@ open class StockWidget : AppWidgetProvider() {
             val dark = state.settings.theme.dark(context.systemDark())
             for (id in ids(context)) {
                 val options = manager.getAppWidgetOptions(id)
-                val width = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 132)
-                val height = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 140)
                 val provider = manager.getAppWidgetInfo(id)?.provider ?: continue
                 val size = WidgetSize.entries[providers.indexOfFirst { it.name == provider.className }.takeIf { it >= 0 } ?: continue]
-                val fallback = Cell(width, height, size)
-                val views = if (Build.VERSION.SDK_INT >= 31) {
-                    val sizes = options.getParcelableArrayList<SizeF>(AppWidgetManager.OPTION_APPWIDGET_SIZES).orEmpty()
-                    if (sizes.isEmpty()) frame(context, id, fallback, state, dark)
-                    else RemoteViews(sizes.distinct().take(16).associateWith { frame(context, id, Cell(it.width.toInt(), it.height.toInt(), size), state, dark) })
-                } else frame(context, id, fallback, state, dark)
+                val (portrait, landscape) = orientationCells(size,
+                    options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH), options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH),
+                    options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT), options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT))
+                val keys = options.sizeKeys(portrait, landscape)
+                fun cell(key: SizeF) = Cell(key.width.roundToInt(), key.height.roundToInt(), size)
+                fun view(cell: Cell) = frame(context, id, cell, state, dark)
+                context.logWidgetSize("updateAll", id, provider.shortClassName, options) {
+                    val extended = state.headerSchedule((context.applicationContext as MarketApplication).clock).showWidgetCaption
+                    val resolved = keys.map(::cell).ifEmpty { listOf(portrait, landscape).distinct() }
+                    resolved.joinToString(prefix = "resolved=[", postfix = "]") { bounds ->
+                        val actual = bounds.copy(radius = context.radiusDp())
+                        "${actual.width}x${actual.height}->${actual.visibleRows(extended)}x${actual.rowHeight(extended)}dp"
+                    }
+                }
+                val views = if (Build.VERSION.SDK_INT >= 31 && keys.isNotEmpty())
+                    RemoteViews(keys.associateWith { view(cell(it)) })
+                else if (portrait == landscape) view(portrait) else RemoteViews(view(landscape), view(portrait))
                 manager.updateAppWidget(id, views)
                 manager.notifyAppWidgetViewDataChanged(id, R.id.ticker_list)
             }
@@ -171,8 +220,14 @@ open class StockWidget : AppWidgetProvider() {
             val context = base.localized(state.settings.language)
             val locale = context.resources.configuration.locales[0]
             val p = Palette(dark)
-            return RemoteViews(context.packageName, R.layout.widget).apply {
-                setInt(R.id.card, "setBackgroundResource", if (dark) R.drawable.widget_dark else R.drawable.widget_light)
+            val small = cell.size == WidgetSize.Small
+            return RemoteViews(context.packageName, if (small) R.layout.widget_small_frame else R.layout.widget).apply {
+                val background = if (dark) R.drawable.widget_dark else R.drawable.widget_light
+                setInt(R.id.card, "setBackgroundResource", if (small) 0 else background)
+                if (small) {
+                    setInt(R.id.small_frame, "setBackgroundResource", background)
+                    setInt(R.id.height_anchor, "setHeight", context.px(cell.height))
+                }
                 val clock = (context.applicationContext as MarketApplication).clock
                 val market = state.headerSchedule(clock)?.copy(locale = locale)
                 val extended = market.showWidgetCaption
@@ -225,7 +280,7 @@ open class StockWidget : AppWidgetProvider() {
                     setOnClickPendingIntent(R.id.refresh, refresh)
                 }
                 val adapter = Intent(context, TickerService::class.java).apply {
-                    data = Uri.parse("marketviewer://widget/$id/${cell.width}/${cell.height}/$dark/${state.settings.invert}/${locale.toLanguageTag()}")
+                    data = Uri.parse("marketviewer://widget/$id/${cell.width}/${cell.height}/${context.resources.displayMetrics.densityDpi}/$dark/${state.settings.invert}/${locale.toLanguageTag()}")
                     putExtra("size", cell.size.name); putExtra("width", cell.width); putExtra("height", cell.height); putExtra("dark", dark)
                 }
                 setRemoteAdapter(R.id.ticker_list, adapter)
@@ -286,7 +341,7 @@ internal class WidgetRowSet(base: Context, bounds: Cell, private val state: Mark
             else -> if (dark) R.drawable.cap_dark_neutral else R.drawable.cap_light_neutral
         }
         val cap = when {
-            !cell.compact -> regularCap
+            !cell.compact || (fit.style.capHeight >= 15.5f && (quote != null || cell.tier != 0)) -> regularCap
             quote == null && cell.tier == 0 -> 0
             color.family == "green" -> if (dark) R.drawable.small_dark_green else R.drawable.small_light_green
             color.family == "red" -> if (dark) R.drawable.small_dark_red else R.drawable.small_light_red
@@ -300,7 +355,7 @@ internal class WidgetRowSet(base: Context, bounds: Cell, private val state: Mark
             setViewVisibility(R.id.rule, if ((position+1) % rows.count == 0) View.GONE else View.VISIBLE)
             val schedule = entry.schedule
             val style = fit.style
-            val line = sessionLine(quote, schedule, fit.level)
+            val line = sessionLine(quote, schedule, style.sessionLevel)
             val print = quote.activePrint(schedule)
             val sessionText = line?.styled(p.market(print?.percentFrom(quote), state.settings.invert).stroke)
             val company = ticker.name.takeIf { cell.header }
@@ -339,7 +394,7 @@ internal class WidgetRowSet(base: Context, bounds: Cell, private val state: Mark
             setInt(R.id.change, "setBackgroundResource", cap)
             setInt(R.id.change, "setWidth", fit.capPx)
             setInt(R.id.change, "setHeight", (style.capHeight * density).roundToInt())
-            setViewPadding(R.id.price, 0, 0, 0, if (cell.header) context.px(1) else 0)
+            setViewPadding(R.id.price, 0, 0, 0, (fit.style.pricePad * density).roundToInt())
             setInt(R.id.price, "setWidth", fit.pricePx)
             val capPad = context.px(style.capPad)
             setViewPadding(R.id.change, capPad, 0, capPad, 0)
@@ -362,6 +417,7 @@ class LargeWidget : StockWidget()
 class TickerService : RemoteViewsService() {
     override fun onGetViewFactory(intent: Intent): RemoteViewsFactory {
         val cell = Cell(intent.getIntExtra("width", 132), intent.getIntExtra("height", 140), WidgetSize.valueOf(requireNotNull(intent.getStringExtra("size"))))
+        if (debugWidget) android.util.Log.d("MVWidgetSize", "trigger=factory cell=$cell dpi=${resources.displayMetrics.densityDpi} rows=${cell.copy(radius = radiusDp()).visibleRows(true)}")
         val dark = intent.getBooleanExtra("dark", systemDark())
         return object : RemoteViewsFactory {
             private val loading = WidgetRowSet(this@TickerService, cell, MarketState(tickers = listOf(Ticker("…", ""))), dark)

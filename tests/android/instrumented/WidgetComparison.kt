@@ -16,7 +16,8 @@ class WidgetComparison {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val app = instrumentation.targetContext.applicationContext as FixtureApplication
         val suite = InstrumentationRegistry.getArguments().getString("widgetSuite") ?: "v019"
-        val icons = suite == "widget-icons"
+        val tall = suite == "widget-tall"
+        val icons = suite == "widget-icons" || tall
         val followup = suite != "v019"
         val directory = File(app.filesDir, suite).apply { mkdirs() }
         val windows = mutableMapOf("reference" to listOf(168 to 162,336 to 162,336 to 346),
@@ -24,6 +25,11 @@ class WidgetComparison {
         if (icons) {
             windows["cover-4x5"] = listOf(152 to 180,312 to 180,312 to 368)
             windows["inner-portrait"] = listOf(168 to 200,344 to 200,344 to 408)
+        }
+        if (tall) {
+            for ((w,h) in listOf(132 to 200,132 to 240,152 to 240,168 to 260,196 to 300,220 to 360))
+                windows["${w}x${h}"] = listOf(w to h)
+            windows["tall-wide"] = listOf(168 to 260,344 to 260,344 to 520)
         }
         val sessions = listOf(
             Triple("overnight", Session.OVERNIGHT, "2026-12-06T22:48"),
@@ -35,7 +41,9 @@ class WidgetComparison {
             if (!icons && session == Session.REGULAR) continue
             app.useReplay(at)
             val stamp = app.clock.instant()
-            val preview = previewMarketState()
+            val original = previewMarketState()
+            val preview = if (tall) original.copy(tickers = original.tickers + listOf("IBM","CAT","KO","GE").map { Ticker(it,it) },
+                snapshot = original.snapshot.copy(quotes = original.snapshot.quotes + listOf("IBM","CAT","KO","GE").associateWith { original.snapshot.quotes.getValue("VOO") })) else original
             val quotes = preview.snapshot.quotes.mapValues { (symbol, q) ->
                 q.copy(fetched = stamp.toEpochMilli(), venue = VenueInfo("NMS"), marketTime = app.replay!!.marketTime,
                     print = if (symbol == "IBKR" || session == Session.REGULAR) null else SessionPrint(session,q.price * .9986,stamp.epochSecond,"fixture"))
@@ -45,13 +53,14 @@ class WidgetComparison {
                 val extraWindow = window == "cover-4x5" || window == "inner-portrait"
                 if (extraWindow && session in listOf(Session.PRE_MARKET, Session.AFTER_HOURS)) continue
                 for ((i, size) in WidgetSize.entries.withIndex()) {
+                    if (i >= dimensions.size || tall && (window == "tall-wide") != (size != WidgetSize.Small)) continue
                     val (w,h) = dimensions[i]
                     val cell = Cell(w,h,size)
                     val grid = listOf("2x2","2x4","4x4")[i]
                     for (dark in listOf(true, false)) {
                         if (!followup && !dark) continue
                         if (!icons && (session == Session.PRE_MARKET && !dark || session == Session.AFTER_HOURS && dark)) continue
-                        if (!dark && (extraWindow || session == Session.REGULAR)) continue
+                        if (!tall && !dark && (extraWindow || session == Session.REGULAR)) continue
                         val language = if (dark) Language.English else Language.Chinese
                         val state = preview.copy(settings = preview.settings.copy(language = language), snapshot = Snapshot(quotes = quotes))
                         val theme = if (dark) "en-dark" else "zh-light"

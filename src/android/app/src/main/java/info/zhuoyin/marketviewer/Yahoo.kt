@@ -80,6 +80,7 @@ interface MarketData {
     suspend fun yearEnd(symbol: String, date: java.time.LocalDate, zone: java.time.ZoneId): YearEndClose? = null
     suspend fun splits(symbol: String, from: java.time.LocalDate, zone: java.time.ZoneId, clock: Clock): List<SplitEvent> = emptyList()
     suspend fun search(query: String): List<Ticker>
+    suspend fun symbolNews(symbol: String): List<Article> = news()
     suspend fun news(): List<Article>
 }
 
@@ -261,11 +262,14 @@ class Yahoo internal constructor(
     override suspend fun search(query: String) = fetch(search.newBuilder().addQueryParameter("q", query)
         .addQueryParameter("quotesCount", "12").addQueryParameter("newsCount", "0").build(), YahooParser::search)
 
-    override suspend fun news(): List<Article> = withContext(Dispatchers.IO) {
-        try { fetch(search.newBuilder().addQueryParameter("q","market").addQueryParameter("quotesCount","0")
-            .addQueryParameter("newsCount","15").build(), YahooParser::news) }
+    override suspend fun news() = headlines("market", "SPY", 15)
+    override suspend fun symbolNews(symbol: String) = headlines(symbol, symbol, 10)
+
+    private suspend fun headlines(query: String, rssSymbol: String, count: Int): List<Article> = withContext(Dispatchers.IO) {
+        try { fetch(search.newBuilder().addQueryParameter("q",query).addQueryParameter("quotesCount","0")
+            .addQueryParameter("newsCount",count.toString()).build(), YahooParser::news) }
         catch (_: IOException) {
-            YahooRss.articles(fallbackGet("https://feeds.finance.yahoo.com/rss/2.0/headline?s=SPY&region=US&lang=en-US".toHttpUrl()))
+            YahooRss.articles(fallbackGet("https://feeds.finance.yahoo.com/rss/2.0/headline?region=US&lang=en-US".toHttpUrl().newBuilder().addQueryParameter("s",rssSymbol).build()))
         }
     }
 }

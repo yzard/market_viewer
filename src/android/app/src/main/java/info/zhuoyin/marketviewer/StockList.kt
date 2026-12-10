@@ -164,7 +164,7 @@ fun StockList(state: MarketState, list: LazyListState, openDetail: (Ticker) -> U
             DropdownMenu(menu, { menu = false }, modifier = Modifier.width(216.dp), shape = RoundedCornerShape(14.dp), containerColor = Color(p.surface)) {
                 for ((label, icon) in listOf(R.string.menu_pnl to Icons.Default.Star,
                     R.string.menu_edit_watchlist to Icons.Default.Edit, R.string.menu_edit_positions to Icons.Default.List,
-                    R.string.menu_settings to Icons.Default.Settings)) {
+                    R.string.news_title to Icons.Default.Info, R.string.menu_settings to Icons.Default.Settings)) {
                     if (label == R.string.menu_settings) Rule()
                     DropdownMenuItem(text = { Text(ctx.getString(label)) }, leadingIcon = {
                         if (label == R.string.menu_pnl) Canvas(Modifier.size(20.dp)) {
@@ -178,6 +178,7 @@ fun StockList(state: MarketState, list: LazyListState, openDetail: (Ticker) -> U
                         when (label) {
                             R.string.menu_edit_watchlist -> toggleEdit()
                             R.string.menu_edit_positions -> open("Positions")
+                            R.string.news_title -> open("News")
                             R.string.menu_pnl -> open("PnL")
                             else -> open("Settings")
                         }

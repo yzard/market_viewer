@@ -40,10 +40,16 @@ case "$1" in
             adb install -r /build/app/outputs/apk/debug/app-debug.apk >/dev/null
             adb install -r /build/app/outputs/apk/androidTest/debug/app-debug-androidTest.apk >/dev/null
             test_pkg=info.zhuoyin.marketviewer
+            # Revoking exact-alarm access kills the app. Switch access outside its test process.
+            adb shell cmd appops set "$test_pkg" SCHEDULE_EXACT_ALARM deny
+            result=$(adb shell am instrument -w -e class "$test_pkg.ExactAlarmHintTest#exactAlarmHintOpensAppAccessForOneMinuteOnly" "$test_pkg.test/$test_pkg.MarketTestRunner")
+            if [[ $result != *'OK (1 test)'* ]]; then echo "$result"; exit 1; fi
+            adb shell cmd appops set "$test_pkg" SCHEDULE_EXACT_ALARM default
+            echo 'Exact alarm access: 1 instrumentation test passed.'
             adb shell settings put global animator_duration_scale 1
             result=$(adb shell am instrument -w -e class "$test_pkg.IdleRedrawTest#idleFrames" "$test_pkg.test/$test_pkg.MarketTestRunner")
             if [[ $result != *'OK (1 test)'* ]]; then
-                sed -nE '/AssertionError|^FAILURES/p' <<< "$result"
+                echo "$result"
                 exit 1
             fi
             mkdir -p /build/v019
