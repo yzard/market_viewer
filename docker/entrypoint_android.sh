@@ -55,16 +55,20 @@ case "$1" in
             adb wait-for-device
             adb shell settings put system system_locales zh-CN
             adb shell setprop persist.sys.locale zh-CN
+            # SettingsProvider writes its binary XML asynchronously. Restart only after
+            # the locale reaches disk, or the old English setting can win at boot.
+            timeout 15 adb shell 'until grep -aq zh-CN /data/system/users/0/settings_system.xml; do sleep 0.2; done'
+            adb shell sync
             adb shell setprop sys.boot_completed 0
             adb shell stop
             adb shell start
             timeout 180 sh -c 'until adb shell getprop sys.boot_completed | tr -d "\r" | grep -qx 1; do sleep 2; done'
-            timeout 90 sh -c 'until adb shell cmd activity get-config 2>/dev/null | grep -q zh; do sleep 2; done'
+            timeout 90 sh -c 'until adb shell cmd activity get-config 2>/dev/null | grep -q "^config: zh"; do sleep 2; done'
             adb shell input keyevent KEYCODE_WAKEUP
             adb shell wm dismiss-keyguard
             result=$(adb shell am instrument -w -e class "$test_pkg.SystemLanguageTest" "$test_pkg.test/$test_pkg.MarketTestRunner")
             if [[ $result != *'OK (1 test)'* ]]; then
-                sed -nE '/AssertionError|^at info.zhuoyin.marketviewer|^FAILURES/p' <<< "$result"
+                sed -nE '/AssertionError|Exception|^Error in|^Reason:|^[[:space:]]*at info.zhuoyin.marketviewer|^FAILURES/p' <<< "$result"
                 exit 1
             fi
             echo 'Chinese system locale: 1 instrumentation test passed.'
