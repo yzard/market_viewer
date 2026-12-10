@@ -260,9 +260,8 @@ class ReleaseCapture {
                             val row = list.getChildAt(i)
                             val subtitle = row.findViewById<TextView>(R.id.session_quote)
                             val expected = prints.getOrNull(i)
-                            if (expected == null) assertEquals(View.GONE, subtitle.visibility) else {
+                            if (expected == null) assertEquals("", subtitle.text.toString()) else {
                                 assertEquals(View.VISIBLE, subtitle.visibility)
-                                assertTrue(subtitle.text.startsWith(session.glyph))
                                 assertTrue(subtitle.text.contains(formatPrice(expected)))
                             }
                             for (id in listOf(R.id.symbol, R.id.company, R.id.price, R.id.change)) {

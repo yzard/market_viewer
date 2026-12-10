@@ -309,7 +309,7 @@ Mockups: [widget-2x2-sidebyside-overnight-dark](mockups/widget-2x2-sidebyside-ov
 | Symbol | `14` Bold `LH 16.5` | `15` Bold `LH 18` | `15` Bold `LH 18` |
 | Session quote | `10.5` SemiBold | `11.5` SemiBold | `11.5` SemiBold |
 | Company (line 2) | never (round 8b removes the L4 stacked slot) | never | `10.5` Regular `LH 12.5`, every session; spans the symbol slot and the session column |
-| Sparkline | `28×16` at L0–L4, **never hidden** (round 8b; `24×15` at L5, `20×14` floor at L6) | `56×20` (`48×18` below `330dp`); floor `40` | `58×21` (`50×19` below `330dp`); floor `40` |
+| Sparkline | `28×16` at L0–L4, **never hidden** (round 8b; `24×15` at L5, `16×14` minimum at L6) | `56×20` (`48×18` below `330dp`); floor `40` | `58×21` (`50×19` below `330dp`); floor `40` |
 | Price | `13` SemiBold `LH 15`, col `48dp` | `13.5` SemiBold `LH 15`, col `64dp` (`60` W3) | `14` SemiBold `LH 16`, col `68dp` (`62` W3) |
 | `%` capsule | `48×15.5`, `10sp`, `r 4` | `62×15.5`, `10.5sp`, `r 4.5` (`58` W3) | `64×17`, `11sp`, `r 4.5` (`60` W3) |
 | Right column height | `31.5dp` | `31.5dp` | `34.5dp` |
@@ -326,7 +326,7 @@ Mockups: [widget-2x2-sidebyside-overnight-dark](mockups/widget-2x2-sidebyside-ov
 | L3 | `668.42`, fonts −0.5…−1sp, gaps tighter | shown |
 | L4 | 2×2: fonts `12 / 9.5 / 12`; 2×4/4×4: fonts −1…−2sp | 2×2 `28×16`; 2×4/4×4 `44` |
 | L5 | 2×2: fonts `11 / 9 / 11`; 2×4/4×4: session `10` | 2×2 `24×15`; 2×4/4×4 `40` (floor) |
-| L6 (2×2 only) | compact session price `668`, fonts `10.5 / 9.5 / 10.5` | `20×14` (floor) |
+| L6 (cover) | full session price `668.42`, fonts `9 / 8 / 9.5`, capsule `7.5` | at least `16×14` inline |
 
 `symbolSlot = innerWidth − (g1 + sessionCol) − g2 − sparkW − g3 − priceCol`. The level is the lowest one at which `max(min(measure(symbol), 3.0em·sp)) ≤ symbolSlot`. Expected levels: 2×2 ref **L4**, inner landscape **L2**, Fold cover `152` **L5**, `132` **L6**. 2×4/4×4 are **L0**, except the `268dp` cover, which is **L1**.
 
@@ -334,14 +334,14 @@ Mockups: [widget-2x2-sidebyside-overnight-dark](mockups/widget-2x2-sidebyside-ov
 | State | Row line 1 (after symbol) | Sparkline |
 |---|---|---|
 | Active extended print | per level | per level |
-| Pre-market waiting (`H3`) | L0: `☀ Awaiting` / `☀ 等待报价` (secondary) · L1–L3: `☀ —` · 2×2: nothing | per level |
-| Regular / paused / closed / no print / unavailable | nothing | shown (except W1) |
+| Pre-market or post-market waiting | empty | shown |
+| Regular / paused / closed / no print / unavailable | empty | shown |
 
 The caption bar, header, footer, `Close · Fri Dec 4` labels and `trading day` / `交易日` copy are unchanged from v0.1.8. The caption bar remains the place that names the session (`☾ Overnight`), which is why rows show only the glyph.
 
 ### 3.6.6 Round 8b — right-aligned session column
 - Row order: `[symbol (0dp, weight 1)] [g1 + sessionCol, gravity end] [g2] [sparkline] [g3] [priceCol]`. Everything right of the symbol has a fixed width for the whole widget, so the sparkline is at the same `x` on every row.
-- `sessionCol` is the measured worst-case template at the chosen level (`tnum` digit-count template, `+` sign). The default watchlist gives: 2×2 L4 `30dp`, L5 `29`, L6 `17`; 2×4/4×4 L0 `88`, L1 `48`.
+- The widest formatted session quote in the watchlist sets the column width for every row. At very narrow widths the session price can sit under the chart.
 - A row without an extended print keeps the column with `""`. If no row has a print, `R.id.session_quote` is `GONE` widget-wide and the ladder is rerun without the column.
 - `R.id.price.setWidth(priceCol)` and `R.id.change.setWidth(cap)` pin the price block width.
 - Exact per-device sizes, the `132dp` cover analysis, and the tests are in [round8b-widget-columns.md](round8b-widget-columns.md).

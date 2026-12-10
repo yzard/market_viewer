@@ -11,7 +11,7 @@ import android.graphics.Typeface
 import android.text.SpannableString
 import android.text.Spanned
 import android.text.style.ForegroundColorSpan
-import android.text.style.StyleSpan
+import android.text.style.ScaleXSpan
 import android.util.SizeF
 import android.util.TypedValue
 import android.view.View
@@ -46,14 +46,14 @@ data class Cell(val width: Int, val height: Int, val size: WidgetSize, val radiu
         return kotlin.math.floor(2f*exact).coerceIn(0f,80f)/2f
     }
     val chartWidth get() = when (size) {
-        WidgetSize.Small -> if (tier == 0) 0 else 28
+        WidgetSize.Small -> 28
         WidgetSize.Medium -> if (width < 330) 48 else 56
-        WidgetSize.Large -> if (width < 330) 48 else 58
+        WidgetSize.Large -> if (width < 330) 50 else 58
     }
     val chartHeight get() = when (size) {
         WidgetSize.Small -> 16
-        WidgetSize.Medium -> if (tier == 2) 18 else 20
-        WidgetSize.Large -> if (tier == 2) 19 else 21
+        WidgetSize.Medium -> if (width < 330) 18 else 20
+        WidgetSize.Large -> if (width < 330) 19 else 21
     }
 }
 
@@ -99,51 +99,18 @@ private val MarketSchedule?.showWidgetCaption get() =
     this != null && (session != Session.REGULAR || window.early)
 
 internal data class WidgetSessionLine(val tag: String, val price: String, val change: String?) {
+    val displayText get() = text.replaceFirst("☀", "☀\uFE0E")
     val text = listOfNotNull(tag.takeIf(String::isNotEmpty), price, change).joinToString(" ")
 }
 
-internal fun Cell.sessionLine(quote: Quote?, schedule: MarketSchedule?, chinese: Boolean, level: Int): WidgetSessionLine? {
-    val print = quote.activePrint(schedule)
-    if (print == null) {
-        val waiting = schedule.waitingSession(quote) ?: return null
-        if (size == WidgetSize.Small) return null
-        return WidgetSessionLine(waiting.glyph, if (level != 0) "—" else if (chinese) "等待报价" else "Awaiting", null)
-    }
+internal fun sessionLine(quote: Quote?, schedule: MarketSchedule?, level: Int): WidgetSessionLine? {
+    val print = quote.activePrint(schedule) ?: return null
     val change = print.percentFrom(quote)?.takeIf { level == 0 }?.let { formatChange(it,true) }
-    return WidgetSessionLine(if (level >= 3) "" else print.session.glyph,formatPrice(print.price),change)
-}
-
-private val Cell.small get() = size == WidgetSize.Small
-private val Cell.capWidth get() = if (tier == 0) 44 else if (small) 48 else if (header) 64 else 62
-private val Cell.symbolSize get() = if (small) 14f else 15f
-private val Cell.quoteSize get() = if (small) 10.5f else 11.5f
-
-private fun Cell.fitLevel(state: MarketState, clock: java.time.Clock, chinese: Boolean): Int {
-    if (width < 155) return 4
-    val paint = android.text.TextPaint(android.graphics.Paint.ANTI_ALIAS_FLAG)
-    val lines = state.tickers.map { ticker ->
-        val quote = state.snapshot.availableQuote(ticker.symbol)
-        Triple(ticker.symbol, quote, marketSchedule(ticker,quote?.venue ?: VenueInfo(),clock))
-    }
-    for (level in 0..2) {
-        val budget = width - 2 * horizontal - capWidth - 4 - if (level < 2) chartWidth + 4 else 0
-        val fits = lines.all { (symbol, quote, schedule) ->
-            paint.typeface = Typeface.DEFAULT_BOLD
-            paint.textSize = symbolSize
-            val symbolWidth = minOf(paint.measureText(symbol), if (small) 56f else 64f)
-            val line = sessionLine(quote,schedule,chinese,level)
-            paint.typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-            paint.textSize = quoteSize
-            val sessionWidth = line?.let { paint.measureText(it.text) + 4 } ?: 0f
-            symbolWidth + sessionWidth <= budget
-        }
-        if (fits) return level
-    }
-    return 3
+    return WidgetSessionLine(if (level >= 2) "" else print.session.glyph,formatPrice(print.price),change)
 }
 
 private fun WidgetSessionLine.styled(palette: Palette, session: Session, changeColor: Int) =
-    SpannableString(text.replaceFirst("☀", "☀\uFE0E")).apply {
+    SpannableString(displayText).apply {
         val tagEnd = if (tag.isEmpty()) length else indexOf(' ')
         setSpan(ForegroundColorSpan(session.tint(palette)), 0, tagEnd, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
         change?.let { setSpan(ForegroundColorSpan(changeColor), length - it.length, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE) }
@@ -325,98 +292,103 @@ open class StockWidget : AppWidgetProvider() {
             }
         }
 
-        fun row(base: Context, bounds: Cell, state: MarketState, dark: Boolean, position: Int): RemoteViews {
-            val cell = bounds.copy(radius = base.radiusDp())
-            val context = base.localized(state.settings.language)
-            val locale = context.resources.configuration.locales[0]
-            val p = Palette(dark)
-            val ticker = state.tickers.getOrNull(position)
-            if (ticker == null) return RemoteViews(context.packageName, R.layout.widget_footer).apply {
-                setInt(R.id.footer, "setMinimumHeight", context.px(if (cell.compact) 28 else 30))
-                setTextColor(R.id.footer, p.secondary)
-                val session = state.headerSchedule((context.applicationContext as MarketApplication).clock)?.session
-                setTextViewText(R.id.footer, if (session == Session.CLOSED_WEEKEND || session == Session.CLOSED_HOLIDAY) context.getString(R.string.widget_footer_closed,updated(state,locale)) else if (cell.compact) "${updated(state,locale)} ↻" else context.getString(R.string.widget_footer_updated,updated(state,locale)))
-                setOnClickFillInIntent(R.id.footer, Intent().putExtra("refresh", true))
+    }
+}
+
+internal class WidgetRowSet(base: Context, bounds: Cell, val state: MarketState, private val dark: Boolean) {
+    private val cell = bounds.copy(radius = base.radiusDp())
+    private val context = base.localized(state.settings.language)
+    private val locale = context.resources.configuration.locales[0]
+    private val p = Palette(dark)
+    private val density = context.resources.displayMetrics.density
+    private val clock = (base.applicationContext as MarketApplication).clock.let { java.time.Clock.fixed(it.instant(), it.zone) }
+    private val market = state.headerSchedule(clock)
+    private val rows = cell.rowPixels(market.showWidgetCaption, density)
+    private val entries = state.tickers.map { ticker ->
+        val quote = state.snapshot.availableQuote(ticker.symbol)
+        WidgetEntry(ticker, quote, marketSchedule(ticker, quote?.venue ?: VenueInfo(), clock),
+            if (cell.compact && quote == null) "—" else formatChange(quote?.percent, true))
+    }
+    private val fit = cell.fit(entries, density)
+
+    fun row(position: Int): RemoteViews {
+        val ticker = state.tickers.getOrNull(position)
+        if (ticker == null) return RemoteViews(context.packageName, R.layout.widget_footer).apply {
+            setInt(R.id.footer, "setMinimumHeight", context.px(if (cell.compact) 28 else 30))
+            setTextColor(R.id.footer, p.secondary)
+            val session = market?.session
+            setTextViewText(R.id.footer, if (session == Session.CLOSED_WEEKEND || session == Session.CLOSED_HOLIDAY) context.getString(R.string.widget_footer_closed,updated(state,locale)) else if (cell.compact) "${updated(state,locale)} ↻" else context.getString(R.string.widget_footer_updated,updated(state,locale)))
+            setOnClickFillInIntent(R.id.footer, Intent().putExtra("refresh", true))
+        }
+        val entry = entries[position]
+        val quote = entry.quote
+        val color = p.market(quote?.percent, state.settings.invert)
+        val regularCap = when (color.family) {
+            "green" -> if (dark) R.drawable.cap_dark_green else R.drawable.cap_light_green
+            "red" -> if (dark) R.drawable.cap_dark_red else R.drawable.cap_light_red
+            else -> if (dark) R.drawable.cap_dark_neutral else R.drawable.cap_light_neutral
+        }
+        val cap = when {
+            !cell.compact -> regularCap
+            quote == null && cell.tier == 0 -> 0
+            color.family == "green" -> if (dark) R.drawable.small_dark_green else R.drawable.small_light_green
+            color.family == "red" -> if (dark) R.drawable.small_dark_red else R.drawable.small_light_red
+            else -> if (dark) R.drawable.small_dark_neutral else R.drawable.small_light_neutral
+        }
+        return RemoteViews(context.packageName, R.layout.widget_row).apply {
+            val bodyHeight = rows.height(position)
+            setInt(R.id.columns,"setMinimumHeight",bodyHeight)
+            if (Build.VERSION.SDK_INT >= 31) setViewLayoutHeight(R.id.columns,bodyHeight.toFloat(),TypedValue.COMPLEX_UNIT_PX)
+            setInt(R.id.rule, "setBackgroundColor", p.divider)
+            setViewVisibility(R.id.rule, if ((position+1) % rows.count == 0) View.GONE else View.VISIBLE)
+            val schedule = entry.schedule
+            val style = fit.style
+            val line = sessionLine(quote, schedule, fit.level)
+            val print = quote.activePrint(schedule)
+            val sessionText = if (line != null && schedule != null)
+                line.styled(p, schedule.session, p.market(print?.percentFrom(quote),state.settings.invert).stroke) else null
+            val company = ticker.name.takeIf { cell.header }
+            val symbol = SpannableString(ticker.symbol)
+            val symbolPaint = android.text.TextPaint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                typeface = Typeface.DEFAULT_BOLD
+                textSize = style.symbol * density
             }
-            val quote = state.snapshot.availableQuote(ticker.symbol)
-            val color = p.market(quote?.percent, state.settings.invert)
-            val regularCap = when (color.family) {
-                "green" -> if (dark) R.drawable.cap_dark_green else R.drawable.cap_light_green
-                "red" -> if (dark) R.drawable.cap_dark_red else R.drawable.cap_light_red
-                else -> if (dark) R.drawable.cap_dark_neutral else R.drawable.cap_light_neutral
+            val symbolWidth = symbolPaint.measureText(ticker.symbol)
+            if (symbolWidth > fit.symbolPx && symbolWidth > 0) {
+                val scale = (fit.symbolPx / symbolWidth).coerceIn(.85f, 1f)
+                symbol.setSpan(ScaleXSpan(scale), 0, symbol.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
             }
-            val cap = when {
-                !cell.compact -> regularCap
-                quote == null && cell.tier == 0 -> 0
-                color.family == "green" -> if (dark) R.drawable.small_dark_green else R.drawable.small_light_green
-                color.family == "red" -> if (dark) R.drawable.small_dark_red else R.drawable.small_light_red
-                else -> if (dark) R.drawable.small_dark_neutral else R.drawable.small_light_neutral
-            }
-            return RemoteViews(context.packageName, R.layout.widget_row).apply {
-                val clock = (context.applicationContext as MarketApplication).clock
-                val density = context.resources.displayMetrics.density
-                val extended = state.headerSchedule(clock).showWidgetCaption
-                val rows = cell.rowPixels(extended, density)
-                val bodyHeight = rows.height(position)
-                setInt(R.id.columns,"setMinimumHeight",bodyHeight)
-                if (Build.VERSION.SDK_INT >= 31) setViewLayoutHeight(R.id.columns,bodyHeight.toFloat(),TypedValue.COMPLEX_UNIT_PX)
-                setInt(R.id.rule, "setBackgroundColor", p.divider)
-                setViewVisibility(R.id.rule, if ((position+1) % rows.count == 0) View.GONE else View.VISIBLE)
-                val schedule = marketSchedule(ticker,quote?.venue ?: VenueInfo(),clock)
-                val level = cell.fitLevel(state, clock, locale.language == "zh")
-                val line = cell.sessionLine(quote, schedule, locale.language == "zh", level)
-                val print = quote.activePrint(schedule)
-                val sessionText = if (line != null && schedule != null)
-                    line.styled(p, schedule.session, p.market(print?.percentFrom(quote),state.settings.invert).stroke) else null
-                val company = ticker.name.takeIf { cell.header }
-                val chartWidth = if (level < 2) cell.chartWidth else 0
-                val quoteWidth = if (sessionText == null) 0 else {
-                    val paint = android.text.TextPaint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-                        typeface = Typeface.create("sans-serif-medium",Typeface.NORMAL)
-                        textSize = cell.quoteSize * density
-                    }
-                    kotlin.math.ceil(paint.measureText(sessionText.toString()) / density).toInt() + 5
-                }
-                val symbolBudget = cell.width - 2*cell.horizontal - cell.capWidth - 4 - quoteWidth -
-                    (if (chartWidth > 0) chartWidth + 4 else 0)
-                val symbol = SpannableString(ticker.symbol)
-                if (level == 4 && sessionText != null) {
-                    val paint = android.text.TextPaint().apply { typeface = Typeface.DEFAULT_BOLD; textSize = cell.symbolSize }
-                    val scale = ((symbolBudget - 1) / paint.measureText(ticker.symbol).coerceAtLeast(1f)).coerceIn(.68f,1f)
-                    symbol.setSpan(android.text.style.ScaleXSpan(scale),0,symbol.length,Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-                }
-                setTextViewText(R.id.symbol,symbol)
-                setInt(R.id.symbol,"setMaxWidth",context.px(symbolBudget.coerceIn(1,if (cell.small) 56 else 64)))
-                setTextViewText(R.id.session_quote, sessionText)
-                setTextColor(R.id.session_quote, p.secondary)
-                setViewVisibility(R.id.session_quote, if (sessionText != null) View.VISIBLE else View.GONE)
-                setTextViewText(R.id.company, company)
-                setViewVisibility(R.id.company, if (company == null) View.GONE else View.VISIBLE)
-                setTextViewText(R.id.price, formatPrice(quote?.price))
-                setTextViewText(R.id.change, if (cell.compact && quote?.percent == null) "—" else formatChange(quote?.percent, true))
-                setTextColor(R.id.symbol, p.text); setTextColor(R.id.company, p.secondary)
-                setTextColor(R.id.price, if (quote == null) p.secondary else p.text)
-                setTextColor(R.id.change, color.text)
-                setInt(R.id.change, "setBackgroundResource", cap)
-                val capWidth = cell.capWidth
-                setInt(R.id.change, "setWidth", context.px(capWidth))
-                setInt(R.id.change, "setHeight", ((if (cell.header) 17f else 15.5f) * context.resources.displayMetrics.density).roundToInt())
-                setViewPadding(R.id.price,0,0,0,if (cell.header) (1.5f*density).toInt() else 0)
-                setInt(R.id.price, "setMaxWidth", context.px(if (cell.size == WidgetSize.Small) 48 else capWidth+6))
-                val capPad = context.px(if (cell.compact) 4 else 5)
-                setViewPadding(R.id.change, capPad, 0, capPad, 0)
-                val gap = context.px(4)
-                setViewPadding(R.id.identity, 0, 0, if (chartWidth > 0) gap else 0, 0)
-                setViewPadding(R.id.numbers, gap, 0, 0, 0)
-                listOf(R.id.symbol to cell.symbolSize, R.id.session_quote to cell.quoteSize, R.id.company to 10.5f,
-                    R.id.price to if (cell.small) 13f else if (cell.header) 14f else 13.5f,
-                    R.id.change to if (cell.small) 10f else if (cell.header) 11f else 10.5f)
-                    .forEach { (id, size) -> setTextViewTextSize(id, TypedValue.COMPLEX_UNIT_DIP, size) }
-                setViewVisibility(R.id.chart, if (chartWidth > 0) View.VISIBLE else View.GONE)
-                if (chartWidth > 0) setImageViewBitmap(R.id.chart, Sparkline.bitmap(chartWidth, cell.chartHeight,
-                    context.resources.displayMetrics.density, quote, p, state.settings.invert))
-                setOnClickFillInIntent(R.id.item, Intent().putExtra("symbol", ticker.symbol))
-            }
+            setTextViewText(R.id.symbol, symbol)
+            val sessionId = if (fit.stacked) R.id.stacked_quote else R.id.session_quote
+            setViewVisibility(R.id.stacked_quote, if (fit.stacked) View.VISIBLE else View.GONE)
+            setViewVisibility(R.id.session_quote, if (!fit.stacked && fit.sessionPx > 0) View.VISIBLE else View.GONE)
+            val gap = if (fit.stacked) 0 else context.px(style.symbolGap)
+            setInt(sessionId, "setWidth", fit.sessionPx + gap)
+            setViewPadding(sessionId, gap, 0, 0, 0)
+            setTextViewText(sessionId, sessionText ?: "")
+            setTextColor(sessionId, p.secondary)
+            setTextViewText(R.id.company, company)
+            setViewVisibility(R.id.company, if (company == null) View.GONE else View.VISIBLE)
+            setTextViewText(R.id.price, formatPrice(quote?.price))
+            setTextViewText(R.id.change, entry.change)
+            setTextColor(R.id.symbol, p.text); setTextColor(R.id.company, p.secondary)
+            setTextColor(R.id.price, if (quote == null) p.secondary else p.text)
+            setTextColor(R.id.change, color.text)
+            setInt(R.id.change, "setBackgroundResource", cap)
+            setInt(R.id.change, "setWidth", fit.capPx)
+            setInt(R.id.change, "setHeight", (style.capHeight * density).roundToInt())
+            setViewPadding(R.id.price, 0, 0, 0, if (cell.header) (1.5f*density).toInt() else 0)
+            setInt(R.id.price, "setWidth", fit.pricePx)
+            val capPad = context.px(style.capPad)
+            setViewPadding(R.id.change, capPad, 0, capPad, 0)
+            setViewPadding(R.id.identity, 0, 0, context.px(style.chartGap), 0)
+            setViewPadding(R.id.numbers, context.px(style.priceGap), 0, 0, 0)
+            listOf(R.id.symbol to style.symbol, sessionId to style.session, R.id.company to 10.5f,
+                R.id.price to style.price, R.id.change to style.change)
+                .forEach { (id, size) -> setTextViewTextSize(id, TypedValue.COMPLEX_UNIT_DIP, size) }
+            setImageViewBitmap(R.id.chart, Sparkline.bitmap(style.sparkWidth, style.sparkHeight,
+                density, quote, p, state.settings.invert))
+            setOnClickFillInIntent(R.id.item, Intent().putExtra("symbol", ticker.symbol))
         }
     }
 }
@@ -430,15 +402,19 @@ class TickerService : RemoteViewsService() {
         val cell = Cell(intent.getIntExtra("width", 132), intent.getIntExtra("height", 140), WidgetSize.valueOf(requireNotNull(intent.getStringExtra("size"))))
         val dark = intent.getBooleanExtra("dark", systemDark())
         return object : RemoteViewsFactory {
-            @Volatile private var state = MarketState()
-            override fun onDataSetChanged() { state = runBlocking { (application as MarketApplication).store.state.first() } }
+            private val loading = WidgetRowSet(this@TickerService, cell, MarketState(tickers = listOf(Ticker("…", ""))), dark)
+            @Volatile private var dataset = loading
+            override fun onDataSetChanged() {
+                val state = runBlocking { (application as MarketApplication).store.state.first() }
+                dataset = WidgetRowSet(this@TickerService, cell, state, dark)
+            }
             override fun onCreate() = onDataSetChanged()
             override fun onDestroy() {}
-            override fun getCount() = state.tickers.size + if (cell.header && state.tickers.isNotEmpty()) 0 else 1
-            override fun getViewAt(position: Int) = StockWidget.row(this@TickerService, cell, state, dark, position)
-            override fun getLoadingView() = StockWidget.row(this@TickerService, cell, MarketState(tickers = listOf(Ticker("…", ""))), dark, 0)
+            override fun getCount() = dataset.state.tickers.let { it.size + if (cell.header && it.isNotEmpty()) 0 else 1 }
+            override fun getViewAt(position: Int) = dataset.row(position)
+            override fun getLoadingView() = loading.row(0)
             override fun getViewTypeCount() = 2
-            override fun getItemId(position: Int) = state.tickers.getOrNull(position)?.symbol?.fold(17L) { id, c -> id * 31 + c.code } ?: -1L
+            override fun getItemId(position: Int) = dataset.state.tickers.getOrNull(position)?.symbol?.fold(17L) { id, c -> id * 31 + c.code } ?: -1L
             override fun hasStableIds() = true
         }
     }

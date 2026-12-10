@@ -48,12 +48,13 @@ class WidgetPreviewActivity : ComponentActivity() {
                             AndroidView(modifier = Modifier.requiredSize(cell.width.dp, cell.height.dp), factory = { context ->
                                 val parent = FrameLayout(context)
                                 val card = StockWidget.frame(context, null, cell, demo, dark).apply(context, parent)
+                                val rows = WidgetRowSet(context, cell, demo, dark)
                                 card.findViewById<ListView>(R.id.ticker_list).adapter = object : BaseAdapter() {
                                     override fun getCount() = demo.tickers.size + if (cell.header) 0 else 1
                                     override fun getItem(position: Int) = demo.tickers.getOrNull(position)
                                     override fun getItemId(position: Int) = position.toLong()
                                     override fun getView(position: Int, convertView: View?, parent: ViewGroup) =
-                                        StockWidget.row(context, cell, demo, dark, position).apply(context, parent)
+                                        rows.row(position).apply(context, parent)
                                 }
                                 card
                             })

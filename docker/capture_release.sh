@@ -2,17 +2,29 @@
 set -euo pipefail
 pkg=info.zhuoyin.marketviewer
 suites=${MARKET_CAPTURE_SUITES:-round8}
-if [[ $suites == round8 ]]; then
+if [[ $suites == round8 || $suites == widget-columns ]]; then
     dest=/screenshots/v0.1.9
+    tests=(WidgetComparison Round8DeviceTest)
+    directory=v019
+    args=()
+    if [[ $suites == widget-columns ]]; then
+        dest=/screenshots/v0.1.9-widgets
+        tests=(WidgetComparison)
+        directory=widget-columns
+        args=(-e widgetColumns yes)
+    fi
     mkdir -p "$dest"
     adb shell cmd connectivity airplane-mode enable
     adb shell cmd uimode night yes
     adb shell cmd overlay disable --user 0 com.android.systemui.emulation.pixel_6
-    for test in WidgetComparison Round8DeviceTest; do
-        result=$(adb shell am instrument -w -e releaseShots yes -e class "$pkg.$test" "$pkg.test/$pkg.MarketTestRunner")
-        for name in $(adb shell run-as "$pkg" ls files/v019 | tr -d '\r'); do
+    for test in "${tests[@]}"; do
+        result=$(adb shell am instrument -w "${args[@]}" -e releaseShots yes -e class "$pkg.$test" "$pkg.test/$pkg.MarketTestRunner")
+        for name in $(adb shell run-as "$pkg" ls "files/$directory" | tr -d '\r'); do
+            if [[ $suites == widget-columns && $name == geometry.tsv ]]; then
+                adb exec-out run-as "$pkg" cat "files/$directory/$name" > /build/widget-geometry.tsv
+            fi
             [[ $name == *.png ]] || continue
-            adb exec-out run-as "$pkg" cat "files/v019/$name" > "$dest/$name"
+            adb exec-out run-as "$pkg" cat "files/$directory/$name" > "$dest/$name"
         done
         if [[ $result != *'OK ('* ]]; then
             sed -nE '/AssertionError|^[[:space:]]*at info.zhuoyin.marketviewer|^java.lang.|^FAILURES|Exception|^Failed|Reason:/p' <<< "$result"

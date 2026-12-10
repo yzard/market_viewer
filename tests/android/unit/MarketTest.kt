@@ -173,7 +173,7 @@ class MarketTest {
         }
     }
     @Test fun foldSizesAdaptHeaderRowsAndSparklines() {
-        assertEquals(0, Cell(132, 140, WidgetSize.Small).chartWidth)
+        assertEquals(28, Cell(132, 140, WidgetSize.Small).chartWidth)
         assertEquals(40f, Cell(132, 140, WidgetSize.Small).rowHeight(false))
         assertEquals(28, Cell(168, 200, WidgetSize.Small).chartWidth)
         assertFalse(Cell(268, 140, WidgetSize.Medium).header)

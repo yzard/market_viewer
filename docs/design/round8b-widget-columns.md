@@ -4,6 +4,16 @@ Follow-up to [round8-v019.md](round8-v019.md) ยง1 and [widgets.md](widgets.md) ย
 
 Source references are to `src/android/app/src/main/java/info/zhuoyin/marketviewer/StockWidget.kt` and `src/android/app/src/main/res/layout/widget_row.xml` at `8144017`.
 
+## Implementation amendment
+
+The approved cover layout keeps the full session price at every level. The L6 compact-price proposal and its mockups below record the original design.
+The smallest inline style uses 9 / 8 / 9.5 / 7.5 for symbol, session price, regular price and change. Its three gaps are 2 dp each.
+The sparkline can narrow to 16 dp. The renderer gives it any spare width after it fits the text.
+If a narrow window cannot fit the inline price and a readable symbol, the price sits below the sparkline.
+Every row without a current print reserves an empty cell, including during pre-market and post-market handoffs.
+The renderer measures the formatted strings in device pixels once per dataset. The widest session quote and regular price block set the columns.
+The emulator measurements and captures are in the [widget manifest](../screenshots/v0.1.9-widgets/MANIFEST.md).
+
 ## 0. Decision Summary
 
 | # | Request (Zhuo) | Decision |
