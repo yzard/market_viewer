@@ -11,7 +11,7 @@ All app Settings—**Theme (`Light / Dark / System`)**, **Invert Gain/Loss Color
 > **v0.1.7 Session-Subtitle Supersession (`2×2` / `2×4` ONLY)**: Supersedes v0.1.6 Option A's company-name row on **`2×2`** and **`2×4`** widgets while preserving **100% of v0.1.6 §3.5 corner-safe insets and whole-row math**: (1) **remove the gray company-name subtitle completely** on `2×2` and `2×4` (never restore company names on these two sizes); (2) place the **active extended-hours price** (`OVERNIGHT`, `PRE_MARKET`, `AFTER_HOURS`, whenever `activePrint != null`) directly in that `9.5sp` subtitle slot — `☾ 668.42` (`<glyph> <price>`) on narrow/standard `2×2` (`width < 188dp`), `☾ 668.42 -0.14%` on wide `2×2` (`>= 188dp`), and `☾ Overnight 668.42 -0.14%` / `☀ Pre 139.40 +0.43%` / `◐ Post 138.45 -0.26%` (`☾ 夜盘` / `☀ 盘前` / `◐ 盘后` in `zh-CN`) on `2×4`; (3) during **`REGULAR`**, **`PAUSED`**, **`WEEKEND`**, **`HOLIDAY`**, unavailable quotes (`SPCX`), or missing extended prints, set the subtitle to **`View.GONE`** so the bold ticker vertically centers with zero blank gap; and (4) keep **`4×4`** (company name + overnight/extended line) and the **app watchlist** completely unchanged. See **§3.5** and [round6-v017.md](round6-v017.md).
 
 >
-> **v0.1.9 Side-by-Side Rows (all three sizes) — supersedes the v0.1.7 stacked subtitle wherever width allows**: Each row is now one horizontal line: `symbol · session quote · sparkline · regular price block`. 2×2/2×4 never show the company name. **4×4 always shows the company name on line 2**, no longer swapping it with the session line. See **§3.6** and [round8-v019.md](round8-v019.md) §1. **Round 8b:** the sparkline is never hidden, full-precision cents are never dropped, and the session quote is a fixed-width, right-aligned column before the sparkline (§3.6.5, [round8b-widget-columns.md](round8b-widget-columns.md)).
+> **v0.1.9 Side-by-Side Rows (all three sizes) — supersedes the v0.1.7 stacked subtitle wherever width allows**: Each row is now one horizontal line: `symbol · session quote · sparkline · regular price block`. 2×2/2×4 never show the company name. **4×4 always shows the company name on line 2**, no longer swapping it with the session line. See **§3.6** and [round8-v019.md](round8-v019.md) §1. **Round 8b:** the sparkline is never hidden, full-precision cents are never dropped, and the session quote is a fixed-width, right-aligned column before the sparkline (§3.6.5, [round8b-widget-columns.md](round8b-widget-columns.md)). **Round 8c (current):** removes the footer (`caption_bar` and non-empty `widget_footer.xml`) on **`2×2` and `2×4` only** (`4×4` header & footer unchanged), keeps a distinct session vector icon (`session_overnight` moon / `session_pre_market` sunrise / `◐` `session_after_hours` twilight) to the left of every extended price at every level including `2×2` cover, and steps fonts slightly smaller overall (`28dp` / `33dp` whole-row floors) to gain +1 whole row on every `2×2`/`2×4` window and eliminate half rows everywhere (**§3.7**, [round8c-widget-footer-icons.md](round8c-widget-footer-icons.md)).
 
 ---
 
@@ -350,8 +350,30 @@ The caption bar, header, footer, `Close · Fri Dec 4` labels and `trading day` /
 ### 3.6.6 Supersessions
 - §3.1 and §3.2 "session subtitle under ticker" → removed entirely (round 8b; the 2×2 W1 fallback L4 is deleted).
 - §3.3 and the §3.4 per-size table "4×4 company name OR extended line" → 4×4 **company name always on line 2** plus the session quote on line 1.
-- §3.5.2 subtitle sizes `9.5sp` → §3.6.2. §3.5.3 insets are unchanged.
-- §4 `W1: < 155dp` "Sparkline: Hidden" → superseded by §3.6.3 (sparkline is always shown, `≥ 16×14dp` inline floor).
+- §3.5.2 subtitle sizes `9.5sp` → §3.6.2 (amended by §3.7). §3.5.3 insets are unchanged.
+- §4 `W1: < 155dp` "Sparkline: Hidden" → superseded by §3.6.3 / §3.7 (sparkline is always shown, `≥ 16×13dp` inline floor).
+
+---
+
+## 3.7 v0.1.9 Round 8c — Footer-Free `2×2`/`2×4`, Always-On Session Icons & Compact Whole Rows
+
+Authoritative spec: [round8c-widget-footer-icons.md](round8c-widget-footer-icons.md). Builds on §3.6 / Round 8b (sparkline always visible, right-aligned session column, full-precision prices with cents) and amends it as follows:
+
+- **Footer removed on `2×2` and `2×4` only**: Both `R.id.caption_bar` + `R.id.caption_rule` (`16.5dp`) and the scrollable `widget_footer.xml` item (when watchlist is non-empty) are omitted on `WidgetSize.Small` and `WidgetSize.Medium`. **`4×4` header (`27.5dp`) and fixed bottom caption bar (`16.5dp`) remain unchanged.**
+- **Refresh affordances**: Tapping any ticker row on `2×2`/`2×4` opens `MainActivity` (which immediately runs Round 8 item 4 `ON_START` launch refresh and updates all widgets); periodic WorkManager/AlarmManager and best-effort screen-on/unlock refresh (`ACTION_SCREEN_ON` + `ACTION_USER_PRESENT`) continue unchanged. Dedicated in-widget `↻` / caption-bar manual refresh remains on `4×4` (see [round8c-widget-footer-icons.md](round8c-widget-footer-icons.md) §1.2 for the `Interval.Manual` trade-off).
+- **Session icon on every extended row (`2×2`, `2×4`, `4×4`)**: No ladder level drops the icon. `R.id.session_col` (fixed-width, `gravity="end|center_vertical"`, directly left of the sparkline) holds `R.id.session_icon` (tinted vector `Bitmap`, `7.0–9.5dp`) to the left of `R.id.session_quote` (full-precision price in `color.text.secondary`, plus `%` at L0):
+  - Overnight: `R.drawable.session_overnight` (crescent moon, `#9E9BFF` D / `#4338CA` L).
+  - Pre-Market: `R.drawable.session_pre_market` (sunrise over horizon, `#64D2FF` D / `#006B9A` L).
+  - After Hours: `R.drawable.session_after_hours` refined to twilight half-disc `◐` (`#BF94FF` D / `#6001D2` L) so all three icons are 100% shape-distinct at `7–9.5dp`.
+  - Rows without an extended print hide `R.id.session_icon` and set `R.id.session_quote` to `""` inside the same fixed-width `R.id.session_col` so the sparkline never shifts. Regular hours hide `R.id.session_col` widget-wide (`View.GONE`).
+- **Slightly smaller fonts overall & whole-row counts (`minRowDp`: `28.0dp` on `2×2`/`2×4`, `33.0dp` on `4×4`; `maxWholeRowDp = 40.0dp` everywhere, zero half rows)**:
+  - Base fonts (`L0`): `2×2` `12.5 / 9.5 / 11.5 / 9` (`43×13.5` cap, `28×15` spark); `2×4` `13.5 / 10.5 / 12 / 9.5` (`56×13.5` cap, `54×18` spark); `4×4` `13.5 / 10.5 / 9.5 comp / 12.5 / 10` (`58×15` cap, `56×19` spark).
+  - `2×2` expected extended levels: ref `168` & inner port `168` **L3** (`11/8.5/10.5/8`, `7.5dp` icon, `28×15` spark); inner land `196` **L1** (`12.5/9.5/11.5/9`); cover `152` **L4** (`10/8/10/8`, `25×14` spark); cover `132` **L5** (`8.5/7.5/8.5/7`, `7.0dp` icon, full `668.42`, `16–18×13` spark; L5-stacked fallback only on overflow).
+  - Whole-row counts (`Overnight` / `Regular`):
+    - `2×2` & `2×4` (identical Overnight & Regular): **5 / 5** ref `162dp` (`29.0`/`28.5dp`), **4 / 4** cover `5×6` `140dp` (`30.5dp`), **5 / 5** cover `4×5` `180dp` (`32.0dp`), **6 / 6** inner port `200dp` (`30.0dp`), **4 / 4** inner land `156dp` (`34.5dp`).
+    - `4×4` (header & footer unchanged): **8 / 9** ref `346dp`, **7 / 7** cover `5×6` `292dp`, **9 / 9** cover `4×5` `368dp`, **10 / 10** inner port `408dp`, **7 / 8** inner land `320dp`.
+- **Corner safety**: `hInset` / `vInset` unchanged from §3.5.3; bottom-row capsule clears One UI `R = 28dp` by `≥ 4.4dp` (`~5.9dp` at capsule radius).
+- **Mockups (round 8c current)**: [widget-2x2-nofooter-overnight-dark](mockups/widget-2x2-nofooter-overnight-dark.html) · [light](mockups/widget-2x2-nofooter-overnight-light.html) · [widget-2x2-cover-nofooter-overnight-dark](mockups/widget-2x2-cover-nofooter-overnight-dark.html) · [light](mockups/widget-2x2-cover-nofooter-overnight-light.html) · [widget-2x4-nofooter-overnight-dark](mockups/widget-2x4-nofooter-overnight-dark.html) · [light](mockups/widget-2x4-nofooter-overnight-light.html) · [widget-4x4-icons-overnight-dark](mockups/widget-4x4-icons-overnight-dark.html) · [light](mockups/widget-4x4-icons-overnight-light.html) · [widget-sessions-pre-post-dark](mockups/widget-sessions-pre-post-dark.html) · [light](mockups/widget-sessions-pre-post-light.html).
 
 ---
 
