@@ -397,7 +397,7 @@ Every user-visible string across the entire application—audited from all 24 Ko
 | `pos_field_total_cost` | `Total Cost` | `持仓总成本` | Derived read-only summary |
 | `pos_field_entry_date` | `Acquired Date (Optional)` | `购入日期（选填）` | Date field label |
 | `pos_field_entry_date_today` | `Today` | `今天` | Quick preset chip |
-| `pos_field_entry_date_helper` | `Used to auto-adjust shares and cost for stock splits after this date.` | `用于自动按该日期之后的拆股或合股调整数量与成本。` | Helper caption |
+| `pos_field_entry_date_helper` | `Used to auto-adjust shares and cost for stock splits after this date.` | `用于自动按该日期之后的拆股或合股调整数量与成本。` | Helper caption (removed in 8g) |
 | `pos_err_shares` | `Enter a quantity greater than 0` | `请输入大于 0 的持仓数量` | Validation error |
 | `pos_err_avg_cost` | `Enter a valid cost of 0 or more` | `请输入大于或等于 0 的有效成本` | Validation error |
 | `pos_err_future_date` | `Acquired date cannot be in the future` | `购入日期不能晚于今天` | Validation error |

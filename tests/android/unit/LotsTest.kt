@@ -194,6 +194,7 @@ class LotsTest {
         assertEquals(listOf(split), lot.history)
         assertEquals("NVDA:2024-06-10:10:1", lot.dismissed)
         assertEquals("2026-12-08", lot.checkedDate)
+        assertNull(lot.basisDate)
     }
 
     @Test fun migrationFillsMissingOrInvalidDateWithToday() {
@@ -487,6 +488,260 @@ class LotsTest {
             store.deleteLot("nvda-1")
             store.restoreLot(idx2, lot2)
             assertEquals(listOf("nvda-2", "nvda-3"), store.state.first().lots.map(Lot::id))
+        } finally { scope.coroutineContext.job.cancelAndJoin() }
+    }
+
+    // Round 8i: T1-T15 (T8 = splitAdjustsOnlyLotsOlderThanTheSplit, T14 = migratesEachPositionToOneLotPreservingEverything)
+
+    @Test fun cutoffIsMaxOfDateAndBasis() {
+        assertEquals("2024-06-03", Lot("1", "NVDA", 10.0, 100.0, "2024-06-03", basisDate = null).splitCutoff)
+        assertEquals("2026-12-09", Lot("2", "NVDA", 10.0, 100.0, "2024-06-03", basisDate = "2026-12-09").splitCutoff)
+        assertEquals("2026-06-01", Lot("3", "NVDA", 10.0, 100.0, "2026-06-01", basisDate = "2026-03-01").splitCutoff)
+        assertEquals("2024-06-03", Lot("4", "NVDA", 10.0, 100.0, "2024-06-03", basisDate = "garbage").splitCutoff)
+    }
+
+    @Test fun typedLotWithEarlierSplitStaysAsTyped() {
+        val split = SplitEvent("NVDA", "2024-06-10", 10.0, 1.0)
+        val lot = Lot("n", "NVDA", 10.0, 1184.0, "2024-06-03", basisDate = "2026-12-09")
+        val adjusted = lot.adjust(listOf(split), today)
+        assertEquals(lot, adjusted)
+        assertEquals(10.0, adjusted.shares, 0.0)
+        assertEquals(1184.0, adjusted.unitCost, 0.0)
+        assertTrue(adjusted.history.isEmpty())
+    }
+
+    @Test fun laterSplitAfterBasisAdjustsAndKeepsTotal() {
+        val split = SplitEvent("NVDA", "2024-06-10", 10.0, 1.0)
+        val lot = Lot("n", "NVDA", 10.0, 1150.0, "2024-06-03", basisDate = "2024-06-05")
+        val adjusted = lot.adjust(listOf(split), today)
+        assertEquals(100.0, adjusted.shares, 0.0)
+        assertEquals(115.0, adjusted.unitCost, 0.0)
+        assertEquals(11500.0, adjusted.totalCost, 0.0)
+        assertEquals(1, adjusted.history.size)
+        assertEquals("2024-06-05", adjusted.basisDate)
+    }
+
+    @Test fun splitOnBasisDayIsNotApplied() {
+        val split = SplitEvent("NVDA", "2024-06-10", 10.0, 1.0)
+        val lot = Lot("n", "NVDA", 100.0, 118.0, "2024-06-03", basisDate = "2024-06-10")
+        assertEquals(lot, lot.adjust(listOf(split), today))
+    }
+
+    @Test fun reverseSplitAfterBasis() {
+        val rev = SplitEvent("XYZ", "2026-12-08", 1.0, 4.0)
+        val lot = Lot("x1", "XYZ", 400.0, 2.50, "2026-01-05", basisDate = "2026-12-07")
+        val adjusted = lot.adjust(listOf(rev), today)
+        assertEquals(100.0, adjusted.shares, 0.0)
+        assertEquals(10.0, adjusted.unitCost, 0.0)
+        assertEquals(1000.0, adjusted.totalCost, 0.0)
+        assertEquals(1, adjusted.history.size)
+        assertEquals("2026-12-07", adjusted.basisDate)
+        val sameDay = lot.copy(basisDate = "2026-12-08")
+        assertEquals(sameDay, sameDay.adjust(listOf(rev), today))
+    }
+
+    @Test fun idempotentViaHistory() {
+        val split = listOf(SplitEvent("NVDA", "2024-06-10", 10.0, 1.0))
+        val lot = Lot("n", "NVDA", 10.0, 1150.0, "2024-06-03", basisDate = "2024-06-05")
+        val a = lot.adjust(split, today)
+        assertEquals(a, a.adjust(split, today))
+    }
+
+    @Test fun perLotIndependence() {
+        val split = listOf(SplitEvent("NVDA", "2024-06-10", 10.0, 1.0))
+        val older = Lot("n1", "NVDA", 10.0, 1150.0, "2024-06-03", basisDate = "2024-06-05")
+        val newer = Lot("n2", "NVDA", 10.0, 1184.0, "2024-06-03", basisDate = "2026-12-09")
+        val a1 = older.adjust(split, today)
+        val a2 = newer.adjust(split, today)
+        assertEquals(100.0, a1.shares, 0.0)
+        assertEquals(115.0, a1.unitCost, 0.0)
+        assertEquals(1, a1.history.size)
+        assertEquals(newer, a2)
+    }
+
+    @Test fun enteredStampsBasisAndStoresVerbatim() {
+        val prev = AppliedSplit(SplitEvent("NVDA", "2024-06-10", 10.0, 1.0), 10.0, 1150.0, 100.0, 115.0)
+        val lot = Lot("n", "NVDA", 100.0, 115.0, "2024-06-03", 11500.0, listOf(prev), checkedDate = "2026-12-08")
+        val edited = lot.entered(12.0, 1184.0, LocalDate.of(2026, 12, 9))
+        assertEquals(12.0, edited.shares, 0.0)
+        assertEquals(1184.0, edited.unitCost, 0.0)
+        assertEquals(14208.0, edited.totalCost, 0.0)
+        assertEquals("2026-12-09", edited.basisDate)
+        assertNull(edited.checkedDate)
+        assertEquals(listOf(prev), edited.history)
+    }
+
+    @Test fun redatedKeepsExistingBasis() {
+        val split = SplitEvent("NVDA", "2024-06-10", 10.0, 1.0)
+        val prev = AppliedSplit(SplitEvent("NVDA", "2021-07-20", 4.0, 1.0), 5.0, 600.0, 20.0, 150.0)
+        val withBasis = Lot("n1", "NVDA", 20.0, 180.0, "2026-03-01", 3600.0, listOf(prev), checkedDate = "2026-12-08", basisDate = "2026-03-01")
+        val redatedWithBasis = withBasis.redated("2024-06-03", today)
+        assertEquals("2024-06-03", redatedWithBasis.date)
+        assertEquals("2026-03-01", redatedWithBasis.basisDate)
+        assertNull(redatedWithBasis.checkedDate)
+        assertEquals(20.0, redatedWithBasis.shares, 0.0)
+        assertEquals(180.0, redatedWithBasis.unitCost, 0.0)
+        assertEquals(3600.0, redatedWithBasis.totalCost, 0.0)
+        assertEquals(listOf(prev), redatedWithBasis.history)
+
+        val legacy = Lot("n2", "NVDA", 20.0, 180.0, "2026-02-10", 3600.0, checkedDate = "2026-12-08", basisDate = null)
+        val redatedLegacy = legacy.redated("2024-06-03", today)
+        assertEquals("2024-06-03", redatedLegacy.date)
+        assertEquals("2026-12-09", redatedLegacy.basisDate)
+        assertNull(redatedLegacy.checkedDate)
+        assertEquals(20.0, redatedLegacy.shares, 0.0)
+        assertEquals(180.0, redatedLegacy.unitCost, 0.0)
+        assertEquals(3600.0, redatedLegacy.totalCost, 0.0)
+        assertEquals(redatedLegacy, redatedLegacy.adjust(listOf(split), today))
+    }
+
+    @Test fun jsonRoundTripAndOldJson() {
+        val oldJson = """{"version":2,"lots":[{"id":"l1","symbol":"NVDA","shares":10.0,"unitCost":1150.0,"date":"2024-06-03","totalCost":11500.0,"history":[],"dismissed":null,"checkedDate":"2026-12-08"}]}"""
+        val decodedOld = requireNotNull(decodeLots(oldJson))
+        assertEquals(1, decodedOld.lots.size)
+        val oldLot = decodedOld.lots.single()
+        assertNull(oldLot.basisDate)
+        assertEquals("l1", oldLot.id)
+        assertEquals(10.0, oldLot.shares, 0.0)
+        assertEquals(1150.0, oldLot.unitCost, 0.0)
+        assertEquals("2024-06-03", oldLot.date)
+        assertEquals("2026-12-08", oldLot.checkedDate)
+
+        val withBasis = Lot("l2", "NVDA", 10.0, 1184.0, "2024-06-03", basisDate = "2026-12-09")
+        val encoded = encodeLots(LotBook(lots = listOf(withBasis)))
+        assertTrue(encoded.contains("\"basisDate\""))
+        assertEquals(LotBook(lots = listOf(withBasis)), decodeLots(encoded))
+    }
+
+    @Test fun checkSplitsSkipsLotsSavedToday() = runBlocking {
+        val file1 = File(temp.root, "skip_today.preferences_pb")
+        val scope1 = CoroutineScope(Dispatchers.IO + SupervisorJob())
+        try {
+            val data = PreferenceDataStoreFactory.create(scope = scope1) { file1 }
+            val store = MarketStore(data) { today }
+            val lot = Lot("n1", "NVDA", 10.0, 1184.0, "2024-06-03", basisDate = today.toString())
+            store.addLot(lot)
+            var calls = 0
+            val fakeYahoo = object : MarketData {
+                override suspend fun quote(ticker: Ticker) = null
+                override suspend fun sessionQuotes(tickers: List<Ticker>, clock: Clock, liveOnly: Boolean) = emptyMap<String, Quote>()
+                override suspend fun history(symbol: String, range: ChartRange) = null
+                override suspend fun search(query: String) = emptyList<Ticker>()
+                override suspend fun news() = emptyList<Article>()
+                override suspend fun splits(symbol: String, from: LocalDate, zone: ZoneId, clock: Clock): List<SplitEvent> {
+                    calls++
+                    return listOf(SplitEvent("NVDA", "2024-06-10", 10.0, 1.0))
+                }
+            }
+            checkSplits(store, fakeYahoo, clock, mutableMapOf())
+            assertEquals(0, calls)
+            assertEquals(lot, store.state.first().lots.single())
+        } finally { scope1.coroutineContext.job.cancelAndJoin() }
+
+        val file2 = File(temp.root, "due_basis.preferences_pb")
+        val scope2 = CoroutineScope(Dispatchers.IO + SupervisorJob())
+        try {
+            val data = PreferenceDataStoreFactory.create(scope = scope2) { file2 }
+            val store = MarketStore(data) { today }
+            val lot = Lot("n2", "NVDA", 10.0, 1150.0, "2024-06-03", basisDate = "2024-06-05")
+            store.addLot(lot)
+            var calls = 0
+            var fromSeen: LocalDate? = null
+            val fakeYahoo = object : MarketData {
+                override suspend fun quote(ticker: Ticker) = null
+                override suspend fun sessionQuotes(tickers: List<Ticker>, clock: Clock, liveOnly: Boolean) = emptyMap<String, Quote>()
+                override suspend fun history(symbol: String, range: ChartRange) = null
+                override suspend fun search(query: String) = emptyList<Ticker>()
+                override suspend fun news() = emptyList<Article>()
+                override suspend fun splits(symbol: String, from: LocalDate, zone: ZoneId, clock: Clock): List<SplitEvent> {
+                    calls++; fromSeen = from
+                    return listOf(SplitEvent("NVDA", "2024-06-10", 10.0, 1.0))
+                }
+            }
+            checkSplits(store, fakeYahoo, clock, mutableMapOf())
+            assertEquals(1, calls)
+            assertEquals(LocalDate.of(2024, 6, 5), fromSeen)
+            val saved = store.state.first().lots.single()
+            assertEquals(100.0, saved.shares, 0.0)
+            assertEquals(115.0, saved.unitCost, 0.0)
+            assertEquals(11500.0, saved.totalCost, 0.0)
+            assertEquals("2024-06-05", saved.basisDate)
+            assertEquals(today.toString(), saved.checkedDate)
+            assertEquals(1, saved.history.size)
+        } finally { scope2.coroutineContext.job.cancelAndJoin() }
+    }
+
+    @Test fun checkSplitsLaterSplitAcrossDays() = runBlocking {
+        val file = File(temp.root, "later_split.preferences_pb")
+        val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
+        try {
+            val day1 = LocalDate.of(2026, 12, 7)
+            val day2 = LocalDate.of(2026, 12, 9)
+            val clock1 = Clock.fixed(day1.atTime(12, 0).atZone(eastern).toInstant(), eastern)
+            val clock2 = Clock.fixed(day2.atTime(12, 0).atZone(eastern).toInstant(), eastern)
+            val data = PreferenceDataStoreFactory.create(scope = scope) { file }
+            val store = MarketStore(data) { day1 }
+            // Lot A saved day before (basis 12-06): due on day 1, future event ignored, checkedDate stamped 12-07.
+            val priorBasis = Lot("n1", "NVDA", 20.0, 180.0, "2026-02-10", basisDate = "2026-12-06")
+            // Lot B saved on day 1 (basis 12-07): not due on day 1, due on day 2 after 12-08 split.
+            val day1Basis = Lot("n2", "NVDA", 20.0, 180.0, "2026-02-10", basisDate = "2026-12-07")
+            store.addLot(priorBasis)
+            store.addLot(day1Basis)
+            val fakeYahoo = object : MarketData {
+                override suspend fun quote(ticker: Ticker) = null
+                override suspend fun sessionQuotes(tickers: List<Ticker>, clock: Clock, liveOnly: Boolean) = emptyMap<String, Quote>()
+                override suspend fun history(symbol: String, range: ChartRange) = null
+                override suspend fun search(query: String) = emptyList<Ticker>()
+                override suspend fun news() = emptyList<Article>()
+                override suspend fun splits(symbol: String, from: LocalDate, zone: ZoneId, clock: Clock) =
+                    listOf(SplitEvent("NVDA", "2026-12-08", 2.0, 1.0))
+            }
+            val attempts = mutableMapOf<String, Pair<String, List<Lot>>>()
+            checkSplits(store, fakeYahoo, clock1, attempts)
+            val afterDay1 = store.state.first().lots.associateBy(Lot::id)
+            assertEquals(20.0, afterDay1.getValue("n1").shares, 0.0)
+            assertEquals(180.0, afterDay1.getValue("n1").unitCost, 0.0)
+            assertEquals("2026-12-07", afterDay1.getValue("n1").checkedDate)
+            assertTrue(afterDay1.getValue("n1").history.isEmpty())
+            assertEquals(day1Basis, afterDay1.getValue("n2"))
+
+            checkSplits(store, fakeYahoo, clock2, attempts)
+            val afterDay2 = store.state.first().lots.associateBy(Lot::id)
+            for (id in listOf("n1", "n2")) {
+                val lot = afterDay2.getValue(id)
+                assertEquals(40.0, lot.shares, 0.0)
+                assertEquals(90.0, lot.unitCost, 0.0)
+                assertEquals(3600.0, lot.totalCost, 0.0)
+                assertEquals("2026-12-09", lot.checkedDate)
+                assertEquals(1, lot.history.size)
+            }
+            assertEquals("2026-12-06", afterDay2.getValue("n1").basisDate)
+            assertEquals("2026-12-07", afterDay2.getValue("n2").basisDate)
+
+            val snapshot = store.state.first().lots
+            checkSplits(store, fakeYahoo, clock2, attempts)
+            assertEquals(snapshot, store.state.first().lots)
+        } finally { scope.coroutineContext.job.cancelAndJoin() }
+    }
+
+    @Test fun shimKeepsBasisForSingleLot() = runBlocking {
+        val file = File(temp.root, "shim_basis.preferences_pb")
+        val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
+        try {
+            val data = PreferenceDataStoreFactory.create(scope = scope) { file }
+            val store = MarketStore(data) { today }
+            store.addLot(Lot("n1", "NVDA", 10.0, 100.0, "2024-06-03", basisDate = "2026-12-07"))
+            store.position("NVDA") { it!!.copy(shares = 5.0, totalCost = 500.0) }
+            val single = store.state.first().lots.single()
+            assertEquals(5.0, single.shares, 0.0)
+            assertEquals("2026-12-07", single.basisDate)
+
+            // Multi-lot symbol collapses to null basisDate
+            store.addLot(Lot("n2", "NVDA", 5.0, 120.0, "2025-03-14", basisDate = "2026-12-08"))
+            store.position("NVDA") { it!!.copy(shares = 12.0, totalCost = 1200.0) }
+            val collapsed = store.state.first().lots.single()
+            assertEquals(12.0, collapsed.shares, 0.0)
+            assertNull(collapsed.basisDate)
         } finally { scope.coroutineContext.job.cancelAndJoin() }
     }
 }

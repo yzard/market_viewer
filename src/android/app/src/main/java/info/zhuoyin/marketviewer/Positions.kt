@@ -35,6 +35,7 @@ data class Lot(
     val history: List<AppliedSplit> = emptyList(),
     val dismissed: String? = null,
     val checkedDate: String? = null,
+    val basisDate: String? = null,
 )
 
 @Serializable
@@ -156,10 +157,35 @@ internal fun returns(lots: List<Lot>, quote: Quote?, market: MarketSchedule?): R
     )
 }
 
+/** Venue trade date used for split decisions. Same value as checkSplits' "today". */
+internal fun splitTradeDate(state: MarketState, symbol: String, clock: Clock): LocalDate {
+    val ticker = state.tickers.find { it.symbol == symbol } ?: Ticker(symbol, "")
+    return resolveVenue(ticker, state.snapshot.quotes[symbol]?.venue ?: VenueInfo()).tradeDate(clock.instant())
+}
+
+/** Splits with ex-date <= cutoff are already reflected in shares/unitCost. */
+internal val Lot.splitCutoff: String
+    get() = basisDate?.let(::parseIsoDate)?.toString()?.let { maxOf(it, date) } ?: date
+
+/** User typed shares and/or cost on [basis]. Stores the values verbatim. */
+internal fun Lot.entered(shares: Double, unitCost: Double, basis: LocalDate): Lot =
+    copy(
+        shares = shares,
+        unitCost = unitCost,
+        totalCost = shares * unitCost,
+        basisDate = basis.toString(),
+        checkedDate = null,
+    )
+
+/** User changed 持仓日期. Does not touch shares/unitCost/totalCost/history. */
+internal fun Lot.redated(date: String, basis: LocalDate): Lot =
+    copy(date = date, basisDate = basisDate ?: basis.toString(), checkedDate = null)
+
 internal fun Lot.adjust(events: List<SplitEvent>, today: LocalDate): Lot {
+    val cutoff = splitCutoff
     var result = this
     for (event in events.sortedBy { it.date }) {
-        if (event.symbol != symbol || event.date <= date || event.date > today.toString() ||
+        if (event.symbol != symbol || event.date <= cutoff || event.date > today.toString() ||
             !event.numerator.isFinite() || !event.denominator.isFinite() || event.numerator <= 0 ||
             event.denominator <= 0 || event.numerator == event.denominator ||
             result.history.any { it.event.id == event.id }) continue

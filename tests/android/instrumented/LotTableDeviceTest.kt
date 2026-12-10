@@ -53,13 +53,59 @@ class LotTableDeviceTest {
     private fun bounds(tag: String) = node(tag).fetchSemanticsNode().boundsInRoot
     private fun lotsNow() = runBlocking { app.store.state.first().lots }
     private fun untilLots(test: (List<Lot>) -> Boolean) = ui.waitUntil(6000) { test(lotsNow()) }
-    private fun shot(name: String) {
+    private fun shot(name: String, round: String = "r8g") {
         if (InstrumentationRegistry.getArguments().getString("releaseShots") == "yes") {
             ui.waitForIdle()
-            captureReleaseFrame(inst, out.apply { mkdirs() }, "lots-r8g-$name",
+            val dir = File(app.filesDir, "round${round.drop(1)}").apply { mkdirs() }
+            captureReleaseFrame(inst, dir, "lots-$round-$name",
                 maxWidth = if (device.displayWidth / density > 1000) 1280 else 720)
         }
     }
+
+    private fun installSplitSource(events: () -> List<SplitEvent>) {
+        val base = app.yahoo
+        app.testSource = object : MarketData by base {
+            override suspend fun splits(symbol: String, from: LocalDate, zone: ZoneId, clock: Clock) =
+                events().filter { it.symbol == symbol }
+        }
+    }
+
+    /**
+     * Picks [mmddyyyy] (e.g. "06032024" for 2024-06-03) inside the open Material 3 DatePickerDialog
+     * by switching to text-input mode. Returns true if the dialog confirmed cleanly.
+     */
+    private fun pickDateViaTextInput(mmddyyyy: String): Boolean {
+        node("lotDateConfirm").assertIsDisplayed()
+        val toggleMatcher = SemanticsMatcher("switch to text input") { node ->
+            node.config.getOrElseNullable(SemanticsProperties.ContentDescription) { null }
+                ?.any { it.contains("text input", ignoreCase = true) } == true
+        }
+        val toggles = ui.onAllNodes(toggleMatcher, useUnmergedTree = true).fetchSemanticsNodes()
+        if (toggles.isNotEmpty()) {
+            ui.onAllNodes(toggleMatcher, useUnmergedTree = true).onFirst().performClick()
+            ui.waitForIdle()
+        }
+        val inputMatcher = hasSetTextAction() and hasAnyAncestor(isDialog())
+        val inputs = ui.onAllNodes(inputMatcher, useUnmergedTree = true).fetchSemanticsNodes()
+        if (inputs.isEmpty()) return false
+        val field = ui.onAllNodes(inputMatcher, useUnmergedTree = true).onFirst()
+        field.performClick()
+        field.performTextReplacement(mmddyyyy)
+        ui.waitForIdle()
+        node("lotDateConfirm").performClick()
+        ui.waitForIdle()
+        return true
+    }
+
+    private fun draftNode(prefix: String) = ui.onNode(SemanticsMatcher(prefix) {
+        it.config.getOrElseNullable(SemanticsProperties.TestTag) { null }?.startsWith(prefix) == true
+    }, useUnmergedTree = true)
+
+    private fun rowCustomActionLabels(lotId: String): List<String> =
+        node("lotRow_$lotId").fetchSemanticsNode()
+            .config.getOrElseNullable(SemanticsActions.CustomActions) { null }
+            .orEmpty()
+            .map { it.label }
 
     private fun resetLots(lots: List<Lot>) = runBlocking {
         val cur = app.store.state.first().lots.map(Lot::symbol).distinct()
@@ -402,6 +448,214 @@ class LotTableDeviceTest {
             node("lotHandle_nvda-1").assertDoesNotExist()
             node("lotEntrySearch").assertDoesNotExist()
             node("lotEntryRow").assertIsDisplayed()
+        }
+    }
+
+    // Round 8i: I1-I4
+
+    @Test fun newLotWithPastDateAndEarlierSplitSavesAsTyped() {
+        // Uses Material 3 DatePickerDialog text-input mode ("06032024") on the draft row
+        // before typing shares so window-focus loss cannot commit the draft prematurely.
+        var splitEvents = listOf(SplitEvent("NVDA", "2024-06-10", 10.0, 1.0))
+        installSplitSource { splitEvents }
+        for (width in listOf(345, 1100)) {
+            val vp = if (width == 345) "cover" else "inner"
+            resetLots(emptyList())
+            openEdit(width, zh = false) {
+                node("lotEntrySearch").performClick()
+                node("lotPickOverlay").assertIsDisplayed()
+                ui.onNodeWithContentDescription("Search a symbol to add a lot").performTextInput("NV")
+                val nvdaResult = hasAnyAncestor(hasTestTag("lotPickOverlay")) and hasText("NVDA") and !hasSetTextAction()
+                ui.waitUntil(6000) { ui.onAllNodes(nvdaResult).fetchSemanticsNodes().isNotEmpty() }
+                ui.onAllNodes(nvdaResult).onFirst().performClick()
+                node("lotPickOverlay").assertDoesNotExist()
+
+                draftNode("lotDraftCost_").performTextInput("1184")
+                draftNode("lotDraftDate_").performClick()
+                assertTrue("DatePicker text input must succeed", pickDateViaTextInput("06032024"))
+                draftNode("lotDraftShares_").performClick()
+                draftNode("lotDraftShares_").performTextInput("10")
+                draftNode("lotDraftShares_").performImeAction()
+
+                untilLots { it.any { l -> l.symbol == "NVDA" } }
+                runBlocking { app.checkSplits() }
+                ui.waitForIdle()
+
+                val lot = lotsNow().single { it.symbol == "NVDA" }
+                assertEquals(10.0, lot.shares, 0.0)
+                assertEquals(1184.0, lot.unitCost, 0.0)
+                assertEquals(11840.0, lot.totalCost, 0.0)
+                assertEquals("2024-06-03", lot.date)
+                assertEquals("2026-12-09", lot.basisDate)
+                assertTrue(lot.history.isEmpty())
+
+                node("lotCost_${lot.id}").assertTextContains("1184.00")
+                node("lotShares_${lot.id}").assertTextContains("10")
+                val actions = rowCustomActionLabels(lot.id)
+                assertTrue("Split history action must be absent", actions.none { it == "Split history" || it == "Split adjustments" })
+
+                shot("typed-$vp-en", round = "r8i")
+                runBlocking { app.store.changeSettings { it.copy(language = Language.Chinese) } }
+                ui.waitUntil(6000) { ui.onAllNodesWithText("代码").fetchSemanticsNodes().isNotEmpty() }
+                shot("typed-$vp-zh", round = "r8i")
+            }
+        }
+    }
+
+    @Test fun inlineEditStaysAsTyped() {
+        var splitEvents: List<SplitEvent> = emptyList()
+        installSplitSource { splitEvents }
+        resetLots(listOf(Lot("nvda-1", "NVDA", 10.0, 1150.0, "2024-06-03", basisDate = null, checkedDate = null)))
+        openEdit(345, zh = false) {
+            node("lotShares_nvda-1").performClick()
+            node("lotShares_nvda-1").performTextReplacement("12")
+            node("lotShares_nvda-1").performImeAction()
+            untilLots { it.single().shares == 12.0 }
+
+            splitEvents = listOf(SplitEvent("NVDA", "2024-06-10", 10.0, 1.0))
+            runBlocking { app.checkSplits() }
+            ui.waitForIdle()
+
+            val lot = lotsNow().single()
+            assertEquals(12.0, lot.shares, 0.0)
+            assertEquals(1150.0, lot.unitCost, 0.0)
+            assertEquals(13800.0, lot.totalCost, 0.0)
+            assertEquals("2026-12-09", lot.basisDate)
+            assertTrue(lot.history.isEmpty())
+        }
+    }
+
+    @Test fun redateDoesNotRescale() {
+        val splitEvents = listOf(SplitEvent("NVDA", "2024-06-10", 10.0, 1.0))
+        installSplitSource { splitEvents }
+        resetLots(listOf(Lot("nvda-3", "NVDA", 20.0, 180.0, "2026-02-10", basisDate = "2026-02-10")))
+        openEdit(345, zh = false) {
+            node("lotDate_nvda-3").performClick()
+            assertTrue("DatePicker text input must succeed", pickDateViaTextInput("06032024"))
+            untilLots { it.single().date == "2024-06-03" }
+
+            runBlocking { app.checkSplits() }
+            ui.waitForIdle()
+
+            val lot = lotsNow().single()
+            assertEquals(20.0, lot.shares, 0.0)
+            assertEquals(180.0, lot.unitCost, 0.0)
+            assertEquals(3600.0, lot.totalCost, 0.0)
+            assertEquals("2024-06-03", lot.date)
+            assertEquals("2026-02-10", lot.basisDate)
+            assertTrue(lot.history.isEmpty())
+        }
+    }
+
+    @Test fun savedLotAdjustsForLaterSplitAndReverseSplit() {
+        val splitEvents = listOf(
+            SplitEvent("NVDA", "2026-12-08", 2.0, 1.0),
+            SplitEvent("AAPL", "2026-12-08", 1.0, 4.0),
+        )
+        installSplitSource { splitEvents }
+        for (width in listOf(345, 1100)) {
+            val vp = if (width == 345) "cover" else "inner"
+            app.useReplay("2026-12-07T12:00")
+            resetLots(emptyList())
+
+            openEdit(width, zh = false) {
+                fun addViaDraft(query: String, symbol: String, cost: String, shares: String, mmddyyyy: String) {
+                    node("lotEntrySearch").performClick()
+                    node("lotPickOverlay").assertIsDisplayed()
+                    ui.onNodeWithContentDescription("Search a symbol to add a lot").performTextInput(query)
+                    val match = hasAnyAncestor(hasTestTag("lotPickOverlay")) and hasText(symbol) and !hasSetTextAction()
+                    ui.waitUntil(6000) { ui.onAllNodes(match).fetchSemanticsNodes().isNotEmpty() }
+                    ui.onAllNodes(match).onFirst().performClick()
+                    node("lotPickOverlay").assertDoesNotExist()
+                    draftNode("lotDraftCost_").performTextInput(cost)
+                    draftNode("lotDraftDate_").performClick()
+                    assertTrue("DatePicker text input must succeed", pickDateViaTextInput(mmddyyyy))
+                    draftNode("lotDraftShares_").performClick()
+                    draftNode("lotDraftShares_").performTextInput(shares)
+                    draftNode("lotDraftShares_").performImeAction()
+                    untilLots { it.any { l -> l.symbol == symbol } }
+                }
+
+                addViaDraft("NV", "NVDA", "180", "20", "02102026")
+                addViaDraft("AAPL", "AAPL", "210.4", "40", "02102026")
+
+                runBlocking { app.checkSplits() }
+                ui.waitForIdle()
+
+                val beforeNvda = lotsNow().single { it.symbol == "NVDA" }
+                val beforeAapl = lotsNow().single { it.symbol == "AAPL" }
+                assertEquals(20.0, beforeNvda.shares, 0.0)
+                assertEquals(180.0, beforeNvda.unitCost, 0.0)
+                assertEquals(3600.0, beforeNvda.totalCost, 1e-9)
+                assertEquals("2026-02-10", beforeNvda.date)
+                assertEquals("2026-12-07", beforeNvda.basisDate)
+                assertTrue(beforeNvda.history.isEmpty())
+
+                assertEquals(40.0, beforeAapl.shares, 0.0)
+                assertEquals(210.4, beforeAapl.unitCost, 0.0)
+                assertEquals(8416.0, beforeAapl.totalCost, 1e-9)
+                assertEquals("2026-02-10", beforeAapl.date)
+                assertEquals("2026-12-07", beforeAapl.basisDate)
+                assertTrue(beforeAapl.history.isEmpty())
+
+                shot("split-before-$vp-en", round = "r8i")
+                runBlocking { app.store.changeSettings { it.copy(language = Language.Chinese) } }
+                ui.waitUntil(6000) { ui.onAllNodesWithText("代码").fetchSemanticsNodes().isNotEmpty() }
+                shot("split-before-$vp-zh", round = "r8i")
+            }
+
+            // Advance clock past 2026-12-08 ex-date and check splits
+            app.useReplay("2026-12-09T12:00")
+            runBlocking { app.checkSplits() }
+
+            val afterNvda = lotsNow().single { it.symbol == "NVDA" }
+            val afterAapl = lotsNow().single { it.symbol == "AAPL" }
+            assertEquals(40.0, afterNvda.shares, 0.0)
+            assertEquals(90.0, afterNvda.unitCost, 0.0)
+            assertEquals(3600.0, afterNvda.totalCost, 1e-9)
+            assertEquals("2026-12-07", afterNvda.basisDate)
+            assertEquals(1, afterNvda.history.size)
+
+            assertEquals(10.0, afterAapl.shares, 0.0)
+            assertEquals(841.6, afterAapl.unitCost, 0.0)
+            assertEquals(8416.0, afterAapl.totalCost, 1e-9)
+            assertEquals("2026-12-07", afterAapl.basisDate)
+            assertEquals(1, afterAapl.history.size)
+
+            // Idempotent re-run
+            val afterFirst = lotsNow()
+            runBlocking { app.checkSplits() }
+            assertEquals(afterFirst, lotsNow())
+
+            openEdit(width, zh = false) {
+                node("lotCost_${afterNvda.id}").assertTextContains("90.00")
+                node("lotShares_${afterNvda.id}").assertTextContains("40")
+                node("lotCost_${afterAapl.id}").assertTextContains("841.60")
+                node("lotShares_${afterAapl.id}").assertTextContains("10")
+                assertTrue("Split history" in rowCustomActionLabels(afterNvda.id))
+                assertTrue("Split history" in rowCustomActionLabels(afterAapl.id))
+
+                shot("split-after-$vp-en", round = "r8i")
+                if (width == 345) {
+                    node("lotDate_${afterNvda.id}").performTouchInput { longClick() }
+                    ui.onNodeWithText("Split history · NVDA").assertIsDisplayed()
+                    shot("split-history-cover-en", round = "r8i")
+                    ui.onNodeWithText("Done").performClick()
+                    ui.waitForIdle()
+                }
+
+                runBlocking { app.store.changeSettings { it.copy(language = Language.Chinese) } }
+                ui.waitUntil(6000) { ui.onAllNodesWithText("代码").fetchSemanticsNodes().isNotEmpty() }
+                shot("split-after-$vp-zh", round = "r8i")
+                if (width == 345) {
+                    node("lotDate_${afterNvda.id}").performTouchInput { longClick() }
+                    ui.onNodeWithText("拆股记录 · NVDA").assertIsDisplayed()
+                    ui.onNodeWithText("拆股调整记录").assertIsDisplayed()
+                    shot("split-history-cover-zh", round = "r8i")
+                    ui.onNodeWithText("完成").performClick()
+                    ui.waitForIdle()
+                }
+            }
         }
     }
 }
