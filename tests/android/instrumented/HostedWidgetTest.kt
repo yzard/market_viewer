@@ -53,6 +53,7 @@ class HostedWidgetTest {
                 card.findViewById<ListView>(R.id.ticker_list)?.getChildAt(0)?.findViewById<TextView>(R.id.symbol)?.text?.toString()
             }
             ui.waitUntil(15000) { firstSymbol() == "VOO" }
+            assertEquals(before.tickers.size, ui.runOnUiThread { card.findViewById<ListView>(R.id.ticker_list).count })
             runBlocking {
                 app.store.changeSettings { it.copy(theme = Theme.Dark, interval = Interval.Manual, invert = true) }
                 app.store.move("QQQ", "VOO")

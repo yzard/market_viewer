@@ -240,10 +240,10 @@ class ReleaseCapture {
                             if (frame.width > 0 && (dx != 0 || dy != 0)) {
                                 card.layoutParams = card.layoutParams.apply { width += dx; height += dy }
                             }
-                            val ready = dx == 0 && dy == 0 && list.childCount == 4 &&
+                            val ready = dx == 0 && dy == 0 && list.childCount == Cell(w,h,size).visibleRows(session != Session.REGULAR) &&
                                 list.getChildAt(0)?.findViewById<TextView>(R.id.symbol)?.text?.toString() == "VOO" &&
                                 list.getChildAt(2)?.findViewById<TextView>(R.id.symbol)?.text?.toString() == "IBKR" &&
-                                list.getChildAt(3).bottom == list.height
+                                list.getChildAt(list.childCount - 1).bottom == list.height
                             if (!ready) stableSince = 0L
                             else if (stableSince == 0L) stableSince = SystemClock.elapsedRealtime()
                             ready && SystemClock.elapsedRealtime() - stableSince >= 800

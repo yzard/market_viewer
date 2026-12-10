@@ -2,16 +2,17 @@
 set -euo pipefail
 pkg=info.zhuoyin.marketviewer
 suites=${MARKET_CAPTURE_SUITES:-round8}
-if [[ $suites == round8 || $suites == widget-columns ]]; then
+if [[ $suites == round8 || $suites == widget-columns || $suites == widget-icons ]]; then
     dest=/screenshots/v0.1.9
     tests=(WidgetComparison Round8DeviceTest)
     directory=v019
     args=()
-    if [[ $suites == widget-columns ]]; then
+    if [[ $suites != round8 ]]; then
         dest=/screenshots/v0.1.9-widgets
         tests=(WidgetComparison)
-        directory=widget-columns
-        args=(-e widgetColumns yes)
+        if [[ $suites == widget-icons ]]; then dest=/screenshots/v0.1.9-widgets2; fi
+        directory=$suites
+        args=(-e widgetSuite "$suites")
     fi
     mkdir -p "$dest"
     adb shell cmd connectivity airplane-mode enable
@@ -20,7 +21,7 @@ if [[ $suites == round8 || $suites == widget-columns ]]; then
     for test in "${tests[@]}"; do
         result=$(adb shell am instrument -w "${args[@]}" -e releaseShots yes -e class "$pkg.$test" "$pkg.test/$pkg.MarketTestRunner")
         for name in $(adb shell run-as "$pkg" ls "files/$directory" | tr -d '\r'); do
-            if [[ $suites == widget-columns && $name == geometry.tsv ]]; then
+            if [[ $suites != round8 && $name == geometry.tsv ]]; then
                 adb exec-out run-as "$pkg" cat "files/$directory/$name" > /build/widget-geometry.tsv
             fi
             [[ $name == *.png ]] || continue

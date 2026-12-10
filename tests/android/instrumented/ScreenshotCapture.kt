@@ -369,7 +369,7 @@ class ScreenshotCapture {
             val round4 = InstrumentationRegistry.getArguments().getString("round4")
             if (overnight || round4 == "regular") {
                 val session = if (overnight) "overnight" else "regular"
-                if (overnight) node(By.res(pkg, "caption_left")) else assertFalse(device.hasObject(By.res(pkg, "caption_left")))
+                if (overnight && index == 2) node(By.res(pkg, "caption_left")) else assertFalse(device.hasObject(By.res(pkg, "caption_left")))
                 screenshot("widget-$size-$session-dark")
                 if (round4 == "yes" || round4 == "regular") {
                     val list = node(listSelector)
@@ -409,8 +409,15 @@ class ScreenshotCapture {
                     Log.i("CaptureMarket", "$name swipe $before -> $after")
                     assertNotEquals("Widget did not scroll", before, after)
                     if (size != "2x2") screenshot("$name-scrolled")
+                    if (index != 2) {
+                        assertFalse(device.hasObject(By.res(pkg, "footer")))
+                        node(By.res(pkg, "symbol")).click()
+                        node(By.desc("More"))
+                        showPinnedWidget()
+                        continue
+                    }
                     val attempted = state().snapshot.attempted
-                    node(By.res(pkg, if (index == 2) "refresh" else "footer")).click()
+                    node(By.res(pkg, "refresh")).click()
                     waitFor("Widget $size did not refresh") { state().snapshot.attempted > attempted }
                     node(By.pkg(launcher).depth(0))
                     assertEquals(launcher, device.currentPackageName)

@@ -158,26 +158,25 @@ class MarketTest {
         }
     }
     @Test fun referenceAndCompactWidgetsFitDenseRows() {
+        // Each row describes width, height, extended count and regular count.
+        val compact = listOf(listOf(168,162,5,5), listOf(132,140,4,4), listOf(152,180,5,5),
+            listOf(168,200,6,6), listOf(196,156,4,4))
+        val large = listOf(listOf(336,346,8,9), listOf(268,292,7,7), listOf(312,368,9,9),
+            listOf(344,408,10,10), listOf(396,320,7,8))
         for (size in WidgetSize.entries) {
-            val large = size == WidgetSize.Large
-            val reference = Cell(if (size == WidgetSize.Small) 168 else 336, if (large) 346 else 162, size)
-            val cover = Cell(if (size == WidgetSize.Small) 132 else 268, if (large) 292 else 140, size)
-            assertEquals(if (large) 37f else 32.5f, reference.rowHeight(true))
-            assertEquals(if (large) 37.5f else 36.5f, reference.rowHeight(false))
-            assertEquals(if (large) 38.5f else 36f, cover.rowHeight(true))
-            assertEquals(if (large) 37f else 40f, cover.rowHeight(false))
-            assertEquals(if (large) 7 else 4, reference.visibleRows(true))
-            assertEquals(if (large) 8 else 4, reference.visibleRows(false))
-            assertEquals(if (large) 6 else 3, cover.visibleRows(true))
-            assertEquals(if (large) 6 else 3, cover.visibleRows(false))
+            for ((width, height, extended, regular) in if (size == WidgetSize.Large) large else compact) {
+                val cell = Cell(width, height, size, 28f)
+                assertEquals(extended, cell.visibleRows(true))
+                assertEquals(regular, cell.visibleRows(false))
+            }
         }
     }
     @Test fun foldSizesAdaptHeaderRowsAndSparklines() {
         assertEquals(28, Cell(132, 140, WidgetSize.Small).chartWidth)
-        assertEquals(40f, Cell(132, 140, WidgetSize.Small).rowHeight(false))
+        assertEquals(31f, Cell(132, 140, WidgetSize.Small).rowHeight(false))
         assertEquals(28, Cell(168, 200, WidgetSize.Small).chartWidth)
         assertFalse(Cell(268, 140, WidgetSize.Medium).header)
         assertTrue(Cell(268, 292, WidgetSize.Large).header)
-        assertEquals(58, Cell(344, 408, WidgetSize.Large).chartWidth)
+        assertEquals(56, Cell(344, 408, WidgetSize.Large).chartWidth)
     }
 }

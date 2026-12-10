@@ -14,7 +14,7 @@ The widget interval defaults to 15 minutes. The visible app polls even when widg
 | --- | --- |
 | 1 or 5 minutes | An inexact alarm starts a network-constrained worker. Overnight alarms use five minutes. |
 | 15 or 30 minutes, or 1 hour | A periodic WorkManager request requires a connected network. |
-| Manual only | The widget refresh action starts a worker. |
+| Manual only | The 4×4 refresh control starts a worker. Tapping a ticker opens the app for a foreground refresh on any size. |
 
 Widget providers schedule work only while at least one instance exists. Changing the interval replaces or cancels the old schedule. A queued worker reads the current setting before fetching. On boot or app replacement, a receiver restores the schedule. The legacy widget update period is zero.
 
@@ -38,7 +38,9 @@ Each provider uses a native `ListView` backed by a `RemoteViewsService`. The ser
 
 API 31 and later receive a size-to-layout map for the launcher's reported sizes. Older launchers use the minimum dimensions from the widget options. Resizing a widget rebuilds the layout. The adapter identity includes the widget ID, dimensions, theme, color setting, and language.
 
-Compact widgets fit whole rows between the corner insets and the session caption. At the 162 dp reference height and 24 dp radius, both compact sizes fit four rows. Each row measures 32.5 dp overnight and 36.5 dp during regular trading before pixel rounding. The column widths depend on the available space. Compact widgets omit company names. The large widget shows the company under its symbol. Below 155 dp, the small widget uses a tinted session price beside the symbol. It omits the glyph and sparkline to fit. All sizes reserve the remaining vertical space around the list to keep the last row whole.
+At the 162 dp reference height, the 2×2 and 2×4 widgets fit five whole tickers between their corner insets. Both show a sparkline even on the narrow cover. All sizes reserve the same space before the sparkline on rows with and without an extended quote. During regular hours, the symbol gets that space back. The 4×4 widget also shows the company name on the second line.
+
+With a populated watchlist, the 2×2 and 2×4 widgets have no manual refresh control. Tap a ticker to open the app and refresh. The 4×4 header refresh button and visible caption also refresh quotes directly. The selected interval and best-effort screen-on refresh still apply to all sizes. An empty watchlist retains its refresh placeholder.
 
 Each widget accepts horizontal and vertical resizing. The provider XML sets target cells and minimum and maximum resize bounds from the design. The debug preview and emulator tests cover three widget sizes on both Fold screen budgets in both themes. A framework-host test exercises real service binding and watchlist updates. Physical Samsung launcher placement and overnight refresh cadence need device testing.
 

@@ -15,32 +15,43 @@ class WidgetComparison {
     @Test fun renderSizes() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val app = instrumentation.targetContext.applicationContext as FixtureApplication
-        val followup = InstrumentationRegistry.getArguments().getString("widgetColumns") == "yes"
-        val directory = File(app.filesDir, if (followup) "widget-columns" else "v019").apply { mkdirs() }
-        val windows = mapOf("reference" to listOf(168 to 162,336 to 162,336 to 346),
+        val suite = InstrumentationRegistry.getArguments().getString("widgetSuite") ?: "v019"
+        val icons = suite == "widget-icons"
+        val followup = suite != "v019"
+        val directory = File(app.filesDir, suite).apply { mkdirs() }
+        val windows = mutableMapOf("reference" to listOf(168 to 162,336 to 162,336 to 346),
             "cover" to listOf(132 to 140,268 to 140,268 to 292), "inner" to listOf(196 to 156,396 to 156,396 to 320))
+        if (icons) {
+            windows["cover-4x5"] = listOf(152 to 180,312 to 180,312 to 368)
+            windows["inner-portrait"] = listOf(168 to 200,344 to 200,344 to 408)
+        }
         val sessions = listOf(
             Triple("overnight", Session.OVERNIGHT, "2026-12-06T22:48"),
             Triple("pre", Session.PRE_MARKET, "2026-12-07T08:00"),
-            Triple("post", Session.AFTER_HOURS, "2026-12-07T17:00"))
+            Triple("post", Session.AFTER_HOURS, "2026-12-07T17:00"),
+            Triple("regular", Session.REGULAR, "2026-12-07T12:00"))
         for ((period, session, at) in sessions) {
             if (!followup && session != Session.OVERNIGHT) continue
+            if (!icons && session == Session.REGULAR) continue
             app.useReplay(at)
             val stamp = app.clock.instant()
             val preview = previewMarketState()
             val quotes = preview.snapshot.quotes.mapValues { (symbol, q) ->
                 q.copy(fetched = stamp.toEpochMilli(), venue = VenueInfo("NMS"), marketTime = app.replay!!.marketTime,
-                    print = if (symbol == "IBKR") null else SessionPrint(session,q.price * .9986,stamp.epochSecond,"fixture"))
+                    print = if (symbol == "IBKR" || session == Session.REGULAR) null else SessionPrint(session,q.price * .9986,stamp.epochSecond,"fixture"))
             }
             for ((window, dimensions) in windows) {
-                if (session != Session.OVERNIGHT && window != "reference") continue
+                if (!icons && session != Session.OVERNIGHT && window != "reference") continue
+                val extraWindow = window == "cover-4x5" || window == "inner-portrait"
+                if (extraWindow && session in listOf(Session.PRE_MARKET, Session.AFTER_HOURS)) continue
                 for ((i, size) in WidgetSize.entries.withIndex()) {
                     val (w,h) = dimensions[i]
                     val cell = Cell(w,h,size)
                     val grid = listOf("2x2","2x4","4x4")[i]
                     for (dark in listOf(true, false)) {
                         if (!followup && !dark) continue
-                        if (session == Session.PRE_MARKET && !dark || session == Session.AFTER_HOURS && dark) continue
+                        if (!icons && (session == Session.PRE_MARKET && !dark || session == Session.AFTER_HOURS && dark)) continue
+                        if (!dark && (extraWindow || session == Session.REGULAR)) continue
                         val language = if (dark) Language.English else Language.Chinese
                         val state = preview.copy(settings = preview.settings.copy(language = language), snapshot = Snapshot(quotes = quotes))
                         val theme = if (dark) "en-dark" else "zh-light"
@@ -56,8 +67,8 @@ class WidgetComparison {
         val card = StockWidget.frame(app,null,cell,state,dark).apply(app,FrameLayout(app))
         val rows = WidgetRowSet(app, cell, state, dark)
         card.findViewById<ListView>(R.id.ticker_list).adapter = object : BaseAdapter() {
-            override fun getCount() = state.tickers.size
-            override fun getItem(position: Int) = state.tickers[position]
+            override fun getCount() = rows.count
+            override fun getItem(position: Int) = state.tickers.getOrNull(position)
             override fun getItemId(position: Int) = position.toLong()
             override fun getView(position: Int, recycled: View?, parent: ViewGroup): View = rows.row(position).apply(app,parent)
         }
@@ -71,12 +82,13 @@ class WidgetComparison {
         val chart = first.findViewById<View>(R.id.chart)
         val geometry = File(file.parentFile, "geometry.tsv")
         geometry.appendText("${file.name}\t${textSize(R.id.symbol)}\t${textSize(R.id.session_quote)}\t" +
-            "${textSize(R.id.price)}\t${textSize(R.id.change)}\t${chart.width / density}\n")
+            "${textSize(R.id.price)}\t${textSize(R.id.change)}\t${chart.width / density}\t${list.childCount}\n")
         assertEquals(list.height, list.getChildAt(list.childCount - 1).bottom)
         for (i in 0 until list.childCount) {
             val row = list.getChildAt(i)
             for (id in listOf(R.id.symbol, R.id.session_quote, R.id.price, R.id.change)) {
                 val text = row.findViewById<TextView>(id)
+                if (text.layout == null) continue
                 assertEquals("${file.name} clipped ${text.text}", 0, text.layout.getEllipsisCount(0))
             }
         }

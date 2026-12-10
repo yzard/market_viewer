@@ -1,6 +1,14 @@
 package info.zhuoyin.marketviewer
 
+import android.appwidget.AppWidgetHost
+import android.appwidget.AppWidgetHostView
+import android.appwidget.AppWidgetManager
+import android.content.ComponentName
+import android.os.Bundle
 import android.os.SystemClock
+import android.widget.FrameLayout
+import android.widget.ListView
+import android.widget.TextView
 import androidx.compose.ui.layout.positionOnScreen
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
@@ -97,6 +105,47 @@ class Round8DeviceTest {
         ui.onNodeWithText("Edit Positions").performClick()
         ui.onNodeWithText("NVDA").performClick()
     }
+    @Test fun smallWidgetRowOpensTheAppAndRefreshesTheWatchlist() {
+        val host = AppWidgetHost(app, 819)
+        val manager = AppWidgetManager.getInstance(app)
+        val id = host.allocateAppWidgetId()
+        device.executeShellCommand("appwidget grantbind --package ${app.packageName}")
+        try {
+            ActivityScenario.launch(WidgetPreviewActivity::class.java).use { scenario ->
+                val options = Bundle().apply {
+                    putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 168)
+                    putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 162)
+                }
+                assertTrue(manager.bindAppWidgetIdIfAllowed(id, ComponentName(app, SmallWidget::class.java), options))
+                lateinit var card: AppWidgetHostView
+                scenario.onActivity { activity ->
+                    host.startListening()
+                    card = host.createView(activity, id, manager.getAppWidgetInfo(id))
+                    val density = activity.resources.displayMetrics.density
+                    activity.addContentView(card, FrameLayout.LayoutParams((168*density).roundToInt(), (162*density).roundToInt()))
+                }
+                ui.waitUntil(15_000) {
+                    ui.runOnUiThread {
+                        val list = card.findViewById<ListView>(R.id.ticker_list)
+                        list?.count == stocks.size && list.getChildAt(0)?.findViewById<TextView>(R.id.symbol)?.text?.toString() == "NVDA"
+                    }
+                }
+                assertEquals(0, fullCalls)
+                ui.runOnUiThread {
+                    val list = card.findViewById<ListView>(R.id.ticker_list)
+                    assertTrue(list.performItemClick(list.getChildAt(0), 0, list.getItemIdAtPosition(0)))
+                }
+                ui.waitUntil(10_000) { fullCalls == 1 && !app.busy.value }
+                ui.onNodeWithContentDescription("More").assertIsDisplayed()
+                device.pressBack()
+            }
+        } finally {
+            host.stopListening()
+            host.deleteHost()
+            device.executeShellCommand("appwidget revokebind --package ${app.packageName}")
+        }
+    }
+
     @Test fun portfolioAndHistoricalChart() {
         resize(393,852)
         ActivityScenario.launch(MainActivity::class.java).use {

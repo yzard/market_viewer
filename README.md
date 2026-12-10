@@ -38,7 +38,7 @@ The app saves the language choice in DataStore. Compose and the widget service u
 
 ## Widgets and preview
 
-Add **Stocks 2×2**, **Stocks 2×4**, or **Stocks 4×4** from the launcher's widget picker. The medium widget spans four columns and two rows. The 2×2 and 2×4 widgets show the current extended-session price beside the ticker when a trade is available. During regular hours, that column disappears. The large widget keeps the company name below its ticker. Scroll inside a widget to see more tickers. The [0.1.7 capture manifest](docs/screenshots/v0.1.7/MANIFEST.md) lists measured row heights and visible counts. Short widgets have a refresh action after the last row. Tall widgets have a refresh action in the header.
+Add **Stocks 2×2**, **Stocks 2×4**, or **Stocks 4×4** from the launcher's widget picker. The medium widget spans four columns and two rows. The 2×2 and 2×4 widgets show the current extended-session price beside the ticker when a trade is available. During regular hours, that column disappears. The large widget keeps the company name below its ticker. Scroll inside a widget to see more tickers. Each extended price has a moon, sunrise or twilight half-disc to its left. The 2×2 and 2×4 widgets use the footer space for another ticker. Tap a ticker to open the app and refresh quotes. The 4×4 widget also supports manual refresh from its header button and visible footer. See the [widget captures and row counts](docs/screenshots/v0.1.9-widgets2/MANIFEST.md).
 
 To open the preview on a device with the debug APK installed and ADB connected, run this command.
 

@@ -18,9 +18,10 @@ class WidgetSessionLineTest {
             val now = clock(at)
             val quote = quote(session, now)
             val schedule = marketSchedule(ticker, venue, now)
-            val glyph = session.glyph
-            for ((level, text) in listOf("$glyph 101.25 +1.25%", "$glyph 101.25", "101.25", "101.25", "101.25", "101.25", "101.25").withIndex()) {
-                assertEquals(text,sessionLine(quote,schedule,level)?.text)
+            for (level in 0..5) {
+                val line = sessionLine(quote, schedule, level)
+                assertEquals(session, line?.session)
+                assertEquals(if (level == 0) "101.25 +1.25%" else "101.25", line?.text)
             }
         }
     }
