@@ -324,6 +324,20 @@ internal fun captureReleaseFrame(inst: android.app.Instrumentation,out: File,nam
         listOf(screen,image,small).distinct().forEach { it.recycle() }
     }
 
+internal fun captureZoom(inst: android.app.Instrumentation, out: File, name: String, bounds: Rect, factor: Int = 3) {
+        SystemClock.sleep(300)
+        val screen = inst.uiAutomation.takeScreenshot()
+        val left = bounds.left.coerceIn(0, screen.width - 1)
+        val top = bounds.top.coerceIn(0, screen.height - 1)
+        val right = bounds.right.coerceIn(left + 1, screen.width)
+        val bottom = bounds.bottom.coerceIn(top + 1, screen.height)
+        val crop = Bitmap.createBitmap(screen, left, top, right - left, bottom - top)
+        val zoomed = Bitmap.createScaledBitmap(crop, crop.width * factor, crop.height * factor, false)
+        File(out, "$name.png").outputStream().use { zoomed.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        File(out, "times.tsv").appendText("$name\t${Instant.now().atZone(eastern)}\n")
+        listOf(screen, crop, zoomed).distinct().forEach { it.recycle() }
+    }
+
 @CaptureOnly
 class LiveObservationCapture {
     private val inst = InstrumentationRegistry.getInstrumentation()

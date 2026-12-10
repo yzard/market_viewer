@@ -21,6 +21,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.clipRect
@@ -31,11 +32,54 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.*
 import kotlin.math.abs
 
-internal data class GutterTag(val kind: Kind, val text: String, val centerY: Float) {
+internal data class GutterTag(val kind: Kind, val text: String, val centerY: Float, val bounds: Rect = Rect.Zero) {
     enum class Kind { REFERENCE, NOW, CROSSHAIR }
 }
 
 internal val GutterTagsKey = SemanticsPropertyKey<List<GutterTag>>("GutterTags")
+
+/** Font metrics + width measurement for one label style. ascent < 0. */
+internal class LabelMetrics(val ascent: Float, val descent: Float, val measure: (String) -> Float) {
+    companion object {
+        fun of(paint: Paint) = paint.fontMetrics.let { m -> LabelMetrics(m.ascent, m.descent) { paint.measureText(it) } }
+    }
+}
+
+internal data class AxisTick(val value: Double, val text: String, val baseline: Float, val bounds: Rect, val visible: Boolean)
+internal val AxisTicksKey = SemanticsPropertyKey<List<AxisTick>>("AxisTicks")
+
+internal fun labelBox(text: String, baseline: Float, right: Float, m: LabelMetrics) =
+    Rect(right - m.measure(text), baseline + m.ascent, right, baseline + m.descent)
+
+/** Adds `bounds` to every tag (geometry in round8h §1.3). */
+internal fun withBounds(
+    tags: List<GutterTag>,
+    gutterLeft: Float,
+    right: Float,
+    half: Float,
+    nowOffset: Float,
+    now: LabelMetrics,
+): List<GutterTag> = tags.map { t ->
+    t.copy(bounds = when (t.kind) {
+        GutterTag.Kind.NOW -> labelBox(t.text, t.centerY - nowOffset, right, now)
+        else -> Rect(gutterLeft, t.centerY - half, right, t.centerY + half)
+    })
+}
+
+internal fun axisTicks(
+    values: List<Double>,
+    y: (Double) -> Float,
+    baselineShift: Float,
+    right: Float,
+    m: LabelMetrics,
+    tags: List<GutterTag>,
+    margin: Float,
+): List<AxisTick> = values.map { v ->
+    val text = formatPrice(v)
+    val baseline = y(v) + baselineShift
+    val box = labelBox(text, baseline, right, m)
+    AxisTick(v, text, baseline, box, tags.none { box.inflate(margin).overlaps(it.bounds) })
+}
 
 internal fun gutterTags(
     reference: Double?,
@@ -100,23 +144,6 @@ internal fun DayChart(symbol: String, history: ChartHistory, market: MarketSched
         Band(Session.AFTER_HOURS,day.close,day.end,ctx.getString(R.string.chart_zone_post))).filter { it.end > it.start }
     val total = LocalChartHeight.current
     val nowLabel = ctx.getString(R.string.chart_now)
-    val tags = remember(reference, liveMark, historical, scrubPrice, mid, span, total, volume, density, nowLabel) {
-        with(density) {
-            val bottom = total.toPx() - 20.dp.toPx()
-            val pane = bottom - chartVolumeHeight(total, volume > 0).toPx()
-            val pad = 48.dp.toPx()
-            val half = 8.dp.toPx()
-            gutterTags(
-                reference = reference,
-                liveMark = if (historical) liveMark else null,
-                scrubPrice = scrubPrice,
-                y = { price -> pane / 2 - ((price - mid) / span).toFloat() * (pane - pad) },
-                pane = pane,
-                half = half,
-                nowLabel = nowLabel,
-            )
-        }
-    }
     val measurer = rememberTextMeasurer()
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val twoLine = maxWidth < 350.dp || density.fontScale >= 1.2f
@@ -139,6 +166,49 @@ internal fun DayChart(symbol: String, history: ChartHistory, market: MarketSched
             }
             BoxWithConstraints(Modifier.fillMaxWidth()) {
                 val compact = maxWidth < 345.dp
+                val right = with(density) { maxWidth.toPx() }
+                val tickPaint = remember(density) { Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = with(density) { 10.sp.toPx() } } }
+                val tags = remember(reference, liveMark, historical, scrubPrice, mid, span, total, volume, density, nowLabel, right) {
+                    with(density) {
+                        val bottom = total.toPx() - 20.dp.toPx()
+                        val pane = bottom - chartVolumeHeight(total, volume > 0).toPx()
+                        val pad = 48.dp.toPx()
+                        val half = 8.dp.toPx()
+                        withBounds(
+                            gutterTags(
+                                reference = reference,
+                                liveMark = if (historical) liveMark else null,
+                                scrubPrice = scrubPrice,
+                                y = { price -> pane / 2 - ((price - mid) / span).toFloat() * (pane - pad) },
+                                pane = pane,
+                                half = half,
+                                nowLabel = nowLabel,
+                            ),
+                            gutterLeft = right - 44.dp.toPx(),
+                            right = right,
+                            half = half,
+                            nowOffset = 2.dp.toPx(),
+                            now = LabelMetrics.of(tickPaint),
+                        )
+                    }
+                }
+                val ticks = remember(prices != null, mid, span, total, volume, density, right, tags) {
+                    if (prices == null) emptyList()
+                    else with(density) {
+                        val bottom = total.toPx() - 20.dp.toPx()
+                        val pane = bottom - chartVolumeHeight(total, volume > 0).toPx()
+                        val pad = 48.dp.toPx()
+                        axisTicks(
+                            values = (0..3).map { mid + span * (.5 - it / 3.0) },
+                            y = { price -> pane / 2 - ((price - mid) / span).toFloat() * (pane - pad) },
+                            baselineShift = 0f,
+                            right = right,
+                            m = LabelMetrics.of(tickPaint),
+                            tags = tags,
+                            margin = 2.dp.toPx(),
+                        )
+                    }
+                }
                 val stamps by rememberUpdatedState(remember(bars, points) { (bars.map { it.time } + points.map { it.time }).sorted() })
                 val canPage by rememberUpdatedState(pageable)
                 val scrub by rememberUpdatedState(onScrubChange)
@@ -183,6 +253,7 @@ internal fun DayChart(symbol: String, history: ChartHistory, market: MarketSched
                     }
                 }.semantics {
                     this[GutterTagsKey] = tags
+                    this[AxisTicksKey] = ticks
                     contentDescription = if (market.chinese) "$symbol 1日K线图，$date，${bars.size} 根K线，${points.size} 笔纳斯达克成交" else "Candlestick chart for $symbol, 1D range, $description, ${bars.size} candles, ${points.size} Nasdaq last sale points" +
                         (points.lastOrNull()?.let { ", last ${market.timeLabel(it.time,"h:mm a")}, header ${print?.let { q -> market.timeLabel(q.time,"h:mm:ss a") }}, stale $stale" } ?: "") +
                         (points.firstOrNull()?.let { ", first ${market.timeLabel(it.time,"EEE h:mm a z")} at ${formatPrice(it.price)}" } ?: "")
@@ -250,7 +321,6 @@ internal fun DayChart(symbol: String, history: ChartHistory, market: MarketSched
                                 val value = mid + span*(.5-i/3.0)
                                 val level = y(value)
                                 drawLine(grid,Offset(0f,level),Offset(width,level),.5.dp.toPx())
-                                if (reference == null || abs(y(reference)-level) > 19.sp.toPx()) label(formatPrice(value),size.width,level,p.secondary,10,Paint.Align.RIGHT)
                             }
                             if (volume > 0) {
                                 drawLine(grid, Offset(0f,pane), Offset(width,pane), .5.dp.toPx())
@@ -330,7 +400,9 @@ internal fun DayChart(symbol: String, history: ChartHistory, market: MarketSched
                             }
                         }
                     }
-                    // Gutter tags drawn outside clipRect; reference and Now hidden while scrubbing.
+                    // Right-axis tick labels and gutter tags drawn live outside clipRect;
+                    // colliding ticks are hidden and reference/Now are hidden while scrubbing.
+                    for (t in ticks) if (t.visible) label(t.text, size.width, t.baseline, p.secondary, 10, Paint.Align.RIGHT)
                     for (tag in tags) {
                         when (tag.kind) {
                             GutterTag.Kind.REFERENCE -> {

@@ -26,12 +26,23 @@ class ChartCrosshairAndSwipeTest {
     private val saved = runBlocking { app.store.state.first() }
     private val density get() = app.resources.displayMetrics.density
     private val out = File(app.filesDir, "round8g")
+    private val out8h = File(app.filesDir, "round8h")
     private val prefix get() = InstrumentationRegistry.getArguments().getString("chartPrefix") ?: "after"
 
     private fun shot(name: String) {
         if (InstrumentationRegistry.getArguments().getString("releaseShots") == "yes") {
             captureReleaseFrame(inst, out.apply { mkdirs() }, "chart-r8g-$prefix-$name",
                 maxWidth = if (device.displayWidth / density > 1000) 1280 else 720)
+        }
+    }
+
+    private fun shot8h(name: String, zoomBounds: android.graphics.Rect) {
+        if (InstrumentationRegistry.getArguments().getString("releaseShots") == "yes" ||
+            InstrumentationRegistry.getArguments().getString("round8hShots") == "yes") {
+            val dir = out8h.apply { mkdirs() }
+            captureReleaseFrame(inst, dir, "chart-r8h-$prefix-$name",
+                maxWidth = if (device.displayWidth / density > 1000) 1280 else 720)
+            captureZoom(inst, dir, "chart-r8h-$prefix-$name-zoom", zoomBounds, factor = 3)
         }
     }
 
@@ -163,6 +174,162 @@ class ChartCrosshairAndSwipeTest {
                 shot("crosshair-1m-cover-en")
                 candle.performTouchInput { up() }
             }
+        }
+    }
+
+    @Test fun crosshairNeverCoversAxisTick() {
+        val positionsFile = File(out8h.apply { mkdirs() }, "positions.tsv")
+        positionsFile.writeText("page\tvp\tlang\txFraction\tchip\thidden\tvisible\n")
+        val marginPx = 2f * density
+
+        fun sweepAndCapture(
+            nodeProvider: () -> SemanticsNodeInteraction,
+            page: String,
+            vp: String,
+            lang: String,
+            gutterDp: Float,
+            needsLongPress: Boolean,
+        ) {
+            val initialNode = nodeProvider().fetchSemanticsNode()
+            val canvasWidth = initialNode.boundsInRoot.width
+            val canvasHeight = initialNode.boundsInRoot.height
+            val gutterPx = gutterDp * density
+            val plotWidth = canvasWidth - gutterPx
+            val yTouch = canvasHeight * 0.5f
+
+            val steps = 40
+            val xs = (0 until steps).map { i ->
+                val frac = 0.02f + (0.96f * i) / (steps - 1)
+                frac * plotWidth
+            }
+
+            nodeProvider().performTouchInput { down(Offset(xs.first(), yTouch)) }
+            if (needsLongPress) ui.mainClock.advanceTimeBy(600)
+            ui.waitForIdle()
+
+            var crosshairSteps = 0
+            var bestX: Float? = null
+            var bestScore = Float.MAX_VALUE
+
+            for (x in xs) {
+                nodeProvider().performTouchInput { moveTo(Offset(x, yTouch)) }
+                ui.waitForIdle()
+                val sem = nodeProvider().fetchSemanticsNode()
+                val tags = sem.config[GutterTagsKey]
+                val ticks = sem.config[AxisTicksKey]
+                assertEquals("$page/$vp/$lang expected 4 ticks", 4, ticks.size)
+                val chip = tags.firstOrNull { it.kind == GutterTag.Kind.CROSSHAIR }
+                if (chip != null) {
+                    crosshairSteps++
+                    assertEquals("$page/$vp/$lang", listOf(GutterTag.Kind.CROSSHAIR), tags.map(GutterTag::kind))
+                    for (t in ticks) if (t.visible) {
+                        assertFalse(
+                            "$page/$vp/$lang x=$x: visible tick ${t.text} ${t.bounds} overlaps chip ${chip.bounds}",
+                            t.bounds.inflate(marginPx).overlaps(chip.bounds),
+                        )
+                    }
+                    assertTrue(
+                        "$page/$vp/$lang x=$x: expected >= 3 visible ticks, got ${ticks.count { it.visible }}",
+                        ticks.count { it.visible } >= 3,
+                    )
+                    for (t in ticks) if (!t.visible) {
+                        val direct = t.bounds.overlaps(chip.bounds)
+                        val protrude = maxOf(
+                            (chip.bounds.top - t.bounds.top).coerceAtLeast(0f),
+                            (t.bounds.bottom - chip.bounds.bottom).coerceAtLeast(0f),
+                        )
+                        val score = when {
+                            direct && protrude >= 2f * density -> abs(protrude - 5f * density)
+                            protrude > 0f -> 1000f + abs(chip.centerY - t.baseline)
+                            else -> 2000f + abs(chip.centerY - t.baseline)
+                        }
+                        if (score < bestScore) {
+                            bestScore = score
+                            bestX = x
+                        }
+                    }
+                } else {
+                    for (t in ticks) if (t.visible) for (tag in tags) {
+                        assertFalse(
+                            "$page/$vp/$lang idle gap x=$x: visible tick ${t.text} overlaps tag $tag",
+                            t.bounds.inflate(marginPx).overlaps(tag.bounds),
+                        )
+                    }
+                }
+            }
+
+            assertTrue("$page/$vp/$lang expected >= 10 crosshair steps, got $crosshairSteps", crosshairSteps >= 10)
+            val chosenX = requireNotNull(bestX) { "$page/$vp/$lang: sweep never hid any tick" }
+            nodeProvider().performTouchInput { moveTo(Offset(chosenX, yTouch)) }
+            ui.waitForIdle()
+
+            val finalSem = nodeProvider().fetchSemanticsNode()
+            val finalTags = finalSem.config[GutterTagsKey]
+            val finalTicks = finalSem.config[AxisTicksKey]
+            assertEquals("$page/$vp/$lang chosenX", listOf(GutterTag.Kind.CROSSHAIR), finalTags.map(GutterTag::kind))
+            val finalChip = finalTags.single()
+            for (t in finalTicks) if (t.visible) {
+                assertFalse(
+                    "$page/$vp/$lang chosenX: visible tick ${t.text} overlaps chip",
+                    t.bounds.inflate(marginPx).overlaps(finalChip.bounds),
+                )
+            }
+            val hiddenTexts = finalTicks.filterNot(AxisTick::visible).joinToString(",") { it.text }
+            val visibleTexts = finalTicks.filter(AxisTick::visible).joinToString(",") { it.text }
+            assertTrue("$page/$vp/$lang chosenX must hide a tick", hiddenTexts.isNotEmpty())
+            val xFraction = chosenX / canvasWidth
+            positionsFile.appendText("$page\t$vp\t$lang\t$xFraction\t${finalChip.text}\t$hiddenTexts\t$visibleTexts\n")
+
+            val winBounds = finalSem.boundsInWindow
+            val gutterLeft = winBounds.width - gutterPx
+            val y0 = (finalChip.centerY - 40f * density).coerceIn(0f, winBounds.height)
+            val y1 = (finalChip.centerY + 40f * density).coerceIn(0f, winBounds.height)
+            val zoomRect = android.graphics.Rect(
+                (winBounds.left + gutterLeft - 16f * density).roundToInt(),
+                (winBounds.top + y0).roundToInt(),
+                winBounds.right.roundToInt(),
+                (winBounds.top + y1).roundToInt(),
+            )
+            shot8h("crosshair-$page-$vp-$lang", zoomRect)
+
+            nodeProvider().performTouchInput { up() }
+            ui.waitForIdle()
+
+            val idleSem = nodeProvider().fetchSemanticsNode()
+            val idleTags = idleSem.config[GutterTagsKey]
+            val idleTicks = idleSem.config[AxisTicksKey]
+            assertTrue("$page/$vp/$lang after up: CROSSHAIR must be gone", idleTags.none { it.kind == GutterTag.Kind.CROSSHAIR })
+            for (t in idleTicks) if (t.visible) for (tag in idleTags) {
+                assertFalse(
+                    "$page/$vp/$lang after up: visible tick ${t.text} overlaps idle tag $tag",
+                    t.bounds.inflate(marginPx).overlaps(tag.bounds),
+                )
+            }
+        }
+
+        for (width in listOf(345, 1100)) for (zh in listOf(true, false)) openDetail(width, zh) {
+            val lang = if (zh) "zh" else "en"
+            val vp = if (width == 345) "cover" else "inner"
+
+            // 1D today
+            sweepAndCapture(::dayChart, "today", vp, lang, gutterDp = 44f, needsLongPress = true)
+
+            // 1D historical (one ‹ tap)
+            ui.onNodeWithContentDescription(if (zh) "更早交易日" else "Earlier trading day").performClick()
+            ui.waitUntil(6000) {
+                ui.onAllNodesWithText("132.82", substring = true).fetchSemanticsNodes().isNotEmpty()
+            }
+            sweepAndCapture(::dayChart, "history", vp, lang, gutterDp = 44f, needsLongPress = true)
+
+            // 1M CandleChart
+            ui.onNodeWithText(if (zh) "1月" else "1M").performClick()
+            ui.waitUntil(6000) {
+                ui.onAllNodes(hasTestTag("candleChartCanvas") and visibleCanvas()).fetchSemanticsNodes().isNotEmpty()
+            }
+            sweepAndCapture(
+                { ui.onNode(hasTestTag("candleChartCanvas") and visibleCanvas()) },
+                "1m", vp, lang, gutterDp = 48f, needsLongPress = false,
+            )
         }
     }
 

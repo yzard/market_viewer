@@ -60,6 +60,13 @@ class IdleRedrawTest {
             device.findObject(By.descStartsWith("NVDA,")).click()
             assertTrue(device.wait(androidx.test.uiautomator.Until.hasObject(By.desc("Back to Stocks")), 8000))
             measure("detail")
+            val chart = requireNotNull(device.wait(androidx.test.uiautomator.Until.findObject(By.descStartsWith("Candlestick chart for NVDA")), 8000)) {
+                "Missing DayChart canvas for post-scrub idle check"
+            }
+            val scrubX = chart.visibleBounds.left + chart.visibleBounds.width() / 2
+            val scrubY = chart.visibleBounds.centerY()
+            device.swipe(scrubX, scrubY, scrubX, scrubY, 130)
+            measure("detail-after-scrub")
             fun reveal(text: String): androidx.test.uiautomator.UiObject2 {
                 val selector = By.textContains(text)
                 repeat(6) {
