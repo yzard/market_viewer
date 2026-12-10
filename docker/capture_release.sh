@@ -1,7 +1,26 @@
 #!/usr/bin/env bash
 set -euo pipefail
 pkg=info.zhuoyin.marketviewer
-suites=${MARKET_CAPTURE_SUITES:-"idleFrames handoff editLive keyboard"}
+suites=${MARKET_CAPTURE_SUITES:-round8}
+if [[ $suites == round8 ]]; then
+    dest=/screenshots/v0.1.9
+    mkdir -p "$dest"
+    adb shell cmd connectivity airplane-mode enable
+    adb shell cmd uimode night yes
+    adb shell cmd overlay disable --user 0 com.android.systemui.emulation.pixel_6
+    for test in WidgetComparison Round8DeviceTest; do
+        result=$(adb shell am instrument -w -e releaseShots yes -e class "$pkg.$test" "$pkg.test/$pkg.MarketTestRunner")
+        for name in $(adb shell run-as "$pkg" ls files/v019 | tr -d '\r'); do
+            [[ $name == *.png ]] || continue
+            adb exec-out run-as "$pkg" cat "files/v019/$name" > "$dest/$name"
+        done
+        if [[ $result != *'OK ('* ]]; then
+            sed -nE '/AssertionError|^[[:space:]]*at info.zhuoyin.marketviewer|^java.lang.|^FAILURES|Exception|^Failed|Reason:/p' <<< "$result"
+            exit 1
+        fi
+    done
+    exit 0
+fi
 if [[ $suites =~ (^|[[:space:]])(idleFrames|handoff|editLive|keyboard)($|[[:space:]]) ]]; then
     dest=/screenshots/v0.1.8
     mkdir -p "$dest" /build/v018
@@ -18,6 +37,10 @@ if [[ $suites =~ (^|[[:space:]])(idleFrames|handoff|editLive|keyboard)($|[[:spac
             adb shell settings put global animator_duration_scale 0
         fi
         result=$(adb shell am instrument -w -e class "$pkg.$class#$suite" "$pkg.test/$pkg.MarketTestRunner")
+        if [[ $suite == idleFrames ]]; then
+            mkdir -p /build/v019
+            adb exec-out run-as "$pkg" cat files/v019/idle.tsv > /build/v019/idle.tsv
+        fi
         for name in $(adb shell run-as "$pkg" ls files/v018 | tr -d '\r'); do
             case "$name" in
                 *.png) adb exec-out run-as "$pkg" cat "files/v018/$name" > "$dest/$name" ;;

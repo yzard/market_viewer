@@ -46,8 +46,8 @@ case "$1" in
                 sed -nE '/AssertionError|^FAILURES/p' <<< "$result"
                 exit 1
             fi
-            mkdir -p /build/v018
-            adb exec-out run-as "$test_pkg" cat files/v018/idle.tsv > /build/v018/instrumented-idle.tsv
+            mkdir -p /build/v019
+            adb exec-out run-as "$test_pkg" cat files/v019/idle.tsv > /build/v019/instrumented-idle.tsv
             echo 'Idle redraw: 1 instrumentation test passed.'
             adb shell settings put global animator_duration_scale 0
             # The Google APIs image allows root inside this disposable guest.

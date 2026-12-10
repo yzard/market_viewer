@@ -1,8 +1,8 @@
 # Market Viewer
 
-Market Viewer is an Android watchlist with Yahoo Finance quotes, ticker search, and business news. US stocks and ETFs use a venue-specific 23/5 schedule. Overnight quotes can come from Yahoo, Nasdaq or Google Finance. Version 0.1.8 supports Android 8.0 and later and targets Android 15. The package name is `info.zhuoyin.marketviewer`.
+Market Viewer is an Android watchlist with Yahoo Finance quotes, ticker search, and portfolio P&L. US stocks and ETFs use a venue-specific 23/5 schedule. Overnight quotes can come from Yahoo, Nasdaq or Google Finance. Version 0.1.9 supports Android 8.0 and later and targets Android 15. The package name is `info.zhuoyin.marketviewer`.
 
-See the [v0.1.8 release notes](docs/screenshots/v0.1.8/MANIFEST.md) for the changes and emulator results.
+See the [v0.1.9 release notes](docs/screenshots/v0.1.9/MANIFEST.md) for the changes and emulator results.
 
 ## Build on Linux
 
@@ -17,8 +17,8 @@ Run these commands from the repository root. Docker supplies JDK 17, the Android
 | Command | Result |
 | --- | --- |
 | `verify` | Compiles the app and instrumentation APKs, runs JVM unit tests, and runs Android lint. |
-| `assemble-debug` | Writes `dist/android/debug/market-viewer-0.1.8-debug.apk`. |
-| `screenshots` | Measures idle frames and captures the handoff, Chinese header, watchlist editor, and landscape position form. See the [capture manifest](docs/screenshots/v0.1.8/MANIFEST.md). |
+| `assemble-debug` | Writes `dist/android/debug/market-viewer-0.1.9-debug.apk`. |
+| `screenshots` | Captures widgets, both language headers, landscape forms with the keyboard open, the historical chart, and portfolio screens. See the [capture manifest](docs/screenshots/v0.1.9/MANIFEST.md). |
 | `session-screenshots` | During a live US overnight session, captures NVDA and AAPL detail, the watchlist, all three pinned widget sizes and two clock-injected examples. Set `MARKET_SHOT_DIR` to choose the output directory. |
 | `instrumented-test` | Boots a disposable headless Android 15 emulator, runs the device tests, and stops the container. This command needs x86-64 Linux and an accessible `/dev/kvm`. |
 
@@ -32,13 +32,13 @@ Search for a ticker with the magnifier. Tap a search result or watchlist row to 
 
 Windows at least 600 dp wide and 480 dp tall show the watchlist beside the selected stock. The app remembers the last selected symbol. On the cover screen, Back returns from stock detail to the list.
 
-Pull down on the list or choose **More → Refresh Now** to update prices and news. Tap or drag **Business News** to open the article list. Open **More → Settings** to change the language, widget refresh interval, theme, or gain and loss colors. Open Stock Detail and scroll below Key Statistics to add a position. The app uses shares and average cost per share to calculate returns. The entry form uses the listing’s trade date for Today and its latest selectable date. For US stocks, trading after 9 PM Eastern belongs to the next trade date.
+Opening the app refreshes quotes in the background. Pull down on the list to refresh again. Swipe right on the 1D chart to compare the current price with an earlier trading day’s close. Open More → P&L to see portfolio totals. Open More → Edit Positions to manage holdings, including tickers you removed from the watchlist. Open **More → Settings** to change the language, widget refresh interval, theme, or gain and loss colors. Open Stock Detail and scroll below Key Statistics to add a position. The app uses shares and average cost per share to calculate returns. The entry form uses the listing’s trade date for Today and its latest selectable date. For US stocks, trading after 9 PM Eastern belongs to the next trade date.
 
 The app saves the language choice in DataStore. Compose and the widget service use `createConfigurationContext` with the selected locale. English uses `en-US`, and Simplified Chinese uses `zh-CN`. Follow System selects Chinese for any Chinese device locale and English for all others. Changing Language updates the open screen and every pinned widget.
 
 ## Widgets and preview
 
-Add **Stocks 2×2**, **Stocks 2×4**, or **Stocks 4×4** from the launcher's widget picker. The medium widget spans four columns and two rows. The 2×2 and 2×4 widgets show the current extended-session price under the ticker when a trade is available. During regular hours, that line disappears. Scroll inside a widget to see more tickers. The [0.1.7 capture manifest](docs/screenshots/v0.1.7/MANIFEST.md) lists measured row heights and visible counts. Short widgets have a refresh action after the last row. Tall widgets have a refresh action in the header.
+Add **Stocks 2×2**, **Stocks 2×4**, or **Stocks 4×4** from the launcher's widget picker. The medium widget spans four columns and two rows. The 2×2 and 2×4 widgets show the current extended-session price beside the ticker when a trade is available. During regular hours, that column disappears. The large widget keeps the company name below its ticker. Scroll inside a widget to see more tickers. The [0.1.7 capture manifest](docs/screenshots/v0.1.7/MANIFEST.md) lists measured row heights and visible counts. Short widgets have a refresh action after the last row. Tall widgets have a refresh action in the header.
 
 To open the preview on a device with the debug APK installed and ADB connected, run this command.
 

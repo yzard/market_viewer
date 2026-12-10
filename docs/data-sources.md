@@ -38,7 +38,7 @@ The Google fallback uses a recognized NASDAQ, NYSE, or NYSE Arca listing from th
 
 Ticker search waits 300 milliseconds after typing stops. Built-in suggestions and manual entry remain available if Yahoo search fails. News parsing requires a title and an HTTP or HTTPS link. In v0.1.9 an article opens only through `openNews(url)`: a plain `ACTION_VIEW` for http and https links. It never throws. RSS items without a named source display the feed name. The RSS fallback supplies no ticker tags or thumbnails.
 
-A refresh saves quote and news results together. A failed request preserves the last saved value and enables retry. A missing Yahoo chart on both query hosts clears the old quote. The watchlist keeps its row. The displayed update time records when the app fetched the data.
+A refresh saves quote results. Version 0.1.9 retains older cached headlines and makes no news requests. A failed request preserves the last saved value and enables retry. A missing Yahoo chart on both query hosts clears the old quote. The watchlist keeps its row. The displayed update time records when the app fetched the data.
 
 ## Live observations on December 6, 2026
 

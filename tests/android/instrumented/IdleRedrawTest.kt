@@ -41,7 +41,7 @@ class IdleRedrawTest {
             while (app.pollStatus.value.success != now.toEpochMilli() && SystemClock.elapsedRealtime() < deadline)
                 SystemClock.sleep(100)
             assertEquals(now.toEpochMilli(), app.pollStatus.value.success)
-            val output = File(app.filesDir, "v018").apply { mkdirs() }
+            val output = File(app.filesDir, "v019").apply { mkdirs() }
             val samples = File(output, "idle.tsv")
             samples.writeText("screen\tframes\telapsed_ms\n")
             fun measure(screen: String) {
@@ -54,12 +54,18 @@ class IdleRedrawTest {
                 val info = device.executeShellCommand(gfx)
                 val frames = Regex("""Total frames rendered:\s*(\d+)""").find(info)!!.groupValues[1].toInt()
                 samples.appendText("$screen\t$frames\t$elapsed\n")
-                assertTrue("Idle $screen rendered $frames frames in $elapsed ms", frames <= 2)
+                assertTrue("Idle $screen rendered $frames frames in $elapsed ms", frames == 0)
             }
             measure("list")
             device.findObject(By.descStartsWith("NVDA,")).click()
             assertTrue(device.wait(androidx.test.uiautomator.Until.hasObject(By.desc("Back to Stocks")), 8000))
             measure("detail")
+            device.pressBack()
+            runBlocking { app.store.position(ticker.symbol) { Position(10.0,120.0,"2026-12-07") } }
+            device.wait(androidx.test.uiautomator.Until.findObject(By.desc("More")),8000).click()
+            device.wait(androidx.test.uiautomator.Until.findObject(By.text("P&L")),8000).click()
+            assertTrue(device.wait(androidx.test.uiautomator.Until.hasObject(By.text("Total Value")),8000))
+            measure("pnl")
         }
     }
 }
