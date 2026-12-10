@@ -335,4 +335,76 @@ class PnlTableTest {
             assertFalse(p.sortAscending)
         }
     }
+
+    @Test fun orderKeyIgnoresPriceTicksAndChangesOnStructuralOrNullTransitions() {
+        val date = LocalDate.parse("2026-12-09")
+        fun row(sym: String, shares: Double, price: Double?) = holding(
+            Ticker(sym, sym),
+            listOf(Lot("l-$sym", sym, shares, 100.0, "2025-01-03", basisDate = "2026-12-09")),
+            price?.let { Quote(it, 100.0, emptyList(), 0) },
+            null,
+            date,
+            null,
+        )
+        val prefs = PnlTablePrefs() // default: market_value descending
+        val r1 = listOf(row("NVDA", 100.0, 138.0), row("VOO", 25.0, 670.0))
+        val r2 = listOf(row("NVDA", 100.0, 195.0), row("VOO", 25.0, 610.0))
+        // U1a: equal when only prices change (all non-null)
+        assertEquals(prefs.orderKey(r1), prefs.orderKey(r2))
+        // U1b: differs on sort column change
+        assertNotEquals(prefs.orderKey(r1), prefs.sort(PnlColumn.PRICE).orderKey(r1))
+        // U1c: differs on sort direction change
+        assertNotEquals(prefs.orderKey(r1), prefs.sort(PnlColumn.MARKET_VALUE).orderKey(r1))
+        // U1d: differs when a symbol is added or removed
+        assertNotEquals(prefs.orderKey(r1), prefs.orderKey(r1 + row("AAPL", 10.0, 200.0)))
+        assertNotEquals(prefs.orderKey(r1), prefs.orderKey(r1.take(1)))
+        // U1e: differs when a row's sort value transitions null <-> non-null
+        val withNull = listOf(row("NVDA", 100.0, null), row("VOO", 25.0, 670.0))
+        assertNotEquals(prefs.orderKey(r1), prefs.orderKey(withNull))
+        assertEquals(prefs.orderKey(r1), prefs.orderKey(listOf(row("NVDA", 100.0, 150.0), row("VOO", 25.0, 670.0))))
+    }
+
+    @Test fun inOrderKeepsFrozenSequenceDropsRemovedAndAppendsNew() {
+        val date = LocalDate.parse("2026-12-09")
+        fun row(sym: String, price: Double) = holding(
+            Ticker(sym, sym),
+            listOf(Lot("l-$sym", sym, 10.0, 100.0, "2025-01-03", basisDate = "2026-12-09")),
+            Quote(price, 100.0, emptyList(), 0),
+            null,
+            date,
+            null,
+        )
+        // U2: frozen order kept, removed symbols dropped, new symbols appended in input order
+        val rows = listOf(row("AAPL", 240.0), row("NVDA", 195.0), row("AMD", 145.0), row("VOO", 610.0))
+        val ordered = rows.inOrder(listOf("VOO", "GONE", "NVDA"))
+        assertEquals(listOf("VOO", "NVDA", "AAPL", "AMD"), ordered.map { it.ticker.symbol })
+    }
+
+    @Test fun frozenOrderHoldsAcrossPriceSwapUntilReordered() {
+        val date = LocalDate.parse("2026-12-09")
+        fun row(sym: String, shares: Double, price: Double) = holding(
+            Ticker(sym, sym),
+            listOf(Lot("l-$sym", sym, shares, 100.0, "2025-01-03", basisDate = "2026-12-09")),
+            Quote(price, 100.0, emptyList(), 0),
+            null,
+            date,
+            null,
+        )
+        val prefs = PnlTablePrefs() // market_value descending
+        val before = listOf(row("NVDA", 100.0, 138.81), row("VOO", 25.0, 669.37))
+        val oldOrder = prefs.sorted(before).map { it.ticker.symbol }
+        assertEquals(listOf("VOO", "NVDA"), oldOrder)
+
+        val afterSwap = listOf(row("NVDA", 100.0, 195.00), row("VOO", 25.0, 610.00))
+        assertEquals(prefs.orderKey(before), prefs.orderKey(afterSwap))
+        val frozen = afterSwap.inOrder(oldOrder)
+        val liveSorted = prefs.sorted(afterSwap)
+        // U3: freeze is observable after price swap, and explicit reorder matches sorted(newRows)
+        assertEquals(listOf("VOO", "NVDA"), frozen.map { it.ticker.symbol })
+        assertEquals(listOf("NVDA", "VOO"), liveSorted.map { it.ticker.symbol })
+        assertNotEquals(frozen.map { it.ticker.symbol }, liveSorted.map { it.ticker.symbol })
+
+        val reordered = afterSwap.inOrder(prefs.sorted(afterSwap).map { it.ticker.symbol })
+        assertEquals(liveSorted.map { it.ticker.symbol }, reordered.map { it.ticker.symbol })
+    }
 }

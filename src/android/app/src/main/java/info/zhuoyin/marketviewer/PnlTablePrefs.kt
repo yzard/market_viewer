@@ -126,3 +126,19 @@ data class PnlTablePrefs(
         fun encode(prefs: PnlTablePrefs): String = codec.encodeToString(serializer(), prefs)
     }
 }
+
+internal fun PnlTablePrefs.orderKey(rows: List<Holding>): Any {
+    val col = PnlColumn.byId.getValue(sortColumn)
+    return listOf(
+        sortColumn,
+        sortAscending,
+        rows.map { it.ticker.symbol }.toSet(),
+        rows.filter { col.number(it) == null }.map { it.ticker.symbol }.toSet(),
+    )
+}
+
+internal fun List<Holding>.inOrder(symbols: List<String>): List<Holding> {
+    val bySymbol = associateBy { it.ticker.symbol }
+    val ordered = symbols.toSet()
+    return symbols.mapNotNull(bySymbol::get) + filter { it.ticker.symbol !in ordered }
+}
