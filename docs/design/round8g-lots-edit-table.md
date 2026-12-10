@@ -635,7 +635,7 @@ Shots 13–16 and 17–20 are the pair that shows "N rows in the edit table ↔ 
 1. Upgrading from `f497711` loses nothing: every position appears as one lot with identical shares, cost, total cost, date (or today if it was missing), split history, dismissed state, and checked date. `positions.v1` is untouched.
 2. 编辑持仓 is a 4-column table `代码 | 成本价 | 数量 | 持仓日期` with an empty entry row at the bottom whose 代码 cell is a magnifier.
 3. The same symbol can have several rows. The P&L shows one row per symbol with the weighted average cost and the earliest date.
-4. Splits adjust each lot only for events after that lot's date. Re-running is a no-op.
+4. Splits adjust each lot only for events after that lot's date. Re-running is a no-op. (superseded by round 8i: also after the lot's `basisDate`)
 5. YTD uses the prior close for pre-Jan-1 lots and the lot cost for this-year lots, and is null rather than partial.
 6. Every edit saves automatically. Invalid text never reaches the store. The date is never empty.
 7. Zero idle frames on 编辑持仓 and P&L. Version stays 0.1.9 (10).

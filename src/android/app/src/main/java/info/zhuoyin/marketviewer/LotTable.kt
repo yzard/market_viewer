@@ -51,6 +51,7 @@ import java.util.Locale
 import java.util.UUID
 import kotlin.math.abs
 import kotlin.math.roundToInt
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
@@ -230,16 +231,18 @@ internal fun LotTable(
             val pendingShares = sharesEdits.toMap()
             if (pendingCost.isNotEmpty() || pendingShares.isNotEmpty()) {
                 app.scope.launch {
+                    val currentState = app.store.state.first()
                     val ids = (pendingCost.keys + pendingShares.keys)
                     for (id in ids) {
                         val lot = snapshotLots[id] ?: continue
                         val newCost = pendingCost[id]?.takeIf(::validCost)?.let(::parseDecimalInput)
                         val newShares = pendingShares[id]?.takeIf(::validShares)?.let(::parseDecimalInput)
                         if ((newCost != null && newCost != lot.unitCost) || (newShares != null && newShares != lot.shares)) {
+                            val basis = splitTradeDate(currentState, lot.symbol, app.clock)
                             app.store.updateLot(id) { cur ->
                                 val c = newCost ?: cur.unitCost
                                 val s = newShares ?: cur.shares
-                                cur.copy(unitCost = c, shares = s, totalCost = s * c, checkedDate = null)
+                                cur.entered(s, c, basis)
                             }
                         }
                     }
@@ -315,8 +318,9 @@ internal fun LotTable(
         val v = parseDecimalInput(raw) ?: return
         costEdits.remove(lot.id)
         if (v != lot.unitCost) {
+            val basis = splitTradeDate(state, lot.symbol, app.clock)
             scope.launch {
-                app.store.updateLot(lot.id) { it.copy(unitCost = v, totalCost = it.shares * v, checkedDate = null) }
+                app.store.updateLot(lot.id) { it.entered(it.shares, v, basis) }
             }
         }
     }
@@ -327,8 +331,9 @@ internal fun LotTable(
         val v = parseDecimalInput(raw) ?: return
         sharesEdits.remove(lot.id)
         if (v != lot.shares) {
+            val basis = splitTradeDate(state, lot.symbol, app.clock)
             scope.launch {
-                app.store.updateLot(lot.id) { it.copy(shares = v, totalCost = v * it.unitCost, checkedDate = null) }
+                app.store.updateLot(lot.id) { it.entered(v, it.unitCost, basis) }
             }
         }
     }
@@ -336,11 +341,12 @@ internal fun LotTable(
     fun tryCommitDraft(key: String) {
         val (lot, next) = tableState.commit(key, ::tradeDate) { UUID.randomUUID().toString() }
         if (lot != null) {
+            val basis = splitTradeDate(state, lot.symbol, app.clock)
+            val stamped = lot.copy(basisDate = basis.toString())
             tableState = next
             draftFocusRequesters.remove(key)
             scope.launch {
-                app.store.addLot(lot)
-                app.scope.launch { app.checkSplits() }
+                app.store.addLot(stamped)
             }
         }
     }
@@ -357,11 +363,11 @@ internal fun LotTable(
             if (!validDate(parsed, today)) return
             requireNotNull(parsed).toString()
         } else today.toString()
-        val lot = Lot(UUID.randomUUID().toString(), sym, shares, cost, date, shares * cost)
+        val basis = splitTradeDate(state, sym, app.clock)
+        val lot = Lot(UUID.randomUUID().toString(), sym, shares, cost, date, shares * cost, basisDate = basis.toString())
         tableState = tableState.copy(entry = EntryState())
         scope.launch {
             app.store.addLot(lot)
-            app.scope.launch { app.checkSplits() }
         }
     }
 
@@ -1048,9 +1054,11 @@ internal fun LotTable(
                             if (validDate(pickedDate, trade)) {
                                 val iso = pickedDate.toString()
                                 when (target) {
-                                    is DateTarget.ForLot -> scope.launch {
-                                        app.store.updateLot(target.lot.id) { it.copy(date = iso, checkedDate = null) }
-                                        app.scope.launch { app.checkSplits() }
+                                    is DateTarget.ForLot -> {
+                                        val basis = splitTradeDate(state, target.lot.symbol, app.clock)
+                                        scope.launch {
+                                            app.store.updateLot(target.lot.id) { it.redated(iso, basis) }
+                                        }
                                     }
                                     is DateTarget.ForDraft -> {
                                         tableState = tableState.edit(target.draft.key) { it.copy(date = iso) }
@@ -1082,7 +1090,11 @@ internal fun LotTable(
         AlertDialog(
             onDismissRequest = { splitDialogLot = null },
             title = { Text(ctx.getString(R.string.lot_split_history) + " · " + lot.symbol) },
-            text = { Column(verticalArrangement = Arrangement.spacedBy(4.dp)) { SplitHistory(lot.asPosition(), currency) } },
+            text = {
+                CompositionLocalProvider(LocalContext provides ctx) {
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) { SplitHistory(lot.asPosition(), currency) }
+                }
+            },
             confirmButton = {
                 TextButton(onClick = { splitDialogLot = null }) { Text(ctx.getString(R.string.action_done)) }
             },

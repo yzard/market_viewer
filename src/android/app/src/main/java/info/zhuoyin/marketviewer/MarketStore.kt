@@ -163,7 +163,11 @@ class MarketStore(
                 val firstIndex = book.lots.indexOfFirst { it.symbol == symbol }
                 val id = group.firstOrNull()?.id ?: "v1-$symbol"
                 val date = parseIsoDate(next.entryDate)?.toString() ?: today().toString()
-                val lot = Lot(id, symbol, next.shares, next.avgCost, date, next.totalCost, next.history, next.dismissed, next.checkedDate)
+                val lot = Lot(
+                    id, symbol, next.shares, next.avgCost, date, next.totalCost,
+                    next.history, next.dismissed, next.checkedDate,
+                    basisDate = group.singleOrNull()?.basisDate,
+                )
                 val updated = book.lots.filterNot { it.symbol == symbol }.toMutableList()
                 if (firstIndex >= 0) updated.add(firstIndex.coerceAtMost(updated.size), lot) else updated.add(lot)
                 prefs.writeLots(book.copy(lots = updated))

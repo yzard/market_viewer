@@ -230,12 +230,12 @@ internal suspend fun checkSplits(
     for ((symbol, group) in state.lots.groupBy(Lot::symbol)) {
         val ticker = state.tickers.find { it.symbol == symbol } ?: Ticker(symbol, "")
         val venue = resolveVenue(ticker, state.snapshot.quotes[symbol]?.venue ?: VenueInfo())
-        val date = venue.tradeDate(clock.instant())
-        val due = group.filter { it.date < date.toString() && it.checkedDate != date.toString() }
+        val date = splitTradeDate(state, symbol, clock)
+        val due = group.filter { it.splitCutoff < date.toString() && it.checkedDate != date.toString() }
         if (due.isEmpty()) continue
         val attempt = date.toString() to due
         if (splitAttempts[symbol] == attempt) continue
-        val earliest = due.mapNotNull { parseIsoDate(it.date) }.minOrNull() ?: continue
+        val earliest = due.mapNotNull { parseIsoDate(it.splitCutoff) }.minOrNull() ?: continue
         val events = try { yahoo.splits(symbol, earliest, venue.zone, clock) }
             catch (_: IOException) { splitAttempts[symbol] = attempt; continue }
         splitAttempts[symbol] = attempt

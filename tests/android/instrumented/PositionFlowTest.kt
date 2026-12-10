@@ -44,7 +44,7 @@ class PositionFlowTest {
                 ui.waitUntil(6000) { runBlocking { app.store.state.first().positions["NVDA"]?.shares == 12.0 } }
                 ui.onNodeWithText("Done").performClick()
                 runBlocking {
-                    app.store.updateLot(lotId) { it.copy(date = "2024-06-03", checkedDate = null) }
+                    app.store.updateLot(lotId) { it.copy(date = "2024-06-03", basisDate = "2024-06-05", checkedDate = null) }
                     app.checkSplits()
                 }
                 ui.onNodeWithText("Adjusted for 10-for-1 split on Jun 10, 2024").performScrollTo().assertIsDisplayed()
