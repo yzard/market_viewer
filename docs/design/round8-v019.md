@@ -13,7 +13,7 @@ Source line references are to `src/android/app/src/main/java/info/zhuoyin/market
 | N1 | Narrow sidebar header timezone | The compact header status splits into two lines. Line 2 is always the wall clock with its zone: `Sun 10:48 PM EST` (`EDT` in summer) / `周日 22:48 美东时间`. It never ellipsizes at `264dp`, even at `1.3×` font scale. |
 | N2 | Landscape edit: `Remove Position` | `Remove` moves out of the scrolling form into the **sticky footer**, left of `Save Position`. Both stay above the IME. |
 | N3 | Landscape add/edit: Save clear of IME | Save and Remove bounds satisfy `bottom ≤ imeTop − 8dp` and `top ≥ safeDrawingTop`. Instrumented bounds tests cover both hosts (sheet and dialog), add and edit, and three landscape devices. |
-| 1 | Widget rows | One line per row: `symbol` · `session quote` · `sparkline` · `regular price block`. Fonts get 1–1.5sp larger. Whole-row math and corner insets are unchanged. A width-fit ladder (L0–L4) applies to the whole widget. 2×2 and 2×4 have no company name. **4×4 keeps the company name, always on line 2.** |
+| 1 | Widget rows | One line per row: `symbol` · `session quote` · `sparkline` · `regular price block`. Fonts get 1–1.5sp larger. Whole-row math and corner insets are unchanged. A width-fit ladder (L0–L4) applies to the whole widget. 2×2 and 2×4 have no company name. **4×4 keeps the company name, always on line 2.** **Amended by [round8b-widget-columns.md](round8b-widget-columns.md):** the sparkline is never hidden, and the session quote is a fixed-width, right-aligned column (§1.7). |
 | 2 | Screen-on widget refresh | `ACTION_SCREEN_ON` + `ACTION_USER_PRESENT` are **context-registered** in `MarketApplication.onCreate`. They redraw from cache right away, then enqueue a debounced, network-constrained expedited `OneTimeWorkRequest`. Delivery is **best-effort**: on Android 14+ these broadcasts are deferred while the process is cached, and lost after the process dies. Periodic WorkManager and alarms remain the guaranteed backstop. |
 | 3 | Business News | The bottom peek dock, its swipe and tap triggers, and every route to `NewsScreen` are removed. A restored `page == "News"` is coerced to `"Stocks"`. News is no longer fetched. |
 | 4 | Launch refresh + stale banner | Every activity `ON_START` runs one full `refresh()` right away and resets the poller. The yellow banner shows **only** when the newest successful quote data is **≥ 2 h** old (`STALE_AFTER_MS = 7_200_000`) and a refresh attempt this foreground has already finished. |
@@ -30,6 +30,10 @@ Source line references are to `src/android/app/src/main/java/info/zhuoyin/market
 | [widget-2x2-sidebyside-overnight-dark](mockups/widget-2x2-sidebyside-overnight-dark.html) · [light](mockups/widget-2x2-sidebyside-overnight-light.html) | Item 1: 2×2 at `168×162` (L2), Fold cover `132×140` (L4), inner landscape `196×156` (L2) |
 | [widget-2x4-sidebyside-overnight-dark](mockups/widget-2x4-sidebyside-overnight-dark.html) · [light](mockups/widget-2x4-sidebyside-overnight-light.html) | Item 1: 2×4 at `336×162` (L0), Fold cover `268×140` (L1) |
 | [widget-4x4-sidebyside-overnight-dark](mockups/widget-4x4-sidebyside-overnight-dark.html) · [light](mockups/widget-4x4-sidebyside-overnight-light.html) | Item 1: 4×4 at `336×346` (L0 + company line), Fold cover `268×292` (L1) |
+| [widget-2x2-sparkline-sessioncol-overnight-dark](mockups/widget-2x2-sparkline-sessioncol-overnight-dark.html) · [light](mockups/widget-2x2-sparkline-sessioncol-overnight-light.html) | §1.7 (round 8b): 2×2 with the sparkline always shown and a right-aligned session column (`168×162` L4, `168×200` L4, `196×156` L2) |
+| [widget-2x2-cover-sparkline-overnight-dark](mockups/widget-2x2-cover-sparkline-overnight-dark.html) | §1.7: Fold cover 2×2 on one line with the sparkline (`132×140` L6, `152×180` L5) |
+| [widget-2x4-sessioncol-overnight-dark](mockups/widget-2x4-sessioncol-overnight-dark.html) · [light](mockups/widget-2x4-sessioncol-overnight-light.html) | §1.7: 2×4 session column (`336×162` L0, `268×140` L1) |
+| [widget-4x4-sessioncol-overnight-dark](mockups/widget-4x4-sessioncol-overnight-dark.html) | §1.7: 4×4 session column with the company on line 2 (`336×346` L0, `268×292` L1) |
 | [two-pane-header-en-dark](mockups/two-pane-header-en-dark.html) · [two-pane-header-zh-dark](mockups/two-pane-header-zh-dark.html) | N1: 264 dp sidebar header with a wrapped zone line |
 | [position-edit-landscape-ime-dark](mockups/position-edit-landscape-ime-dark.html) · [position-add-landscape-ime-dark](mockups/position-add-landscape-ime-dark.html) | N2 / N3: sticky footer above the IME with an 8 dp margin |
 | [list-no-news-dark](mockups/list-no-news-dark.html) | Item 3: list without the news dock |
@@ -183,6 +187,14 @@ Insets come from `system_app_widget_background_radius` (`hInset 12–15dp`, `vIn
 - Every integer height `130..220dp` × {overnight, regular}: row counts equal v0.1.8 (`WholeRowTest` unchanged).
 - 4×4: company `R.id.company` is `VISIBLE` in all sessions. 2×2/2×4: `R.id.company` (now only the L4 stacked slot) is never bound to `ticker.name`.
 - Screenshot tests: the six `widget-*-sidebyside-overnight-*` states.
+
+### 1.7 Round 8b amendment — sparkline always, right-aligned session column
+Full spec: [round8b-widget-columns.md](round8b-widget-columns.md). It supersedes §1.1 (session position), §1.3 (ladder), §1.4 (expected levels) and §1.6 (test expectations).
+
+- **The sparkline is never hidden**, on any size or level. The ladder drops the session `%` (L1), then the glyph (L2; the price takes `session.tint`), then steps fonts and gaps down (2×2 L3–L6, 2×4/4×4 L3–L5). The sparkline gets narrower only at the last levels, with a floor of 2×2 `20×14`, 2×4/4×4 `40dp`. **Old L2/L3 (hidden) and L4 (stacked) are deleted.**
+- **The session quote is a fixed-width, end-aligned column** directly before the sparkline. Its width (`sessionCol`) is decided once per widget from the worst-case digit-count template at the chosen level. Rows without a print keep the column, empty. The sparkline and price block (fixed `priceCol`) are at the same `x` on every row. When no row has a print, the column is removed widget-wide.
+- **Expected levels:** 2×2 ref `168` **L4** (symbol `12`, session `9.5`, spark `28×16`); inner landscape `196` **L2**; Fold cover `152` **L5** (spark `24×15`); Fold cover `132` **L6** (compact session price `668`, spark `20×14`; needs Zhuo's sign-off). 2×4/4×4: **L0** everywhere except the `268dp` cover, which is **L1**.
+- 4×4 keeps the company name on line 2. It spans the symbol slot and the session column, with no conflict.
 
 ---
 
