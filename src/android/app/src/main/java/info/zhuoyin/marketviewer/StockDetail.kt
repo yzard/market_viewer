@@ -41,6 +41,7 @@ fun StockDetail(app: MarketApplication, ticker: Ticker, quote: Quote?, member: I
     val ctx = androidx.compose.ui.platform.LocalContext.current
     val locale = LocalAppLocale.current
     val p = LocalPalette.current
+    val backLabel = ctx.getString(when (origin) { "Stocks" -> R.string.stocks; "PnL" -> R.string.pnl_title; else -> R.string.action_search })
     val symbol = ticker.symbol
     var range by rememberSaveable { mutableStateOf(ChartRange.Day) }
     var request by remember { mutableIntStateOf(0) }
@@ -169,10 +170,10 @@ fun StockDetail(app: MarketApplication, ticker: Ticker, quote: Quote?, member: I
             Column {
                 Row(Modifier.fillMaxWidth().height(when { compact -> 44.dp; paired -> 40.dp; else -> 52.dp }).padding(start = 8.dp, end = 16.dp),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                    if (origin != null) Row(Modifier.height(48.dp).clickable(onClick = back).semantics { contentDescription = ctx.getString(R.string.nav_back_to, if (origin == "Stocks") ctx.getString(R.string.stocks) else ctx.getString(R.string.action_search)) },
+                    if (origin != null) Row(Modifier.height(48.dp).clickable(onClick = back).semantics { contentDescription = ctx.getString(R.string.nav_back_to, backLabel) },
                         verticalAlignment = Alignment.CenterVertically) {
                         BackChevron()
-                        Label(ctx.getString(if (origin == "Stocks") R.string.stocks else R.string.action_search), 16, p.accent)
+                        Label(backLabel, 16, p.accent)
                     }
                     else Row(Modifier.weight(1f).padding(start = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Label(symbol, 28, p.text, Modifier.alignByBaseline(), FontWeight.Bold)
@@ -193,7 +194,7 @@ fun StockDetail(app: MarketApplication, ticker: Ticker, quote: Quote?, member: I
                                 if (removing) app.store.editList { list -> list.filterNot { it.symbol == symbol } }
                                 snack.currentSnackbarData?.dismiss()
                                 if (removing) {
-                                    if (snack.undo(ctx,ctx.getString(R.string.detail_removed_snack, symbol),ctx.getString(R.string.action_undo)) == SnackbarResult.ActionPerformed) {
+                                    if (snack.undo(ctx,ctx.getString(if (position != null) R.string.list_removed_kept_snack else R.string.detail_removed_snack, symbol),ctx.getString(R.string.action_undo)) == SnackbarResult.ActionPerformed) {
                                         app.addOrRestore(ticker,member,saved,false)
                                     }
                                 } else {
@@ -288,7 +289,7 @@ fun StockDetail(app: MarketApplication, ticker: Ticker, quote: Quote?, member: I
                                     Crossfade(chart.range, Modifier.alpha(if (switching) .45f else 1f), animationSpec = tween(150), label = "Range") { target ->
                                         val data = if (target == chart.range) chart else cache[target]
                                         if (data?.range == ChartRange.Day && schedule != null)
-                                            DayChart(symbol,data,schedule,print,regular,invert,salesPending)
+                                            TradeDayPager(app,symbol,data,schedule,print,regular,invert,salesPending,cache[ChartRange.Month])
                                         else if (data != null && data.bars.isNotEmpty()) CandleChart(symbol,data,regular,invert)
                                     }
                                     if (switching) LinearProgressIndicator(Modifier.fillMaxWidth().height(2.dp))

@@ -48,6 +48,8 @@ class SessionHeaderTest {
             plot.performTouchInput {
                 down(androidx.compose.ui.geometry.Offset(width-44*density-0.1f,centerY))
             }
+            ui.mainClock.advanceTimeBy(260)
+            ui.waitUntil(3000) { ui.onAllNodesWithText("Candle · 7:59 PM").fetchSemanticsNodes().isNotEmpty() }
             ui.onNodeWithText("O 133.63  H 133.63  L 133.63  C 133.63").assertIsDisplayed()
             ui.onNodeWithText("Candle · 7:59 PM").assertIsDisplayed()
             plot.performTouchInput { up() }

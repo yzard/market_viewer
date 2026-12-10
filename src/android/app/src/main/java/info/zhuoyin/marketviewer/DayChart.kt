@@ -27,7 +27,7 @@ private data class Band(val session: Session, val start: Long, val end: Long, va
 
 @Composable
 internal fun DayChart(symbol: String, history: ChartHistory, market: MarketSchedule, print: SessionPrint?,
-    regular: RegularSession?, invert: Boolean, salesPending: Boolean) {
+    regular: RegularSession?, invert: Boolean, salesPending: Boolean, pageable: Boolean, historical: Boolean, dayClose: Double?, liveMark: Double?) {
     val ctx = androidx.compose.ui.platform.LocalContext.current
     val p = LocalPalette.current
     val day = market.window
@@ -39,11 +39,11 @@ internal fun DayChart(symbol: String, history: ChartHistory, market: MarketSched
     val candle = bars.firstOrNull { it.time == selection }
     val sale = points.firstOrNull { it.time == selection }
     val stale = market.session == Session.OVERNIGHT && staleSales(points.lastOrNull()?.time,print?.time)
-    val reference = if (history.marketTime != null && history.marketTime < day.regular) regular?.close else regular?.previous
+    val reference = if (historical) dayClose else if (history.marketTime != null && history.marketTime < day.regular) regular?.close else regular?.previous
     val volume = remember(bars) { bars.maxOfOrNull { it.volume } ?: 0 }
-    val prices = remember(bars, points, reference) {
-        val low = listOfNotNull(bars.minOfOrNull(Candle::low), points.minOfOrNull(LastSale::price), reference).minOrNull()
-        val high = listOfNotNull(bars.maxOfOrNull(Candle::high), points.maxOfOrNull(LastSale::price), reference).maxOrNull()
+    val prices = remember(bars, points, reference, liveMark) {
+        val low = listOfNotNull(bars.minOfOrNull(Candle::low), points.minOfOrNull(LastSale::price), reference, liveMark).minOrNull()
+        val high = listOfNotNull(bars.maxOfOrNull(Candle::high), points.maxOfOrNull(LastSale::price), reference, liveMark).maxOrNull()
         if (low == null || high == null) null else low..high
     }
     val scale = remember(day, history.interval, reference) { PriceScale() }.bounds(prices)
@@ -59,7 +59,14 @@ internal fun DayChart(symbol: String, history: ChartHistory, market: MarketSched
         Band(Session.PRE_MARKET,day.pre,day.regular,ctx.getString(R.string.chart_zone_pre)),Band(Session.REGULAR,day.regular,day.close,ctx.getString(R.string.chart_zone_regular)),
         Band(Session.AFTER_HOURS,day.close,day.end,ctx.getString(R.string.chart_zone_post))).filter { it.end > it.start }
     Column {
-        ChartReadout(regular,candle,sale,history)
+        if (historical && candle == null) {
+            val delta = historicalGain(liveMark, dayClose)
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Label(ctx.getString(R.string.chart_vs_close,date,formatPrice(dayClose)),12,p.secondary)
+                Label(delta?.let { "${formatChange(it.amount,false)} (${formatChange(it.percent,true)})" } ?: "—",
+                    12,if (delta == null) p.secondary else p.market(delta.amount,invert).stroke)
+            }
+        } else ChartReadout(regular,candle,sale,history, historical)
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             val compact = maxWidth < 345.dp
             val total = LocalChartHeight.current
@@ -75,11 +82,20 @@ internal fun DayChart(symbol: String, history: ChartHistory, market: MarketSched
                 }
                 awaitEachGesture {
                     val down = awaitFirstDown()
+                    if (pageable) {
+                        val endedOrDragged = withTimeoutOrNull(200L) {
+                            do {
+                                val move = awaitPointerEvent().changes.first()
+                            } while (move.pressed && !move.isConsumed && (move.position-down.position).getDistance() < viewConfiguration.touchSlop)
+                            true
+                        }
+                        if (endedOrDragged == true) return@awaitEachGesture
+                    }
                     select(down.position.x)
                     do {
                         val touch = awaitPointerEvent().changes.first()
-                        if (touch.pressed) select(touch.position.x)
-                    } while (touch.pressed && !touch.isConsumed)
+                        if (touch.pressed) { select(touch.position.x); touch.consume() }
+                    } while (touch.pressed)
                     selection = null
                 }
             }.semantics {
@@ -173,7 +189,7 @@ internal fun DayChart(symbol: String, history: ChartHistory, market: MarketSched
                                     drawCircle(tint,2.5.dp.toPx(),Offset(x(point.time),y(point.price)))
                             }
                             if (!salesPending && us && points.isEmpty() && bars.none { it.time in day.start until day.overnightEnd }) {
-                                label(if (market.session == Session.OVERNIGHT) ctx.getString(R.string.chart_hint_no_prints_active) else ctx.getString(R.string.chart_hint_no_prints_done),
+                                label(if (historical) ctx.getString(R.string.chart_no_overnight) else if (market.session == Session.OVERNIGHT) ctx.getString(R.string.chart_hint_no_prints_active) else ctx.getString(R.string.chart_hint_no_prints_done),
                                     3.dp.toPx(),pane - 8.dp.toPx(),p.secondary,9)
                             }
                             if (market.session == Session.PAUSED && us) {
@@ -197,6 +213,10 @@ internal fun DayChart(symbol: String, history: ChartHistory, market: MarketSched
                         }
                         label(market.zoneLabel(now, true),size.width,size.height-3.dp.toPx(),p.secondary,10,Paint.Align.RIGHT)
                     } finally { drawContext.canvas = original }
+                }
+                if (historical && liveMark != null) {
+                    drawLine(Color(p.accent), Offset(0f,y(liveMark)),Offset(width,y(liveMark)),1.dp.toPx(),pathEffect = dashed)
+                    label(ctx.getString(R.string.chart_now),size.width,y(liveMark)-2.dp.toPx(),p.accent,10,Paint.Align.RIGHT)
                 }
                 clipRect(right = width,bottom = bottom) {
                     val nightTint = Color(Session.OVERNIGHT.tint(p))

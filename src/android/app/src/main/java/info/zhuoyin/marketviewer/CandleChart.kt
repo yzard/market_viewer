@@ -27,7 +27,7 @@ internal fun readoutText(regular: RegularSession?, candle: Candle?, sale: LastSa
 }
 
 @Composable
-internal fun ChartReadout(regular: RegularSession?, candle: Candle?, sale: LastSale?, history: ChartHistory) {
+internal fun ChartReadout(regular: RegularSession?, candle: Candle?, sale: LastSale?, history: ChartHistory, historical: Boolean = false) {
     val locale = LocalAppLocale.current
     val ctx = androidx.compose.ui.platform.LocalContext.current
     val p = LocalPalette.current
@@ -35,7 +35,7 @@ internal fun ChartReadout(regular: RegularSession?, candle: Candle?, sale: LastS
         else ctx.getString(R.string.chart_ohlc_fmt,formatPrice(candle?.open ?: regular?.open),formatPrice(candle?.high ?: regular?.high),
             formatPrice(candle?.low ?: regular?.low),formatPrice(candle?.close ?: regular?.close))
     val readoutLabel = when {
-        candle != null -> ctx.getString(R.string.chart_readout_candle,history.timeLabel(candle.time,if (history.range == ChartRange.Day) "h:mm a" else "MMM d h:mm a",locale))
+        candle != null -> ctx.getString(R.string.chart_readout_candle,history.timeLabel(candle.time,if (history.range == ChartRange.Day && !historical) "h:mm a" else "MMM d h:mm a",locale))
         sale != null -> ctx.getString(R.string.chart_readout_sale,history.timeLabel(sale.time,"h:mm a",locale))
         else -> regular?.label ?: ctx.getString(R.string.stats_unavailable)
     }
