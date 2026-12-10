@@ -4,23 +4,20 @@ Follow-up to [round8-v019.md](round8-v019.md) §1 and [widgets.md](widgets.md) �
 
 Source references are to `src/android/app/src/main/java/info/zhuoyin/marketviewer/StockWidget.kt` and `src/android/app/src/main/res/layout/widget_row.xml` at `8144017`.
 
-## Implementation amendment
+## Review & Implementation Amendment
 
-The approved cover layout keeps the full session price at every level. The L6 compact-price proposal and its mockups below record the original design.
-The smallest inline style uses 9 / 8 / 9.5 / 7.5 for symbol, session price, regular price and change. Its three gaps are 2 dp each.
-The sparkline can narrow to 16 dp. The renderer gives it any spare width after it fits the text.
-If a narrow window cannot fit the inline price and a readable symbol, the price sits below the sparkline.
-Every row without a current print reserves an empty cell, including during pre-market and post-market handoffs.
-The renderer measures the formatted strings in device pixels once per dataset. The widest session quote and regular price block set the columns.
-The emulator measurements and captures are in the [widget manifest](../screenshots/v0.1.9-widgets/MANIFEST.md).
+- **No cents dropped at any size or level.** The earlier draft proposed an L6 whole-dollar compact session price (`668.42 → 668`) for the `132dp` Fold cover; that proposal is **rejected and removed**.
+- **Approved `132dp` cover layout (L6 full-precision inline):** `9 / 8 / 9.5 / 7.5` (`symbol / session / price / % capsule`), gaps `2 / 2 / 2`, sparkline inline floor `16×14dp`, with any remaining horizontal spare width returned to the sparkline up to `28×14dp` (yielding `~18–20×14dp` on the default 3-digit watchlist). Verified crisp and unclipped on Pixel 6 API 35 emulator renders ([widget manifest](../screenshots/v0.1.9-widgets/MANIFEST.md)).
+- **Overflow fallback (L6-stacked, session-under-sparkline):** only if even L6 inline cannot fit a readable symbol (`symbolSlot < 0.85 × need`, e.g., 4-digit prices on `132dp` or a widget resized `< 126dp`), the full-precision session price (`9.5sp`, tinted, end-aligned) moves directly beneath a `28×12dp` sparkline inside a fixed-width middle column.
+- **Exact measurement & waiting rows:** the renderer measures actual formatted `displayText` strings in device pixels once per dataset (with `☀\uFE0E` text-presentation selector for pre-market). Every row without a current print reserves an empty cell, including during pre-market and post-market waiting handoffs.
 
 ## 0. Decision Summary
 
 | # | Request (Zhuo) | Decision |
 |---|---|---|
-| 1 | The sparkline is never dropped, on any size, including the 2×2 `168dp` reference and the Fold cover | No ladder level hides the sparkline. When a row is too wide, the ladder drops content first (session `%`, then glyph), then steps fonts and gaps down. The sparkline gets narrower only at the last two 2×2 levels, and never below a floor: **2×2 `20×14dp`**, **2×4/4×4 `40dp`**. The old L2/L3 ("sparkline hidden") and L4 ("stacked, sparkline hidden") levels are deleted. |
-| 1a | Fold cover 2×2 (`132dp` / `152dp`) | Both stay on **one line** with the sparkline. `152dp` → **L5**: full-precision session price at `9sp`, sparkline `24×15`. `132dp` → **L6**: the session price is shown in a compact form (`668`, not `668.42`) at `9.5sp`, sparkline `20×14`. §4 shows that `132dp` cannot fit a full-precision session price on one line at any font `≥ 8.5sp`. **L6 needs Zhuo's sign-off** (§4.3). |
-| 2 | Right-align the session quote | The session quote is a **fixed-width, end-aligned column** directly before the sparkline. Its width is the same on every row of the widget and is decided once per widget from the worst-case content at the chosen level. Rows without an extended print keep the column, but empty, so the sparkline and price block never move. The symbol takes the remaining width on the left. |
+| 1 | The sparkline is never dropped, on any size, including the 2×2 `168dp` reference and the Fold cover | No ladder level hides the sparkline. When a row is too wide, the ladder drops content first (session `%`, then glyph), then steps fonts and gaps down. The sparkline gets narrower only at the last two 2×2 levels, and any spare width at the chosen level is returned to the sparkline up to its base width. Inline floors: **2×2 `16×14dp`** (expands to `~18–20×14dp` on `132dp` cover), **2×4/4×4 `40dp`**. The old L2/L3 ("sparkline hidden") and L4 ("stacked under symbol, sparkline hidden") levels are deleted. |
+| 1a | Fold cover 2×2 (`132dp` / `152dp`) | Both keep **full-precision session prices** (never drop cents) on **one line** with the sparkline. `152dp` → **L5**: full-precision session price at `9sp`, sparkline `24×15` (plus spare width). `132dp` → **L6**: full-precision session price (`668.42`) at `8sp` with `9sp` symbol, `9.5sp` price, `7.5sp` capsule, gaps `2/2/2`, sparkline `16×14` floor (expanding with spare width to `~18–20×14`). If an even narrower window or 4-digit prices cannot fit L6 inline without squeezing the symbol past `0.85×`, **L6-stacked** puts the full-precision session price directly **under the sparkline** (`28×12`), never dropping cents (§4). |
+| 2 | Right-align the session quote | The session quote is a **fixed-width, end-aligned column** directly before the sparkline. Its width is the same on every row of the widget and is decided once per widget from the widest formatted session quote at the chosen level. Rows without an extended print keep the column, but empty, so the sparkline and price block never move. The symbol takes the remaining width on the left. |
 | 2a | 4×4 company name | It stays on line 2 under the symbol and can extend under the empty part of the session column. **No conflict**: the session column is on line 1 only. |
 
 Mockups: §8.
@@ -50,7 +47,8 @@ Every element to the right of the symbol has a **fixed width for the whole widge
 | `R.id.session_quote` | `wrap_content`, `layout_marginStart 4dp`, `ellipsize end`, `GONE` when there is no print | `wrap_content` in XML. At runtime: `setWidth(px(g1 + sessionCol))`, `setViewPadding(start = px(g1))`, `android:gravity="end"`, `ellipsize none`. **Always `VISIBLE`** while the widget has a session column; rows without a print get `""`. It is `GONE` only when the whole widget has no session column (§3.3). The static `layout_marginStart` is removed, because the gap is now padding inside the fixed width (`setViewLayoutMargin` is API 31+). |
 | `R.id.company` | 4×4 company, 2×2 L4 stacked slot | **4×4 company only.** It is never bound on 2×2/2×4. |
 | `R.id.identity` | `paddingEnd 4dp` when the chart is shown | `paddingEnd = g2`, always (the chart is always shown). |
-| `R.id.chart` | `GONE` at L2+ and W1 | **Always `VISIBLE`.** Bitmap `sparkW × sparkH` from the level table. |
+| `R.id.chart` | `GONE` at L2+ and W1 | **Always `VISIBLE`.** Wrapped in a vertical middle `LinearLayout` (`gravity="end"`) with `R.id.stacked_quote`. Bitmap `sparkW × sparkH` from the level table (with spare-width expansion, §3.4). |
+| `R.id.stacked_quote` | *(new)* | `GONE` at all inline levels (L0–L6). Used **only** for the L6-stacked overflow fallback (§4.3), showing the full-precision session price end-aligned directly beneath `R.id.chart` in a fixed-width middle column. |
 | `R.id.numbers` | `wrap_content`, `paddingStart 4dp` | `paddingStart = g3`. Its width is pinned through its children: `R.id.price.setWidth(px(priceCol))` with `gravity end`, and `R.id.change.setWidth(px(cap))`. This makes the price block the same width on every row. |
 
 All of these calls work through `RemoteViews` on every supported API level (`TextView.setWidth`, `setViewPadding`, and `setTextViewTextSize` are remotable).
@@ -66,7 +64,7 @@ All of these calls work through `RemoteViews` on every supported API level (`Tex
 
 Choose **one level for the whole widget**: the lowest level at which every row fits with no ellipsis on any number (§3.4). All rows use that level.
 
-Levels may drop **only the session `%` (L1) and the glyph (L2)**. After L2, only fonts, gaps and (last resort) sparkline width change. **No level hides the sparkline, and no level stacks the session quote.**
+Levels may drop **only the session `%` (L1) and the glyph (L2)**. After L2, only fonts, gaps and (last resort) sparkline width change. **Cents are never dropped, no level hides the sparkline, and no level stacks the session quote under the symbol.** (Only the L6-stacked overflow fallback in §4.3 places the full-precision session price under the sparkline when even L6 inline cannot fit a readable symbol.)
 
 ### 2.1 2×2 (`WidgetSize.Small`)
 
@@ -77,8 +75,10 @@ Levels may drop **only the session `%` (L1) and the glyph (L2)**. After L2, only
 | **L2** | `668.42` (tinted) | `14` | `10.5` | `13` (`15`) | `48×15.5`, `10sp` | `28×16` | `4 / 6 / 6` |
 | **L3** | `668.42` (tinted) | `13` | `10` | `12.5` (`15`) | `44×15`, `9.5sp`, pad 4 | `28×16` | `3 / 4 / 4` |
 | **L4** | `668.42` (tinted) | `12` | `9.5` | `12` (`14.5`) | `40×15`, `9sp`, pad 4 | `28×16` | `2 / 3 / 3` |
-| **L5** | `668.42` (tinted) | `11` | `9` | `11` (`13.5`) | `35×14`, `8.5sp`, pad 3 | **`24×15`** (narrowed) | `2 / 2 / 3` |
-| **L6** | `668` (tinted, compact price §4.2) | `10.5` | `9.5` | `10.5` (`13`) | `33×14`, `9sp`, pad 2 | **`20×14`** (floor) | `2 / 2 / 3` |
+| **L5** | `668.42` (tinted) | `11` | `9` | `11` (`13.5`) | `35×14`, `8.5sp`, pad 3 | **`24×15`** (expands up to `28×15`) | `2 / 2 / 3` |
+| **L6** | `668.42` (tinted, full precision §4.2) | `9` | `8` | `9.5` (`12.5`) | `31×14`, `7.5sp`, pad 2 | **`16×14`** floor (expands up to `28×14`) | `2 / 2 / 2` |
+
+*L6-stacked overflow fallback (§4.3):* if at L6 (`width < 240dp`, session active) `symbolSlot < 0.85 × need` (e.g., 4-digit prices on `132dp` or `< 126dp`), keep full precision by placing the session price (`9.5sp` tinted, end-aligned) under a `28×12` sparkline (`symbol 11.5sp`, falling back to `9sp` if still tight).
 
 ### 2.2 2×4 (`Medium`) and 4×4 (`Large`)
 
@@ -96,7 +96,7 @@ Levels may drop **only the session `%` (L1) and the glyph (L2)**. After L2, only
 L3–L5 are not reached on any device in §5 with the default watchlist. They exist for unusually wide watchlists, such as 4-digit prices or `|%| ≥ 10`.
 
 ### 2.3 Sizes that do not change
-Row heights, the §3.5.4 whole-row formula, visible-row counts, the peek rule, the scroll pill, the caption bar, the header, and the footer are all unchanged. Every 2×2 level has a right column of at most `31.5dp` (L4 `14.5 + 1 + 15 = 30.5`, L5 `28.5`, L6 `28`), so the `32dp` row minimum still holds. The 4×4 left column (`18 + 1 + 12.5 = 31.5dp`) is unchanged at L0–L2.
+Row heights, the §3.5.4 whole-row formula, visible-row counts, the peek rule, the scroll pill, the caption bar, the header, and the footer are all unchanged. Every 2×2 level has a right column of at most `31.5dp` (L4 `14.5 + 1 + 15 = 30.5`, L5 `28.5`, L6 `12.5 + 1 + 14 = 27.5`), and the L6-stacked middle column is `12 + 1 + 11 = 24dp`, so the `32dp` row minimum still holds. The 4×4 left column (`18 + 1 + 12.5 = 31.5dp`) is unchanged at L0–L2.
 
 ---
 
@@ -105,16 +105,17 @@ Row heights, the §3.5.4 whole-row formula, visible-row counts, the peek rule, t
 All widths are in dp, rounded **up** to a whole dp. They are measured with `TextPaint` at the level's typeface and size.
 
 ### 3.1 Session column (`sessionCol`)
-`sessionCol = ceil(max(template(level), awaiting(level)))`
-- `template(level)` is the row text built from the **widest content the watchlist can show at this level**. Digits are `tnum`, so every digit has the same width, and the template only needs the digit counts: `glyph + " " + 8…8.88 + " " + "+8.88%"`. Use the largest integer-digit count among the rows' session prices, and the largest integer-digit count among their session `%`. `+` is used as the sign because it is the widest sign. At L2+ the glyph is omitted. At L6 the compact form from §4.2 is used.
-- `awaiting(level)`: on 2×4/4×4 only, the H3 waiting text is `☀ Awaiting` / `☀ 等待报价` (L0) or `☀ —` (L1+). On 2×2 it is `0` (2×2 shows nothing while waiting, unchanged).
-- The glyph is `0.8em`, followed by `2dp`. The gap between price and `%` is a `3dp` space.
+`sessionCol = ceil(max over rows of measure(displayText))`
+- Measure the **actual formatted `displayText` strings** across the watchlist once per dataset in device pixels using `TextPaint` at the level's typeface (`sans-serif-medium`) and size (`tnum`). Using actual formatted strings avoids over-allocating unused dp on tight 2×2 screens while keeping every row's column width identical.
+- Pre-market sun glyphs use `☀\uFE0E` (text presentation selector) so Android does not substitute a wider color emoji.
+- Rows without an active print (including pre-market and post-market waiting handoffs) return `null` from `sessionLine()` and render `""` inside the same fixed-width column so the sparkline never shifts.
+- At L6, the session price stays **full precision** (e.g., `668.42`, never compacted to whole dollars).
 
-Values for the default watchlist (3-digit prices, `|%| < 10`):
+Typical values for the default watchlist (3-digit prices, `|%| < 10`):
 
 | | L0 | L1 | L2 | L3 | L4 | L5 | L6 |
 |---|---|---|---|---|---|---|---|
-| 2×2 | `81` | `44` | `33` | `32` | `30` | `29` | `17` |
+| 2×2 | `81` | `44` | `33` | `32` | `30` | `29` | `25` |
 | 2×4 / 4×4 | `88` | `48` | `36` | `35` | `33` | `32` | — |
 
 ### 3.2 Price column (`priceCol`) and capsule (`cap`)
@@ -126,18 +127,20 @@ Values for the default watchlist (3-digit prices, `|%| < 10`):
 - **Some rows have a print** (overnight, pre or post): every row reserves `g1 + sessionCol`. A row without a print (IBKR in the mockups, `SPCX` unavailable, a ticker without a print) gets empty text in the same fixed-width view. Its sparkline and price block sit at exactly the same `x` as the rows above and below it.
 - **No row has session content** (regular hours, paused, closed, or every quote without a print): `sessionCol = 0`, `g1 = 0`, and `R.id.session_quote` is `GONE` on every row. The ladder runs again without the column. Fonts can then go back up (for example, the 2×2 ref is L0 with `14sp` symbols during regular hours). The level is still widget-wide, so all rows stay aligned.
 
-### 3.4 Fit test
+### 3.4 Fit test, spare-width sparkline expansion, and overflow fallback
 `symbolSlot = innerWidth − (g1 + sessionCol) − g2 − sparkW − g3 − priceCol`, where `innerWidth = width − 2·hInset`.
 
 A level fits when `need ≤ symbolSlot`, with `need = max over rows of min(measure(symbol), 3.0em × symbolSp)`.
 
 The `3.0em` cap is about one wide 4-letter symbol (`AMZN` ≈ `2.88em` Bold). It keeps one long symbol (`BRK-B`, `BTC-USD`) from pushing the whole widget down to small type. A symbol wider than `symbolSlot` first gets `ScaleXSpan(max(0.85, slot / width))` and then ellipsizes at the end. **Numbers never ellipsize**: the session column and the price column are sized to their content.
 
-If even L6 (2×2) or L5 (2×4/4×4) fails, the widget uses that last level and only the symbol condenses or ellipsizes, as above.
+- **Spare-width sparkline expansion:** once a level passes `need ≤ symbolSlot`, if `sparkW < baseSparkW` (e.g., 2×2 L5 `24dp` or L6 `16dp`), give `min(baseSparkW − sparkW, floor(symbolSlot − need))` back to `sparkW` and recompute `symbolSlot`. This ensures the sparkline narrows only by the exact amount needed.
+- **Narrow-resized 2×4/4×4 (`width < 240dp`):** if a launcher resizes a Medium/Large widget below `240dp`, append 2×2 L3–L6 to the candidate list so the sparkline is never hidden and numbers never clip.
+- **L6-stacked overflow fallback:** if the last level still fails on a narrow widget (`width < 240dp`, `sessionCol > 0`, `symbolSlot < 0.85 × need`), switch to the **session-under-sparkline** fallback (§4.3) rather than dropping cents or hiding the sparkline. Otherwise (e.g., wide widget), use the last level and condense/ellipsize only the symbol.
 
 ---
 
-## 4. Fold Cover 2×2 — Why `132dp` Needs a Compromise
+## 4. Fold Cover 2×2 — `132dp` Full-Precision Decision
 
 ### 4.1 The arithmetic (`R = 28`, `hInset 12`, inner `108dp`; widest default symbol `AMZN`)
 Roboto widths: tnum digit `0.568em`, `.` `0.279em`, Bold caps ≈ Medium × 1.03.
@@ -146,27 +149,28 @@ Roboto widths: tnum digit `0.568em`, `.` `0.279em`, Bold caps ≈ Medium × 1.03
 |---|---|---|---|---|---|---|---|
 | L5 type (`11 / 9 / 11`) | `31.7` | `29` | `24` | `35` | `7` | `126.7` | **−18.7** |
 | All `≈ 9sp` (`10 / 8.5 / 10.5`), spark `20` | `28.8` | `27` | `20` | `34` | `7` | `116.8` | **−8.8** |
-| Floor that fits: symbol `9`, session `8`, price `9.5`, capsule `7.5sp`, spark `16` | `25.9` | `25` | `16` | `31` | `6` | `103.9` | fits |
+| **L6 (approved):** symbol `9`, session `8`, price `9.5`, capsule `7.5sp`, spark `16` floor | `25.9` | `25` | `16` (+4 spare → `20`) | `31` | `6` | `103.9` | **fits (+4.1)** |
 
-**Minimum sizes for a same-line, full-precision row at `132dp`:** symbol `9sp` Bold, session `8sp`, price `9.5sp`, capsule `7.5sp`, sparkline `16dp`. That is below legibility for a cover screen at arm's length, so it is rejected.
+### 4.2 Decision — L6 full-precision inline (no cents dropped)
+**Cents are never dropped from the session price.** An earlier draft proposed compacting L6 session prices (`668.42 → 668`), which is **rejected**.
 
-### 4.2 Decision — L6 compact session price (same line, sparkline kept)
-At L6 only, the session price uses a compact form, and the regular price keeps full precision:
+At **L6**, the `132dp` cover keeps full precision on **one line** with the sparkline:
+- Symbol `9sp` Bold, session `8sp` Medium (`tnum`, tinted, full precision `668.42`), regular price `9.5sp` SemiBold (`LH 12.5`), `%` capsule `31×14 @ 7.5sp` (`pad 2`), gaps `2 / 2 / 2`, sparkline `16×14dp` floor.
+- Because `103.9dp ≤ 108dp` leaves `+4.1dp` spare even for `AMZN`, spare-width expansion (§3.4) widens the sparkline to **`~18–20×14dp`** on Android.
+- **Why full-precision inline beats session-under-sparkline as the primary `132dp` layout:**
+  1. Keeps the exact 4-column horizontal order (`symbol · session quote · sparkline · regular price block`) and single right-aligned session column directly before the sparkline on every widget size.
+  2. Verified on real Pixel 6 API 35 emulator renders (`after-2x2-cover-overnight-en-dark.png`, `after-2x2-cover-overnight-zh-light.png`): crisp, zero clipping, zero ellipsis, clear trend line, `3` whole rows, corner-safe (`27.5dp ≤ 32dp` right column).
+  3. No layout paradigm shift between the `152dp` (`4×5`) and `132dp` (`5×6`) Fold cover grids.
 
-| Session price | Shown | Example |
-|---|---|---|
-| `≥ 100` | whole dollars, `%.0f` (`HALF_UP`) | `668.42` → `668` |
-| `10 – < 100` | 1 decimal | `48.37` → `48.4` |
-| `< 10` | 2 decimals | `7.215` → `7.22` |
+The `152dp` cover (inner `128dp`) stays at L5 (`11 / 9 / 11`, sparkline `24×15` + spare width).
 
-This is at most 4 characters for prices under 10 000 (`9.5sp` → `≤ 21.6dp`). At L6 the row is symbol `10.5`, compact session `9.5` (col `17`), sparkline `20×14`, price `10.5`, capsule `33×14 @ 9sp`, gaps `2/2/3`. The total for `AMZN` is `30.3 + 2 + 17 + 2 + 20 + 3 + 33 = 107.3 ≤ 108`.
-
-The `152dp` cover (inner `128dp`) keeps full precision at L5.
-
-### 4.3 Sign-off and the alternative
-L6 drops session **cents**. That goes beyond the "drop `%` or glyph only" rule, so it is flagged for Zhuo:
-- **Recommended:** accept L6 on the `132dp` cover. Exact session prices stay on the `152dp` cover, the main screen, and Detail.
-- **If cents are required:** the only layout with a legible type size is the session price stacked **under the sparkline** in the middle column (not under the symbol). The column would be `30dp` wide, with a `28×12` sparkline on top and the session price at `9.5sp` below, end-aligned. The sparkline stays at `28dp`, the symbol gets `11.5sp`, and the session prices still form one aligned column. Stacking session-under-symbol (the old L4) is not proposed.
+### 4.3 Overflow fallback — L6-stacked (session under sparkline)
+When **even L6 full-precision inline cannot fit** a readable symbol (`width < 240dp`, `sessionCol > 0`, `symbolSlot < 0.85 × need` — for example, 4-digit prices such as `1234.56` on `132dp`, or a launcher resizing the widget below `126dp` down to `minWidth 110dp`):
+- Move the full-precision session price (`9.5sp` tinted, end-aligned) into `R.id.stacked_quote` directly **under** a `28×12dp` sparkline inside the middle vertical column (`middleCol = max(sessionCol, sparkW)`).
+- Symbol recovers to `11.5sp` (falling back to L6 `9sp` if `11.5sp` at `0.85×` still exceeds `symbolSlot`).
+- Middle-column height is `12 + 1 + 11 = 24dp ≤ 32dp`, so whole-row counts and corner safety are unchanged.
+- Rows without a print keep the fixed `middleCol` width (`stacked_quote` blank/empty at the same width or chart aligned to the same edge) so the sparkline never shifts.
+- Stacking session-under-symbol (the old round-8 L4) remains deleted.
 
 ---
 
@@ -181,8 +185,8 @@ Default watchlist (`VOO QQQ IBKR NVDA SPCX AMD AAPL GOOG AMZN META TSLA`, 3-digi
 | **Pixel / One UI ref** `168×162` | `142` | **L4** | `12` · `9.5` · `12` | `30` | `28×16` | `40` / `40×15 @9` | `2/3/3` | `36 / 34.6` | L0 (`14 · 13`, spark `28`) |
 | Fold inner portrait `168×200` | `142` | **L4** | same as ref | `30` | `28×16` | `40` | `2/3/3` | `36 / 34.6` | L0 |
 | Fold inner landscape `196×156` | `170` | **L2** | `14` · `10.5` · `13` | `33` | `28×16` | `48` / `48×15.5 @10` | `4/6/6` | `45 / 40.4` | L0 |
-| Fold cover 4×5 `152×180` | `128` | **L5** | `11` · `9` · `11` | `29` | **`24×15`** | `35` / `35×14 @8.5` | `2/2/3` | `33 / 31.7` | L3 (`13`, spark `28`) |
-| Fold cover 5×6 `132×140` | `108` | **L6** (§4) | `10.5` · `9.5` compact · `10.5` | `17` | **`20×14`** | `33` / `33×14 @9` | `2/2/3` | `31 / 30.3` | L5 (`11`, spark `24`) |
+| Fold cover 4×5 `152×180` | `128` | **L5** | `11` · `9` · `11` | `29` | **`24×15`** (+spare) | `35` / `35×14 @8.5` | `2/2/3` | `33 / 31.7` | L3 (`13`, spark `28`) |
+| Fold cover 5×6 `132×140` | `108` | **L6** (§4) | `9` · `8` (full) · `9.5` | `25` | **`16×14`** floor (expands to `~18–20×14`) | `31` / `31×14 @7.5` | `2/2/2` | `30 / 25.9` (pre-expand) | L5 (`11`, spark expands to `28×15`) |
 
 The 2×2 reference loses `2sp` on the symbol (`14 → 12`) to keep a `28dp` sparkline and a full-precision session price. This is the cost of "sparkline at every size". The alternative, keeping `13sp` and narrowing the sparkline to `24dp`, was rejected because the brief allows a narrower sparkline only as a last resort.
 
@@ -211,12 +215,12 @@ Widths come from Roboto Medium `hmtx` metrics. Bold is estimated as Medium × 1.
 
 ---
 
-## 7. Implementation Notes (`StockWidget.kt`)
-- `Cell.chartWidth`: Small returns `28` at every tier (the `tier == 0 -> 0` branch is removed). The level table supplies the final `sparkW × sparkH`.
-- Replace `fitLevel(): Int` with `fit(): WidgetFit(level, symbolSp, sessionSp, priceSp, priceLh, capSp, cap, capH, sparkW, sparkH, g1, g2, g3, sessionCol, priceCol)`. Delete `if (width < 155) return 4`. Loop over L0..L6 (Small) or L0..L5 (Medium/Large) using §3.4.
-- Compute the fit **once per data set**: in `TickerService.onDataSetChanged()` (cache it with `state`) and once in `frame()` for the caption. Today `row()` recomputes it for every row.
-- `sessionLine(..., level)`: L1+ drops `%`; L2+ returns `tag = ""`; L6 uses `formatCompactSessionPrice()` (§4.2). The waiting line is unchanged.
-- `row()`: remove the `level == 4` `ScaleXSpan` branch and the `symbolBudget` / `setMaxWidth` logic. Apply the §3.4 `ScaleXSpan(≥ 0.85)` only when `measure(symbol) > symbolSlot`. Always bind the chart. Use `setWidth` / `setViewPadding` as in §1.1.
+## 7. Implementation Notes (`StockWidget.kt`, `WidgetFit.kt`)
+- `Cell.chartWidth`: Small returns `28` at every tier (the `tier == 0 -> 0` branch is removed). The level table supplies the initial `sparkW × sparkH`, and spare-width expansion (§3.4) widens `sparkW` back toward `chartWidth` when room permits.
+- Replace `fitLevel(): Int` with `Cell.fit(entries, density): WidgetFit` (in `WidgetFit.kt`). Delete `if (width < 155) return 4`. Loop over L0..L6 (Small) or L0..L5 (Medium/Large, appending Small L3–L6 if resized `< 240dp`) using §3.4. If the last level leaves `symbolSlot < 0.85 × need` on `< 240dp` with an active session, return `stacked = true` (L6-stacked overflow fallback, §4.3).
+- Compute the fit **once per dataset**: in `WidgetRowSet` / `TickerService.onDataSetChanged()` and once in `frame()` for the caption.
+- `sessionLine(..., level)`: L1+ drops `%`; L2+ returns `tag = ""`; **all levels (including L6) keep full precision (`formatPrice(print.price)`)**. No compact/whole-dollar session formatter.
+- `row()`: remove the old `level == 4` stacked-under-symbol branch and the `symbolBudget` / `setMaxWidth` logic. Apply the §3.4 `ScaleXSpan(≥ 0.85)` only when `measure(symbol) > symbolSlot`. Always bind `R.id.chart`. Bind `R.id.stacked_quote` only when `fit.stacked`; otherwise keep it `GONE` and bind `R.id.session_quote` with `setWidth` / `setViewPadding` as in §1.1.
 - `R.id.company` is bound only when `cell.header`.
 
 ---
@@ -226,11 +230,11 @@ Widths come from Roboto Medium `hmtx` metrics. Bold is estimated as Medium × 1.
 | Mockup | Shows |
 |---|---|
 | [widget-2x2-sparkline-sessioncol-overnight-dark](mockups/widget-2x2-sparkline-sessioncol-overnight-dark.html) · [light](mockups/widget-2x2-sparkline-sessioncol-overnight-light.html) | 2×2 ref `168×162` (L4), Fold inner portrait `168×200` (L4), inner landscape `196×156` (L2). Sparkline on every row; IBKR has no print, and its column is empty with no shift. |
-| [widget-2x2-cover-sparkline-overnight-dark](mockups/widget-2x2-cover-sparkline-overnight-dark.html) | Fold cover `132×140` (L6 compact session price, spark `20×14`) and `152×180` (L5, spark `24×15`) |
+| [widget-2x2-cover-sparkline-overnight-dark](mockups/widget-2x2-cover-sparkline-overnight-dark.html) | Fold cover `132×140` (L6 full-precision session price `668.42`, spark `20×14` expanded from `16dp` floor) and `152×180` (L5, spark `24×15`) |
 | [widget-2x4-sessioncol-overnight-dark](mockups/widget-2x4-sessioncol-overnight-dark.html) · [light](mockups/widget-2x4-sessioncol-overnight-light.html) | 2×4 `336×162` (L0, col `88`) and `268×140` (L1, col `48`) |
 | [widget-4x4-sessioncol-overnight-dark](mockups/widget-4x4-sessioncol-overnight-dark.html) | 4×4 `336×346` (L0) and `268×292` (L1). The company is on line 2. |
 
-Pre-market and post-market variants were not produced. They differ only in glyph and tint (`☀` / `◐`, `session.tint`); the column geometry is identical.
+Pre-market and post-market variants were not produced as HTML mockups (only glyph and tint differ); emulator captures for Pre-Market and Post-Market are recorded in [widget manifest](../screenshots/v0.1.9-widgets/MANIFEST.md).
 
 ---
 
@@ -238,26 +242,26 @@ Pre-market and post-market variants were not produced. They differ only in glyph
 
 ### 9.1 `WidgetSessionLineTest` (JVM)
 For quote `101.25`, `+1.25%`, the expected text per level is:
-`L0 "☾ 101.25 +1.25%"`, `L1 "☾ 101.25"`, `L2–L5 "101.25"`, `L6 "101"`. Add L6 cases `48.37 → "48.4"` and `7.215 → "7.22"`.
+`L0 "☾ 101.25 +1.25%"`, `L1 "☾ 101.25"`, `L2–L6 "101.25"` (**full precision at every level, cents never dropped**).
 
-The waiting line (H3) is unchanged: L0 `Awaiting` / `等待报价`, L1+ `—`, and 2×2 `null`.
+Missing, inactive, stale, or waiting (no current print) quotes return `null`.
 
-### 9.2 `WidgetFitLadderTest` (JVM, Robolectric `TextPaint`; replaces round8-v019.md §1.6 expectations)
+### 9.2 `WidgetFitLadderTest` (JVM / instrumented; replaces round8-v019.md §1.6 expectations)
 
 | Size · `w×h` | Overnight level | Spark | Regular-hours level |
 |---|---|---|---|
-| 2×2 `168×162`, `168×200` | **L4** (L5 also accepted, §5) | `28×16` (`24` if L5) | L0 |
+| 2×2 `168×162`, `168×200` | **L4** (L5 also accepted, §5) | `28×16` (`≥ 24` if L5) | L0 |
 | 2×2 `196×156` | **L2** | `28×16` | L0 |
-| 2×2 `152×180` | **L5** | `24×15` | L3 |
-| 2×2 `132×140` | **L6** | `20×14` | L5 |
+| 2×2 `152×180` | **L5** | `≥ 24×15` | L3 |
+| 2×2 `132×140` | **L6** (full precision inline; L6-stacked only on overflow) | `≥ 16×14` (expands to `~18–20×14`) | L5 (spark expands up to `28×15`) |
 | 2×4 `336×162`, `344×200`, `396×156`, `312×180` | **L0** | `56` / `48` | L0 |
 | 2×4 `268×140` | **L1** | `48×18` | L0 |
 | 4×4 `336×346`, `344×408`, `396×320`, `312×368` | **L0** | `58` / `50` | L0 |
 | 4×4 `268×292` | **L1** | `50×19` | L0 |
 
 Each case also asserts:
-- `R.id.chart` is `VISIBLE` on every row at every level, and `sparkW ≥ floor` (2×2 `20`, others `40`). No level returns a hidden chart. Delete the old "L2+ chart GONE" and "W1 → L4" assertions.
-- `measure(sessionText) ≤ sessionCol` and `measure(price) ≤ priceCol` (no number ellipsis). For every ≤ 4-char symbol, `measure(symbol) ≤ symbolSlot`.
+- `R.id.chart` is `VISIBLE` on every row at every level, and `sparkW ≥ floor` (2×2 `16`, others `40`). No level returns a hidden chart. Delete the old "L2+ chart GONE" and "W1 → L4" assertions.
+- Session price retains full precision (`formatPrice(print.price)`) at every level including `132×140` cover; `measure(sessionText) ≤ sessionCol` and `measure(price) ≤ priceCol` (no number ellipsis). For every ≤ 4-char symbol, `measure(symbol) ≤ symbolSlot` (or `≥ 0.85×` condensed / L6-stacked fallback on 4-digit overflow).
 - The session view width (`g1 + sessionCol`) is identical on every row. A row without a print has text `""` and the **same width**.
 - With every row in `REGULAR`, `R.id.session_quote` is `GONE` on all rows and the level is recomputed without the column.
 

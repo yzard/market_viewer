@@ -11,7 +11,7 @@ All app Settings—**Theme (`Light / Dark / System`)**, **Invert Gain/Loss Color
 > **v0.1.7 Session-Subtitle Supersession (`2×2` / `2×4` ONLY)**: Supersedes v0.1.6 Option A's company-name row on **`2×2`** and **`2×4`** widgets while preserving **100% of v0.1.6 §3.5 corner-safe insets and whole-row math**: (1) **remove the gray company-name subtitle completely** on `2×2` and `2×4` (never restore company names on these two sizes); (2) place the **active extended-hours price** (`OVERNIGHT`, `PRE_MARKET`, `AFTER_HOURS`, whenever `activePrint != null`) directly in that `9.5sp` subtitle slot — `☾ 668.42` (`<glyph> <price>`) on narrow/standard `2×2` (`width < 188dp`), `☾ 668.42 -0.14%` on wide `2×2` (`>= 188dp`), and `☾ Overnight 668.42 -0.14%` / `☀ Pre 139.40 +0.43%` / `◐ Post 138.45 -0.26%` (`☾ 夜盘` / `☀ 盘前` / `◐ 盘后` in `zh-CN`) on `2×4`; (3) during **`REGULAR`**, **`PAUSED`**, **`WEEKEND`**, **`HOLIDAY`**, unavailable quotes (`SPCX`), or missing extended prints, set the subtitle to **`View.GONE`** so the bold ticker vertically centers with zero blank gap; and (4) keep **`4×4`** (company name + overnight/extended line) and the **app watchlist** completely unchanged. See **§3.5** and [round6-v017.md](round6-v017.md).
 
 >
-> **v0.1.9 Side-by-Side Rows (all three sizes) — supersedes the v0.1.7 stacked subtitle wherever width allows**: Each row is now one horizontal line: `symbol · session quote · sparkline · regular price block`. Fonts are `+1–1.5sp`. Whole-row math, corner insets and row counts are **unchanged**. A widget-wide width-fit ladder (`L0–L4`) decides what to drop. 2×2/2×4 never show the company name. **4×4 always shows the company name on line 2**, no longer swapping it with the session line. See **§3.6** and [round8-v019.md](round8-v019.md) §1. **Round 8b:** the sparkline is never hidden, and the session quote is a fixed-width, right-aligned column before the sparkline (§3.6.6, [round8b-widget-columns.md](round8b-widget-columns.md)).
+> **v0.1.9 Side-by-Side Rows (all three sizes) — supersedes the v0.1.7 stacked subtitle wherever width allows**: Each row is now one horizontal line: `symbol · session quote · sparkline · regular price block`. 2×2/2×4 never show the company name. **4×4 always shows the company name on line 2**, no longer swapping it with the session line. See **§3.6** and [round8-v019.md](round8-v019.md) §1. **Round 8b:** the sparkline is never hidden, full-precision cents are never dropped, and the session quote is a fixed-width, right-aligned column before the sparkline (§3.6.5, [round8b-widget-columns.md](round8b-widget-columns.md)).
 
 ---
 
@@ -289,9 +289,10 @@ fun computeRowLayout(
 
 ## 3.6 v0.1.9 Side-by-Side Rows (`2×2`, `2×4`, `4×4`)
 
-Mockups: [widget-2x2-sidebyside-overnight-dark](mockups/widget-2x2-sidebyside-overnight-dark.html) · [light](mockups/widget-2x2-sidebyside-overnight-light.html) · [widget-2x4-sidebyside-overnight-dark](mockups/widget-2x4-sidebyside-overnight-dark.html) · [light](mockups/widget-2x4-sidebyside-overnight-light.html) · [widget-4x4-sidebyside-overnight-dark](mockups/widget-4x4-sidebyside-overnight-dark.html) · [light](mockups/widget-4x4-sidebyside-overnight-light.html)
+Mockups (round 8b current): [widget-2x2-sparkline-sessioncol-overnight-dark](mockups/widget-2x2-sparkline-sessioncol-overnight-dark.html) · [light](mockups/widget-2x2-sparkline-sessioncol-overnight-light.html) · [widget-2x2-cover-sparkline-overnight-dark](mockups/widget-2x2-cover-sparkline-overnight-dark.html) · [widget-2x4-sessioncol-overnight-dark](mockups/widget-2x4-sessioncol-overnight-dark.html) · [light](mockups/widget-2x4-sessioncol-overnight-light.html) · [widget-4x4-sessioncol-overnight-dark](mockups/widget-4x4-sessioncol-overnight-dark.html) *(earlier round 8 archive: `widget-*-sidebyside-overnight-*`)*
 
-### 3.6.1 Row anatomy
+### 3.6.1 Row anatomy (original round 8 — superseded by §3.6.5 / round 8b)
+> **Round 8b:** session quote position, `widget_row.xml` weights/widths, and removal of the old L4 stacked slot are superseded by **§3.6.5** and [round8b-widget-columns.md](round8b-widget-columns.md) §1.
 ```
 2×2 / 2×4:  [SYMBOL][4–6dp][☾ 668.42 −0.14%] ……… [8dp][sparkline][8dp][ 670.11 ]
                                                                     [ +1.24% ]
@@ -315,8 +316,8 @@ Mockups: [widget-2x2-sidebyside-overnight-dark](mockups/widget-2x2-sidebyside-ov
 | Right column height | `31.5dp` | `31.5dp` | `34.5dp` |
 | Row min / formula | `32dp` / §3.5.4 unchanged | `32dp` / §3.5.4 unchanged | `37dp` / §3.5.4 unchanged |
 
-### 3.6.3 Width-fit ladder (widget-wide) — superseded by round 8b
-> **Round 8b:** the ladder below is replaced by [round8b-widget-columns.md](round8b-widget-columns.md) §2. No level hides the sparkline. See §3.6.6.
+### 3.6.3 Width-fit ladder (widget-wide, round 8b)
+> **Round 8b:** replaces the original round 8 L0–L4 ladder (see [round8b-widget-columns.md](round8b-widget-columns.md) §2). No level hides the sparkline and no level drops cents from the session price. See §3.6.5.
 
 | Level | Session quote (2×2 and 2×4/4×4) | Sparkline |
 |---|---|---|
@@ -325,8 +326,8 @@ Mockups: [widget-2x2-sidebyside-overnight-dark](mockups/widget-2x2-sidebyside-ov
 | L2 | `668.42` (tinted, no glyph) | shown |
 | L3 | `668.42`, fonts −0.5…−1sp, gaps tighter | shown |
 | L4 | 2×2: fonts `12 / 9.5 / 12`; 2×4/4×4: fonts −1…−2sp | 2×2 `28×16`; 2×4/4×4 `44` |
-| L5 | 2×2: fonts `11 / 9 / 11`; 2×4/4×4: session `10` | 2×2 `24×15`; 2×4/4×4 `40` (floor) |
-| L6 (cover) | full session price `668.42`, fonts `9 / 8 / 9.5`, capsule `7.5` | at least `16×14` inline |
+| L5 | 2×2: fonts `11 / 9 / 11`; 2×4/4×4: session `10` | 2×2 `24×15` (+spare); 2×4/4×4 `40` (floor) |
+| L6 (cover) | full session price `668.42`, fonts `9 / 8 / 9.5`, capsule `7.5` (L6-stacked under sparkline only on overflow) | `16×14` inline floor (expands to `~18–20×14` on `132dp`) |
 
 `symbolSlot = innerWidth − (g1 + sessionCol) − g2 − sparkW − g3 − priceCol`. The level is the lowest one at which `max(min(measure(symbol), 3.0em·sp)) ≤ symbolSlot`. Expected levels: 2×2 ref **L4**, inner landscape **L2**, Fold cover `152` **L5**, `132` **L6**. 2×4/4×4 are **L0**, except the `268dp` cover, which is **L1**.
 
@@ -339,17 +340,18 @@ Mockups: [widget-2x2-sidebyside-overnight-dark](mockups/widget-2x2-sidebyside-ov
 
 The caption bar, header, footer, `Close · Fri Dec 4` labels and `trading day` / `交易日` copy are unchanged from v0.1.8. The caption bar remains the place that names the session (`☾ Overnight`), which is why rows show only the glyph.
 
-### 3.6.6 Round 8b — right-aligned session column
+### 3.6.5 Round 8b — right-aligned session column
 - Row order: `[symbol (0dp, weight 1)] [g1 + sessionCol, gravity end] [g2] [sparkline] [g3] [priceCol]`. Everything right of the symbol has a fixed width for the whole widget, so the sparkline is at the same `x` on every row.
-- The widest formatted session quote in the watchlist sets the column width for every row. At very narrow widths the session price can sit under the chart.
+- The widest formatted session quote in the watchlist sets the column width for every row. Only when even L6 inline cannot fit a readable symbol (`width < 240dp`, `symbolSlot < 0.85 × need`) does the full-precision session price stack under the sparkline (`28×12`) inside a fixed-width middle column.
 - A row without an extended print keeps the column with `""`. If no row has a print, `R.id.session_quote` is `GONE` widget-wide and the ladder is rerun without the column.
 - `R.id.price.setWidth(priceCol)` and `R.id.change.setWidth(cap)` pin the price block width.
 - Exact per-device sizes, the `132dp` cover analysis, and the tests are in [round8b-widget-columns.md](round8b-widget-columns.md).
 
-### 3.6.5 Supersessions
+### 3.6.6 Supersessions
 - §3.1 and §3.2 "session subtitle under ticker" → removed entirely (round 8b; the 2×2 W1 fallback L4 is deleted).
 - §3.3 and the §3.4 per-size table "4×4 company name OR extended line" → 4×4 **company name always on line 2** plus the session quote on line 1.
-- §3.5.2 subtitle sizes `9.5sp` → §3.6.2. §3.5.3 insets and §3.5.4 formula are unchanged.
+- §3.5.2 subtitle sizes `9.5sp` → §3.6.2. §3.5.3 insets are unchanged.
+- §4 `W1: < 155dp` "Sparkline: Hidden" → superseded by §3.6.3 (sparkline is always shown, `≥ 16×14dp` inline floor).
 
 ---
 
