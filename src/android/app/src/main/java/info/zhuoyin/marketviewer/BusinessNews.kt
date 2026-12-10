@@ -2,7 +2,7 @@ package info.zhuoyin.marketviewer
 
 import android.content.*
 import android.net.Uri
-import androidx.browser.customtabs.*
+import android.app.Activity
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
@@ -57,12 +57,23 @@ fun NewsHeader(modifier: Modifier, close: (() -> Unit)?) {
     }
 }
 
-fun articleTab(p: Palette): CustomTabsIntent {
-    val scheme = if (p.dark) CustomTabsIntent.COLOR_SCHEME_DARK else CustomTabsIntent.COLOR_SCHEME_LIGHT
-    val colors = CustomTabColorSchemeParams.Builder().setToolbarColor(p.surface).setSecondaryToolbarColor(p.surface)
-        .setNavigationBarColor(p.canvas).setNavigationBarDividerColor(p.divider).build()
-    return CustomTabsIntent.Builder().setDefaultColorSchemeParams(colors).setColorScheme(scheme).setColorSchemeParams(scheme, colors)
-        .setShowTitle(true).setUrlBarHidingEnabled(true).setShareState(CustomTabsIntent.SHARE_STATE_ON).build()
+private tailrec fun Context.activity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.activity()
+    else -> null
+}
+
+internal fun Context.openNews(url: String): Boolean {
+    val link = webLink(url) ?: return false
+    val intent = Intent(Intent.ACTION_VIEW, Uri.parse(link)).addCategory(Intent.CATEGORY_BROWSABLE)
+    val host = activity()
+    if (host == null) intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    return try {
+        (host ?: this).startActivity(intent)
+        true
+    } catch (_: ActivityNotFoundException) { false }
+      catch (_: SecurityException) { false }
+      catch (_: android.util.AndroidRuntimeException) { false }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -112,15 +123,9 @@ fun NewsScreen(state: MarketState, busy: Boolean, refresh: () -> Unit, close: ()
                     }
                     items(articles, key = Article::link) { article ->
                         Row(Modifier.fillMaxWidth().clickable {
-                            val uri = Uri.parse(article.link)
-                            try {
-                                articleTab(p).launchUrl(context, uri)
-                            } catch (_: ActivityNotFoundException) {
-                                try { context.startActivity(Intent(Intent.ACTION_VIEW, uri)) }
-                                catch (_: ActivityNotFoundException) { scope.launch {
-                                    if (snack.showSnackbar(ctx.getString(R.string.news_no_browser), ctx.getString(R.string.news_copy_link)) == SnackbarResult.ActionPerformed)
-                                        context.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("Article", article.link))
-                                } }
+                            if (!context.openNews(article.link)) scope.launch {
+                                if (snack.showSnackbar(ctx.getString(R.string.news_no_browser), ctx.getString(R.string.news_copy_link)) == SnackbarResult.ActionPerformed)
+                                    context.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("Article", article.link))
                             }
                         }.padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.Top) {
                             Column(Modifier.weight(1f)) {

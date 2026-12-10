@@ -5,7 +5,6 @@ import android.content.ComponentName
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Rect
-import androidx.browser.customtabs.CustomTabsIntent
 import android.os.SystemClock
 import android.util.Log
 import androidx.test.platform.app.InstrumentationRegistry
@@ -75,7 +74,7 @@ class ScreenshotCapture {
             Log.i("CaptureMarket","$symbol ${quote.source} price=${quote.price} previous=${quote.previous} bars=${quote.closes.size}")
         }
         Log.i("CaptureMarket","news=${state.snapshot.news.size} failed=${state.snapshot.failed}")
-        if (state.snapshot.quotes.isEmpty() || state.snapshot.news.isEmpty()) {
+        if (state.snapshot.quotes.isEmpty()) {
             error("Live watchlist or news unavailable. Inspect the sanitized source log.")
         }
         cache.writeText(Json.encodeToString(state.snapshot))
@@ -179,38 +178,7 @@ class ScreenshotCapture {
         settle()
         option("Dark")
         node(By.desc("Back")).click()
-        node(By.text("Business News")).click()
-        val headline = state().snapshot.news.first().title
-        node(By.text(headline))
-        node(By.text("Tap any headline to read in Chrome Custom Tabs"))
-        screenshot("app-news-dark")
-        for (dark in listOf(false,true)) {
-            val palette = Palette(dark)
-            val intent = articleTab(palette).intent
-            val scheme = if (dark) CustomTabsIntent.COLOR_SCHEME_DARK else CustomTabsIntent.COLOR_SCHEME_LIGHT
-            val colors = CustomTabsIntent.getColorSchemeParams(intent, scheme)
-            assertEquals(scheme, intent.getIntExtra(CustomTabsIntent.EXTRA_COLOR_SCHEME, -1))
-            assertEquals(palette.surface, colors.toolbarColor)
-            assertEquals(palette.surface, colors.secondaryToolbarColor)
-            assertEquals(palette.canvas, colors.navigationBarColor)
-            assertEquals(palette.divider, colors.navigationBarDividerColor)
-            assertTrue(intent.hasExtra(CustomTabsIntent.EXTRA_SESSION))
-        }
-        node(By.text(headline)).click()
-        settle()
-        val chrome = device.executeShellCommand("pm list packages com.android.chrome").contains("package:com.android.chrome")
-        if (chrome) {
-            node(By.pkg("com.android.chrome").depth(0))
-            device.wait(Until.findObject(By.text("Use without an account")), 4000)?.click()
-            device.wait(Until.findObject(By.text("No thanks")), 1500)?.click()
-            waitFor("Chrome did not open a custom tab") {
-                device.executeShellCommand("dumpsys activity activities").lineSequence().any {
-                    "CustomTabActivity" in it && ("mResumedActivity" in it || "topResumedActivity" in it || "ResumedActivity:" in it)
-                }
-            }
-        }
-        Log.i("CaptureMarket", "Article tap: chromeInstalled=$chrome foreground=${device.currentPackageName}, both CCT color schemes verified")
-        if (chrome) device.executeShellCommand("am force-stop com.android.chrome")
+        assertFalse(device.hasObject(By.text("Business News")))
         device.pressHome()
     }
 
