@@ -1,4 +1,57 @@
-# Market Viewer 0.1.9 round 8d and 8e evidence
+# Market Viewer 0.1.9 rounds 8d, 8e and 8f
+
+## Round 8f holdings table
+
+Implementation `0eb1c97` follows design `48cf05a` on the round 8d/8e tip `3673d3d`. The debug APK uses version 0.1.9 and code 10.
+
+The API 35 Pixel 6 emulator simulated 345 × 840 dp and 1100 × 840 dp Fold displays. These dark-theme captures use six fixture holdings and quotes for December 9, 2026. The larger display shows the watchlist beside P&L. The cover shows one pane. The replay supplies cached quotes. Its empty foreground response produces the retry label beside the holdings count.
+
+| Capture | PNG | Pixels | Bytes |
+| --- | --- | ---: | ---: |
+| default cover en | [pnl-r8f-default-cover-en.png](pnl-r8f-default-cover-en.png) | 720 × 1752 | 209,417 |
+| default cover zh | [pnl-r8f-default-cover-zh.png](pnl-r8f-default-cover-zh.png) | 720 × 1752 | 202,164 |
+| default inner en | [pnl-r8f-default-inner-en.png](pnl-r8f-default-inner-en.png) | 1280 × 977 | 213,085 |
+| default inner zh | [pnl-r8f-default-inner-zh.png](pnl-r8f-default-inner-zh.png) | 1280 × 977 | 210,690 |
+| edit sheet en | [pnl-r8f-edit-sheet-en.png](pnl-r8f-edit-sheet-en.png) | 720 × 1752 | 101,389 |
+| edit sheet zh | [pnl-r8f-edit-sheet-zh.png](pnl-r8f-edit-sheet-zh.png) | 720 × 1752 | 96,470 |
+| reordered zh | [pnl-r8f-reordered-zh.png](pnl-r8f-reordered-zh.png) | 1280 × 977 | 210,161 |
+| resized zh | [pnl-r8f-resized-zh.png](pnl-r8f-resized-zh.png) | 1280 × 977 | 203,795 |
+| scrolled frozen zh | [pnl-r8f-scrolled-frozen-zh.png](pnl-r8f-scrolled-frozen-zh.png) | 720 × 1752 | 206,178 |
+| sorted indicator zh | [pnl-r8f-sorted-indicator-zh.png](pnl-r8f-sorted-indicator-zh.png) | 720 × 1752 | 206,730 |
+
+The viewport exposes part of the next column at the right edge. The table keeps the existing 16 dp inset on its horizontal rules. At the default cover width, scroll to see the market-value sort indicator. The sorted capture shows the since-open percentage in descending order.
+
+The app saves edits to `pnlTable.v1` in DataStore. The JSON fields are `version`, `order`, `hidden`, `widthsDp`, `sortColumn` and `sortAscending`. The serializer omits default values. The reader supplies version 1 defaults, removes unknown IDs, clamps widths and pins Symbol first. Hiding the sort column selects market value descending, or Symbol ascending if market value is hidden.
+
+The previous sort selection existed only in the activity state. An upgrade starts with market value descending. The Edit sheet, headers and accessibility labels share the column resources. The summary uses the same dollar labels. A source search found zero occurrences of either retired Chinese label.
+
+### Build and tests
+
+All three local build commands passed. The suite passed 87 unit tests, 46 connected tests and three separate instrumentation checks for exact alarms, idle frames and the system locale. Android lint reported 0 errors, 73 warnings. The APK is 12,958,112 bytes. SHA-256 is `0bb3170a11b2ecbc2109c05479471526d6dbd2433566ef731b4d68fe41af732d`.
+
+| Screen | Frames | Milliseconds |
+| --- | ---: | ---: |
+| list | 0 | 8000 |
+| detail | 0 | 8000 |
+| detail-expanded | 0 | 8000 |
+| pnl | 0 | 8000 |
+
+The P&L idle measurement follows a header sort and horizontal scroll with system animators enabled. Device tests cover both Fold widths and both app languages, exact values after numeric compaction, gesture persistence and the frozen column.
+
+### Earlier widget comparisons
+
+The 14 additional reference and cover baseline PNGs come from the widget evidence committed at `56b6088`. That commit records captures from `47eeb7d` and contains the same Android source. The before and after images for all six tall sizes and the chart, news and alarm captures follow below.
+
+| Size and theme | Baseline images |
+| --- | --- |
+| reference, en-dark | [before-2x2-reference-overnight-en-dark.png](before-2x2-reference-overnight-en-dark.png), [before-2x2-reference-post-en-dark.png](before-2x2-reference-post-en-dark.png), [before-2x2-reference-pre-en-dark.png](before-2x2-reference-pre-en-dark.png), [before-2x2-reference-regular-en-dark.png](before-2x2-reference-regular-en-dark.png) |
+| reference, zh-light | [before-2x2-reference-overnight-zh-light.png](before-2x2-reference-overnight-zh-light.png), [before-2x2-reference-post-zh-light.png](before-2x2-reference-post-zh-light.png), [before-2x2-reference-pre-zh-light.png](before-2x2-reference-pre-zh-light.png) |
+| cover, en-dark | [before-2x2-cover-overnight-en-dark.png](before-2x2-cover-overnight-en-dark.png), [before-2x2-cover-post-en-dark.png](before-2x2-cover-post-en-dark.png), [before-2x2-cover-pre-en-dark.png](before-2x2-cover-pre-en-dark.png), [before-2x2-cover-regular-en-dark.png](before-2x2-cover-regular-en-dark.png) |
+| cover, zh-light | [before-2x2-cover-overnight-zh-light.png](before-2x2-cover-overnight-zh-light.png), [before-2x2-cover-post-zh-light.png](before-2x2-cover-post-zh-light.png), [before-2x2-cover-pre-zh-light.png](before-2x2-cover-pre-zh-light.png) |
+
+All 173 PNGs are below 300,000 bytes. The largest is 257,168 bytes.
+
+## Round 8d and 8e evidence
 
 The Pixel 6 API 35 emulator rendered these captures at 420 dpi and a 28 dp widget corner radius. Fold dimensions simulate launcher cells. The physical Z Fold 8 was unavailable.
 
