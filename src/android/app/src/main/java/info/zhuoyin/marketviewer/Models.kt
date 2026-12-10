@@ -56,7 +56,8 @@ data class Snapshot(
 fun Snapshot.availableQuote(symbol: String) = quotes[symbol]?.takeIf { it.percent?.isFinite() == true }
 
 data class MarketState(val tickers: List<Ticker> = defaults, val settings: Settings = Settings(), val snapshot: Snapshot = Snapshot(),
-    val lastOpenedSymbol: String? = null, val positions: Map<String,Position> = emptyMap(), val yearEnds: Map<String,YearEndClose> = emptyMap())
+    val lastOpenedSymbol: String? = null, val positions: Map<String,Position> = emptyMap(), val yearEnds: Map<String,YearEndClose> = emptyMap(),
+    val pnlTable: PnlTablePrefs = PnlTablePrefs())
 
 internal fun MarketState.closeLabel(market: MarketSchedule, compact: Boolean = false): String {
     val stamp = tickers.mapNotNull { ticker ->

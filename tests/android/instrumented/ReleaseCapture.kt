@@ -313,11 +313,11 @@ class ReleaseCapture {
 
 }
 
-internal fun captureReleaseFrame(inst: android.app.Instrumentation,out: File,name: String,bounds: Rect? = null) {
+internal fun captureReleaseFrame(inst: android.app.Instrumentation,out: File,name: String,bounds: Rect? = null, maxWidth: Int = if (bounds == null) 720 else 760) {
         SystemClock.sleep(300)
         val screen = inst.uiAutomation.takeScreenshot()
         val image = bounds?.let { Bitmap.createBitmap(screen,it.left,it.top,it.width(),it.height()) } ?: screen
-        val width = minOf(image.width,if (bounds == null) 720 else 760)
+        val width = minOf(image.width,maxWidth)
         val small = Bitmap.createScaledBitmap(image,width,(width.toDouble()*image.height/image.width).roundToInt(),true)
         File(out,"$name.png").outputStream().use { small.compress(Bitmap.CompressFormat.PNG,100,it) }
         File(out,"times.tsv").appendText("$name\t${Instant.now().atZone(eastern)}\n")

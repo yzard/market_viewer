@@ -20,6 +20,21 @@ class MarketStore(private val data: DataStore<Preferences>) {
 
     private val positions = stringPreferencesKey("positions.v1")
     private val yearEnds = stringPreferencesKey("yearEndCloses.v1")
+    private val pnlTableKey = stringPreferencesKey("pnlTable.v1")
+    private fun Preferences.pnlTable() = try {
+        read(pnlTableKey, PnlTablePrefs()).normalized()
+    } catch (_: kotlinx.serialization.SerializationException) {
+        PnlTablePrefs()
+    }
+
+    suspend fun updatePnlTable(transform: (PnlTablePrefs) -> PnlTablePrefs) {
+        data.edit { prefs ->
+            val current = prefs.pnlTable()
+            val next = transform(current).normalized()
+            if (next != current) prefs[pnlTableKey] = codec.encodeToString(next)
+        }
+    }
+
     suspend fun saveYearEnd(symbol: String, expected: Position, close: YearEndClose) {
         data.edit {
             if (it.read(positions, PositionBook()).positions[symbol] == expected) {
@@ -42,7 +57,7 @@ class MarketStore(private val data: DataStore<Preferences>) {
         }
     }
     val state = data.data.map {
-        MarketState(it.read(watchlist, defaults), it.read(settings, Settings()), it.read(cache, Snapshot()), it[selection],it.read(positions,PositionBook()).positions,it.read(yearEnds, emptyMap()))
+        MarketState(it.read(watchlist, defaults), it.read(settings, Settings()), it.read(cache, Snapshot()), it[selection],it.read(positions,PositionBook()).positions,it.read(yearEnds, emptyMap()), it.pnlTable())
     }
 
     suspend fun select(symbol: String) {
