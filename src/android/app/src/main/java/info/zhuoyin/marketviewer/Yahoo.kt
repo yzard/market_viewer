@@ -76,6 +76,8 @@ interface MarketData {
     fun lastSales(ticker: Ticker, info: VenueInfo, schedule: MarketSchedule): Flow<List<LastSale>> = flowOf(emptyList())
     suspend fun quote(ticker: Ticker): Quote?
     suspend fun history(symbol: String, range: ChartRange): ChartHistory?
+    suspend fun priorDay(symbol: String, window: TradeWindow): ChartHistory? = null
+    suspend fun yearEnd(symbol: String, date: java.time.LocalDate, zone: java.time.ZoneId): YearEndClose? = null
     suspend fun splits(symbol: String, from: java.time.LocalDate, zone: java.time.ZoneId, clock: Clock): List<SplitEvent> = emptyList()
     suspend fun search(query: String): List<Ticker>
     suspend fun news(): List<Article>
@@ -213,6 +215,22 @@ class Yahoo internal constructor(
 
     private fun googleUrl(listing: String) = "https://www.google.com/finance/quote/".toHttpUrl().newBuilder()
         .addPathSegment(listing).addQueryParameter("hl","en").build()
+
+    private fun periodUrl(symbol: String, from: Long, until: Long, daily: Boolean) =
+        "https://query1.finance.yahoo.com/v8/finance/chart/".toHttpUrl().newBuilder().addPathSegment(symbol)
+            .addQueryParameter("period1", from.toString()).addQueryParameter("period2", until.toString())
+            .addQueryParameter("interval", if (daily) "1d" else "5m")
+            .addQueryParameter("includePrePost", (!daily).toString()).build()
+
+    override suspend fun priorDay(symbol: String, window: TradeWindow): ChartHistory? =
+        fetchChart(periodUrl(symbol, window.start, window.end, false)) { parseHistory(it, ChartRange.Day) }
+
+    override suspend fun yearEnd(symbol: String, date: java.time.LocalDate, zone: java.time.ZoneId): YearEndClose? {
+        val end = date.withDayOfYear(1)
+        val url = periodUrl(symbol, end.minusDays(17).atStartOfDay(zone).toEpochSecond(), end.atStartOfDay(zone).toEpochSecond(), true)
+            .newBuilder().addQueryParameter("events", "split").build()
+        return fetchChart(url) { parseYearEnd(it, symbol, date, zone) }
+    }
 
     override suspend fun history(symbol: String, range: ChartRange): ChartHistory? {
         val url = chartUrl(symbol, range).addQueryParameter("includePrePost", (range == ChartRange.Day).toString()).build()

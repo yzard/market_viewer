@@ -44,10 +44,10 @@ class PositionFlowTest {
                 runBlocking { app.store.position("NVDA") { it!!.copy(entryDate = "2024-06-03",checkedDate = null) }; app.checkSplits() }
                 ui.onNodeWithText("Adjusted for 10-for-1 split on Jun 10, 2024").performScrollTo().assertIsDisplayed()
                 click("Edit")
-                click("Remove Position")
+                ui.onNodeWithTag("positionRemove").performClick()
                 ui.onNodeWithText("Cancel").performClick()
-                click("Remove Position")
-                ui.onNodeWithText("Remove",ignoreCase = false).performClick()
+                ui.onNodeWithTag("positionRemove").performClick()
+                ui.onNodeWithTag("confirmRemovePosition").performClick()
                 ui.onNodeWithText("Add position").performScrollTo().assertIsDisplayed()
             }
         } finally {

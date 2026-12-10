@@ -47,6 +47,36 @@ object WidgetRefresh {
         }
     }
 
+    fun listen(app: MarketApplication) {
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(context: Context, intent: Intent) {
+                if (intent.action != Intent.ACTION_SCREEN_ON && intent.action != Intent.ACTION_USER_PRESENT) return
+                val pending = goAsync()
+                app.scope.launch {
+                    try {
+                        if (StockWidget.ids(app).isEmpty()) return@launch
+                        val state = app.store.state.first()
+                        StockWidget.updateAll(app, state)
+                        if (needsWakeRefresh(state, app.clock)) enqueueWake(app)
+                    } finally { pending.finish() }
+                }
+            }
+        }
+        val filter = IntentFilter(Intent.ACTION_SCREEN_ON).apply { addAction(Intent.ACTION_USER_PRESENT) }
+        androidx.core.content.ContextCompat.registerReceiver(app, receiver, filter, androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED)
+    }
+
+    private var lastWake: Long? = null
+    @Synchronized private fun enqueueWake(context: Context) {
+        val now = SystemClock.elapsedRealtime()
+        if (lastWake?.let { now - it < 60_000 } == true) return
+        lastWake = now
+        val request = OneTimeWorkRequestBuilder<QuoteWorker>().setConstraints(network)
+            .setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
+            .setInputData(workDataOf("minutes" to -2)).build()
+        WorkManager.getInstance(context).enqueueUniqueWork("widget-screen-on", ExistingWorkPolicy.KEEP, request)
+    }
+
     fun enqueue(context: Context, minutes: Int) {
         val request = OneTimeWorkRequestBuilder<QuoteWorker>().setConstraints(network)
             .setInputData(workDataOf("minutes" to minutes)).build()
@@ -56,7 +86,7 @@ object WidgetRefresh {
 }
 
 internal suspend fun MarketApplication.refreshWidget(minutes: Int) {
-    val trigger = if (minutes == -1) RefreshTrigger.ManualWidget else {
+    val trigger = if (minutes == -2) RefreshTrigger.ScreenOn else if (minutes == -1) RefreshTrigger.ManualWidget else {
         when (Interval.entries.find { it.minutes == minutes }?.schedule) {
             Schedule.Alarm -> RefreshTrigger.ShortAlarm
             Schedule.Periodic -> RefreshTrigger.PeriodicWidget
@@ -67,6 +97,16 @@ internal suspend fun MarketApplication.refreshWidget(minutes: Int) {
 }
 
 class QuoteWorker(context: Context, parameters: WorkerParameters) : CoroutineWorker(context, parameters) {
+    override suspend fun getForegroundInfo(): ForegroundInfo {
+        val context = applicationContext
+        val manager = context.getSystemService(android.app.NotificationManager::class.java)
+        val name = context.getString(R.string.refresh)
+        manager.createNotificationChannel(android.app.NotificationChannel("widget_refresh", name, android.app.NotificationManager.IMPORTANCE_MIN))
+        val notification = android.app.Notification.Builder(context, "widget_refresh")
+            .setSmallIcon(R.drawable.market_icon).setContentTitle(name).build()
+        return ForegroundInfo(19, notification)
+    }
+
     override suspend fun doWork(): Result {
         val app = applicationContext as MarketApplication
         val minutes = inputData.getInt("minutes", -1)
@@ -94,5 +134,18 @@ class RefreshReceiver : BroadcastReceiver() {
                 }
             } finally { pending.finish() }
         }
+    }
+}
+
+internal fun needsWakeRefresh(state: MarketState, clock: java.time.Clock): Boolean {
+    val now = clock.millis()
+    val latest = state.tickers.mapNotNull { state.snapshot.quotes[it.symbol]?.fetched }.maxOrNull()
+    if (latest != null && now - latest < 60_000) return false
+    return state.tickers.any {
+        val quote = state.snapshot.quotes[it.symbol]
+        val schedule = marketSchedule(it, quote?.venue ?: VenueInfo(), clock)
+        val settlement = schedule?.let { market -> market.window.end * 1000 + 120_000 }
+        schedule == null || schedule.session.active || quote == null ||
+            settlement != null && now >= settlement && quote.fetched < settlement
     }
 }

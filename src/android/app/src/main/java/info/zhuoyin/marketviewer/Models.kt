@@ -56,7 +56,7 @@ data class Snapshot(
 fun Snapshot.availableQuote(symbol: String) = quotes[symbol]?.takeIf { it.percent?.isFinite() == true }
 
 data class MarketState(val tickers: List<Ticker> = defaults, val settings: Settings = Settings(), val snapshot: Snapshot = Snapshot(),
-    val lastOpenedSymbol: String? = null, val positions: Map<String,Position> = emptyMap())
+    val lastOpenedSymbol: String? = null, val positions: Map<String,Position> = emptyMap(), val yearEnds: Map<String,YearEndClose> = emptyMap())
 
 internal fun MarketState.closeLabel(market: MarketSchedule, compact: Boolean = false): String {
     val stamp = tickers.mapNotNull { ticker ->
@@ -70,4 +70,20 @@ fun formatPrice(price: Double?) = price?.let { String.format(Locale.US, if (it <
 fun formatChange(value: Double?, percent: Boolean): String {
     if (value == null || !value.isFinite()) return "N/A"
     return String.format(Locale.US, if (value == 0.0) "%.2f" else "%+.2f", value) + if (percent) "%" else ""
+}
+
+internal fun MarketState.portfolioTickers(): List<Ticker> {
+    val watched = tickers.map(Ticker::symbol).toSet()
+    return tickers + positions.keys.minus(watched).sorted().map { symbol ->
+        defaults.find { it.symbol == symbol } ?: Ticker(symbol, "")
+    }
+}
+
+internal const val STALE_AFTER_MS = 7_200_000L
+internal enum class QuoteBanner { Stale, Empty }
+internal fun MarketState.quoteBanner(now: Long, finished: Boolean): QuoteBanner? {
+    if (!finished || tickers.isEmpty()) return null
+    val latest = tickers.mapNotNull { snapshot.quotes[it.symbol]?.fetched }.maxOrNull()
+        ?: return QuoteBanner.Empty.takeIf { tickers.any { it.symbol in snapshot.failed } }
+    return QuoteBanner.Stale.takeIf { now - latest >= STALE_AFTER_MS }
 }

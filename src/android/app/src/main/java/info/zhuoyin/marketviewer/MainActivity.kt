@@ -104,6 +104,22 @@ private fun MarketScreen(app: MarketApplication, state: MarketState, fold: Foldi
         }
         Unit
     }
+    var attemptFinished by remember { mutableStateOf(false) }
+    LaunchedEffect(lifecycle) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            attemptFinished = false
+            try {
+                val now = app.clock.millis()
+                if (app.lastLaunchRefresh == Long.MIN_VALUE || now - app.lastLaunchRefresh !in 0 until 10_000) {
+                    app.refresh()
+                    app.lastLaunchRefresh = app.clock.millis()
+                }
+                poller.reset()
+                attemptFinished = true
+                kotlinx.coroutines.awaitCancellation()
+            } finally { attemptFinished = false }
+        }
+    }
     var explicit by rememberSaveable { mutableStateOf(false) }
     var coverAnchor by rememberSaveable { mutableIntStateOf(-1) }
     var coverOffset by rememberSaveable { mutableIntStateOf(0) }
@@ -127,7 +143,7 @@ private fun MarketScreen(app: MarketApplication, state: MarketState, fold: Foldi
         scope.launch {
             app.store.editList { current -> current.filterNot { it.symbol == ticker.symbol } }
             snack.currentSnackbarData?.dismiss()
-            if (snack.undo(ctx,ctx.getString(R.string.list_removed_snack, ticker.symbol),ctx.getString(R.string.action_undo)) == SnackbarResult.ActionPerformed) {
+            if (snack.undo(ctx,ctx.getString(if (ticker.symbol in state.positions) R.string.list_removed_kept_snack else R.string.list_removed_snack, ticker.symbol),ctx.getString(R.string.action_undo)) == SnackbarResult.ActionPerformed) {
                 app.addOrRestore(ticker,index,state.snapshot.quotes[ticker.symbol],reselect)
             }
         }
@@ -151,8 +167,8 @@ private fun MarketScreen(app: MarketApplication, state: MarketState, fold: Foldi
         }
         var searchDetail by rememberSaveable { mutableStateOf<Ticker?>(null) }
         val visible = searchDetail ?: ticker?.takeIf { showDetail && page == "Stocks" }
-        val watching = page == "Stocks" || searchDetail != null
-        val liveSymbols = remember(visible,state.tickers) { (listOfNotNull(visible) + state.tickers).distinctBy(Ticker::symbol) }
+        val watching = attemptFinished && (page == "Stocks" || page == "PnL" || searchDetail != null)
+        val liveSymbols = remember(visible,state.tickers,state.positions.keys) { (listOfNotNull(visible) + state.portfolioTickers()).distinctBy(Ticker::symbol) }
         LaunchedEffect(lifecycle, watching, liveSymbols, manual) {
             if (watching) lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 app.poll(poller,liveSymbols)
@@ -161,7 +177,7 @@ private fun MarketScreen(app: MarketApplication, state: MarketState, fold: Foldi
                 app.pollStatus.value = PollStatus()
             }
         }
-        LaunchedEffect(page) { if (page == "News") app.refreshNewsIfDue() }
+        LaunchedEffect(Unit) { if (page == "News") page = "Stocks" }
         val closePage = { page = "Stocks"; searchDetail = null }
         val closeDetail = {
             if (coverAnchor >= 0) {
@@ -207,7 +223,8 @@ private fun MarketScreen(app: MarketApplication, state: MarketState, fold: Foldi
         }
         Box(Modifier.fillMaxSize().safeDrawingPadding()) {
             val covered = page != "Stocks"
-            val hideList = covered || (!wide && showDetail && ticker != null)
+            val pnlPane = wide && page == "PnL"
+            val hideList = covered && !pnlPane || (!wide && showDetail && ticker != null)
             Box((if (wide) Modifier.width(sidebar) else Modifier.fillMaxWidth()).fillMaxHeight()
                 .then(if (hideList) Modifier.clearAndSetSemantics {} else Modifier)) {
                 StockList(state, list, { next ->
@@ -215,10 +232,11 @@ private fun MarketScreen(app: MarketApplication, state: MarketState, fold: Foldi
                         coverAnchor = list.firstVisibleItemIndex
                         coverOffset = list.firstVisibleItemScrollOffset
                     }
+                    if (pnlPane) closePage()
                     openDetail(next)
-                }, busy, edit, snack, refresh, { page = it }, { edit = !edit },
+                }, busy, edit, snack, refresh, { searchDetail = null; page = it }, { if (pnlPane) closePage(); edit = !edit },
                     { restore = true }, { from, to -> scope.launch { app.store.move(from.symbol, to.symbol) } },
-                    tier, ticker?.symbol, remove)
+                    tier, ticker?.symbol.takeUnless { pnlPane }, attemptFinished, remove)
             }
             if (wide) Spacer(Modifier.padding(start = sidebar).width(gutter).fillMaxHeight().background(Color(p.divider)))
             if (showDetail && (wide || ticker != null)) Box(Modifier.fillMaxSize()
@@ -247,14 +265,16 @@ private fun MarketScreen(app: MarketApplication, state: MarketState, fold: Foldi
                 }
             }
             if (covered) {
-                Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = .55f))
+                if (!pnlPane) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = .55f))
                     .clickable(interactionSource = null, indication = null, onClick = closePage))
-                val card = if (wide) Modifier.align(Alignment.Center).padding(24.dp).widthIn(max = 560.dp)
+                val card = if (pnlPane) Modifier.padding(start = sidebar + gutter) else if (wide) Modifier.align(Alignment.Center).padding(24.dp).widthIn(max = 560.dp)
                     .heightIn(max = 720.dp).fillMaxHeight(.88f).clip(RoundedCornerShape(20.dp)) else Modifier
                 Box(card.fillMaxSize().background(Color(if (page == "Settings") p.grouped else p.canvas))) {
                     when (page) {
+                        "PnL", "Positions" -> Box(if (searchDetail != null) Modifier.clearAndSetSemantics {} else Modifier) {
+                            PortfolioScreen(app,state,page == "Positions",pnlPane,attemptFinished,refresh,closePage,{ page = "Search" }) { searchDetail = it }
+                        }
                         "Settings" -> SettingsScreen(state.settings, closePage) { change -> scope.launch { app.store.changeSettings(change) } }
-                        "News" -> NewsScreen(state, busy, refresh, closePage)
                         "Search" -> Box(if (searchDetail != null) Modifier.clearAndSetSemantics {} else Modifier) {
                             SearchScreen(app, state.tickers, closePage, { result ->
                                 if (wide) { closePage(); openDetail(result) } else searchDetail = result
@@ -265,14 +285,14 @@ private fun MarketScreen(app: MarketApplication, state: MarketState, fold: Foldi
                                     val index = latest.tickers.indexOfFirst { it.symbol == symbol }
                                     if (index >= 0) {
                                         if (wide) openDetail(latest.tickers[index])
-                                        list.scrollToItem(index + 1 + if (latest.snapshot.failed.isEmpty()) 0 else 1)
+                                        list.scrollToItem(index + 1 + if (latest.quoteBanner(app.clock.millis(),attemptFinished) == null) 0 else 1)
                                     }
                                 }
                             }
                         }
                     }
                     searchDetail?.let { result -> key(result.symbol) {
-                        StockDetail(app, result, state.snapshot.quotes[result.symbol],state.tickers.indexOfFirst { it.symbol == result.symbol },state.positions[result.symbol],state.settings.invert, "Search", null) { searchDetail = null }
+                        StockDetail(app, result, state.snapshot.quotes[result.symbol],state.tickers.indexOfFirst { it.symbol == result.symbol },state.positions[result.symbol],state.settings.invert, if (page == "PnL") "PnL" else "Search", null) { searchDetail = null }
                     } }
                 }
             }

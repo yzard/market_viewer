@@ -31,6 +31,7 @@ class HostedWidgetTest {
             ParcelFileDescriptor.AutoCloseInputStream(pipe).use { it.readBytes() }
         }
         val before = runBlocking { app.store.state.first() }
+        val clockBefore = app.clock
         val id = host.allocateAppWidgetId()
         try {
             permission("grantbind")
@@ -60,7 +61,7 @@ class HostedWidgetTest {
                 ui.runOnUiThread {
                     val list = card.findViewById<ListView>(R.id.ticker_list)
                     val symbol = list?.getChildAt(0)?.findViewById<TextView>(R.id.symbol)
-                    symbol?.text == "QQQ" && symbol.currentTextColor == Palette(true).text
+                    symbol?.text?.toString() == "QQQ" && symbol.currentTextColor == Palette(true).text
                 }
             }
             val ticker = Ticker("TESTADD","Widget test")
@@ -81,13 +82,29 @@ class HostedWidgetTest {
                 ui.waitUntil(15_000) {
                     ui.runOnUiThread {
                         val row = card.findViewById<ListView>(R.id.ticker_list)?.getChildAt(0)
-                        row?.findViewById<TextView>(R.id.symbol)?.text == ticker.symbol &&
+                        row?.findViewById<TextView>(R.id.symbol)?.text?.toString() == ticker.symbol &&
                             row.findViewById<TextView>(R.id.price)?.text == "87.65"
                     }
                 }
             }
             assertTrue(requests.count { it == ticker.symbol } >= 2)
+            // The suite runs offline, so network-constrained work remains observable.
+            app.clock = java.time.Clock.fixed(java.time.Instant.parse("2027-01-04T16:00:00Z"),eastern)
+            val device = androidx.test.uiautomator.UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
+            val work = androidx.work.WorkManager.getInstance(app)
+            fun wake() {
+                device.sleep()
+                device.wakeUp()
+                device.executeShellCommand("wm dismiss-keyguard")
+            }
+            wake()
+            ui.waitUntil(10000) { work.getWorkInfosForUniqueWork("widget-screen-on").get().isNotEmpty() }
+            val first = work.getWorkInfosForUniqueWork("widget-screen-on").get().single().id
+            wake()
+            device.waitForIdle()
+            assertEquals(first,work.getWorkInfosForUniqueWork("widget-screen-on").get().single().id)
         } finally {
+            app.clock = clockBefore
             app.testSource = null
             host.stopListening()
             host.deleteHost()

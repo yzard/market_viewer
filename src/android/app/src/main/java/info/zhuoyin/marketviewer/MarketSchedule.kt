@@ -144,6 +144,16 @@ data class MarketSchedule(val venue: Venue, val now: ZonedDateTime, val session:
         return "$reopen · $wall"
     }
 
+    internal fun compactHeaderLines(): Pair<String,String> {
+        val context = when {
+            !session.active || window.early && session in setOf(Session.REGULAR,Session.PRE_MARKET) ->
+                listStatus(true).substringBeforeLast(" · ")
+            chinese -> "${tradeDate.format(compactDay)}交易日"
+            else -> "${tradeDate.format(dayFormat)} trading day"
+        }
+        return context to timeLabel()
+    }
+
     fun accepts(stamp: Long, kind: Session): Boolean = stamp <= now.toEpochSecond() && when (kind) {
         Session.OVERNIGHT -> stamp in window.start until window.overnightEnd
         Session.PRE_MARKET -> stamp in window.pre until window.regular
@@ -180,7 +190,7 @@ fun Venue.tradeDate(stamp: Instant): LocalDate {
     return local.toLocalDate().plusDays(if (rolls) 1 else 0)
 }
 
-private fun Venue.window(date: LocalDate): TradeWindow {
+internal fun Venue.window(date: LocalDate): TradeWindow {
     val early = earlyDay(kind,date)
     fun at(hour: Int, minute: Int = 0, offset: Long = 0) =
         date.plusDays(offset).atTime(hour,minute).atZone(zone).toEpochSecond()

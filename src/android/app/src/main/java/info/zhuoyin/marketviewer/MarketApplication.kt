@@ -10,7 +10,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 
-enum class RefreshTrigger { Manual, ShortAlarm, PeriodicWidget, ManualWidget }
+enum class RefreshTrigger { Manual, ShortAlarm, PeriodicWidget, ManualWidget, ScreenOn }
 
 open class MarketApplication : Application() {
     open val clock: java.time.Clock = java.time.Clock.systemUTC()
@@ -50,7 +50,7 @@ open class MarketApplication : Application() {
 
     private var lastWidgetSync = 0L
     private val sparkSync = mutableMapOf<String,Long>()
-    private var newsAttempt = 0L
+    internal var lastLaunchRefresh = Long.MIN_VALUE
 
     internal suspend fun poll(poller: ForegroundPoller, symbols: List<Ticker>) = coroutineScope {
         val base = screenState.first()
@@ -83,7 +83,6 @@ open class MarketApplication : Application() {
                 delay(300_000)
             }
         }
-        val headlines = launch { refreshNewsIfDue() }
         launch { checkSplits() }
         try {
             poller.run(symbols, { cache.value }, { due ->
@@ -95,7 +94,9 @@ open class MarketApplication : Application() {
                     val old = listOfNotNull(live.value[symbol],snapshot.quotes[symbol]).maxByOrNull(Quote::fetched)
                     val market = marketSchedule(symbols.first { it.symbol == symbol },row.venue,clock)
                     val merged = mergeQuote(old,row,market)
-                    if (old == merged) null else symbol to merged
+                    // A confirmed unchanged price still advances the freshness clock.
+                    val received = if (row.fetched > merged.fetched) merged.copy(fetched = row.fetched) else merged
+                    if (old == received) null else symbol to received
                 }.toMap()
                 if (changed.isNotEmpty()) live.update { it + changed }
                 if (clock.millis() - lastWidgetSync >= 60_000) {
@@ -103,14 +104,7 @@ open class MarketApplication : Application() {
                     persistQuotes()
                 }
             }, { status -> pollStatus.value = if (yahoo.quoteRetryAfter > clock.millis()) status.copy(failures = maxOf(1,status.failures)) else status })
-        } finally { observer.cancel(); bootstrap.cancel(); headlines.cancel() }
-    }
-
-    suspend fun refreshNewsIfDue() {
-        if (clock.millis() - maxOf(newsAttempt,store.state.first().snapshot.newsFetched) < 900_000) return
-        newsAttempt = clock.millis()
-        val news = try { yahoo.news() } catch (_: IOException) { return }
-        store.saveSnapshot { it.copy(news = news,newsFailed = false,newsFetched = clock.millis()) }
+        } finally { observer.cancel(); bootstrap.cancel() }
     }
 
     private suspend fun persistQuotes() {
@@ -132,6 +126,7 @@ open class MarketApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        WidgetRefresh.listen(this)
         scope.launch {
             var previous: MarketState? = null
             store.state.collect { state ->
@@ -152,26 +147,25 @@ open class MarketApplication : Application() {
 
     suspend fun refresh(only: String? = null, trigger: RefreshTrigger = RefreshTrigger.Manual, widgetMinutes: Int? = null) = lock.withLock {
         val current = store.state.first()
-        val widget = trigger in setOf(RefreshTrigger.PeriodicWidget, RefreshTrigger.ShortAlarm, RefreshTrigger.ManualWidget)
+        val widget = trigger in setOf(RefreshTrigger.PeriodicWidget, RefreshTrigger.ShortAlarm, RefreshTrigger.ManualWidget, RefreshTrigger.ScreenOn)
         if (widget && StockWidget.ids(this).isEmpty()) return@withLock
         if (widgetMinutes != null && widgetMinutes != current.settings.interval.minutes) return@withLock
         val timed = trigger == RefreshTrigger.ShortAlarm
         if (timed && refreshDue(current,clock,widget) > clock.millis()) return@withLock
         busy.value = true
         try {
-            val tickers = current.tickers.filter { only == null || it.symbol == only }
+            val tickers = (if (widget) current.tickers else current.portfolioTickers()).filter { only == null || it.symbol == only }
             coroutineScope {
                 val listings = tickers.map { ticker ->
                     val info = current.snapshot.quotes[ticker.symbol]?.venue
                     ticker.copy(exchangeCode = info?.exchange?.ifBlank { ticker.exchangeCode } ?: ticker.exchangeCode,
                         assetType = info?.type?.ifBlank { ticker.assetType } ?: ticker.assetType)
                 }
-                val batch = async { yahoo.sessionQuotes(listings,clock) }
-                val quoteOnly = (timed || trigger == RefreshTrigger.PeriodicWidget) && tickers.isNotEmpty() && tickers.all {
+                val batch = async { try { yahoo.sessionQuotes(listings,clock) } catch (_: IOException) { emptyMap() } }
+                val quoteOnly = (timed || trigger == RefreshTrigger.PeriodicWidget || trigger == RefreshTrigger.ScreenOn) && tickers.isNotEmpty() && tickers.all {
                     val old = current.snapshot.quotes[it.symbol]
                     old != null && old.closes.isNotEmpty() && marketSchedule(it,old.venue,clock)?.session == Session.OVERNIGHT
                 }
-                val headlines = if (only == null && !quoteOnly) async { try { yahoo.news() } catch (_: IOException) { null } } else null
                 val updates = tickers.map { ticker -> async {
                     slots.withPermit {
                         try {
@@ -194,7 +188,6 @@ open class MarketApplication : Application() {
                         }
                     }
                 } }.awaitAll()
-                val news = headlines?.await()
                 store.saveSnapshot { old ->
                     val quotes = old.quotes.toMutableMap()
                     val failed = if (only == null) mutableSetOf() else old.failed.toMutableSet()
@@ -213,8 +206,7 @@ open class MarketApplication : Application() {
                             }
                         }.onFailure { failed.add(symbol) }
                     }
-                    Snapshot(quotes, news ?: old.news, failed, if (headlines != null) news == null else old.newsFailed,
-                        if (only == null) clock.millis() else old.attempted, if (news != null) clock.millis() else old.newsFetched)
+                    old.copy(quotes = quotes, failed = failed, attempted = if (only == null) clock.millis() else old.attempted)
                 }
             }
         } finally { busy.value = false }

@@ -19,17 +19,30 @@ class MarketStore(private val data: DataStore<Preferences>) {
         this[key]?.let { codec.decodeFromString<T>(it) } ?: initial
 
     private val positions = stringPreferencesKey("positions.v1")
+    private val yearEnds = stringPreferencesKey("yearEndCloses.v1")
+    suspend fun saveYearEnd(symbol: String, expected: Position, close: YearEndClose) {
+        data.edit {
+            if (it.read(positions, PositionBook()).positions[symbol] == expected) {
+                val saved = it.read(yearEnds, emptyMap<String, YearEndClose>())
+                it[yearEnds] = codec.encodeToString(saved + (symbol to close))
+            }
+        }
+    }
     suspend fun position(symbol: String, transform: (Position?) -> Position?) {
         data.edit { prefs ->
             val book = prefs.read(positions,PositionBook())
             val old = book.positions[symbol]
             val next = transform(old)
+            if (next == null && old != null) {
+                prefs[cache] = codec.encodeToString(prefs.read(cache, Snapshot()).forList(prefs.read(watchlist,defaults),book.positions.keys - symbol))
+                prefs[yearEnds] = codec.encodeToString(prefs.read(yearEnds, emptyMap<String, YearEndClose>()) - symbol)
+            }
             if (next != old) prefs[positions] = codec.encodeToString(book.copy(positions =
                 if (next == null) book.positions - symbol else book.positions + (symbol to next)))
         }
     }
     val state = data.data.map {
-        MarketState(it.read(watchlist, defaults), it.read(settings, Settings()), it.read(cache, Snapshot()), it[selection],it.read(positions,PositionBook()).positions)
+        MarketState(it.read(watchlist, defaults), it.read(settings, Settings()), it.read(cache, Snapshot()), it[selection],it.read(positions,PositionBook()).positions,it.read(yearEnds, emptyMap()))
     }
 
     suspend fun select(symbol: String) {
@@ -50,7 +63,7 @@ class MarketStore(private val data: DataStore<Preferences>) {
                 if (neighbor == null) it.remove(selection) else it[selection] = neighbor.symbol
             }
             it[watchlist] = codec.encodeToString(tickers)
-            it[cache] = codec.encodeToString(it.read(cache, Snapshot()).forList(tickers))
+            it[cache] = codec.encodeToString(it.read(cache, Snapshot()).forList(tickers, it.read(positions, PositionBook()).positions.keys))
         }
     }
     suspend fun move(symbol: String, target: String) = editList { tickers ->
@@ -75,10 +88,10 @@ class MarketStore(private val data: DataStore<Preferences>) {
         request(ticker.symbol)
     }
     suspend fun saveSnapshot(transform: (Snapshot) -> Snapshot) {
-        data.edit { it[cache] = codec.encodeToString(transform(it.read(cache, Snapshot())).forList(it.read(watchlist, defaults))) }
+        data.edit { it[cache] = codec.encodeToString(transform(it.read(cache, Snapshot())).forList(it.read(watchlist, defaults), it.read(positions, PositionBook()).positions.keys)) }
     }
-    private fun Snapshot.forList(tickers: List<Ticker>): Snapshot {
-        val symbols = tickers.map(Ticker::symbol).toSet()
+    private fun Snapshot.forList(tickers: List<Ticker>, held: Set<String>): Snapshot {
+        val symbols = tickers.map(Ticker::symbol).toSet() + held
         return copy(quotes = quotes.filterKeys(symbols::contains), failed = failed.intersect(symbols))
     }
 }

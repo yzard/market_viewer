@@ -122,7 +122,7 @@ internal fun money(value: Double?, currency: String, signed: Boolean = false, di
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
-@Composable private fun PositionEditor(ticker: Ticker, pos: Position?, today: LocalDate, currency: String, price: Double?,
+@Composable internal fun PositionEditor(ticker: Ticker, pos: Position?, today: LocalDate, currency: String, price: Double?,
                                        close: () -> Unit, save: (Position?) -> Unit) {
     val ctx = LocalContext.current
     val locale = LocalAppLocale.current
@@ -168,48 +168,72 @@ internal fun money(value: Double?, currency: String, signed: Boolean = false, di
             Label(ctx.getString(R.string.pos_field_entry_date_helper),12,p.secondary,lines = 3)
             if (pos != null) {
                 if (pos.history.isNotEmpty()) SplitHistory(pos,currency)
-                TextButton(onClick = { removing = true },modifier = Modifier.fillMaxWidth()) { Text(ctx.getString(R.string.pos_remove),color = MaterialTheme.colorScheme.error) }
             }
         }
     }
     val footer: @Composable (Dp) -> Unit = { height ->
         HorizontalDivider(thickness = .5.dp, color = Color(p.divider))
-        Box(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = if (short) 8.dp else 10.dp)) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            if (pos != null) TextButton(onClick = { removing = true }, modifier = Modifier.height(height).testTag("positionRemove")) {
+                Text(ctx.getString(R.string.pos_remove_short), color = MaterialTheme.colorScheme.error)
+            }
             Button(onClick = {
                 if (qty != null && avg != null) save(Position(qty,avg,date,
                     if (pos?.shares == qty && pos.avgCost == avg) pos.totalCost else qty * avg,
                     pos?.history.orEmpty(),pos?.dismissed))
-            },enabled = qty != null && avg != null,modifier = Modifier.fillMaxWidth().height(height), shape = RoundedCornerShape(12.dp)) { Text(ctx.getString(R.string.pos_save)) }
+            },enabled = qty != null && avg != null,modifier = Modifier.weight(1f).height(height).testTag("positionSave"), shape = RoundedCornerShape(12.dp)) { Text(ctx.getString(R.string.pos_save)) }
         }
     }
     val body: @Composable () -> Unit = {
         BoxWithConstraints(Modifier.fillMaxWidth()) {
-            val shortViewport = maxHeight < 180.dp
             val buttonHeight = if (maxHeight < 260.dp) 44.dp else 48.dp
-            val formScroll = rememberScrollState()
-            val fieldsScroll = rememberScrollState()
-            // Keep the focused field mounted when the keyboard changes the available height.
-            Column(if (shortViewport) Modifier.verticalScroll(formScroll) else Modifier) {
-                header()
-                val middle = if (shortViewport) Modifier else Modifier.weight(1f, fill = false).verticalScroll(fieldsScroll)
-                Column(middle) { fields() }
+            Column {
+                Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
+                    header()
+                    fields()
+                }
                 footer(buttonHeight)
             }
         }
     }
     if (config.screenWidthDp >= 600 && !short) {
         // A floating dialog can receive smaller IME insets than the full activity beneath it.
-        val activityIme = WindowInsets.ime.getBottom(LocalDensity.current)
+        val activityView = LocalView.current.rootView
         Dialog(onDismissRequest = close, properties = DialogProperties(
             usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
-            val window = (LocalView.current.parent as DialogWindowProvider).window
+            val dialogView = LocalView.current
+            val window = (dialogView.parent as DialogWindowProvider).window
+            var coveredPixels by remember { mutableIntStateOf(0) }
+            DisposableEffect(activityView, dialogView) {
+                // Floating and activity windows can have different origins and inset values.
+                // Translate the activity keyboard edge into the dialog content coordinates.
+                val point = IntArray(2)
+                val listener = android.view.ViewTreeObserver.OnPreDrawListener {
+                    val keyboard = androidx.core.view.ViewCompat.getRootWindowInsets(activityView)
+                        ?.getInsets(androidx.core.view.WindowInsetsCompat.Type.ime())?.bottom ?: 0
+                    activityView.getLocationOnScreen(point)
+                    val edge = point[1] + activityView.height - keyboard
+                    dialogView.getLocationOnScreen(point)
+                    coveredPixels = if (keyboard > 0) (point[1] + dialogView.height - edge).coerceAtLeast(0) else 0
+                    true
+                }
+                activityView.viewTreeObserver.addOnPreDrawListener(listener)
+                dialogView.viewTreeObserver.addOnPreDrawListener(listener)
+                onDispose {
+                    if (activityView.viewTreeObserver.isAlive) activityView.viewTreeObserver.removeOnPreDrawListener(listener)
+                    if (dialogView.viewTreeObserver.isAlive) dialogView.viewTreeObserver.removeOnPreDrawListener(listener)
+                }
+            }
             SideEffect {
+                window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
                 window.setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT)
                 window.setGravity(android.view.Gravity.TOP or android.view.Gravity.CENTER_HORIZONTAL)
             }
-            val safe = WindowInsets.safeDrawing.union(WindowInsets(bottom = activityIme))
+            val ime = maxOf(coveredPixels, WindowInsets.ime.getBottom(LocalDensity.current))
+            val safe = WindowInsets.safeDrawing.union(WindowInsets(bottom = ime))
             Box(Modifier.fillMaxSize().windowInsetsPadding(safe)
-                .padding(horizontal = 24.dp, vertical = 16.dp), contentAlignment = Alignment.Center) {
+                .padding(horizontal = 24.dp, vertical = 16.dp).padding(bottom = if (ime > 0) 8.dp else 0.dp),
+                contentAlignment = if (ime > 0) Alignment.TopCenter else Alignment.Center) {
                 Spacer(Modifier.matchParentSize().clickable(interactionSource = null, indication = null, onClick = close))
                 Surface(Modifier.widthIn(max = 440.dp).fillMaxWidth().heightIn(max = 640.dp),
                     shape = RoundedCornerShape(20.dp)) { body() }
@@ -230,6 +254,6 @@ internal fun money(value: Double?, currency: String, signed: Boolean = false, di
         }) { DatePicker(picker) }
     }
     if (removing) AlertDialog(onDismissRequest = { removing = false },title = { Text(ctx.getString(R.string.pos_remove_dialog_title,ticker.symbol)) },
-        text = { Text(ctx.getString(R.string.pos_remove_dialog_body,ticker.symbol)) },confirmButton = { TextButton(onClick = { save(null) }) { Text(ctx.getString(R.string.pos_remove_confirm)) } },
+        text = { Text(ctx.getString(R.string.pos_remove_dialog_body,ticker.symbol)) },confirmButton = { TextButton(onClick = { save(null) }, modifier = Modifier.testTag("confirmRemovePosition")) { Text(ctx.getString(R.string.pos_remove_confirm)) } },
         dismissButton = { TextButton(onClick = { removing = false }) { Text(ctx.getString(R.string.action_cancel)) } })
 }

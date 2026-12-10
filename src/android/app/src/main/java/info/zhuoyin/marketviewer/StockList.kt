@@ -1,9 +1,7 @@
 package info.zhuoyin.marketviewer
 
-import android.os.Build
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
 import androidx.compose.foundation.shape.*
@@ -17,8 +15,6 @@ import androidx.compose.ui.*
 import androidx.compose.ui.draw.*
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.*
-import androidx.compose.ui.graphics.layer.drawLayer
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
@@ -30,7 +26,7 @@ import kotlinx.coroutines.launch
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun StockList(state: MarketState, list: LazyListState, openDetail: (Ticker) -> Unit, busy: Boolean, edit: Boolean, snack: SnackbarHostState, refresh: () -> Unit,
-              open: (String) -> Unit, toggleEdit: () -> Unit, restore: () -> Unit, move: (Ticker, Ticker) -> Unit, sidebar: Int, selected: String?, remove: (Ticker) -> Unit) {
+              open: (String) -> Unit, toggleEdit: () -> Unit, restore: () -> Unit, move: (Ticker, Ticker) -> Unit, sidebar: Int, selected: String?, attemptFinished: Boolean, remove: (Ticker) -> Unit) {
     val ctx = androidx.compose.ui.platform.LocalContext.current
     val p = LocalPalette.current
     val clock = displayClock()
@@ -51,27 +47,44 @@ fun StockList(state: MarketState, list: LazyListState, openDetail: (Ticker) -> U
         return
     }
     val canvas = Color(if (sidebar == 0) p.canvas else if (p.dark) 0xff0e0e10.toInt() else 0xfff5f5f7.toInt())
-    val layer = rememberGraphicsLayer()
     BoxWithConstraints(Modifier.fillMaxSize().background(canvas)) {
-        val availableHeight = constraints.maxHeight.toFloat()
-        val dockHeight = if (sidebar > 0) 72.dp else 96.dp
+        val banner = state.quoteBanner(clock.millis(), attemptFinished)
         val narrow = maxWidth < 360.dp
         PullToRefreshBox(isRefreshing = busy, onRefresh = refresh,
-            modifier = Modifier.fillMaxSize().drawWithContent { layer.record { this@drawWithContent.drawContent() }; drawLayer(layer) }) {
-            LazyColumn(state = list, contentPadding = PaddingValues(bottom = dockHeight + 16.dp), modifier = Modifier.fillMaxSize()) {
+            modifier = Modifier.fillMaxSize()) {
+            LazyColumn(state = list, contentPadding = PaddingValues(bottom = 16.dp), modifier = Modifier.fillMaxSize()) {
                 item(key = "header") {
-                    Column(Modifier.padding(start = 16.dp, top = 8.dp, bottom = 12.dp)) {
+                    Column(Modifier.semantics { customActions = listOf(CustomAccessibilityAction(ctx.getString(R.string.refresh)) { refresh(); true }) }.padding(start = 16.dp, top = 8.dp, bottom = 12.dp)) {
                         Label(ctx.getString(R.string.stocks), if (sidebar > 0) 26 else 34, p.text, weight = FontWeight.Bold, lineHeight = if (sidebar > 0) 29.sp else 38.sp, letterSpacing = (-.4).sp)
                         Label(LocalDate.now(clock.withZone(ZoneId.systemDefault())).format(locale.dateFormat("MMMM d")), if (sidebar > 0) 22 else 34, p.secondary, Modifier.offset(y = (-2).dp), FontWeight.SemiBold, lineHeight = if (sidebar > 0) 25.sp else 38.sp, letterSpacing = (-.4).sp)
                         if (schedule?.session == Session.REGULAR) LiveStatus(schedule,false,null)
-                        if (schedule != null && (schedule.session != Session.REGULAR || schedule.window.early)) {
+                        if (schedule != null && (sidebar > 0 || schedule.session != Session.REGULAR || schedule.window.early)) {
                             val tight = narrow || density.fontScale >= 1.2f
                             val early = schedule.window.early && schedule.session in setOf(Session.PRE_MARKET,Session.REGULAR)
                             val chip = if (early) ctx.getString(R.string.session_early_close,schedule.timeLabel(schedule.window.close,"h:mm a")) else schedule.session.title(ctx)
                             Column(Modifier.fillMaxWidth().heightIn(min = 38.dp).padding(end = 16.dp)) {
-                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                if (tight) {
+                                    val (context, wall) = schedule.compactHeaderLines()
+                                    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
+                                        val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+                                        val text = androidx.compose.ui.text.TextStyle(fontSize = 11.sp, fontFeatureSettings = "tnum")
+                                        val wallWidth = measurer.measure(wall, text).size.width
+                                        val chipWidth = measurer.measure(chip,text.copy(fontWeight=FontWeight.SemiBold)).size.width
+                                        val fits = wallWidth + chipWidth + with(density) { 40.dp.toPx() } <= constraints.maxWidth
+                                        Column {
+                                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                                SessionChip(schedule.session, chip)
+                                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                                                    Label(context,11,p.secondary,lines = 2)
+                                                    if (fits) ZoneClock(wall)
+                                                }
+                                            }
+                                            if (!fits) ZoneClock(wall)
+                                        }
+                                    }
+                                } else Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                     SessionChip(schedule.session, chip)
-                                    Label(schedule.listStatus(tight),11,p.secondary, Modifier.weight(1f),lines = 3)
+                                    Label(schedule.listStatus(false),11,p.secondary, Modifier.weight(1f),lines = 3)
                                 }
                                 val close = state.closeLabel(schedule)
                                 Row(Modifier.fillMaxWidth(),horizontalArrangement = Arrangement.SpaceBetween) {
@@ -83,14 +96,8 @@ fun StockList(state: MarketState, list: LazyListState, openDetail: (Ticker) -> U
                     }
                     Rule()
                 }
-                if (state.snapshot.failed.any { symbol -> state.tickers.any { it.symbol == symbol } }) item(key = "status") {
-                    val last = state.snapshot.quotes.filterKeys { it in state.snapshot.failed }.values.minOfOrNull(Quote::fetched)
-                    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp).clip(RoundedCornerShape(10.dp))
-                        .background(if (last == null) Color(if (p.dark) 0xff2c1616 else 0xfffeeceb) else Color(if (p.dark) 0xff2c2210 else 0xfffff7e6)).padding(start = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Label(if (last == null) ctx.getString(R.string.list_error_load) else ctx.getString(R.string.list_offline_age,ctx.age(last)),
-                            13, if (last == null) (if (p.dark) 0xffff6961.toInt() else 0xffc62828.toInt()) else (if (p.dark) 0xffffd60a.toInt() else 0xff9a6700.toInt()), Modifier.weight(1f))
-                        TextButton(onClick = refresh) { Text(ctx.getString(R.string.action_retry)) }
-                    }
+                if (banner != null) item(key = "status") {
+                    QuoteStatusBanner(state,clock.millis(),refresh)
                 }
                 itemsIndexed(state.tickers, key = { _, ticker -> ticker.symbol }) { index, ticker ->
                     val quote = state.snapshot.availableQuote(ticker.symbol)
@@ -155,35 +162,53 @@ fun StockList(state: MarketState, list: LazyListState, openDetail: (Ticker) -> U
                 }
             }
             DropdownMenu(menu, { menu = false }, modifier = Modifier.width(216.dp), shape = RoundedCornerShape(14.dp), containerColor = Color(p.surface)) {
-                for (option in listOf("Edit Watchlist", "Refresh Now", "Settings")) DropdownMenuItem(text = { Column {
-                    Text(ctx.getString(when (option) { "Edit Watchlist" -> R.string.menu_edit_watchlist; "Settings" -> R.string.menu_settings; else -> R.string.menu_refresh_now }))
-                    if (option == "Refresh Now" && state.snapshot.attempted > 0)
-                        Label(ctx.age(state.snapshot.attempted), 12, p.secondary)
-                } }, leadingIcon = { Icon(when (option) {
-                    "Edit Watchlist" -> Icons.Default.Edit
-                    "Refresh Now" -> Icons.Default.Refresh
-                    else -> Icons.Default.Settings
-                }, null) }, onClick = {
-                    menu = false
-                    when (option) { "Edit Watchlist" -> toggleEdit(); "Refresh Now" -> refresh(); else -> open("Settings") }
-                })
+                for ((label, icon) in listOf(R.string.menu_pnl to Icons.Default.Star,
+                    R.string.menu_edit_watchlist to Icons.Default.Edit, R.string.menu_edit_positions to Icons.Default.List,
+                    R.string.menu_settings to Icons.Default.Settings)) {
+                    if (label == R.string.menu_settings) Rule()
+                    DropdownMenuItem(text = { Text(ctx.getString(label)) }, leadingIcon = {
+                        if (label == R.string.menu_pnl) Canvas(Modifier.size(20.dp)) {
+                            val points = listOf(.08f to .76f,.38f to .45f,.56f to .58f,.92f to .19f)
+                            points.zipWithNext().forEach { (a,b) -> drawLine(Color(p.text),
+                                androidx.compose.ui.geometry.Offset(a.first*size.width,a.second*size.height),
+                                androidx.compose.ui.geometry.Offset(b.first*size.width,b.second*size.height),1.6.dp.toPx()) }
+                        } else Icon(icon, null)
+                    }, onClick = {
+                        menu = false
+                        when (label) {
+                            R.string.menu_edit_watchlist -> toggleEdit()
+                            R.string.menu_edit_positions -> open("Positions")
+                            R.string.menu_pnl -> open("PnL")
+                            else -> open("Settings")
+                        }
+                    })
+                }
             }
         }
-        val shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
-        Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(dockHeight).shadow(if (p.dark) 0.dp else 12.dp, shape).clip(shape)
-            .pointerInput(Unit) { detectVerticalDragGestures { _, delta -> if (delta < -2f) open("News") } }
-            .clickable { open("News") }) {
-            if (Build.VERSION.SDK_INT >= 31) Spacer(Modifier.fillMaxSize().blur(24.dp).drawWithContent {
-                translate(top = size.height - availableHeight) { drawLayer(layer) }
-            })
-            NewsHeader(Modifier.fillMaxSize().background(Color(if (Build.VERSION.SDK_INT >= 31) p.sheet else p.sheetFallback)), null)
-        }
-        SnackbarHost(snack, Modifier.align(Alignment.BottomCenter).padding(bottom = 100.dp))
+        SnackbarHost(snack, Modifier.align(Alignment.BottomCenter).padding(bottom = 16.dp))
     }
 }
 
-internal fun android.content.Context.age(time: Long): String {
-    val minutes = ((System.currentTimeMillis() - time) / 60_000).coerceAtLeast(0)
+@Composable internal fun QuoteStatusBanner(state: MarketState, now: Long, refresh: () -> Unit) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val p = LocalPalette.current
+    val last = state.tickers.mapNotNull { state.snapshot.quotes[it.symbol]?.fetched }.maxOrNull()
+    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp).clip(RoundedCornerShape(10.dp))
+        .background(if (last == null) Color(if (p.dark) 0xff2c1616 else 0xfffeeceb) else Color(if (p.dark) 0xff2c2210 else 0xfffff7e6)).padding(start = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Label(if (last == null) ctx.getString(R.string.list_error_load) else ctx.getString(R.string.list_stale_age,ctx.age(last, now)),
+            13, if (last == null) (if (p.dark) 0xffff6961.toInt() else 0xffc62828.toInt()) else (if (p.dark) 0xffffd60a.toInt() else 0xff9a6700.toInt()), Modifier.weight(1f))
+        TextButton(onClick = refresh) { Text(ctx.getString(R.string.action_retry)) }
+    }
+}
+
+@Composable private fun ZoneClock(time: String) {
+    Text(time,modifier = Modifier.fillMaxWidth(),color = Color(LocalPalette.current.secondary),fontSize = 11.sp,
+        style = androidx.compose.ui.text.TextStyle(fontFeatureSettings = "tnum"), softWrap = false,
+        maxLines = 1)
+}
+
+internal fun android.content.Context.age(time: Long, now: Long = System.currentTimeMillis()): String {
+    val minutes = ((now - time) / 60_000).coerceAtLeast(0)
     return when {
         minutes < 1 -> getString(R.string.age_just_now)
         minutes < 60 -> getString(R.string.age_minutes,minutes)
