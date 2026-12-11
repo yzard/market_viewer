@@ -7,7 +7,7 @@ All captures were produced on the API 35 Pixel 6 Docker emulator (`America/New_Y
 - **Total PNGs:** 52 (all `< 300,000` bytes; largest is `chart-r8h-after-crosshair-history-cover-en.png` at `207,469` bytes).
 - **Crosshair before baselines (24 PNGs: 12 full + 12 3× zooms):** Built and captured from untouched production source at `53aba5d` via a temporary detached git worktree, holding the crosshair at the exact same `xFraction` from `positions.tsv`.
 - **Crosshair after captures (24 PNGs: 12 full + 12 3× zooms):** Built and captured from `1e092a2` via `ChartCrosshairAndSwipeTest#crosshairNeverCoversAxisTick`.
-- **Merged-lots evidence images (4 PNGs):** Composed with `docs/design/mockups/round8h/compose_merged_evidence.py` from the verified round 8g captures (`lots-r8g-edit-multilot-*` and `lots-r8g-pnl-merged-*`), with font auto-fit fixing the `cover-zh` calculation-card right-edge clipping and per-language P&L crop alignment fixing `cover-en`.
+- **Merged-lots evidence images (4 PNGs):** Composed with `work/compose_merged_evidence.py` from the verified round 8g captures (`lots-r8g-edit-multilot-*` and `lots-r8g-pnl-merged-*`), with font auto-fit fixing the `cover-zh` calculation-card right-edge clipping and per-language P&L crop alignment fixing `cover-en`.
 
 ## Build, tests, and idle frames
 

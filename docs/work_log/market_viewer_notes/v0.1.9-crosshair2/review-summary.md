@@ -4,7 +4,7 @@ Base 53aba5d, version 0.1.9 / 10 unchanged. Design only: no app source or tests 
 
 ## Files
 - `docs/design/round8h-crosshair-axis-overlap.md`: the spec.
-- `docs/design/mockups/round8h/compose_merged_evidence.py`: composition script for the evidence image.
+- `work/compose_merged_evidence.py`: composition script for the evidence image.
 - `docs/design/mockups/round8h/lots-r8h-merged-evidence-{cover,inner}-{zh,en}.png`: reference outputs made from the 8g shots (51–64 KB each).
 
 ## 1. Crosshair vs. right-axis ticks

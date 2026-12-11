@@ -67,7 +67,7 @@ High jank percentages were recorded among very small idle frame samples (9–11 
 - [home_power.txt](home_power.txt)
 - [exact_alarm_followup.txt](exact_alarm_followup.txt)
 - [connection_failure.txt](connection_failure.txt)
-- [CODEX_REPORT.md](CODEX_REPORT.md)
+- [CODEX_REPORT.md](market_viewer_0.1.9b_CODEX_REPORT.md)
 
 Workspace helper also created: `/Users/zyin/dev/market_viewer_verify_work/idle_019b.sh` (copy linked above).
 

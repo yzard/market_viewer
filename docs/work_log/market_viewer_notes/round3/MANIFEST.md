@@ -44,4 +44,4 @@ The widget comparison crops the launcher around the pinned widget. The original 
 - [list-overnight-dark.png](../compare/list-overnight-dark.png)
 - [widget-4x4-overnight-dark.png](../compare/widget-4x4-overnight-dark.png)
 
-[Per-ticker schedules](../resolved-schedules.md) · [Capture timestamps](capture-times.tsv) · [Chart observations](capture-charts.tsv) · [Provider quote records](round3-quotes.json)
+[Per-ticker schedules](resolved-schedules.md) · [Capture timestamps](capture-times.tsv) · [Chart observations](capture-charts.tsv) · [Provider quote records](round3-quotes.json)

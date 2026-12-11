@@ -3,7 +3,7 @@
 Tool/model: Codex gpt-6-astra, driving adb directly; no agy CLI on the Mac.
 
 ## First attempt
-The 09:55–10:01 EST attempt stopped on a clock-layout UI and black capture despite unlocked flags. Under the clarified rule, that evidence does not establish a PIN lock. No installation or data edits were made. Settings were restored. The original [report](CODEX_REPORT.md) is preserved unchanged.
+The 09:55–10:01 EST attempt stopped on a clock-layout UI and black capture despite unlocked flags. Under the clarified rule, that evidence does not establish a PIN lock. No installation or data edits were made. Settings were restored. The original [report](market_viewer_0.1.9e_CODEX_REPORT.md) is preserved unchanged.
 
 ## Resume: December 10, 2026
 Start 10:05:37 EST, pause 10:06:35 EST ([start](01-resume-start-time.txt), [pause](01-pause-time.txt)). Device present ([devices](01-resume-adb-devices.txt)), Awake with an ON display ([power](01-resume-power.txt)), keyguard showing=false and deviceLocked=0 ([keyguard](01-resume-keyguard.txt)). Physical/base state OPENED (3), override empty ([state](01-resume-device-state.txt)). No wake or unlock action needed.
