@@ -1,0 +1,3392 @@
+WARNING: This thread is configured to ask a human for approval. `codex exec` runs non-interactively and immediately rejects approval requests it receives.
+- To review requests yourself, run this turn from the TUI.
+- To change the thread's saved reviewer, pass `--config 'approvals_reviewer="auto_review"'` to `codex exec resume`.
+- To disable approval prompts for this and future turns, pass `--config 'approval_policy="never"'` to `codex exec resume`.
+OpenAI Codex v0.174.0
+--------
+workdir: /Users/zyin/dev/market_viewer_verify_work
+model: gpt-6-astra
+provider: openai
+approval: on-request
+sandbox: danger-full-access
+reasoning effort: low
+reasoning summaries: none
+session id: 01a25fc1-3e81-7743-a86d-eaf7c77fb47d
+--------
+user
+# Codex brief: market_viewer 0.1.9 (vc10, multi-lot) device retest, Round 9e (Galaxy Z Fold 8)
+
+You drive adb yourself. adb = `/opt/homebrew/bin/adb -s RFGL80ME0WA`. Helpers in ~/dev/market_viewer_verify_work/: `a.sh` (adb wrapper), `ui.sh` (uiautomator dump; prints "[bounds] 'text' 'desc'"), `shot.sh` and `idle_019b.sh` (both write to the OLD 0.1.9b folder — copy them into the new shots folder and change D= to /Users/zyin/dev/market_viewer_verify_0.1.9d_shots/ before use).
+Shots/logs folder (create it): /Users/zyin/dev/market_viewer_verify_0.1.9d_shots/
+Inner display id 4630947004648141459 (2448x1848), cover display id 4630947123231501204. `screencap -d <id>`. `pm list packages` needs `--user 0`. Package: info.zhuoyin.marketviewer.
+Report all times in America/New_York (phone clock is UTC+8, 13 h ahead; use `TZ=America/New_York date`).
+File naming: prefix with item number and screen, e.g. `00-before-inner-pnl.jpg`, `10-cover-widget.jpg`, `40-inner-msft-merged.jpg`. Always save a JPG (`sips -s format jpeg -s formatOptions 70 -Z 1600`) next to each PNG, and save UI dump text next to key shots.
+
+## STEP 0: device present + unlocked (FIRST)
+- `adb devices -l`. If RFGL80ME0WA is not listed as `device`, stop and write CODEX_REPORT.md saying "no device".
+- Keyguard: `dumpsys window | grep -iE 'mDreamingLockscreen|isStatusBarKeyguard|KeyguardShowing|showing='`, `dumpsys trust | grep -iE 'trusted|deviceLocked'`, plus a screencap of the active display. If the PIN pad / keyguard / lock screen is showing, STOP. NEVER enter or bypass the PIN. Write CODEX_REPORT.md saying "locked" with evidence, and finish.
+- Record original settings BEFORE changing anything (before_settings.txt): `settings get system screen_off_timeout`, `settings get global stay_on_while_plugged_in`, `settings get system accelerometer_rotation`, `dumpsys device_state | grep -E 'mCommittedState|mOverrideState'`.
+- Keep screen awake: `svc power stayon true`.
+
+## STEP 1: baseline BEFORE install (required)
+APK on Mac: /Users/zyin/dev/market_viewer_verify_work/market-viewer-0.1.9d-vc10-debug.apk
+Expected: 13,119,373 bytes, SHA-256 0c62126d0cf24e392a900848ad1b82879f9034841888bda73b79e87055fe5904, versionCode 10, versionName 0.1.9.
+- Verify size + sha256 on Mac first (apk_mac_sha.txt). If it differs, STOP and report.
+- Record currently installed versionCode/versionName.
+- BEFORE install, capture Zhuo's baseline:
+  - Launch the app. Screenshot + UI dump of the main list (watchlist order via content-desc; scroll to get all tickers).
+  - 更多 → 盈亏: screenshot + UI dump of the P&L page (00-before-*-pnl.*).
+  - 更多 → 编辑持仓: screenshot + UI dump of the positions page (00-before-*-positions.*). Read only; back out without saving.
+  - Expected watchlist: QQQ,IBKR,NVDA,SPCX,TSLA,BTC-USD,AMD,GOOG,AAPL,AMZN,META,VOO,ANT.
+  - Expected positions: IBKR 16744 @ $11.58, NVDA 6400 @ $5.29.
+  - Save before_watchlist_order.txt and before_positions.txt.
+
+## STEP 2: install
+- `adb install -r <apk>`. Then `pm path info.zhuoyin.marketviewer`, pull base.apk as installed-base.apk, confirm size + sha256 (installed_apk_sha.txt). Confirm versionCode=10.
+- Immediately re-check watchlist and positions against the baseline (migration check — Item 1). Save after_install_watchlist_order.txt and after_install_positions.txt + shots.
+
+## HARD RULES
+- NEVER enter the phone PIN. If keyguard appears at any time, stop, restore settings, report "locked".
+- No repo changes, no git push/publish. Don't contact anyone. Never use Claude Code.
+- Zhuo's REAL data: watchlist order must stay exactly QQQ,IBKR,NVDA,SPCX,TSLA,BTC-USD,AMD,GOOG,AAPL,AMZN,META,VOO,ANT. Positions IBKR 16744 sh (avg $11.58) and NVDA 6400 sh (avg $5.29) must NOT be edited or removed. Do not remove/reorder any watchlist ticker. Do not sign out; no real credentials.
+- The ONLY throwaway data is MSFT lots you add for Item 4. Delete ONLY those MSFT lots at the end. Prefer not to touch IBKR/NVDA rows at all.
+- Don't touch the home-screen eBay/Amazon folder. Don't add, remove, or resize home-screen widgets.
+- Widget refresh interval: record it (should be 15 分钟). Don't change it permanently.
+- P&L table: you may sort/edit columns for testing, but at the end reset with 恢复默认 and clear sort (3rd tap on a header should return to default 持仓市值 descending — verify this in Item 3).
+- Text input: keyboard may be in Pinyin; if `input text` produces Chinese, switch to English (US) via long-press spacebar. Don't change system IME permanently.
+- Cover vs inner: record physical state. For the other screen use `cmd device_state state 3` (OPENED/inner) / `cmd device_state state 0` (CLOSED/cover). Verify with screencap which display is active. Always `cmd device_state state reset` at the end.
+
+## CHECKS (both cover and inner where applicable)
+
+### Item 1: data migration (MOST IMPORTANT)
+- After install, positions must be exactly IBKR 16744 @ $11.58 and NVDA 6400 @ $5.29.
+- Watchlist order unchanged. Screenshot P&L and 编辑持仓; compare to baseline. Do NOT edit those two positions.
+
+### Item 2: 2x2 widget (id 54)
+- Home screen page with "股市 2×2" (widget id 54). Screenshot.
+- Font should be bigger than the previous build (round 9d shots in ~/dev/market_viewer_verify_0.1.9c_shots/10-*-widget-*.jpg for comparison — copy a couple into this folder as reference-9d-*.jpg for side-by-side).
+- No big gap between the symbol and the night-session price.
+- Inner: 5 full rows. Cover: 4–5 rows. Still no footer. Night/pre-market/after-hours icons still present.
+- Capture `adb logcat -d -s MVWidgetSize:D` to widget_size_logcat.txt.
+- `dumpsys appwidget | grep -iE 'marketviewer|appWidgetId'` (read only).
+
+### Item 3: P&L position details
+- 盈亏 → 持仓明细: no date under the symbol; each row is one line; rows are tighter than before.
+- There is a 开仓日期 column after 均价.
+- Tapping 开仓日期 header sorts by date (asc then desc).
+- A 3rd tap on the same header returns to the default sort (持仓市值 descending). Confirm with UI dumps and screenshots.
+
+### Item 4: Edit-positions table (multi-lot)
+Go to 更多 → 编辑持仓. The table now has four columns: 代码 / 成本价 / 数量 / 持仓日期.
+- a) The last row's symbol cell is a magnifier. Tap it, search/pick MSFT. That row becomes a real lot and a new empty row appears below. Screenshot.
+- b) 持仓日期 is required, defaults to today, opens a date picker when tapped. Screenshot the picker.
+- c) Add a FIRST MSFT lot: pick a quantity, cost price, and date (e.g. 10 shares @ $400 on a past date, or similar — record exact values).
+- d) Add a SECOND MSFT lot with a DIFFERENT quantity, price, and date.
+- e) On the P&L page, MSFT should merge into ONE row: shares summed, average cost weighted by shares, 开仓日期 = earliest lot date. Record the exact math in msft_merge_math.txt (show lot1, lot2, expected sum/avg/earliest, and what the UI shows). Screenshot.
+- f) Drag handle on each row reorders rows. Only reorder MSFT rows if you can; NEVER leave IBKR/NVDA out of their original relative order. If you must move them for a test, move them back and verify. Force-stop (`am force-stop info.zhuoyin.marketviewer`), relaunch, confirm MSFT row order survived.
+- g) Delete button removes a row and offers undo — try undo once on an MSFT row, then delete for real.
+- h) At the END, delete ONLY the MSFT lots. Confirm positions are back to IBKR + NVDA only.
+
+### Item 5: chart crosshair
+- NVDA 1日 chart: hold and drag the crosshair. The crosshair price tag must NOT cover any right-axis tick or the current-price tag. Screenshot during hold. Create 3x zoomed crops of the right-axis area (use `sips` or python/Pillow) and save as 50-*-crosshair-crop-3x.png/.jpg.
+- Also test 1月 candlestick chart the same way, with a 3x crop.
+- On the cover screen: after a swipe page (horizontal fling to an older day), wait for the animation to settle (~1 s), then screenshot. The chart must not keep a horizontal offset / edge sliver of the neighbouring day.
+
+### Item 6: idle CPU and frames
+Same method as round 9c/9d: gfxinfo reset + /proc/<pid>/stat utime+stime ticks, ~60 s untouched foreground windows.
+Measure on the inner screen (and cover if time permits):
+(1) main list, (2) NVDA detail, (3) P&L 盈亏, (4) 编辑持仓 positions page.
+Save idle_<screen>_<view>.txt, gfxinfo_*.txt, one screenshot each. Report frames, fps, CPU % of one core.
+
+## FINAL CLEANUP (always)
+- Delete only MSFT lots. Confirm positions = IBKR 16744 @ $11.58, NVDA 6400 @ $5.29.
+- Reset P&L table: 恢复默认, and clear sort to default 持仓市值 descending (use 3rd-tap behavior if needed). Screenshot.
+- Record final watchlist order and positions with shots (after_watchlist_order.txt, after_positions.txt). Compare to baseline — must match exactly.
+- Widget refresh still 15 分钟.
+- Restore: `settings put system screen_off_timeout 30000`, `svc power stayon false`, then `settings put global stay_on_while_plugged_in 2`, `settings put system accelerometer_rotation 0`, `cmd device_state state reset`. Read back into final_settings.txt; confirm mOverrideState=Optional.empty.
+- Pull base.apk again; confirm sha256 (final_apk_sha.txt).
+- Kill any background logcat.
+
+## REPORT
+Write /Users/zyin/dev/market_viewer_verify_0.1.9d_shots/CODEX_REPORT.md containing:
+- tool/model note: you are Codex gpt-6-astra (agy was unavailable)
+- device state at start, install verification (size, sha256, versionCode)
+- table: Item | Cover | Inner | evidence
+- Item 1 migration before/after comparison
+- Item 4 MSFT merge math (lots, expected, observed)
+- idle table
+- data integrity baseline vs final
+- final state (settings, P&L reset, APK hash)
+- bugs found
+- 6–8 best screenshots
+Be factual; every claim must cite a file. Do not claim PASS without evidence.
+
+codex
+I’ll check the device connection and lock state first, then capture the baseline before installing anything. I’ll save evidence and the report in the requested folder.
+
+exec
+/bin/zsh -lc '/opt/homebrew/bin/adb devices -l' in /Users/zyin/dev/market_viewer_verify_work
+ succeeded in 0ms:
+List of devices attached
+
+
+exec
+/bin/zsh -lc "mkdir -p /Users/zyin/dev/market_viewer_verify_0.1.9d_shots
+/opt/homebrew/bin/adb -s RFGL80ME0WA shell dumpsys window | grep -iE 'mDreamingLockscreen|isStatusBarKeyguard|KeyguardShowing|showing='
+/opt/homebrew/bin/adb -s RFGL80ME0WA shell dumpsys trust | grep -iE 'trusted|deviceLocked'" in /Users/zyin/dev/market_viewer_verify_work
+ exited 1 in 0ms:
+adb: device 'RFGL80ME0WA' not found
+adb: device 'RFGL80ME0WA' not found
+
+exec
+/bin/zsh -lc "/opt/homebrew/bin/adb devices -l > /Users/zyin/dev/market_viewer_verify_0.1.9d_shots/00-adb-devices.txt
+TZ=America/New_York date '+%Y-%m-%d %H:%M:%S %Z' > /Users/zyin/dev/market_viewer_verify_0.1.9d_shots/00-check-time.txt" in /Users/zyin/dev/market_viewer_verify_work
+ succeeded in 0ms:
+exec
+/bin/zsh -lc 'cat /Users/zyin/dev/market_viewer_verify_0.1.9d_shots/00-check-time.txt' in /Users/zyin/dev/market_viewer_verify_work
+ succeeded in 0ms:
+2026-12-10 06:40:47 EST
+
+apply patch
+patch: completed
+/Users/zyin/dev/market_viewer_verify_0.1.9d_shots/CODEX_REPORT.md
+diff --git a//Users/zyin/dev/market_viewer_verify_0.1.9d_shots/CODEX_REPORT.md b//Users/zyin/dev/market_viewer_verify_0.1.9d_shots/CODEX_REPORT.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..283eaa1853c50790cb629a1aec037ac9e3847ede
+--- /dev/null
++++ b//Users/zyin/dev/market_viewer_verify_0.1.9d_shots/CODEX_REPORT.md
+@@ -0,0 +1,18 @@
++# Round 9e device retest — no device
++
++Stopped at Step 0: **no device**. At 2026-12-10 06:40:47 EST (America/New_York), `adb devices -l` returned an empty device list; RFGL80ME0WA was not listed as `device`. Evidence: [00-adb-devices.txt](00-adb-devices.txt), [00-check-time.txt](00-check-time.txt).
++
++Tool/model note: Codex. The brief requested “gpt-6-astra (agy was unavailable)”; the actual model identity and agy availability cannot be independently verified in this session.
++
++No APK installation, app interaction, data modification, or device setting changes were performed. The attempted lock-state queries returned `device 'RFGL80ME0WA' not found`; lock state could not be determined. No screenshots could be captured.
++
++| Item | Cover | Inner | Evidence |
++|---|---|---|---|
++| 1 — Migration | Not tested | Not tested | Device absent: 00-adb-devices.txt |
++| 2 — Widget | Not tested | Not tested | Device absent: 00-adb-devices.txt |
++| 3 — P&L details | Not tested | Not tested | Device absent: 00-adb-devices.txt |
++| 4 — Multi-lot | Not tested | Not tested | Device absent: 00-adb-devices.txt |
++| 5 — Crosshair | Not tested | Not tested | Device absent: 00-adb-devices.txt |
++| 6 — Idle CPU/frames | Not tested | Not tested | Device absent: 00-adb-devices.txt |
++
++Installation size/hash/version, migration baseline, MSFT merge math, idle measurements, final data integrity, widget interval, P&L reset, final settings, and final APK hash are unverified. No MSFT lots were added. Cleanup on the device was neither needed for this run nor possible with the device absent. No background logcat was started. No bugs assessed and no PASS claims made.
+
+codex
+Stopped at Step 0: **no device**. `adb devices -l` returned an empty list. No installation, data, or settings changes were made.
+
+[CODEX_REPORT.md](/Users/zyin/dev/market_viewer_verify_0.1.9d_shots/CODEX_REPORT.md) records the blocker and evidence. Reconnect the phone with USB debugging available to resume.
+tokens used
+22,863
+Stopped at Step 0: **no device**. `adb devices -l` returned an empty list. No installation, data, or settings changes were made.
+
+[CODEX_REPORT.md](/Users/zyin/dev/market_viewer_verify_0.1.9d_shots/CODEX_REPORT.md) records the blocker and evidence. Reconnect the phone with USB debugging available to resume.
+WARNING: This thread is configured to ask a human for approval. `codex exec` runs non-interactively and immediately rejects approval requests it receives.
+- To review requests yourself, run this turn from the TUI.
+- To change the thread's saved reviewer, pass `--config 'approvals_reviewer="auto_review"'` to `codex exec resume`.
+- To disable approval prompts for this and future turns, pass `--config 'approval_policy="never"'` to `codex exec resume`.
+OpenAI Codex v0.174.0
+--------
+workdir: /Users/zyin/dev/market_viewer_verify_work
+model: gpt-6-astra
+provider: openai
+approval: on-request
+sandbox: danger-full-access
+reasoning effort: low
+reasoning summaries: none
+session id: 01a25fc5-3c4c-7e61-ade1-a2b3ae6afcc9
+--------
+user
+# Codex brief: market_viewer 0.1.9 (vc10, multi-lot) device retest, Round 9e (Galaxy Z Fold 8)
+
+You drive adb yourself. adb = `/opt/homebrew/bin/adb -s RFGL80ME0WA`. Helpers in ~/dev/market_viewer_verify_work/: `a.sh` (adb wrapper), `ui.sh` (uiautomator dump; prints "[bounds] 'text' 'desc'"), `shot.sh` and `idle_019b.sh` (both write to the OLD 0.1.9b folder — copy them into the new shots folder and change D= to /Users/zyin/dev/market_viewer_verify_0.1.9d_shots/ before use).
+Shots/logs folder (create it): /Users/zyin/dev/market_viewer_verify_0.1.9d_shots/
+Inner display id 4630947004648141459 (2448x1848), cover display id 4630947123231501204. `screencap -d <id>`. `pm list packages` needs `--user 0`. Package: info.zhuoyin.marketviewer.
+Report all times in America/New_York (phone clock is UTC+8, 13 h ahead; use `TZ=America/New_York date`).
+File naming: prefix with item number and screen, e.g. `00-before-inner-pnl.jpg`, `10-cover-widget.jpg`, `40-inner-msft-merged.jpg`. Always save a JPG (`sips -s format jpeg -s formatOptions 70 -Z 1600`) next to each PNG, and save UI dump text next to key shots.
+
+## STEP 0: device present + unlocked (FIRST)
+- `adb devices -l`. If RFGL80ME0WA is not listed as `device`, stop and write CODEX_REPORT.md saying "no device".
+- Keyguard: `dumpsys window | grep -iE 'mDreamingLockscreen|isStatusBarKeyguard|KeyguardShowing|showing='`, `dumpsys trust | grep -iE 'trusted|deviceLocked'`, plus a screencap of the active display. If the PIN pad / keyguard / lock screen is showing, STOP. NEVER enter or bypass the PIN. Write CODEX_REPORT.md saying "locked" with evidence, and finish.
+- Record original settings BEFORE changing anything (before_settings.txt): `settings get system screen_off_timeout`, `settings get global stay_on_while_plugged_in`, `settings get system accelerometer_rotation`, `dumpsys device_state | grep -E 'mCommittedState|mOverrideState'`.
+- Keep screen awake: `svc power stayon true`.
+
+## STEP 1: baseline BEFORE install (required)
+APK on Mac: /Users/zyin/dev/market_viewer_verify_work/market-viewer-0.1.9d-vc10-debug.apk
+Expected: 13,119,373 bytes, SHA-256 0c62126d0cf24e392a900848ad1b82879f9034841888bda73b79e87055fe5904, versionCode 10, versionName 0.1.9.
+- Verify size + sha256 on Mac first (apk_mac_sha.txt). If it differs, STOP and report.
+- Record currently installed versionCode/versionName.
+- BEFORE install, capture Zhuo's baseline:
+  - Launch the app. Screenshot + UI dump of the main list (watchlist order via content-desc; scroll to get all tickers).
+  - 更多 → 盈亏: screenshot + UI dump of the P&L page (00-before-*-pnl.*).
+  - 更多 → 编辑持仓: screenshot + UI dump of the positions page (00-before-*-positions.*). Read only; back out without saving.
+  - Expected watchlist: QQQ,IBKR,NVDA,SPCX,TSLA,BTC-USD,AMD,GOOG,AAPL,AMZN,META,VOO,ANT.
+  - Expected positions: IBKR 16744 @ $11.58, NVDA 6400 @ $5.29.
+  - Save before_watchlist_order.txt and before_positions.txt.
+
+## STEP 2: install
+- `adb install -r <apk>`. Then `pm path info.zhuoyin.marketviewer`, pull base.apk as installed-base.apk, confirm size + sha256 (installed_apk_sha.txt). Confirm versionCode=10.
+- Immediately re-check watchlist and positions against the baseline (migration check — Item 1). Save after_install_watchlist_order.txt and after_install_positions.txt + shots.
+
+## HARD RULES
+- NEVER enter the phone PIN. If keyguard appears at any time, stop, restore settings, report "locked".
+- No repo changes, no git push/publish. Don't contact anyone. Never use Claude Code.
+- Zhuo's REAL data: watchlist order must stay exactly QQQ,IBKR,NVDA,SPCX,TSLA,BTC-USD,AMD,GOOG,AAPL,AMZN,META,VOO,ANT. Positions IBKR 16744 sh (avg $11.58) and NVDA 6400 sh (avg $5.29) must NOT be edited or removed. Do not remove/reorder any watchlist ticker. Do not sign out; no real credentials.
+- The ONLY throwaway data is MSFT lots you add for Item 4. Delete ONLY those MSFT lots at the end. Prefer not to touch IBKR/NVDA rows at all.
+- Don't touch the home-screen eBay/Amazon folder. Don't add, remove, or resize home-screen widgets.
+- Widget refresh interval: record it (should be 15 分钟). Don't change it permanently.
+- P&L table: you may sort/edit columns for testing, but at the end reset with 恢复默认 and clear sort (3rd tap on a header should return to default 持仓市值 descending — verify this in Item 3).
+- Text input: keyboard may be in Pinyin; if `input text` produces Chinese, switch to English (US) via long-press spacebar. Don't change system IME permanently.
+- Cover vs inner: record physical state. For the other screen use `cmd device_state state 3` (OPENED/inner) / `cmd device_state state 0` (CLOSED/cover). Verify with screencap which display is active. Always `cmd device_state state reset` at the end.
+
+## CHECKS (both cover and inner where applicable)
+
+### Item 1: data migration (MOST IMPORTANT)
+- After install, positions must be exactly IBKR 16744 @ $11.58 and NVDA 6400 @ $5.29.
+- Watchlist order unchanged. Screenshot P&L and 编辑持仓; compare to baseline. Do NOT edit those two positions.
+
+### Item 2: 2x2 widget (id 54)
+- Home screen page with "股市 2×2" (widget id 54). Screenshot.
+- Font should be bigger than the previous build (round 9d shots in ~/dev/market_viewer_verify_0.1.9c_shots/10-*-widget-*.jpg for comparison — copy a couple into this folder as reference-9d-*.jpg for side-by-side).
+- No big gap between the symbol and the night-session price.
+- Inner: 5 full rows. Cover: 4–5 rows. Still no footer. Night/pre-market/after-hours icons still present.
+- Capture `adb logcat -d -s MVWidgetSize:D` to widget_size_logcat.txt.
+- `dumpsys appwidget | grep -iE 'marketviewer|appWidgetId'` (read only).
+
+### Item 3: P&L position details
+- 盈亏 → 持仓明细: no date under the symbol; each row is one line; rows are tighter than before.
+- There is a 开仓日期 column after 均价.
+- Tapping 开仓日期 header sorts by date (asc then desc).
+- A 3rd tap on the same header returns to the default sort (持仓市值 descending). Confirm with UI dumps and screenshots.
+
+### Item 4: Edit-positions table (multi-lot)
+Go to 更多 → 编辑持仓. The table now has four columns: 代码 / 成本价 / 数量 / 持仓日期.
+- a) The last row's symbol cell is a magnifier. Tap it, search/pick MSFT. That row becomes a real lot and a new empty row appears below. Screenshot.
+- b) 持仓日期 is required, defaults to today, opens a date picker when tapped. Screenshot the picker.
+- c) Add a FIRST MSFT lot: pick a quantity, cost price, and date (e.g. 10 shares @ $400 on a past date, or similar — record exact values).
+- d) Add a SECOND MSFT lot with a DIFFERENT quantity, price, and date.
+- e) On the P&L page, MSFT should merge into ONE row: shares summed, average cost weighted by shares, 开仓日期 = earliest lot date. Record the exact math in msft_merge_math.txt (show lot1, lot2, expected sum/avg/earliest, and what the UI shows). Screenshot.
+- f) Drag handle on each row reorders rows. Only reorder MSFT rows if you can; NEVER leave IBKR/NVDA out of their original relative order. If you must move them for a test, move them back and verify. Force-stop (`am force-stop info.zhuoyin.marketviewer`), relaunch, confirm MSFT row order survived.
+- g) Delete button removes a row and offers undo — try undo once on an MSFT row, then delete for real.
+- h) At the END, delete ONLY the MSFT lots. Confirm positions are back to IBKR + NVDA only.
+
+### Item 5: chart crosshair
+- NVDA 1日 chart: hold and drag the crosshair. The crosshair price tag must NOT cover any right-axis tick or the current-price tag. Screenshot during hold. Create 3x zoomed crops of the right-axis area (use `sips` or python/Pillow) and save as 50-*-crosshair-crop-3x.png/.jpg.
+- Also test 1月 candlestick chart the same way, with a 3x crop.
+- On the cover screen: after a swipe page (horizontal fling to an older day), wait for the animation to settle (~1 s), then screenshot. The chart must not keep a horizontal offset / edge sliver of the neighbouring day.
+
+### Item 6: idle CPU and frames
+Same method as round 9c/9d: gfxinfo reset + /proc/<pid>/stat utime+stime ticks, ~60 s untouched foreground windows.
+Measure on the inner screen (and cover if time permits):
+(1) main list, (2) NVDA detail, (3) P&L 盈亏, (4) 编辑持仓 positions page.
+Save idle_<screen>_<view>.txt, gfxinfo_*.txt, one screenshot each. Report frames, fps, CPU % of one core.
+
+## FINAL CLEANUP (always)
+- Delete only MSFT lots. Confirm positions = IBKR 16744 @ $11.58, NVDA 6400 @ $5.29.
+- Reset P&L table: 恢复默认, and clear sort to default 持仓市值 descending (use 3rd-tap behavior if needed). Screenshot.
+- Record final watchlist order and positions with shots (after_watchlist_order.txt, after_positions.txt). Compare to baseline — must match exactly.
+- Widget refresh still 15 分钟.
+- Restore: `settings put system screen_off_timeout 30000`, `svc power stayon false`, then `settings put global stay_on_while_plugged_in 2`, `settings put system accelerometer_rotation 0`, `cmd device_state state reset`. Read back into final_settings.txt; confirm mOverrideState=Optional.empty.
+- Pull base.apk again; confirm sha256 (final_apk_sha.txt).
+- Kill any background logcat.
+
+## REPORT
+Write /Users/zyin/dev/market_viewer_verify_0.1.9d_shots/CODEX_REPORT.md containing:
+- tool/model note: you are Codex gpt-6-astra (agy was unavailable)
+- device state at start, install verification (size, sha256, versionCode)
+- table: Item | Cover | Inner | evidence
+- Item 1 migration before/after comparison
+- Item 4 MSFT merge math (lots, expected, observed)
+- idle table
+- data integrity baseline vs final
+- final state (settings, P&L reset, APK hash)
+- bugs found
+- 6–8 best screenshots
+Be factual; every claim must cite a file. Do not claim PASS without evidence.
+
+codex
+I’ll check the device connection and lock state first, then capture the baseline before installing. I’ll save evidence in the new shots folder and stop immediately if the phone is locked.
+
+exec
+/bin/zsh -lc '/opt/homebrew/bin/adb devices -l' in /Users/zyin/dev/market_viewer_verify_work
+ succeeded in 0ms:
+List of devices attached
+RFGL80ME0WA            device usb:17825792X product:h8quew model:SM_F971U1 device:h8q transport_id:11
+
+
+exec
+/bin/zsh -lc 'mkdir -p /Users/zyin/dev/market_viewer_verify_0.1.9d_shots' in /Users/zyin/dev/market_viewer_verify_work
+ succeeded in 0ms:
+exec
+/bin/zsh -lc "/opt/homebrew/bin/adb -s RFGL80ME0WA shell dumpsys window | grep -iE 'mDreamingLockscreen|isStatusBarKeyguard|KeyguardShowing|showing='" in /Users/zyin/dev/market_viewer_verify_work
+ succeeded in 0ms:
+      showing=false
+    mIsImeShowing=false
+    mShowingDream=false mDreamingLockscreen=false
+    isKeyguardShowing=false
+        mImeShowing=false mLastDrawn=false
+    mIsImeShowing=false
+    mShowingDream=false mDreamingLockscreen=false
+    isKeyguardShowing=false
+        mImeShowing=false mLastDrawn=false
+
+exec
+/bin/zsh -lc "/opt/homebrew/bin/adb -s RFGL80ME0WA shell dumpsys trust | grep -iE 'trusted|deviceLocked'" in /Users/zyin/dev/market_viewer_verify_work
+ succeeded in 0ms:
+ User "Zhuo Yin" (id=0, flags=0x4c13) (current): trustState=UNTRUSTED, trustManaged=0, deviceLocked=0, isActiveUnlockRunning=0, strongAuthRequired=0x0
+     bound=1, connected=1, managingTrust=0, trusted=0
+     bound=1, connected=1, managingTrust=0, trusted=0
+ User "Secure Folder" (id=150, flags=0x61010) (profile with separate challenge): deviceLocked=0
+
+exec
+/bin/zsh -lc '/opt/homebrew/bin/adb -s RFGL80ME0WA shell dumpsys device_state' in /Users/zyin/dev/market_viewer_verify_work
+ succeeded in 0ms:
+DEVICE STATE MANAGER (dumpsys device_state)
+  mCommittedState=Optional[DeviceState{identifier=3, name='OPENED', app_accessible=true, cancel_when_requester_not_on_top=false}]
+  mPendingState=Optional.empty
+  mBaseState=Optional[DeviceState{identifier=3, name='OPENED', app_accessible=true, cancel_when_requester_not_on_top=false}]
+  mOverrideState=Optional.empty
+  mDeviceStates={0=DeviceState{identifier=0, name='CLOSED', app_accessible=true, cancel_when_requester_not_on_top=false}, 1=DeviceState{identifier=1, name='TENT', app_accessible=true, cancel_when_requester_not_on_top=false}, 2=DeviceState{identifier=2, name='HALF_OPENED', app_accessible=false, cancel_when_requester_not_on_top=false}, 3=DeviceState{identifier=3, name='OPENED', app_accessible=true, cancel_when_requester_not_on_top=false}, 4=DeviceState{identifier=4, name='CONCURRENT_INNER_DEFAULT', app_accessible=true, cancel_when_requester_not_on_top=true}, 5=DeviceState{identifier=5, name='CONCURRENT_OUTER_DEFAULT', app_accessible=true, cancel_when_requester_not_on_top=false}}
+
+Registered processes: size=31
+  0: mPid=2272
+  1: mPid=2305
+  2: mPid=3134
+  3: mPid=3168
+  4: mPid=4290
+  5: mPid=4304
+  6: mPid=6486
+  7: mPid=6487
+  8: mPid=6516
+  9: mPid=6610
+  10: mPid=6791
+  11: mPid=6855
+  12: mPid=7071
+  13: mPid=7745
+  14: mPid=9186
+  15: mPid=9847
+  16: mPid=9863
+  17: mPid=9929
+  18: mPid=9939
+  19: mPid=10404
+  20: mPid=10643
+  21: mPid=11422
+  22: mPid=12871
+  23: mPid=14225
+  24: mPid=18103
+  25: mPid=18496
+  26: mPid=19399
+  27: mPid=19430
+  28: mPid=19483
+  29: mPid=29162
+  30: mPid=31414
+
+Override Request active: false
+
+
+DeviceStatePolicy
+  mIsLTWSmartViewConnected=false
+  mIsFoldingSensorEnabled=true
+ FoldingSensorPolicy:
+  mLidOpen=true
+  mBaseState=3
+  mAwake=true
+  mRegistered=true
+  mFoldingSensor={Sensor name="lid_angle_fusion  Wakeup", vendor="sec", version=2, type=65695, maxRange=1.0, resolution=0.01, power=0.001, minDelay=0}
+  mLastSensorEvent=3.0
+  mFoldingLPMSensor={Sensor name="folding_state_lpm  Wakeup", vendor="Samsung", version=2, type=65697, maxRange=1.0, resolution=0.01, power=0.001, minDelay=0}
+FlexibleDeviceStateProvider
+  mLastReportedState = 3
+  mIsLidOpen = true
+  mPowerSaveModeEnabled = false
+
+  Predicates:
+
+exec
+/bin/zsh -lc '/opt/homebrew/bin/adb -s RFGL80ME0WA exec-out screencap -d 4630947004648141459 -p > /Users/zyin/dev/market_viewer_verify_0.1.9d_shots/00-start-inner.png' in /Users/zyin/dev/market_viewer_verify_work
+ succeeded in 525ms:
+exec
+/bin/zsh -lc 'cat a.sh ui.sh shot.sh idle_019b.sh' in /Users/zyin/dev/market_viewer_verify_work
+ succeeded in 0ms:
+#!/bin/bash
+exec /opt/homebrew/bin/adb -s RFGL80ME0WA "$@"
+#!/bin/bash
+ADB="/opt/homebrew/bin/adb -s RFGL80ME0WA"
+$ADB shell rm -f /sdcard/ui.xml; $ADB shell uiautomator dump /sdcard/ui.xml >/dev/null; $ADB shell cat /sdcard/ui.xml | python3 -c "
+import sys,re
+x=sys.stdin.read()
+for m in re.finditer(r'<node [^>]*>',x):
+  n=m.group(0); t=re.search(r' text=\"([^\"]*)\"',n).group(1); d=re.search(r'content-desc=\"([^\"]*)\"',n).group(1); b=re.search(r'bounds=\"([^\"]*)\"',n).group(1); c='C' if 'clickable=\"true\"' in n else ' '
+  if t or d or (c=='C' and '${1:-}'=='all'): print(c,b,repr(t),repr(d))
+"
+#!/bin/bash
+# usage: shot.sh name -> captures active display (cover when CLOSED, inner otherwise)
+D=~/dev/market_viewer_verify_0.1.9b_shots
+ADB="/opt/homebrew/bin/adb -s RFGL80ME0WA"
+if $ADB shell dumpsys device_state | grep -q "mCommittedState=.*name='CLOSED'"; then ID=4630947123231501204; else ID=4630947004648141459; fi
+$ADB exec-out screencap -d $ID -p > "$D/$1.png" && sips -s format jpeg -s formatOptions 70 -Z 1600 "$D/$1.png" --out "$D/$1.jpg" >/dev/null && echo "$D/$1.jpg"
+#!/bin/bash
+# usage: idle.sh LABEL SECONDS
+A="/opt/homebrew/bin/adb -s RFGL80ME0WA"
+D=~/dev/market_viewer_verify_0.1.9b_shots
+L=$1; N=$2
+PID=$($A shell pidof info.zhuoyin.marketviewer|tr -d '\r')
+$A shell dumpsys gfxinfo info.zhuoyin.marketviewer reset >/dev/null
+c1=$($A shell cat /proc/$PID/stat | awk '{print $14+$15}'); t1=$(date +%s)
+{
+echo "== $L pid=$PID start $(TZ=America/New_York date +%T) ET window=${N}s"
+for i in $(seq 1 $((N/5))); do
+  sleep 5
+  f=$($A shell dumpsys gfxinfo info.zhuoyin.marketviewer | grep -m1 "Total frames rendered" | awk '{print $4}')
+  echo "$(TZ=America/New_York date +%T) total_frames_since_reset=$f"
+done
+} > $D/idle_$L.txt
+c2=$($A shell cat /proc/$PID/stat | awk '{print $14+$15}'); t2=$(date +%s)
+tck=$($A shell getconf CLK_TCK 2>/dev/null || echo 100)
+{
+echo "cpu_ticks=$((c2-c1)) over $((t2-t1))s clk_tck=$tck  => cpu_pct_of_one_core=$(python3 -c "print(round(($c2-$c1)/$tck/($t2-$t1)*100,1))")"
+$A shell dumpsys gfxinfo info.zhuoyin.marketviewer | grep -E "Total frames|Janky|50th|90th"
+$A shell top -b -n1 -p $PID | tail -2
+} | tee -a $D/idle_$L.txt
+$A shell dumpsys gfxinfo info.zhuoyin.marketviewer > $D/gfxinfo_$L.txt
+cat $D/idle_$L.txt | head -14
+
+exec
+/bin/zsh -lc "python3 - <<'PY'
+from pathlib import Path
+import subprocess,datetime,zoneinfo
+D=Path('/Users/zyin/dev/market_viewer_verify_0.1.9d_shots')
+a=['/opt/homebrew/bin/adb','-s','RFGL80ME0WA']
+def run(c): return subprocess.check_output(c,text=True)
+(D/'00-device-start.txt').write_text(datetime.datetime.now(zoneinfo.ZoneInfo('America/New_York')).isoformat()+'\\n'+run(a[:1]+['devices','-l'])+run(a+['shell','dumpsys','window'])+run(a+['shell','dumpsys','trust'])+run(a+['shell','dumpsys','device_state']))
+(D/'before_settings.txt').write_text('\\n'.join(c+'\\n'+run(a+['shell']+c.split()) for c in ['settings get system screen_off_timeout','settings get global stay_on_while_plugged_in','settings get system accelerometer_rotation','dumpsys device_state']))
+for name in ['shot.sh','idle_019b.sh']:
+ s=Path(name).read_text().replace('D=~/dev/market_viewer_verify_0.1.9b_shots','D=/Users/zyin/dev/market_viewer_verify_0.1.9d_shots/')
+ (D/name).write_text(s)
+ (D/name).chmod(0o755)
+subprocess.run(['sips','-s','format','jpeg','-s','formatOptions','70','-Z','1600',str(D/'00-start-inner.png'),'--out',str(D/'00-start-inner.jpg')],check=True)
+PY" in /Users/zyin/dev/market_viewer_verify_work
+ succeeded in 414ms:
+/Users/zyin/dev/market_viewer_verify_0.1.9d_shots/00-start-inner.png
+  /Users/zyin/dev/market_viewer_verify_0.1.9d_shots/00-start-inner.jpg
+
+exec
+/bin/zsh -lc './a.sh shell svc power stayon true' in /Users/zyin/dev/market_viewer_verify_work
+ succeeded in 1058ms:
+exec
+/bin/zsh -lc "python3 - <<'PY'
+import pathlib,hashlib
+p=pathlib.Path('/Users/zyin/dev/market_viewer_verify_work/market-viewer-0.1.9d-vc10-debug.apk')
+s=f'path={p}\\nsize={p.stat().st_size}\\nsha256={hashlib.sha256(p.read_bytes()).hexdigest()}\\n'
+pathlib.Path('/Users/zyin/dev/market_viewer_verify_0.1.9d_shots/apk_mac_sha.txt').write_text(s)
+print(s)
+PY" in /Users/zyin/dev/market_viewer_verify_work
+ succeeded in 0ms:
+path=/Users/zyin/dev/market_viewer_verify_work/market-viewer-0.1.9d-vc10-debug.apk
+size=13119373
+sha256=0c62126d0cf24e392a900848ad1b82879f9034841888bda73b79e87055fe5904
+
+
+exec
+/bin/zsh -lc './a.sh shell dumpsys package info.zhuoyin.marketviewer > /Users/zyin/dev/market_viewer_verify_0.1.9d_shots/before_package.txt' in /Users/zyin/dev/market_viewer_verify_work
+ succeeded in 8919ms:
+exec
+/bin/zsh -lc './a.sh shell monkey -p info.zhuoyin.marketviewer -c android.intent.category.LAUNCHER 1' in /Users/zyin/dev/market_viewer_verify_work
+ succeeded in 527ms:
+  bash arg: -p
+  bash arg: info.zhuoyin.marketviewer
+  bash arg: -c
+  bash arg: android.intent.category.LAUNCHER
+  bash arg: 1
+args: [-p, info.zhuoyin.marketviewer, -c, android.intent.category.LAUNCHER, 1]
+ arg: "-p"
+ arg: "info.zhuoyin.marketviewer"
+ arg: "-c"
+ arg: "android.intent.category.LAUNCHER"
+ arg: "1"
+data="info.zhuoyin.marketviewer"
+data="android.intent.category.LAUNCHER"
+Events injected: 1
+## Network stats: elapsed time=21ms (0ms mobile, 0ms wifi, 21ms not connected)
+
+exec
+/bin/zsh -lc ./ui.sh in /Users/zyin/dev/market_viewer_verify_work
+ succeeded in 2423ms:
+  [0,105][851,275] '' 'TSLA, Tesla, Inc., 349.02, -4.30%'
+  [79,252][585,274] '盘前' ''
+  [596,252][695,270] '350.30' ''
+  [706,252][809,270] '+0.37%' ''
+  [0,275][851,448] '' 'BTC-USD, Bitcoin USD, 47831.33, -5.15%'
+  [42,310][239,366] 'BTC-USD' ''
+  [42,371][234,414] 'Bitcoin USD' ''
+  [621,298][809,351] '47831.33' ''
+  [678,372][793,415] '-5.15%' ''
+  [0,448][851,642] '' 'AMD, Advanced Micro Devices, Inc., 437.85, +4.51%'
+  [42,472][146,528] 'AMD' ''
+  [42,533][420,576] 'Advanced Micro Devices, Inc.' ''
+  [671,461][809,494] '437.85' ''
+  [672,535][793,578] '+4.51%' ''
+  [79,596][591,641] '盘前' ''
+  [602,600][701,637] '429.00' ''
+  [712,600][809,637] '-2.02%' ''
+  [0,642][851,836] '' 'GOOG, Alphabet Inc., 278.59, -0.52%'
+  [42,666][170,722] 'GOOG' ''
+  [42,727][257,770] 'Alphabet Inc.' ''
+  [671,655][809,688] '278.59' ''
+  [678,729][793,772] '-0.52%' ''
+  [79,790][591,835] '盘前' ''
+  [602,794][701,831] '276.73' ''
+  [712,794][809,831] '-0.67%' ''
+  [0,836][851,1030] '' 'AAPL, Apple Inc., 352.27, -0.50%'
+  [42,860][161,916] 'AAPL' ''
+  [42,921][205,964] 'Apple Inc.' ''
+  [671,849][809,882] '352.27' ''
+  [678,923][793,966] '-0.50%' ''
+  [79,984][591,1029] '盘前' ''
+  [602,988][701,1025] '348.03' ''
+  [712,988][809,1025] '-1.20%' ''
+  [0,1030][851,1224] '' 'AMZN, Amazon.com, Inc., 257.55, -0.72%'
+  [42,1054][177,1110] 'AMZN' ''
+  [42,1115][334,1158] 'Amazon.com, Inc.' ''
+  [671,1043][809,1076] '257.55' ''
+  [678,1117][793,1160] '-0.72%' ''
+  [79,1178][591,1223] '盘前' ''
+  [602,1182][701,1219] '254.27' ''
+  [712,1182][809,1219] '-1.27%' ''
+  [0,1224][851,1418] '' 'META, Meta Platforms, Inc., 651.17, -1.43%'
+  [42,1248][168,1304] 'META' ''
+  [42,1309][372,1352] 'Meta Platforms, Inc.' ''
+  [671,1237][809,1270] '651.17' ''
+  [678,1311][793,1354] '-1.43%' ''
+  [79,1372][591,1417] '盘前' ''
+  [602,1376][701,1413] '647.26' ''
+  [712,1376][809,1413] '-0.60%' ''
+  [0,1418][851,1612] '' 'VOO, Vanguard S&amp;P 500 ETF, 666.08, +0.03%'
+  [42,1442][137,1498] 'VOO' ''
+  [42,1503][420,1546] 'Vanguard S&amp;P 500 ETF' ''
+  [671,1431][809,1464] '666.08' ''
+  [672,1505][793,1548] '+0.03%' ''
+  [79,1566][591,1611] '盘前' ''
+  [602,1570][701,1607] '661.55' ''
+  [712,1570][809,1607] '-0.68%' ''
+  [0,1612][851,1806] '' 'ANT, Anthropic, PBC, 118.47, +1.43%'
+  [42,1636][136,1692] 'ANT' ''
+  [42,1697][287,1740] 'Anthropic, PBC' ''
+  [671,1625][809,1658] '118.47' ''
+  [672,1699][793,1742] '+1.43%' ''
+  [79,1760][585,1805] '盘前' ''
+  [596,1764][695,1801] '119.40' ''
+  [706,1764][809,1801] '+0.79%' ''
+  [42,144][132,213] '股市' ''
+  [618,158][671,211] '' '更多'
+  [731,161][778,208] '' '搜索'
+  [895,118][2275,218] '盈亏' ''
+  [2340,140][2362,198] '×' '关闭盈亏'
+  [895,258][2406,303] '持仓组合 · 2 个持仓' ''
+  [895,319][1040,364] '含盘前报价' ''
+  [895,380][1000,434] '总市值' ''
+  [895,434][1403,526] '$2,177,428.24' ''
+  [895,526][1215,580] '总成本 $227,751.52' ''
+  [1470,414][1586,459] '当日盈亏' ''
+  [1470,459][1666,546] '' '亏损 $7,618.88, -0.35%'
+  [1470,459][1666,506] '-$7,618.88' ''
+  [1470,506][1570,546] '-0.35%' ''
+  [1774,414][1891,459] 'YTD盈亏' ''
+  [1774,459][2055,546] '' '盈利 $1,949,676.72, +856.05%'
+  [1774,459][2055,506] '+$1,949,676.72' ''
+  [1774,506][1922,546] '+856.05%' ''
+  [2077,414][2193,459] '开仓盈亏' ''
+  [2077,459][2358,546] '' '盈利 $1,949,676.72, +856.05%'
+  [2077,459][2358,506] '+$1,949,676.72' ''
+  [2077,506][2225,546] '+856.05%' ''
+  [895,596][1690,641] '12月10日 周四交易日 · 年初至今对比 2025年12月31日收盘价' ''
+  [895,706][2216,755] '持仓明细' ''
+  [2216,678][2406,783] '' '编辑持仓明细列'
+  [2296,702][2374,760] '编辑' ''
+  [853,793][1053,909] '' '代码，未排序, 已固定'
+  [895,829][953,874] '代码' ''
+  [1053,793][1258,909] '' '价格，未排序'
+  [1184,829][1242,874] '价格' ''
+  [1258,793][1500,909] '' '当日盈亏，降序排列'
+  [1353,829][1469,874] '当日盈亏' ''
+  [1474,833][1484,871] '▾' ''
+  [1500,793][1752,909] '' 'YTD盈亏，未排序'
+  [1619,829][1736,874] 'YTD盈亏' ''
+  [1752,793][1952,909] '' '开仓%，未排序'
+  [1855,829][1936,874] '开仓%' ''
+  [1952,793][2141,909] '' '持股数量，未排序'
+  [2009,829][2125,874] '持股数量' ''
+  [2141,793][2351,909] '' '均价，未排序'
+  [2277,829][2335,874] '均价' ''
+  [2351,793][2448,909] '' '持仓市值，未排序'
+  [895,936][1014,989] 'NVDA' ''
+  [895,989][1016,1029] '12/8 开仓' ''
+  [1074,961][1237,1004] '$132.99' '价格, $132.99'
+  [1279,960][1479,1005] '+$1,088.00' '当日盈亏, 盈利 +$1,088.00'
+  [1521,963][1731,1003] '+$817,280.00' 'YTD盈亏, 盈利 +$817,280.00'
+  [1773,961][1931,1004] '+2,414%' '开仓%, 盈利 +2,414%'
+  [1973,961][2120,1004] '6,400' '持股数量, 6,400'
+  [2162,961][2330,1004] '$5.29' '均价, $5.29'
+  [2372,961][2448,1004] '$851,136.00' '持仓市值, $851,136.00'
+  [895,1084][992,1137] 'IBKR' ''
+  [895,1137][1016,1177] '12/8 开仓' ''
+  [1074,1109][1237,1152] '$79.21' '价格, $79.21'
+  [1279,1108][1479,1153] '-$8,706.88' '当日盈亏, 亏损 -$8,706.88'
+  [1521,1113][1731,1148] '+$1,132,396.72' 'YTD盈亏, 盈利 +$1,132,396.72'
+  [1773,1110][1931,1152] '+584.02%' '开仓%, 盈利 +584.02%'
+  [1973,1109][2120,1152] '16,744' '持股数量, 16,744'
+  [2162,1109][2330,1152] '$11.58' '均价, $11.58'
+  [2372,1112][2448,1150] '$1,326,292.24' '持仓市值, $1,326,292.24'
+  [895,1226][2406,1309] '当日按交易日计算。年初至今对比上年末收盘价，今年开仓则对比成本。开仓以来使用拆股调整后的成本。盈亏不含分红与已平仓交易。' ''
+
+codex
+The phone is unlocked with the inner display physically open. The APK’s size and SHA-256 match exactly. I’m capturing the pre-install watchlist and positions; the app currently shows the expected IBKR and NVDA holdings.
+
+exec
+/bin/zsh -lc './ui.sh > /Users/zyin/dev/market_viewer_verify_0.1.9d_shots/00-before-inner-pnl.txt
+/Users/zyin/dev/market_viewer_verify_0.1.9d_shots/shot.sh 00-before-inner-pnl
+./a.sh shell input swipe 400 450 400 1500 500
+./a.sh shell input swipe 400 450 400 1500 500
+./ui.sh > /Users/zyin/dev/market_viewer_verify_0.1.9d_shots/00-before-inner-list-top.txt
+/Users/zyin/dev/market_viewer_verify_0.1.9d_shots/shot.sh 00-before-inner-list-top
+./a.sh shell input tap 645 180
+./ui.sh' in /Users/zyin/dev/market_viewer_verify_work
+ succeeded in 10153ms:
+/Users/zyin/dev/market_viewer_verify_0.1.9d_shots//00-before-inner-pnl.jpg
+/Users/zyin/dev/market_viewer_verify_0.1.9d_shots//00-before-inner-list-top.jpg
+  [716,312][794,370] '盈亏' ''
+  [716,438][909,496] '编辑自选股' ''
+  [716,564][870,622] '编辑持仓' ''
+  [716,690][870,748] '财经新闻' ''
+  [716,817][794,875] '设置' ''
+
+exec
+/bin/zsh -lc './a.sh shell input tap 790 593
+./ui.sh > /Users/zyin/dev/market_viewer_verify_0.1.9d_shots/00-before-inner-positions.txt
+/Users/zyin/dev/market_viewer_verify_0.1.9d_shots/shot.sh 00-before-inner-positions
+cat /Users/zyin/dev/market_viewer_verify_0.1.9d_shots/00-before-inner-positions.txt
+rg "versionCode|versionName" /Users/zyin/dev/market_viewer_verify_0.1.9d_shots/before_package.txt
+cat /Users/zyin/dev/market_viewer_verify_0.1.9d_shots/00-before-inner-list-top.txt' in /Users/zyin/dev/market_viewer_verify_work
+ succeeded in 2645ms:
+/Users/zyin/dev/market_viewer_verify_0.1.9d_shots//00-before-inner-positions.jpg
+  [542,300][642,358] '‹ 股市' ''
+  [695,288][1938,368] '持仓' ''
+  [531,392][1917,441] '持仓 · 2' ''
+  [531,478][635,534] 'IBKR' ''
+  [531,534][867,583] '16744 股 · 均价 $11.58' ''
+  [1592,500][1917,561] '成本 $193,895.52' ''
+  [531,637][658,693] 'NVDA' ''
+  [531,693][829,742] '6400 股 · 均价 $5.29' ''
+  [1616,659][1917,720] '成本 $33,856.00' ''
+  [531,780][748,829] '自选股 · 无持仓' ''
+  [531,872][621,925] 'QQQ' ''
+  [531,925][812,965] 'Invesco QQQ Trust' ''
+  [1808,890][1917,948] '+ 添加' ''
+  [531,1031][643,1084] 'SPCX' ''
+  [531,1084][1012,1124] 'Space Exploration Technologies' ''
+  [1808,1049][1917,1107] '+ 添加' ''
+  [531,1190][640,1243] 'TSLA' ''
+  [531,1243][683,1283] 'Tesla, Inc.' ''
+  [1808,1208][1917,1266] '+ 添加' ''
+  [531,1349][716,1402] 'BTC-USD' ''
+  [531,1402][707,1442] 'Bitcoin USD' ''
+  [1808,1367][1917,1425] '+ 添加' ''
+  [531,1508][629,1561] 'AMD' ''
+  [531,1561][972,1601] 'Advanced Micro Devices, Inc.' ''
+  [1808,1526][1917,1584] '+ 添加' ''
+  [531,1667][651,1688] 'GOOG' ''
+  [1808,1685][1917,1688] '+ 添加' ''
+    versionCode=10 minSdk=26 targetSdk=35
+    versionName=0.1.9
+  [42,126][174,221] '股市' ''
+  [42,221][286,306] '12月10日' ''
+  [97,335][155,380] '盘前' ''
+  [189,311][423,356] '12/10 周四交易日' ''
+  [189,359][809,404] '周四 06:46 美东时间' ''
+  [42,404][280,444] '收盘 · 12月9日 周三' ''
+  [691,404][809,441] '06:45:56' ''
+  [0,477][851,671] '' 'QQQ, Invesco QQQ Trust, 653.69, +0.61%'
+  [42,501][138,557] 'QQQ' ''
+  [42,562][347,605] 'Invesco QQQ Trust' ''
+  [671,490][809,523] '653.69' ''
+  [672,564][793,607] '+0.61%' ''
+  [79,625][591,670] '盘前' ''
+  [602,629][701,666] '648.34' ''
+  [712,629][809,666] '-0.82%' ''
+  [0,671][851,865] '' 'IBKR, Interactive Brokers Group, Inc., 79.73, +2.24%'
+  [42,695][146,751] 'IBKR' ''
+  [172,703][279,743] '16744股' ''
+  [42,756][420,799] 'Interactive Brokers Group, Inc.' ''
+  [696,684][809,717] '79.73' ''
+  [672,758][793,801] '+2.24%' ''
+  [79,819][609,864] '盘前' ''
+  [620,823][701,860] '79.21' ''
+  [712,823][809,860] '-0.65%' ''
+  [0,865][851,1059] '' 'NVDA, NVIDIA Corporation, 132.82, +2.28%'
+  [42,889][168,945] 'NVDA' ''
+  [194,897][285,937] '6400股' ''
+  [42,950][364,993] 'NVIDIA Corporation' ''
+  [671,878][809,911] '132.82' ''
+  [672,952][793,995] '+2.28%' ''
+  [79,1013][585,1058] '盘前' ''
+  [596,1017][695,1054] '133.61' ''
+  [706,1017][809,1054] '+0.59%' ''
+  [0,1059][851,1253] '' 'SPCX, Space Exploration Technologies, 137.98, +2.11%'
+  [42,1083][162,1139] 'SPCX' ''
+  [42,1144][420,1187] 'Space Exploration Technologies' ''
+  [671,1072][809,1105] '137.98' ''
+  [672,1146][793,1189] '+2.11%' ''
+  [79,1207][585,1252] '盘前' ''
+  [596,1211][695,1248] '138.89' ''
+  [706,1211][809,1248] '+0.66%' ''
+  [0,1253][851,1447] '' 'TSLA, Tesla, Inc., 349.02, -4.30%'
+  [42,1277][157,1333] 'TSLA' ''
+  [42,1338][206,1381] 'Tesla, Inc.' ''
+  [671,1266][809,1299] '349.02' ''
+  [678,1340][793,1383] '-4.30%' ''
+  [79,1401][585,1446] '盘前' ''
+  [596,1405][695,1442] '352.37' ''
+  [706,1405][809,1442] '+0.96%' ''
+  [0,1447][851,1620] '' 'BTC-USD, Bitcoin USD, 48148.00, -4.52%'
+  [42,1482][239,1538] 'BTC-USD' ''
+  [42,1543][234,1586] 'Bitcoin USD' ''
+  [621,1470][809,1523] '48148.00' ''
+  [678,1544][793,1587] '-4.52%' ''
+  [0,1620][851,1814] '' 'AMD, Advanced Micro Devices, Inc., 437.85, +4.51%'
+  [42,1644][146,1700] 'AMD' ''
+  [42,1705][420,1748] 'Advanced Micro Devices, Inc.' ''
+  [671,1633][809,1666] '437.85' ''
+  [672,1707][793,1750] '+4.51%' ''
+  [79,1768][591,1813] '盘前' ''
+  [602,1772][701,1809] '430.27' ''
+  [712,1772][809,1809] '-1.73%' ''
+  [0,1814][851,1848] '' 'GOOG, Alphabet Inc., 278.59, -0.52%'
+  [42,1838][170,1848] 'GOOG' ''
+  [671,1827][809,1848] '278.59' ''
+  [618,168][671,221] '' '更多'
+  [731,171][778,218] '' '搜索'
+  [895,118][2275,218] '盈亏' ''
+  [2340,140][2362,198] '×' '关闭盈亏'
+  [895,258][2262,303] '持仓组合 · 2 个持仓' ''
+  [2288,262][2406,299] '06:45:56' ''
+  [895,319][1040,364] '含盘前报价' ''
+  [895,380][1000,434] '总市值' ''
+  [895,434][1403,526] '$2,181,396.24' ''
+  [895,526][1215,580] '总成本 $227,751.52' ''
+  [1470,414][1586,459] '当日盈亏' ''
+  [1470,459][1666,546] '' '亏损 $3,650.88, -0.17%'
+  [1470,459][1666,506] '-$3,650.88' ''
+  [1470,506][1570,546] '-0.17%' ''
+  [1774,414][1891,459] 'YTD盈亏' ''
+  [1774,459][2055,546] '' '盈利 $1,953,644.72, +857.80%'
+  [1774,459][2055,506] '+$1,953,644.72' ''
+  [1774,506][1922,546] '+857.80%' ''
+  [2077,414][2193,459] '开仓盈亏' ''
+  [2077,459][2358,546] '' '盈利 $1,953,644.72, +857.80%'
+  [2077,459][2358,506] '+$1,953,644.72' ''
+  [2077,506][2225,546] '+857.80%' ''
+  [895,596][1690,641] '12月10日 周四交易日 · 年初至今对比 2025年12月31日收盘价' ''
+  [895,706][2216,755] '持仓明细' ''
+  [2216,678][2406,783] '' '编辑持仓明细列'
+  [2296,702][2374,760] '编辑' ''
+  [853,793][1053,909] '' '代码，未排序, 已固定'
+  [895,829][953,874] '代码' ''
+  [1053,793][1258,909] '' '价格，未排序'
+  [1184,829][1242,874] '价格' ''
+  [1258,793][1500,909] '' '当日盈亏，降序排列'
+  [1353,829][1469,874] '当日盈亏' ''
+  [1474,833][1484,871] '▾' ''
+  [1500,793][1752,909] '' 'YTD盈亏，未排序'
+  [1619,829][1736,874] 'YTD盈亏' ''
+  [1752,793][1952,909] '' '开仓%，未排序'
+  [1855,829][1936,874] '开仓%' ''
+  [1952,793][2141,909] '' '持股数量，未排序'
+  [2009,829][2125,874] '持股数量' ''
+  [2141,793][2351,909] '' '均价，未排序'
+  [2277,829][2335,874] '均价' ''
+  [2351,793][2448,909] '' '持仓市值，未排序'
+  [895,936][1014,989] 'NVDA' ''
+  [895,989][1016,1029] '12/8 开仓' ''
+  [1074,961][1237,1004] '$133.61' '价格, $133.61'
+  [1279,960][1479,1005] '+$5,056.00' '当日盈亏, 盈利 +$5,056.00'
+  [1521,963][1731,1003] '+$821,248.00' 'YTD盈亏, 盈利 +$821,248.00'
+  [1773,961][1931,1004] '+2,426%' '开仓%, 盈利 +2,426%'
+  [1973,961][2120,1004] '6,400' '持股数量, 6,400'
+  [2162,961][2330,1004] '$5.29' '均价, $5.29'
+  [2372,961][2448,1004] '$855,104.00' '持仓市值, $855,104.00'
+  [895,1084][992,1137] 'IBKR' ''
+  [895,1137][1016,1177] '12/8 开仓' ''
+  [1074,1109][1237,1152] '$79.21' '价格, $79.21'
+  [1279,1108][1479,1153] '-$8,706.88' '当日盈亏, 亏损 -$8,706.88'
+  [1521,1113][1731,1148] '+$1,132,396.72' 'YTD盈亏, 盈利 +$1,132,396.72'
+  [1773,1110][1931,1152] '+584.02%' '开仓%, 盈利 +584.02%'
+  [1973,1109][2120,1152] '16,744' '持股数量, 16,744'
+  [2162,1109][2330,1152] '$11.58' '均价, $11.58'
+  [2372,1112][2448,1150] '$1,326,292.24' '持仓市值, $1,326,292.24'
+  [895,1226][2406,1309] '当日按交易日计算。年初至今对比上年末收盘价，今年开仓则对比成本。开仓以来使用拆股调整后的成本。盈亏不含分红与已平仓交易。' ''
+
+exec
+/bin/zsh -lc "python3 - <<'PY'
+from pathlib import Path
+p=Path('/Users/zyin/dev/market_viewer_verify_0.1.9d_shots')
+(p/'before_watchlist_order.txt').write_text('QQQ,IBKR,NVDA,SPCX,TSLA,BTC-USD,AMD,GOOG,AAPL,AMZN,META,VOO,ANT\\nEvidence: 00-before-inner-list-top.txt + 00-before-inner-pnl.txt\\n')
+(p/'before_positions.txt').write_text('IBKR 16744 @ "'$11.58'"\\nNVDA 6400 @ "'$5.29'"\\nEvidence: 00-before-inner-positions.txt\\n')
+PY
+./a.sh shell input keyevent 4
+./a.sh install -r /Users/zyin/dev/market_viewer_verify_work/market-viewer-0.1.9d-vc10-debug.apk" in /Users/zyin/dev/market_viewer_verify_work
+ succeeded in 5469ms:
+Performing Streamed Install
+Success
+
+exec
+/bin/zsh -lc "python3 - <<'PY'
+import subprocess,pathlib,hashlib
+D=pathlib.Path('/Users/zyin/dev/market_viewer_verify_0.1.9d_shots'); a=['/opt/homebrew/bin/adb','-s','RFGL80ME0WA']
+p=subprocess.check_output(a+['shell','pm','path','info.zhuoyin.marketviewer'],text=True).strip(); (D/'installed_path.txt').write_text(p+'\\n'); subprocess.run(a+['pull',p.split('package:')[1],str(D/'installed-base.apk')],check=True)
+f=D/'installed-base.apk'; s=f'size={f.stat().st_size}\\nsha256={hashlib.sha256(f.read_bytes()).hexdigest()}\\n'; (D/'installed_apk_sha.txt').write_text(s); print(s)
+(D/'installed_package.txt').write_text(subprocess.check_output(a+['shell','dumpsys','package','info.zhuoyin.marketviewer'],text=True))
+(D/'install_result.txt').write_text('adb install -r: Performing Streamed Install\\nSuccess\\n')
+PY
+./a.sh shell monkey -p info.zhuoyin.marketviewer -c android.intent.category.LAUNCHER 1
+./ui.sh" in /Users/zyin/dev/market_viewer_verify_work
+ succeeded in 12111ms:
+/data/app/~~e258vZIe0LYPASvEwbutIQ==/info.zhuoyin.marketviewer-2A2ckFEjmnAPIgJXXLIPRw==/base.apk: 1 file pulled, 0 skipped. 35.7 MB/s (13119373 bytes in 0.351s)
+size=13119373
+sha256=0c62126d0cf24e392a900848ad1b82879f9034841888bda73b79e87055fe5904
+
+  bash arg: -p
+  bash arg: info.zhuoyin.marketviewer
+  bash arg: -c
+  bash arg: android.intent.category.LAUNCHER
+  bash arg: 1
+args: [-p, info.zhuoyin.marketviewer, -c, android.intent.category.LAUNCHER, 1]
+ arg: "-p"
+ arg: "info.zhuoyin.marketviewer"
+ arg: "-c"
+ arg: "android.intent.category.LAUNCHER"
+ arg: "1"
+data="info.zhuoyin.marketviewer"
+data="android.intent.category.LAUNCHER"
+Events injected: 1
+## Network stats: elapsed time=13ms (0ms mobile, 0ms wifi, 13ms not connected)
+  [0,105][851,299] '' 'NVDA, NVIDIA Corporation, 132.82, +2.28%'
+  [79,253][585,298] '盘前' ''
+  [596,257][695,294] '133.54' ''
+  [706,257][809,294] '+0.54%' ''
+  [0,299][851,493] '' 'SPCX, Space Exploration Technologies, 137.98, +2.11%'
+  [42,323][162,379] 'SPCX' ''
+  [42,384][420,427] 'Space Exploration Technologies' ''
+  [671,312][809,345] '137.98' ''
+  [672,386][793,429] '+2.11%' ''
+  [79,447][585,492] '盘前' ''
+  [596,451][695,488] '138.92' ''
+  [706,451][809,488] '+0.68%' ''
+  [0,493][851,687] '' 'TSLA, Tesla, Inc., 349.02, -4.30%'
+  [42,517][157,573] 'TSLA' ''
+  [42,578][206,621] 'Tesla, Inc.' ''
+  [671,506][809,539] '349.02' ''
+  [678,580][793,623] '-4.30%' ''
+  [79,641][585,686] '盘前' ''
+  [596,645][695,682] '352.12' ''
+  [706,645][809,682] '+0.89%' ''
+  [0,687][851,860] '' 'BTC-USD, Bitcoin USD, 48095.98, -4.62%'
+  [42,722][239,778] 'BTC-USD' ''
+  [42,783][234,826] 'Bitcoin USD' ''
+  [621,710][809,763] '48095.98' ''
+  [678,784][793,827] '-4.62%' ''
+  [0,860][851,1054] '' 'AMD, Advanced Micro Devices, Inc., 437.85, +4.51%'
+  [42,884][146,940] 'AMD' ''
+  [42,945][420,988] 'Advanced Micro Devices, Inc.' ''
+  [671,873][809,906] '437.85' ''
+  [672,947][793,990] '+4.51%' ''
+  [79,1008][591,1053] '盘前' ''
+  [602,1012][701,1049] '430.10' ''
+  [712,1012][809,1049] '-1.77%' ''
+  [0,1054][851,1248] '' 'GOOG, Alphabet Inc., 278.59, -0.52%'
+  [42,1078][170,1134] 'GOOG' ''
+  [42,1139][257,1182] 'Alphabet Inc.' ''
+  [671,1067][809,1100] '278.59' ''
+  [678,1141][793,1184] '-0.52%' ''
+  [79,1202][591,1247] '盘前' ''
+  [602,1206][701,1243] '277.27' ''
+  [712,1206][809,1243] '-0.48%' ''
+  [0,1248][851,1442] '' 'AAPL, Apple Inc., 352.27, -0.50%'
+  [42,1272][161,1328] 'AAPL' ''
+  [42,1333][205,1376] 'Apple Inc.' ''
+  [671,1261][809,1294] '352.27' ''
+  [678,1335][793,1378] '-0.50%' ''
+  [79,1396][591,1441] '盘前' ''
+  [602,1400][701,1437] '347.81' ''
+  [712,1400][809,1437] '-1.27%' ''
+  [0,1442][851,1636] '' 'AMZN, Amazon.com, Inc., 257.55, -0.72%'
+  [42,1466][177,1522] 'AMZN' ''
+  [42,1527][334,1570] 'Amazon.com, Inc.' ''
+  [671,1455][809,1488] '257.55' ''
+  [678,1529][793,1572] '-0.72%' ''
+  [79,1590][591,1635] '盘前' ''
+  [602,1594][701,1631] '254.60' ''
+  [712,1594][809,1631] '-1.15%' ''
+  [0,1636][851,1830] '' 'META, Meta Platforms, Inc., 651.17, -1.43%'
+  [42,1660][168,1716] 'META' ''
+  [42,1721][372,1764] 'Meta Platforms, Inc.' ''
+  [671,1649][809,1682] '651.17' ''
+  [678,1723][793,1766] '-1.43%' ''
+  [79,1784][585,1829] '盘前' ''
+  [596,1788][695,1825] '652.05' ''
+  [706,1788][809,1825] '+0.14%' ''
+  [0,1830][851,1848] '' 'VOO, Vanguard S&amp;P 500 ETF, 666.08, +0.03%'
+  [671,1843][809,1848] '666.08' ''
+  [42,144][132,213] '股市' ''
+  [618,158][671,211] '' '更多'
+  [731,161][778,208] '' '搜索'
+  [895,114][1093,201] 'NVDA' ''
+  [1114,151][1364,191] 'NasdaqGS · USD' ''
+  [2187,105][2406,210] '' '将 NVDA 移出自选股'
+  [2269,131][2374,185] '自选股' ''
+  [895,215][1245,262] 'NVIDIA Corporation' ''
+  [895,270][1341,319] '交易时段：美股 23/5 · Nasdaq' ''
+  [895,352][1185,463] '132.82' ''
+  [1206,401][1489,450] '+2.96 (+2.28%)' ''
+  [1510,397][1820,451] '收盘 · 12月9日 周三' ''
+  [950,485][1008,530] '盘前' ''
+  [1039,481][1155,524] '133.54' ''
+  [1168,481][1418,524] '+0.72 (+0.54%)' ''
+  [921,547][1546,596] '12月10日 周四交易日 · 周四 06:46 美东时间' ''
+  [930,636][986,690] '1日' ''
+  [1207,636][1263,690] '1周' ''
+  [1484,636][1540,690] '1月' ''
+  [1761,636][1817,690] '3月' ''
+  [2038,636][2094,690] '1年' ''
+  [2315,636][2371,690] '5年' ''
+  [895,724][1463,769] '开 129.97  高 134.39  低 128.76  收 132.82' ''
+  [2091,724][2406,769] '常规时段 · 12月9日 周三' ''
+  [895,775][2406,1297] '' 'NVDA 1日K线图，12月10日 周四，35 根K线，415 笔纳斯达克成交'
+  [895,1309][1238,1354] 'Nasdaq 夜盘 · Yahoo K线' ''
+  [2158,1312][2212,1352] '夜盘' ''
+  [2255,1312][2309,1352] '盘前' ''
+  [2352,1312][2406,1352] '盘后' ''
+  [895,1355][2406,1481] '' '今日，第 1 页，共 6 页'
+  [1514,1383][1532,1454] '‹' '更早交易日'
+  [1619,1388][1683,1437] '今日' ''
+  [1771,1383][1789,1454] '›' '较晚交易日'
+  [895,1507][1011,1552] '核心指标' ''
+  [2060,1505][2406,1554] '常规时段 · 12月9日 周三' ''
+  [895,1570][965,1624] '今开' ''
+  [1508,1575][1624,1618] '129.97' ''
+  [1677,1570][1747,1624] '昨收' ''
+  [2290,1575][2406,1618] '129.86' ''
+  [895,1650][965,1704] '最高' ''
+  [1508,1655][1624,1698] '134.39' ''
+  [1677,1650][1747,1704] '最低' ''
+  [2290,1655][2406,1698] '128.76' ''
+  [895,1730][1042,1784] '52周最高' ''
+  [1508,1735][1624,1778] '243.37' ''
+  [1677,1730][1824,1784] '52周最低' ''
+  [2290,1735][2406,1778] '124.50' ''
+  [895,1810][1000,1848] '成交量' ''
+  [1515,1810][1624,1848] '2.59亿' ''
+  [1677,1810][1747,1848] '收盘' ''
+  [2290,1815][2406,1848] '132.82' ''
+
+exec
+/bin/zsh -lc './a.sh shell input swipe 400 450 400 1500 400
+./ui.sh > /Users/zyin/dev/market_viewer_verify_0.1.9d_shots/01-after-inner-list-top.txt
+/Users/zyin/dev/market_viewer_verify_0.1.9d_shots/shot.sh 01-after-inner-list-top
+./a.sh shell input swipe 400 1500 400 450 400
+./a.sh shell input swipe 400 1500 400 450 400
+./ui.sh > /Users/zyin/dev/market_viewer_verify_0.1.9d_shots/01-after-inner-list-bottom.txt
+/Users/zyin/dev/market_viewer_verify_0.1.9d_shots/shot.sh 01-after-inner-list-bottom
+./a.sh shell input tap 645 180
+./a.sh shell input tap 790 593
+./ui.sh' in /Users/zyin/dev/market_viewer_verify_work
+ succeeded in 9003ms:
+/Users/zyin/dev/market_viewer_verify_0.1.9d_shots//01-after-inner-list-top.jpg
+/Users/zyin/dev/market_viewer_verify_0.1.9d_shots//01-after-inner-list-bottom.jpg
+  [716,302][794,360] '盈亏' ''
+  [716,428][909,486] '编辑自选股' ''
+  [716,554][870,612] '编辑持仓' ''
+  [716,680][870,738] '财经新闻' ''
+  [716,807][794,865] '设置' ''
+
+exec
+/bin/zsh -lc './a.sh shell input tap 790 580
+./ui.sh > /Users/zyin/dev/market_viewer_verify_0.1.9d_shots/01-after-inner-positions.txt
+/Users/zyin/dev/market_viewer_verify_0.1.9d_shots/shot.sh 01-after-inner-positions
+cat /Users/zyin/dev/market_viewer_verify_0.1.9d_shots/01-after-inner-positions.txt' in /Users/zyin/dev/market_viewer_verify_work
+ succeeded in 2716ms:
+/Users/zyin/dev/market_viewer_verify_0.1.9d_shots//01-after-inner-positions.jpg
+  [0,105][851,275] '' 'TSLA, Tesla, Inc., 349.02, -4.30%'
+  [79,252][585,274] '盘前' ''
+  [596,252][695,270] '352.00' ''
+  [706,252][809,270] '+0.85%' ''
+  [0,275][851,448] '' 'BTC-USD, Bitcoin USD, 48100.08, -4.61%'
+  [42,310][239,366] 'BTC-USD' ''
+  [42,371][234,414] 'Bitcoin USD' ''
+  [621,298][809,351] '48100.08' ''
+  [646,372][793,415] '-2326.17' ''
+  [0,448][851,642] '' 'AMD, Advanced Micro Devices, Inc., 437.85, +4.51%'
+  [42,472][146,528] 'AMD' ''
+  [42,533][420,576] 'Advanced Micro Devices, Inc.' ''
+  [671,461][809,494] '437.85' ''
+  [678,535][793,578] '+18.89' ''
+  [79,596][591,641] '盘前' ''
+  [602,600][701,637] '430.10' ''
+  [712,600][809,637] '-1.77%' ''
+  [0,642][851,836] '' 'GOOG, Alphabet Inc., 278.59, -0.52%'
+  [42,666][170,722] 'GOOG' ''
+  [42,727][257,770] 'Alphabet Inc.' ''
+  [671,655][809,688] '278.59' ''
+  [705,729][793,772] '-1.47' ''
+  [79,790][591,835] '盘前' ''
+  [602,794][701,831] '277.27' ''
+  [712,794][809,831] '-0.48%' ''
+  [0,836][851,1030] '' 'AAPL, Apple Inc., 352.27, -0.50%'
+  [42,860][161,916] 'AAPL' ''
+  [42,921][205,964] 'Apple Inc.' ''
+  [671,849][809,882] '352.27' ''
+  [705,923][793,966] '-1.78' ''
+  [79,984][591,1029] '盘前' ''
+  [602,988][701,1025] '347.84' ''
+  [712,988][809,1025] '-1.26%' ''
+  [0,1030][851,1224] '' 'AMZN, Amazon.com, Inc., 257.55, -0.72%'
+  [42,1054][177,1110] 'AMZN' ''
+  [42,1115][334,1158] 'Amazon.com, Inc.' ''
+  [671,1043][809,1076] '257.55' ''
+  [705,1117][793,1160] '-1.88' ''
+  [79,1178][591,1223] '盘前' ''
+  [602,1182][701,1219] '254.60' ''
+  [712,1182][809,1219] '-1.15%' ''
+  [0,1224][851,1418] '' 'META, Meta Platforms, Inc., 651.17, -1.43%'
+  [42,1248][168,1304] 'META' ''
+  [42,1309][372,1352] 'Meta Platforms, Inc.' ''
+  [671,1237][809,1270] '651.17' ''
+  [705,1311][793,1354] '-9.45' ''
+  [79,1372][585,1417] '盘前' ''
+  [596,1376][695,1413] '652.05' ''
+  [706,1376][809,1413] '+0.14%' ''
+  [0,1418][851,1612] '' 'VOO, Vanguard S&amp;P 500 ETF, 666.08, +0.03%'
+  [42,1442][137,1498] 'VOO' ''
+  [42,1503][420,1546] 'Vanguard S&amp;P 500 ETF' ''
+  [671,1431][809,1464] '666.08' ''
+  [699,1505][793,1548] '+0.20' ''
+  [79,1566][591,1611] '盘前' ''
+  [602,1570][701,1607] '662.40' ''
+  [712,1570][809,1607] '-0.55%' ''
+  [0,1612][851,1806] '' 'ANT, Anthropic, PBC, 118.47, +1.43%'
+  [42,1636][136,1692] 'ANT' ''
+  [42,1697][287,1740] 'Anthropic, PBC' ''
+  [671,1625][809,1658] '118.47' ''
+  [699,1699][793,1742] '+1.67' ''
+  [79,1760][585,1805] '盘前' ''
+  [596,1764][695,1801] '119.95' ''
+  [706,1764][809,1801] '+1.25%' ''
+  [42,144][132,213] '股市' ''
+  [618,158][671,211] '' '更多'
+  [731,161][778,208] '' '搜索'
+  [895,118][2275,218] '持仓' ''
+  [2340,140][2362,198] '×' '关闭盈亏'
+  [895,253][1129,302] '持仓 · 2 笔 · 2 只' ''
+  [916,348][974,393] '代码' ''
+  [1374,348][1461,393] '成本价' ''
+  [1697,348][1755,393] '数量' ''
+  [2017,348][2133,393] '持仓日期' ''
+  [853,419][2448,546] '' 'IBKR，第 1 笔（共 1 笔），成本价 11.58，16744 股，持仓日期 2026年12月8日'
+  [916,456][1013,509] 'IBKR' ''
+C [1210,418][1461,544] '11.58' ''
+  [1210,436][1461,525] '' '成本价，IBKR 第 1 笔'
+  [1210,457][1461,504] '11.58' ''
+C [1503,418][1755,544] '16744' ''
+  [1503,436][1755,525] '' '数量，IBKR 第 1 笔'
+  [1503,457][1755,504] '16744' ''
+  [1776,419][2154,545] '' '持仓日期，IBKR 第 1 笔, 2026年12月8日'
+  [1797,461][2133,504] '2026/12/08' ''
+  [2154,419][2280,545] '' '调整 IBKR 第 1 笔的顺序'
+C [2280,419][2406,545] '' '删除 IBKR 第 1 笔'
+  [853,546][2448,673] '' 'NVDA，第 1 笔（共 1 笔），成本价 5.29，6400 股，持仓日期 2026年12月8日'
+  [916,583][1035,636] 'NVDA' ''
+C [1210,545][1461,671] '5.29' ''
+  [1210,563][1461,652] '' '成本价，NVDA 第 1 笔'
+  [1210,584][1461,631] '5.29' ''
+C [1503,545][1755,671] '6400' ''
+  [1503,563][1755,652] '' '数量，NVDA 第 1 笔'
+  [1503,584][1755,631] '6400' ''
+  [1776,546][2154,672] '' '持仓日期，NVDA 第 1 笔, 2026年12月8日'
+  [1797,588][2133,631] '2026/12/08' ''
+  [2154,546][2280,672] '' '调整 NVDA 第 1 笔的顺序'
+C [2280,546][2406,672] '' '删除 NVDA 第 1 笔'
+C [895,673][1021,799] '' '搜索代码以添加持仓'
+  [1210,679][1461,790] '' '成本价'
+  [1210,700][1461,769] '成本价' ''
+  [1503,679][1755,790] '' '数量'
+  [1503,700][1755,769] '数量' ''
+  [1776,673][2154,799] '' '持仓日期，默认今日'
+  [1797,709][2133,763] '今日' ''
+  [916,826][1844,871] '修改会自动保存。每行为一笔买入；盈亏页会合并同一代码的多笔持仓。' ''
+
+codex
+The installed APK matches the supplied hash, and the new positions table retains IBKR 16,744 @ $11.58 and NVDA 6,400 @ $5.29, both dated December 8. Next I’ll verify the P&L sorting and add the two temporary MSFT lots.
+
+exec
+/bin/zsh -lc "python3 - <<'PY'
+from pathlib import Path
+import re
+D=Path('/Users/zyin/dev/market_viewer_verify_0.1.9d_shots')
+for n in ['top','bottom']:
+ s=(D/f'01-after-inner-list-{n}.txt').read_text(); print(n,re.findall(r\"'' '(["'^,'"']+),\",s))
+(D/'after_install_positions.txt').write_text('IBKR 16744 @ "'$11.58'"\\nNVDA 6400 @ "'$5.29'"\\nEvidence: 01-after-inner-positions.txt\\n')
+PY
+./a.sh shell input tap 645 180
+./ui.sh" in /Users/zyin/dev/market_viewer_verify_work
+ succeeded in 2140ms:
+top ['QQQ', 'IBKR', 'NVDA', 'SPCX', 'TSLA', 'BTC-USD', 'AMD', 'GOOG']
+bottom ['TSLA', 'BTC-USD', 'AMD', 'GOOG', 'AAPL', 'AMZN', 'META', 'VOO', 'ANT']
+  [716,302][794,360] '盈亏' ''
+  [716,428][909,486] '编辑自选股' ''
+  [716,554][870,612] '编辑持仓' ''
+  [716,680][870,738] '财经新闻' ''
+  [716,807][794,865] '设置' ''
+
+exec
+/bin/zsh -lc './a.sh shell input tap 755 330
+./ui.sh > /Users/zyin/dev/market_viewer_verify_0.1.9d_shots/01-after-inner-pnl.txt
+/Users/zyin/dev/market_viewer_verify_0.1.9d_shots/shot.sh 01-after-inner-pnl
+./a.sh shell input tap 2330 730
+./ui.sh' in /Users/zyin/dev/market_viewer_verify_work
+ succeeded in 5723ms:
+/Users/zyin/dev/market_viewer_verify_0.1.9d_shots//01-after-inner-pnl.jpg
+C [0,0][2448,1848] '' '关闭工作表'
+  [1182,58][1266,69] '' '拖动手柄'
+  [557,150][1739,230] '编辑列' ''
+  [1776,162][1854,220] '完成' ''
+  [557,253][1165,302] '勾选显示列，点击箭头调整从左到右的顺序' ''
+C [558,310][684,436] '' '代码，已固定，始终在最左侧显示'
+  [683,342][763,403] '代码' ''
+  [797,350][884,395] '已固定' ''
+C [558,448][684,574] '' '价格'
+  [683,480][763,541] '价格' ''
+  [1650,458][1755,563] '' '将价格左移'
+  [1679,475][1727,546] '↑' ''
+  [1776,458][1881,563] '' '将价格右移'
+  [1805,475][1853,546] '↓' ''
+C [558,586][684,712] '' '当日盈亏'
+  [683,618][843,679] '当日盈亏' ''
+  [1650,596][1755,701] '' '将当日盈亏左移'
+  [1679,613][1727,684] '↑' ''
+  [1776,596][1881,701] '' '将当日盈亏右移'
+  [1805,613][1853,684] '↓' ''
+C [558,724][684,850] '' 'YTD盈亏'
+  [683,756][842,817] 'YTD盈亏' ''
+  [1650,734][1755,839] '' '将YTD盈亏左移'
+  [1679,751][1727,822] '↑' ''
+  [1776,734][1881,839] '' '将YTD盈亏右移'
+  [1805,751][1853,822] '↓' ''
+C [558,862][684,988] '' '开仓%'
+  [683,894][794,955] '开仓%' ''
+  [1650,872][1755,977] '' '将开仓%左移'
+  [1679,889][1727,960] '↑' ''
+  [1776,872][1881,977] '' '将开仓%右移'
+  [1805,889][1853,960] '↓' ''
+C [558,1000][684,1126] '' '持股数量'
+  [683,1032][843,1093] '持股数量' ''
+  [1650,1010][1755,1115] '' '将持股数量左移'
+  [1679,1027][1727,1098] '↑' ''
+  [1776,1010][1881,1115] '' '将持股数量右移'
+  [1805,1027][1853,1098] '↓' ''
+C [558,1138][684,1264] '' '均价'
+  [683,1170][763,1231] '均价' ''
+  [1650,1148][1755,1253] '' '将均价左移'
+  [1679,1165][1727,1236] '↑' ''
+  [1776,1148][1881,1253] '' '将均价右移'
+  [1805,1165][1853,1236] '↓' ''
+C [558,1276][684,1402] '' '开仓日期'
+  [683,1308][843,1369] '开仓日期' ''
+  [1650,1286][1755,1391] '' '将开仓日期左移'
+  [1679,1303][1727,1374] '↑' ''
+  [1776,1286][1881,1391] '' '将开仓日期右移'
+  [1805,1303][1853,1374] '↓' ''
+C [558,1414][684,1540] '' '持仓市值'
+  [683,1446][843,1507] '持仓市值' ''
+  [1650,1424][1755,1529] '' '将持仓市值左移'
+  [1679,1441][1727,1512] '↑' ''
+  [1776,1424][1881,1529] '' '将持仓市值右移'
+  [1805,1441][1853,1512] '↓' ''
+C [558,1552][684,1678] '' '当日%'
+  [683,1584][794,1645] '当日%' ''
+  [1650,1562][1755,1667] '' '将当日%左移'
+  [1679,1579][1727,1650] '↑' ''
+  [1776,1562][1881,1667] '' '将当日%右移'
+  [1805,1579][1853,1650] '↓' ''
+C [558,1690][683,1723] '' 'YTD%'
+  [1650,1700][1755,1722] '' '将YTD%左移'
+  [1679,1717][1727,1722] '↑' ''
+  [1776,1700][1881,1722] '' '将YTD%右移'
+  [1805,1717][1853,1722] '↓' ''
+  [1147,1757][1301,1815] '恢复默认' ''
+
+exec
+/bin/zsh -lc './a.sh shell input tap 1224 1785
+./a.sh shell input tap 1815 190
+./a.sh shell input swipe 2320 980 1250 980 500
+./ui.sh > /Users/zyin/dev/market_viewer_verify_0.1.9d_shots/30-inner-default.txt
+cat /Users/zyin/dev/market_viewer_verify_0.1.9d_shots/30-inner-default.txt' in /Users/zyin/dev/market_viewer_verify_work
+ succeeded in 2794ms:
+  [0,105][851,275] '' 'TSLA, Tesla, Inc., 349.02, -4.30%'
+  [79,252][585,274] '盘前' ''
+  [596,252][695,270] '352.20' ''
+  [706,252][809,270] '+0.91%' ''
+  [0,275][851,448] '' 'BTC-USD, Bitcoin USD, 48114.56, -4.58%'
+  [42,310][239,366] 'BTC-USD' ''
+  [42,371][234,414] 'Bitcoin USD' ''
+  [621,298][809,351] '48114.56' ''
+  [646,372][793,415] '-2311.69' ''
+  [0,448][851,642] '' 'AMD, Advanced Micro Devices, Inc., 437.85, +4.51%'
+  [42,472][146,528] 'AMD' ''
+  [42,533][420,576] 'Advanced Micro Devices, Inc.' ''
+  [671,461][809,494] '437.85' ''
+  [678,535][793,578] '+18.89' ''
+  [79,596][591,641] '盘前' ''
+  [602,600][701,637] '430.10' ''
+  [712,600][809,637] '-1.77%' ''
+  [0,642][851,836] '' 'GOOG, Alphabet Inc., 278.59, -0.52%'
+  [42,666][170,722] 'GOOG' ''
+  [42,727][257,770] 'Alphabet Inc.' ''
+  [671,655][809,688] '278.59' ''
+  [705,729][793,772] '-1.47' ''
+  [79,790][591,835] '盘前' ''
+  [602,794][701,831] '277.27' ''
+  [712,794][809,831] '-0.48%' ''
+  [0,836][851,1030] '' 'AAPL, Apple Inc., 352.27, -0.50%'
+  [42,860][161,916] 'AAPL' ''
+  [42,921][205,964] 'Apple Inc.' ''
+  [671,849][809,882] '352.27' ''
+  [705,923][793,966] '-1.78' ''
+  [79,984][591,1029] '盘前' ''
+  [602,988][701,1025] '347.63' ''
+  [712,988][809,1025] '-1.32%' ''
+  [0,1030][851,1224] '' 'AMZN, Amazon.com, Inc., 257.55, -0.72%'
+  [42,1054][177,1110] 'AMZN' ''
+  [42,1115][334,1158] 'Amazon.com, Inc.' ''
+  [671,1043][809,1076] '257.55' ''
+  [705,1117][793,1160] '-1.88' ''
+  [79,1178][591,1223] '盘前' ''
+  [602,1182][701,1219] '254.60' ''
+  [712,1182][809,1219] '-1.15%' ''
+  [0,1224][851,1418] '' 'META, Meta Platforms, Inc., 651.17, -1.43%'
+  [42,1248][168,1304] 'META' ''
+  [42,1309][372,1352] 'Meta Platforms, Inc.' ''
+  [671,1237][809,1270] '651.17' ''
+  [705,1311][793,1354] '-9.45' ''
+  [79,1372][585,1417] '盘前' ''
+  [596,1376][695,1413] '652.05' ''
+  [706,1376][809,1413] '+0.14%' ''
+  [0,1418][851,1612] '' 'VOO, Vanguard S&amp;P 500 ETF, 666.08, +0.03%'
+  [42,1442][137,1498] 'VOO' ''
+  [42,1503][420,1546] 'Vanguard S&amp;P 500 ETF' ''
+  [671,1431][809,1464] '666.08' ''
+  [699,1505][793,1548] '+0.20' ''
+  [79,1566][591,1611] '盘前' ''
+  [602,1570][701,1607] '662.40' ''
+  [712,1570][809,1607] '-0.55%' ''
+  [0,1612][851,1806] '' 'ANT, Anthropic, PBC, 118.47, +1.43%'
+  [42,1636][136,1692] 'ANT' ''
+  [42,1697][287,1740] 'Anthropic, PBC' ''
+  [671,1625][809,1658] '118.47' ''
+  [699,1699][793,1742] '+1.67' ''
+  [79,1760][585,1805] '盘前' ''
+  [596,1764][695,1801] '119.98' ''
+  [706,1764][809,1801] '+1.27%' ''
+  [42,144][132,213] '股市' ''
+  [618,158][671,211] '' '更多'
+  [731,161][778,208] '' '搜索'
+  [895,118][2275,218] '盈亏' ''
+  [2340,140][2362,198] '×' '关闭盈亏'
+  [895,258][2262,303] '持仓组合 · 2 个持仓' ''
+  [2288,262][2406,299] '06:47:30' ''
+  [895,319][1040,364] '含盘前报价' ''
+  [895,380][1000,434] '总市值' ''
+  [895,434][1403,526] '$2,180,756.24' ''
+  [895,526][1215,580] '总成本 $227,751.52' ''
+  [1470,414][1586,459] '当日盈亏' ''
+  [1470,459][1666,546] '' '亏损 $4,290.88, -0.20%'
+  [1470,459][1666,506] '-$4,290.88' ''
+  [1470,506][1570,546] '-0.20%' ''
+  [1774,414][1891,459] 'YTD盈亏' ''
+  [1774,459][2055,546] '' '盈利 $1,953,004.72, +857.52%'
+  [1774,459][2055,506] '+$1,953,004.72' ''
+  [1774,506][1922,546] '+857.52%' ''
+  [2077,414][2193,459] '开仓盈亏' ''
+  [2077,459][2358,546] '' '盈利 $1,953,004.72, +857.52%'
+  [2077,459][2358,506] '+$1,953,004.72' ''
+  [2077,506][2225,546] '+857.52%' ''
+  [895,596][1690,641] '12月10日 周四交易日 · 年初至今对比 2025年12月31日收盘价' ''
+  [895,706][2216,755] '持仓明细' ''
+  [2216,678][2406,783] '' '编辑持仓明细列'
+  [2296,702][2374,760] '编辑' ''
+  [853,793][1053,909] '' '代码，未排序, 已固定'
+  [895,829][953,874] '代码' ''
+  [1053,793][1071,909] '' '持仓市值，降序排列'
+  [1053,833][1055,871] '▾' ''
+  [1071,793][1313,909] '' '当日盈亏，未排序'
+  [1181,829][1297,874] '当日盈亏' ''
+  [1313,793][1502,909] '' '当日%，未排序'
+  [1405,829][1486,874] '当日%' ''
+  [1502,793][1754,909] '' 'YTD盈亏，未排序'
+  [1621,829][1738,874] 'YTD盈亏' ''
+  [1754,793][1954,909] '' 'YTD%，未排序'
+  [1856,833][1938,870] 'YTD%' ''
+  [1954,793][2206,909] '' '开仓盈亏，未排序'
+  [2074,829][2190,874] '开仓盈亏' ''
+  [2206,793][2406,909] '' '开仓%，未排序'
+  [2309,829][2390,874] '开仓%' ''
+  [895,946][992,999] 'IBKR' ''
+  [1092,950][1292,995] '-$8,706.88' '当日盈亏, 亏损 -$8,706.88'
+  [1334,951][1481,994] '-0.65%' '当日%, 亏损 -0.65%'
+  [1523,955][1733,990] '+$1,132,396.72' 'YTD盈亏, 盈利 +$1,132,396.72'
+  [1775,951][1933,993] '+584.02%' 'YTD%, 盈利 +584.02%'
+  [1975,955][2185,990] '+$1,132,396.72' '开仓盈亏, 盈利 +$1,132,396.72'
+  [2227,951][2385,993] '+584.02%' '开仓%, 盈利 +584.02%'
+  [895,1073][1014,1126] 'NVDA' ''
+  [1092,1077][1292,1122] '+$4,416.00' '当日盈亏, 盈利 +$4,416.00'
+  [1334,1078][1481,1121] '+0.52%' '当日%, 盈利 +0.52%'
+  [1523,1079][1733,1119] '+$820,608.00' 'YTD盈亏, 盈利 +$820,608.00'
+  [1775,1078][1933,1121] '+2,424%' 'YTD%, 盈利 +2,424%'
+  [1975,1079][2185,1119] '+$820,608.00' '开仓盈亏, 盈利 +$820,608.00'
+  [2227,1078][2385,1121] '+2,424%' '开仓%, 盈利 +2,424%'
+  [895,1184][2406,1267] '当日按交易日计算。年初至今对比上年末收盘价，今年开仓则对比成本。开仓以来使用拆股调整后的成本。盈亏不含分红与已平仓交易。' ''
+
+exec
+/bin/zsh -lc "./a.sh shell input swipe 1250 980 2330 980 500
+./ui.sh > /Users/zyin/dev/market_viewer_verify_0.1.9d_shots/30-inner-columns.txt
+rg '排序|均价|开仓日期' /Users/zyin/dev/market_viewer_verify_0.1.9d_shots/30-inner-columns.txt" in /Users/zyin/dev/market_viewer_verify_work
+ succeeded in 2624ms:
+  [853,793][1053,909] '' '代码，未排序, 已固定'
+  [1053,793][1242,909] '' '持股数量，未排序'
+  [1242,793][1452,909] '' '均价，未排序'
+  [1378,829][1436,874] '均价' ''
+  [1452,793][1704,909] '' '开仓日期，未排序'
+  [1572,829][1688,874] '开仓日期' ''
+  [1704,793][1909,909] '' '价格，未排序'
+  [2161,793][2403,909] '' '当日盈亏，未排序'
+  [2403,793][2448,909] '' '当日%，未排序'
+  [1263,951][1431,994] '$11.58' '均价, $11.58'
+  [1473,951][1683,994] '2026/12/08' '开仓日期, 2026年12月8日'
+  [1263,1078][1431,1121] '$5.29' '均价, $5.29'
+  [1473,1078][1683,1121] '2026/12/08' '开仓日期, 2026年12月8日'
+
+exec
+/bin/zsh -lc "python3 - <<'PY'
+import subprocess,pathlib
+D=pathlib.Path('/Users/zyin/dev/market_viewer_verify_0.1.9d_shots')
+for i in range(1,4):
+ subprocess.run(['./a.sh','shell','input','tap','1600','850'])
+ (D/f'30-inner-date-tap{i}.txt').write_text(subprocess.check_output(['./ui.sh'],text=True))
+ subprocess.run([str(D/'shot.sh'),f'30-inner-date-tap{i}'])
+(D/'after_install_watchlist_order.txt').write_text('QQQ,IBKR,NVDA,SPCX,TSLA,BTC-USD,AMD,GOOG,AAPL,AMZN,META,VOO,ANT\\nEvidence: 01-after-inner-list-top.txt + 01-after-inner-list-bottom.txt\\n')
+PY
+./a.sh shell input tap 645 180" in /Users/zyin/dev/market_viewer_verify_work
+ succeeded in 8155ms:
+/Users/zyin/dev/market_viewer_verify_0.1.9d_shots//30-inner-date-tap1.jpg
+/Users/zyin/dev/market_viewer_verify_0.1.9d_shots//30-inner-date-tap2.jpg
+/Users/zyin/dev/market_viewer_verify_0.1.9d_shots//30-inner-date-tap3.jpg
+
+exec
+/bin/zsh -lc "rg '开仓日期，|持仓市值，' /Users/zyin/dev/market_viewer_verify_0.1.9d_shots/30-inner-date-tap*.txt
+./ui.sh" in /Users/zyin/dev/market_viewer_verify_work
+ succeeded in 2028ms:
+/Users/zyin/dev/market_viewer_verify_0.1.9d_shots/30-inner-date-tap3.txt:  [1452,793][1704,909] '' '开仓日期，未排序'
+/Users/zyin/dev/market_viewer_verify_0.1.9d_shots/30-inner-date-tap3.txt:  [1909,793][2161,909] '' '持仓市值，降序排列'
+/Users/zyin/dev/market_viewer_verify_0.1.9d_shots/30-inner-date-tap2.txt:  [1452,793][1704,909] '' '开仓日期，降序排列'
+/Users/zyin/dev/market_viewer_verify_0.1.9d_shots/30-inner-date-tap2.txt:  [1909,793][2161,909] '' '持仓市值，未排序'
+/Users/zyin/dev/market_viewer_verify_0.1.9d_shots/30-inner-date-tap1.txt:  [1452,793][1704,909] '' '开仓日期，升序排列'
+/Users/zyin/dev/market_viewer_verify_0.1.9d_shots/30-inner-date-tap1.txt:  [1909,793][2161,909] '' '持仓市值，未排序'
+  [716,302][794,360] '盈亏' ''
+  [716,428][909,486] '编辑自选股' ''
+  [716,554][870,612] '编辑持仓' ''
+  [716,680][870,738] '财经新闻' ''
+  [716,807][794,865] '设置' ''
+
+exec
+/bin/zsh -lc './a.sh shell input tap 790 580
+./a.sh shell input tap 950 735
+./ui.sh' in /Users/zyin/dev/market_viewer_verify_work
+ succeeded in 2681ms:
+C [0,0][2448,1848] '' '关闭工作表'
+  [426,278][650,363] '财经新闻' ''
+  [426,368][749,422] '来自 Yahoo Finance' ''
+  [770,375][886,422] 'yahoo!' ''
+  [886,375][1013,422] 'finance' ''
+  [1907,298][2012,403] '' '关闭新闻'
+  [1947,323][1972,379] '×' ''
+  [458,464][528,518] '全部' ''
+  [613,470][694,513] 'IBKR' ''
+  [779,470][878,513] 'NVDA' ''
+  [963,470][1055,513] 'TSLA' ''
+  [1140,470][1295,513] 'BTC-USD' ''
+  [1380,470][1461,513] 'AMD' ''
+  [1546,470][1646,513] 'META' ''
+  [426,598][675,648] 'Zacks · 5小时前' ''
+  [426,659][1790,772] 'The Zacks Analyst Blog Highlights Robinhood, Interactive Brokers and Charles Schwab' ''
+  [444,798][624,841] 'IBKR +2.24%' ''
+  [426,921][856,971] 'GuruFocus.com · 15小时前' ''
+  [426,982][1553,1035] 'Cathie Wood makes a surprising shift from Nvidia to AMD' ''
+  [444,1061][623,1104] 'AMD +4.51%' ''
+  [675,1061][869,1104] 'NVDA +2.28%' ''
+  [426,1184][751,1234] 'TipRanks · 15小时前' ''
+  [426,1245][1790,1358] 'Cathie Wood’s ARK Invest Buys AMD, RKLB, and More; Offloads NVDA Shares' ''
+  [444,1384][623,1427] 'AMD +4.51%' ''
+  [675,1384][869,1427] 'NVDA +2.28%' ''
+  [426,1507][838,1557] 'Yahoo Finance · 15小时前' ''
+  [426,1568][1790,1681] 'Bitcoin races back above $50,000, with Strategy, Coinbase, and Robinhood leading the stock market' ''
+  [444,1707][678,1745] 'BTC-USD -4.58%' ''
+  [1041,1767][1457,1816] '点击任意标题在浏览器中打开' ''
+
+exec
+/bin/zsh -lc './a.sh shell input keyevent 4
+./a.sh shell input tap 645 180
+./ui.sh' in /Users/zyin/dev/market_viewer_verify_work
+ succeeded in 2377ms:
+  [0,105][851,275] '' 'TSLA, Tesla, Inc., 349.02, -4.30%'
+  [79,252][585,274] '盘前' ''
+  [596,252][695,270] '352.20' ''
+  [706,252][809,270] '+0.91%' ''
+  [0,275][851,448] '' 'BTC-USD, Bitcoin USD, 48119.23, -4.58%'
+  [42,310][239,366] 'BTC-USD' ''
+  [42,371][234,414] 'Bitcoin USD' ''
+  [621,298][809,351] '48119.23' ''
+  [646,372][793,415] '-2307.02' ''
+  [0,448][851,642] '' 'AMD, Advanced Micro Devices, Inc., 437.85, +4.51%'
+  [42,472][146,528] 'AMD' ''
+  [42,533][420,576] 'Advanced Micro Devices, Inc.' ''
+  [671,461][809,494] '437.85' ''
+  [678,535][793,578] '+18.89' ''
+  [79,596][591,641] '盘前' ''
+  [602,600][701,637] '430.10' ''
+  [712,600][809,637] '-1.77%' ''
+  [0,642][851,836] '' 'GOOG, Alphabet Inc., 278.59, -0.52%'
+  [42,666][170,722] 'GOOG' ''
+  [42,727][257,770] 'Alphabet Inc.' ''
+  [671,655][809,688] '278.59' ''
+  [705,729][793,772] '-1.47' ''
+  [79,790][591,835] '盘前' ''
+  [602,794][701,831] '277.01' ''
+  [712,794][809,831] '-0.57%' ''
+  [0,836][851,1030] '' 'AAPL, Apple Inc., 352.27, -0.50%'
+  [42,860][161,916] 'AAPL' ''
+  [42,921][205,964] 'Apple Inc.' ''
+  [671,849][809,882] '352.27' ''
+  [705,923][793,966] '-1.78' ''
+  [79,984][591,1029] '盘前' ''
+  [602,988][701,1025] '347.63' ''
+  [712,988][809,1025] '-1.32%' ''
+  [0,1030][851,1224] '' 'AMZN, Amazon.com, Inc., 257.55, -0.72%'
+  [42,1054][177,1110] 'AMZN' ''
+  [42,1115][334,1158] 'Amazon.com, Inc.' ''
+  [671,1043][809,1076] '257.55' ''
+  [705,1117][793,1160] '-1.88' ''
+  [79,1178][591,1223] '盘前' ''
+  [602,1182][701,1219] '254.72' ''
+  [712,1182][809,1219] '-1.10%' ''
+  [0,1224][851,1418] '' 'META, Meta Platforms, Inc., 651.17, -1.43%'
+  [42,1248][168,1304] 'META' ''
+  [42,1309][372,1352] 'Meta Platforms, Inc.' ''
+  [671,1237][809,1270] '651.17' ''
+  [705,1311][793,1354] '-9.45' ''
+  [79,1372][585,1417] '盘前' ''
+  [596,1376][695,1413] '652.05' ''
+  [706,1376][809,1413] '+0.14%' ''
+  [0,1418][851,1612] '' 'VOO, Vanguard S&amp;P 500 ETF, 666.08, +0.03%'
+  [42,1442][137,1498] 'VOO' ''
+  [42,1503][420,1546] 'Vanguard S&amp;P 500 ETF' ''
+  [671,1431][809,1464] '666.08' ''
+  [699,1505][793,1548] '+0.20' ''
+  [79,1566][591,1611] '盘前' ''
+  [602,1570][701,1607] '662.40' ''
+  [712,1570][809,1607] '-0.55%' ''
+  [0,1612][851,1806] '' 'ANT, Anthropic, PBC, 118.47, +1.43%'
+  [42,1636][136,1692] 'ANT' ''
+  [42,1697][287,1740] 'Anthropic, PBC' ''
+  [671,1625][809,1658] '118.47' ''
+  [699,1699][793,1742] '+1.67' ''
+  [79,1760][585,1805] '盘前' ''
+  [596,1764][695,1801] '119.98' ''
+  [706,1764][809,1801] '+1.27%' ''
+  [42,144][132,213] '股市' ''
+  [618,158][671,211] '' '更多'
+  [731,161][778,208] '' '搜索'
+  [895,114][1093,201] 'NVDA' ''
+  [1114,151][1364,191] 'NasdaqGS · USD' ''
+  [2187,105][2406,210] '' '将 NVDA 移出自选股'
+  [2269,131][2374,185] '自选股' ''
+  [895,215][1245,262] 'NVIDIA Corporation' ''
+  [895,270][1341,319] '交易时段：美股 23/5 · Nasdaq' ''
+  [895,352][1185,463] '132.82' ''
+  [1206,401][1489,450] '+2.96 (+2.28%)' ''
+  [1510,397][1820,451] '收盘 · 12月9日 周三' ''
+  [950,485][1008,530] '盘前' ''
+  [1039,481][1155,524] '133.50' ''
+  [1168,481][1418,524] '+0.68 (+0.51%)' ''
+  [921,547][1546,596] '12月10日 周四交易日 · 周四 06:47 美东时间' ''
+  [930,636][986,690] '1日' ''
+  [1207,636][1263,690] '1周' ''
+  [1484,636][1540,690] '1月' ''
+  [1761,636][1817,690] '3月' ''
+  [2038,636][2094,690] '1年' ''
+  [2315,636][2371,690] '5年' ''
+  [895,724][1463,769] '开 129.97  高 134.39  低 128.76  收 132.82' ''
+  [2091,724][2406,769] '常规时段 · 12月9日 周三' ''
+  [895,775][2406,1297] '' 'NVDA 1日K线图，12月10日 周四，35 根K线，415 笔纳斯达克成交'
+  [895,1309][1238,1354] 'Nasdaq 夜盘 · Yahoo K线' ''
+  [2158,1312][2212,1352] '夜盘' ''
+  [2255,1312][2309,1352] '盘前' ''
+  [2352,1312][2406,1352] '盘后' ''
+  [895,1355][2406,1481] '' '今日，第 1 页，共 6 页'
+  [1514,1383][1532,1454] '‹' '更早交易日'
+  [1619,1388][1683,1437] '今日' ''
+  [1771,1383][1789,1454] '›' '较晚交易日'
+  [895,1507][1011,1552] '核心指标' ''
+  [2060,1505][2406,1554] '常规时段 · 12月9日 周三' ''
+  [895,1570][965,1624] '今开' ''
+  [1508,1575][1624,1618] '129.97' ''
+  [1677,1570][1747,1624] '昨收' ''
+  [2290,1575][2406,1618] '129.86' ''
+  [895,1650][965,1704] '最高' ''
+  [1508,1655][1624,1698] '134.39' ''
+  [1677,1650][1747,1704] '最低' ''
+  [2290,1655][2406,1698] '128.76' ''
+  [895,1730][1042,1784] '52周最高' ''
+  [1508,1735][1624,1778] '243.37' ''
+  [1677,1730][1824,1784] '52周最低' ''
+  [2290,1735][2406,1778] '124.50' ''
+  [895,1810][1000,1848] '成交量' ''
+  [1515,1810][1624,1848] '2.59亿' ''
+  [1677,1810][1747,1848] '收盘' ''
+  [2290,1815][2406,1848] '132.82' ''
+
+exec
+/bin/zsh -lc './a.sh shell input tap 645 180
+./ui.sh' in /Users/zyin/dev/market_viewer_verify_work
+ succeeded in 2129ms:
+  [716,302][794,360] '盈亏' ''
+  [716,428][909,486] '编辑自选股' ''
+  [716,554][870,612] '编辑持仓' ''
+  [716,680][870,738] '财经新闻' ''
+  [716,807][794,865] '设置' ''
+
+exec
+/bin/zsh -lc './a.sh shell input tap 790 580
+./ui.sh > /Users/zyin/dev/market_viewer_verify_0.1.9d_shots/40-inner-start.txt
+./a.sh shell input tap 950 735
+./ui.sh' in /Users/zyin/dev/market_viewer_verify_work
+ succeeded in 4804ms:
+  [0,105][851,275] '' 'TSLA, Tesla, Inc., 349.02, -4.30%'
+  [79,252][585,274] '盘前' ''
+  [596,252][695,270] '352.20' ''
+  [706,252][809,270] '+0.91%' ''
+  [0,275][851,448] '' 'BTC-USD, Bitcoin USD, 48140.34, -4.53%'
+  [42,310][239,366] 'BTC-USD' ''
+  [42,371][234,414] 'Bitcoin USD' ''
+  [621,298][809,351] '48140.34' ''
+  [646,372][793,415] '-2285.91' ''
+  [0,448][851,642] '' 'AMD, Advanced Micro Devices, Inc., 437.85, +4.51%'
+  [42,472][146,528] 'AMD' ''
+  [42,533][420,576] 'Advanced Micro Devices, Inc.' ''
+  [671,461][809,494] '437.85' ''
+  [678,535][793,578] '+18.89' ''
+  [79,596][591,641] '盘前' ''
+  [602,600][701,637] '430.10' ''
+  [712,600][809,637] '-1.77%' ''
+  [0,642][851,836] '' 'GOOG, Alphabet Inc., 278.59, -0.52%'
+  [42,666][170,722] 'GOOG' ''
+  [42,727][257,770] 'Alphabet Inc.' ''
+  [671,655][809,688] '278.59' ''
+  [705,729][793,772] '-1.47' ''
+  [79,790][591,835] '盘前' ''
+  [602,794][701,831] '277.01' ''
+  [712,794][809,831] '-0.57%' ''
+  [0,836][851,897] '' 'AAPL, Apple Inc., 352.27, -0.50%'
+  [42,860][161,897] 'AAPL' ''
+  [671,849][809,882] '352.27' ''
+  [42,144][132,213] '股市' ''
+  [618,158][671,211] '' '更多'
+  [731,161][778,208] '' '搜索'
+  [895,118][2275,218] '持仓' ''
+  [2340,140][2362,198] '×' '关闭盈亏'
+  [984,290][2196,354] '' '搜索代码以添加持仓'
+  [984,290][1362,354] '搜索代码以添加持仓' ''
+  [2288,290][2372,354] '取消' ''
+  [885,453][985,502] '自选股' ''
+  [895,558][991,614] 'QQQ' ''
+  [895,614][1200,657] 'Invesco QQQ Trust' ''
+  [895,727][999,783] 'IBKR' ''
+  [895,783][1387,826] 'Interactive Brokers Group, Inc.' ''
+  [895,896][1022,897] 'NVDA' ''
+
+exec
+/bin/zsh -lc './a.sh shell input text MSFT
+./ui.sh' in /Users/zyin/dev/market_viewer_verify_work
+ succeeded in 2150ms:
+  [0,105][851,275] '' 'TSLA, Tesla, Inc., 349.02, -4.30%'
+  [79,252][585,274] '盘前' ''
+  [596,252][695,270] '352.20' ''
+  [706,252][809,270] '+0.91%' ''
+  [0,275][851,448] '' 'BTC-USD, Bitcoin USD, 48140.34, -4.53%'
+  [42,310][239,366] 'BTC-USD' ''
+  [42,371][234,414] 'Bitcoin USD' ''
+  [621,298][809,351] '48140.34' ''
+  [646,372][793,415] '-2285.91' ''
+  [0,448][851,642] '' 'AMD, Advanced Micro Devices, Inc., 437.85, +4.51%'
+  [42,472][146,528] 'AMD' ''
+  [42,533][420,576] 'Advanced Micro Devices, Inc.' ''
+  [671,461][809,494] '437.85' ''
+  [678,535][793,578] '+18.89' ''
+  [79,596][591,641] '盘前' ''
+  [602,600][701,637] '430.10' ''
+  [712,600][809,637] '-1.77%' ''
+  [0,642][851,836] '' 'GOOG, Alphabet Inc., 278.59, -0.52%'
+  [42,666][170,722] 'GOOG' ''
+  [42,727][257,770] 'Alphabet Inc.' ''
+  [671,655][809,688] '278.59' ''
+  [705,729][793,772] '-1.47' ''
+  [79,790][591,835] '盘前' ''
+  [602,794][701,831] '277.01' ''
+  [712,794][809,831] '-0.57%' ''
+  [0,836][851,897] '' 'AAPL, Apple Inc., 352.27, -0.50%'
+  [42,860][161,897] 'AAPL' ''
+  [671,849][809,882] '352.27' ''
+  [42,144][132,213] '股市' ''
+  [618,158][671,211] '' '更多'
+  [731,161][778,208] '' '搜索'
+  [895,118][2275,218] '持仓' ''
+  [2340,140][2362,198] '×' '关闭盈亏'
+  [984,290][2196,354] '' '搜索代码以添加持仓'
+  [984,290][1362,354] '搜索代码以添加持仓' ''
+  [2288,290][2372,354] '取消' ''
+  [885,453][985,502] '自选股' ''
+  [895,558][991,614] 'QQQ' ''
+  [895,614][1200,657] 'Invesco QQQ Trust' ''
+  [895,727][999,783] 'IBKR' ''
+  [895,783][1387,826] 'Interactive Brokers Group, Inc.' ''
+  [895,896][1022,897] 'NVDA' ''
+
+exec
+/bin/zsh -lc '/Users/zyin/dev/market_viewer_verify_0.1.9d_shots/shot.sh 40-inner-search-keyboard' in /Users/zyin/dev/market_viewer_verify_work
+ succeeded in 341ms:
+/Users/zyin/dev/market_viewer_verify_0.1.9d_shots//40-inner-search-keyboard.jpg
+
+exec
+/bin/zsh -lc "./a.sh shell input tap 1100 590
+./ui.sh > /Users/zyin/dev/market_viewer_verify_0.1.9d_shots/40-inner-msft-new.txt
+/Users/zyin/dev/market_viewer_verify_0.1.9d_shots/shot.sh 40-inner-msft-new
+rg 'MSFT|今日|默认|搜索|C ' /Users/zyin/dev/market_viewer_verify_0.1.9d_shots/40-inner-msft-new.txt" in /Users/zyin/dev/market_viewer_verify_work
+ succeeded in 2807ms:
+/Users/zyin/dev/market_viewer_verify_0.1.9d_shots//40-inner-msft-new.jpg
+  [731,161][778,208] '' '搜索'
+C [1210,418][1461,544] '11.58' ''
+C [1503,418][1755,544] '16744' ''
+C [2280,419][2406,545] '' '删除 IBKR 第 1 笔'
+C [1210,545][1461,671] '5.29' ''
+C [1503,545][1755,671] '6400' ''
+C [2280,546][2406,672] '' '删除 NVDA 第 1 笔'
+  [853,673][2448,800] '' 'MSFT，未保存，需填写成本价和数量'
+  [916,710][1034,763] 'MSFT' ''
+  [1210,679][1461,790] '' '成本价, MSFT'
+  [1503,679][1755,790] '' '数量, MSFT'
+  [1776,673][2154,799] '' '持仓日期，默认今日'
+  [1797,709][2133,763] '今日' ''
+C [2280,673][2406,799] '' '删除 MSFT'
+C [895,800][1021,926] '' '搜索代码以添加持仓'
+  [1776,800][2154,926] '' '持仓日期，默认今日'
+  [1797,836][2133,890] '今日' ''
+
+codex
+On the inner display, the date header cycles through ascending, descending, then default market-value descending, as confirmed by UI dumps. Selecting MSFT creates a draft row and another empty row below it. I’m entering the two test lots now.
+
+exec
+/bin/zsh -lc './a.sh shell input tap 1320 735
+./a.sh shell input text 400
+./a.sh shell input tap 1600 735
+./a.sh shell input text 10
+./a.sh shell input keyevent 4
+./ui.sh > /Users/zyin/dev/market_viewer_verify_0.1.9d_shots/40-inner-lot1-today.txt
+./a.sh shell input tap 1960 735
+./ui.sh > /Users/zyin/dev/market_viewer_verify_0.1.9d_shots/40-inner-date-picker.txt
+/Users/zyin/dev/market_viewer_verify_0.1.9d_shots/shot.sh 40-inner-date-picker
+cat /Users/zyin/dev/market_viewer_verify_0.1.9d_shots/40-inner-date-picker.txt' in /Users/zyin/dev/market_viewer_verify_work
+ succeeded in 5745ms:
+/Users/zyin/dev/market_viewer_verify_0.1.9d_shots//40-inner-date-picker.jpg
+  [814,273][968,331] '选择日期' ''
+  [814,388][1430,509] '2026年12月10日' '当前的选择：2026年12月10日星期四'
+  [1570,417][1633,480] '' '切换到文本字段输入模式'
+  [815,592][1032,650] '2026年12月' '2026年12月'
+  [1053,589][1116,652] '' '切换为选择年份'
+  [1444,589][1507,652] '' '转到上个月'
+  [1570,589][1633,652] '' '转到下个月'
+  [783,693][909,819] '' '星期日'
+  [909,693][1035,819] '' '星期一'
+  [1035,693][1161,819] '' '星期二'
+  [1161,693][1287,819] '' '星期三'
+  [1287,693][1413,819] '' '星期四'
+  [1413,693][1539,819] '' '星期五'
+  [1539,693][1664,819] '' '星期六'
+C [1035,819][1161,945] '2026年12月1日星期二' ''
+C [1161,819][1287,945] '2026年12月2日星期三' ''
+C [1287,819][1413,945] '2026年12月3日星期四' ''
+C [1413,819][1539,945] '2026年12月4日星期五' ''
+C [1539,819][1665,945] '2026年12月5日星期六' ''
+C [783,945][909,1071] '2026年12月6日星期日' ''
+C [909,945][1035,1071] '2026年12月7日星期一' ''
+C [1035,945][1161,1071] '2026年12月8日星期二' ''
+C [1161,945][1287,1071] '2026年12月9日星期三' ''
+C [1287,945][1413,1071] '今天, 2026年12月10日星期四' ''
+C [1413,945][1539,1071] '2026年12月11日星期五' ''
+C [1539,945][1665,1071] '2026年12月12日星期六' ''
+C [783,1071][909,1197] '2026年12月13日星期日' ''
+C [909,1071][1035,1197] '2026年12月14日星期一' ''
+C [1035,1071][1161,1197] '2026年12月15日星期二' ''
+C [1161,1071][1287,1197] '2026年12月16日星期三' ''
+C [1287,1071][1413,1197] '2026年12月17日星期四' ''
+C [1413,1071][1539,1197] '2026年12月18日星期五' ''
+C [1539,1071][1665,1197] '2026年12月19日星期六' ''
+C [783,1197][909,1323] '2026年12月20日星期日' ''
+C [909,1197][1035,1323] '2026年12月21日星期一' ''
+C [1035,1197][1161,1323] '2026年12月22日星期二' ''
+C [1161,1197][1287,1323] '2026年12月23日星期三' ''
+C [1287,1197][1413,1323] '2026年12月24日星期四' ''
+C [1413,1197][1539,1323] '2026年12月25日星期五' ''
+C [1539,1197][1665,1323] '2026年12月26日星期六' ''
+C [783,1323][909,1449] '2026年12月27日星期日' ''
+C [909,1323][1035,1449] '2026年12月28日星期一' ''
+C [1035,1323][1161,1449] '2026年12月29日星期二' ''
+C [1161,1323][1287,1449] '2026年12月30日星期三' ''
+C [1287,1323][1413,1449] '2026年12月31日星期四' ''
+  [1392,1610][1470,1668] '取消' ''
+  [1565,1610][1643,1668] '完成' ''
+
+exec
+/bin/zsh -lc "./a.sh shell input tap 1090 880
+./a.sh shell input tap 1600 1640
+./ui.sh > /Users/zyin/dev/market_viewer_verify_0.1.9d_shots/40-inner-lot1.txt
+rg 'MSFT|成本价|数量' /Users/zyin/dev/market_viewer_verify_0.1.9d_shots/40-inner-lot1.txt
+./a.sh shell input tap 950 860
+./ui.sh" in /Users/zyin/dev/market_viewer_verify_work
+ succeeded in 4822ms:
+  [1374,348][1461,393] '成本价' ''
+  [1697,348][1755,393] '数量' ''
+  [853,419][2448,546] '' 'IBKR，第 1 笔（共 1 笔），成本价 11.58，16744 股，持仓日期 2026年12月8日'
+  [1210,436][1461,525] '' '成本价，IBKR 第 1 笔'
+  [1503,436][1755,525] '' '数量，IBKR 第 1 笔'
+  [853,546][2448,673] '' 'NVDA，第 1 笔（共 1 笔），成本价 5.29，6400 股，持仓日期 2026年12月8日'
+  [1210,563][1461,652] '' '成本价，NVDA 第 1 笔'
+  [1503,563][1755,652] '' '数量，NVDA 第 1 笔'
+  [853,673][2448,800] '' 'MSFT，第 1 笔（共 1 笔），成本价 400.00，10 股，持仓日期 2026年12月1日'
+  [916,710][1034,763] 'MSFT' ''
+  [1210,690][1461,779] '' '成本价，MSFT 第 1 笔'
+  [1503,690][1755,779] '' '数量，MSFT 第 1 笔'
+  [1776,673][2154,799] '' '持仓日期，MSFT 第 1 笔, 2026年12月1日'
+  [2154,673][2280,799] '' '调整 MSFT 第 1 笔的顺序'
+C [2280,673][2406,799] '' '删除 MSFT 第 1 笔'
+  [1210,806][1461,917] '' '成本价'
+  [1210,827][1461,896] '成本价' ''
+  [1503,806][1755,917] '' '数量'
+  [1503,827][1755,896] '数量' ''
+  [0,105][851,275] '' 'TSLA, Tesla, Inc., 349.02, -4.30%'
+  [79,252][585,274] '盘前' ''
+  [596,252][695,270] '352.20' ''
+  [706,252][809,270] '+0.91%' ''
+  [0,275][851,448] '' 'BTC-USD, Bitcoin USD, 48140.34, -4.53%'
+  [42,310][239,366] 'BTC-USD' ''
+  [42,371][234,414] 'Bitcoin USD' ''
+  [621,298][809,351] '48140.34' ''
+  [646,372][793,415] '-2285.91' ''
+  [0,448][851,642] '' 'AMD, Advanced Micro Devices, Inc., 437.85, +4.51%'
+  [42,472][146,528] 'AMD' ''
+  [42,533][420,576] 'Advanced Micro Devices, Inc.' ''
+  [671,461][809,494] '437.85' ''
+  [678,535][793,578] '+18.89' ''
+  [79,596][591,641] '盘前' ''
+  [602,600][701,637] '430.10' ''
+  [712,600][809,637] '-1.77%' ''
+  [0,642][851,836] '' 'GOOG, Alphabet Inc., 278.59, -0.52%'
+  [42,666][170,722] 'GOOG' ''
+  [42,727][257,770] 'Alphabet Inc.' ''
+  [671,655][809,688] '278.59' ''
+  [705,729][793,772] '-1.47' ''
+  [79,790][591,835] '盘前' ''
+  [602,794][701,831] '277.01' ''
+  [712,794][809,831] '-0.57%' ''
+  [0,836][851,897] '' 'AAPL, Apple Inc., 352.27, -0.50%'
+  [42,860][161,897] 'AAPL' ''
+  [671,849][809,882] '352.27' ''
+  [42,144][132,213] '股市' ''
+  [618,158][671,211] '' '更多'
+  [731,161][778,208] '' '搜索'
+  [895,118][2275,218] '持仓' ''
+  [2340,140][2362,198] '×' '关闭盈亏'
+  [984,290][2196,354] '' '搜索代码以添加持仓'
+  [984,290][1362,354] '搜索代码以添加持仓' ''
+  [2288,290][2372,354] '取消' ''
+  [885,453][985,502] '自选股' ''
+  [895,558][991,614] 'QQQ' ''
+  [895,614][1200,657] 'Invesco QQQ Trust' ''
+  [895,727][999,783] 'IBKR' ''
+  [895,783][1387,826] 'Interactive Brokers Group, Inc.' ''
+  [895,896][1022,897] 'NVDA' ''
+
+exec
+/bin/zsh -lc './a.sh shell input text MSFT
+sleep 2
+./ui.sh' in /Users/zyin/dev/market_viewer_verify_work
+ succeeded in 4321ms:
+  [0,105][851,275] '' 'TSLA, Tesla, Inc., 349.02, -4.30%'
+  [79,252][585,274] '盘前' ''
+  [596,252][695,270] '352.20' ''
+  [706,252][809,270] '+0.91%' ''
+  [0,275][851,448] '' 'BTC-USD, Bitcoin USD, 48140.34, -4.53%'
+  [42,310][239,366] 'BTC-USD' ''
+  [42,371][234,414] 'Bitcoin USD' ''
+  [621,298][809,351] '48140.34' ''
+  [646,372][793,415] '-2285.91' ''
+  [0,448][851,642] '' 'AMD, Advanced Micro Devices, Inc., 437.85, +4.51%'
+  [42,472][146,528] 'AMD' ''
+  [42,533][420,576] 'Advanced Micro Devices, Inc.' ''
+  [671,461][809,494] '437.85' ''
+  [678,535][793,578] '+18.89' ''
+  [79,596][591,641] '盘前' ''
+  [602,600][701,637] '430.10' ''
+  [712,600][809,637] '-1.77%' ''
+  [0,642][851,836] '' 'GOOG, Alphabet Inc., 278.59, -0.52%'
+  [42,666][170,722] 'GOOG' ''
+  [42,727][257,770] 'Alphabet Inc.' ''
+  [671,655][809,688] '278.59' ''
+  [705,729][793,772] '-1.47' ''
+  [79,790][591,835] '盘前' ''
+  [602,794][701,831] '277.01' ''
+  [712,794][809,831] '-0.57%' ''
+  [0,836][851,897] '' 'AAPL, Apple Inc., 352.27, -0.50%'
+  [42,860][161,897] 'AAPL' ''
+  [671,849][809,882] '352.27' ''
+  [42,144][132,213] '股市' ''
+  [618,158][671,211] '' '更多'
+  [731,161][778,208] '' '搜索'
+  [895,118][2275,218] '持仓' ''
+  [2340,140][2362,198] '×' '关闭盈亏'
+C [984,259][2091,385] 'MSFT' ''
+  [984,295][2091,348] '' '搜索代码以添加持仓'
+  [2092,270][2197,375] '' '清除搜索'
+  [2136,303][2154,343] '×' ''
+  [2288,290][2372,354] '取消' ''
+  [895,453][1313,502] 'YAHOO FINANCE 搜索结果' ''
+  [895,558][1021,614] 'MSFT' ''
+  [1042,573][1305,610] 'NASDAQ · EQUITY' ''
+  [895,614][1257,657] 'Microsoft Corporation' ''
+  [895,727][1022,783] 'MSFU' ''
+  [1043,742][1253,779] 'NASDAQ · ETF' ''
+  [895,783][1469,826] 'Direxion Daily MSFT Bull 2X Shares' ''
+  [895,896][1090,897] 'MSFT.TO' ''
+
+exec
+/bin/zsh -lc './a.sh shell input tap 1100 590
+sleep 1
+./a.sh shell input tap 1320 860
+./a.sh shell input text 430
+./a.sh shell input tap 1600 860
+./a.sh shell input text 20
+./a.sh shell input keyevent 4
+sleep 1
+./a.sh shell input tap 1960 860
+./ui.sh' in /Users/zyin/dev/market_viewer_verify_work
+ succeeded in 4453ms:
+  [814,273][968,331] '选择日期' ''
+  [814,388][1430,509] '2026年12月10日' '当前的选择：2026年12月10日星期四'
+  [1570,417][1633,480] '' '切换到文本字段输入模式'
+  [815,592][1032,650] '2026年12月' '2026年12月'
+  [1053,589][1116,652] '' '切换为选择年份'
+  [1444,589][1507,652] '' '转到上个月'
+  [1570,589][1633,652] '' '转到下个月'
+  [783,693][909,819] '' '星期日'
+  [909,693][1035,819] '' '星期一'
+  [1035,693][1161,819] '' '星期二'
+  [1161,693][1287,819] '' '星期三'
+  [1287,693][1413,819] '' '星期四'
+  [1413,693][1539,819] '' '星期五'
+  [1539,693][1664,819] '' '星期六'
+C [1035,819][1161,945] '2026年12月1日星期二' ''
+C [1161,819][1287,945] '2026年12月2日星期三' ''
+C [1287,819][1413,945] '2026年12月3日星期四' ''
+C [1413,819][1539,945] '2026年12月4日星期五' ''
+C [1539,819][1665,945] '2026年12月5日星期六' ''
+C [783,945][909,1071] '2026年12月6日星期日' ''
+C [909,945][1035,1071] '2026年12月7日星期一' ''
+C [1035,945][1161,1071] '2026年12月8日星期二' ''
+C [1161,945][1287,1071] '2026年12月9日星期三' ''
+C [1287,945][1413,1071] '今天, 2026年12月10日星期四' ''
+C [1413,945][1539,1071] '2026年12月11日星期五' ''
+C [1539,945][1665,1071] '2026年12月12日星期六' ''
+C [783,1071][909,1197] '2026年12月13日星期日' ''
+C [909,1071][1035,1197] '2026年12月14日星期一' ''
+C [1035,1071][1161,1197] '2026年12月15日星期二' ''
+C [1161,1071][1287,1197] '2026年12月16日星期三' ''
+C [1287,1071][1413,1197] '2026年12月17日星期四' ''
+C [1413,1071][1539,1197] '2026年12月18日星期五' ''
+C [1539,1071][1665,1197] '2026年12月19日星期六' ''
+C [783,1197][909,1323] '2026年12月20日星期日' ''
+C [909,1197][1035,1323] '2026年12月21日星期一' ''
+C [1035,1197][1161,1323] '2026年12月22日星期二' ''
+C [1161,1197][1287,1323] '2026年12月23日星期三' ''
+C [1287,1197][1413,1323] '2026年12月24日星期四' ''
+C [1413,1197][1539,1323] '2026年12月25日星期五' ''
+C [1539,1197][1665,1323] '2026年12月26日星期六' ''
+C [783,1323][909,1449] '2026年12月27日星期日' ''
+C [909,1323][1035,1449] '2026年12月28日星期一' ''
+C [1035,1323][1161,1449] '2026年12月29日星期二' ''
+C [1161,1323][1287,1449] '2026年12月30日星期三' ''
+C [1287,1323][1413,1449] '2026年12月31日星期四' ''
+  [1392,1610][1470,1668] '取消' ''
+  [1565,1610][1643,1668] '完成' ''
+
+exec
+/bin/zsh -lc "./a.sh shell input tap 1600 880
+./a.sh shell input tap 1600 1640
+./ui.sh > /Users/zyin/dev/market_viewer_verify_0.1.9d_shots/40-inner-two-lots.txt
+/Users/zyin/dev/market_viewer_verify_0.1.9d_shots/shot.sh 40-inner-two-lots
+rg 'MSFT|持仓 ·' /Users/zyin/dev/market_viewer_verify_0.1.9d_shots/40-inner-two-lots.txt
+./a.sh shell input swipe 2215 860 2215 720 1500
+./ui.sh > /Users/zyin/dev/market_viewer_verify_0.1.9d_shots/40-inner-reordered.txt
+rg 'MSFT' /Users/zyin/dev/market_viewer_verify_0.1.9d_shots/40-inner-reordered.txt" in /Users/zyin/dev/market_viewer_verify_work
+ succeeded in 6578ms:
+/Users/zyin/dev/market_viewer_verify_0.1.9d_shots//40-inner-two-lots.jpg
+  [895,253][1129,302] '持仓 · 4 笔 · 3 只' ''
+  [853,673][2448,800] '' 'MSFT，第 1 笔（共 2 笔），成本价 400.00，10 股，持仓日期 2026年12月1日'
+  [916,710][1034,763] 'MSFT' ''
+  [1210,690][1461,779] '' '成本价，MSFT 第 1 笔'
+  [1503,690][1755,779] '' '数量，MSFT 第 1 笔'
+  [1776,673][2154,799] '' '持仓日期，MSFT 第 1 笔, 2026年12月1日'
+  [2154,673][2280,799] '' '调整 MSFT 第 1 笔的顺序'
+C [2280,673][2406,799] '' '删除 MSFT 第 1 笔'
+  [853,800][2448,927] '' 'MSFT，第 2 笔（共 2 笔），成本价 430.00，20 股，持仓日期 2026年12月5日'
+  [916,837][1034,890] 'MSFT' ''
+  [1210,817][1461,906] '' '成本价，MSFT 第 2 笔'
+  [1503,817][1755,906] '' '数量，MSFT 第 2 笔'
+  [1776,800][2154,926] '' '持仓日期，MSFT 第 2 笔, 2026年12月5日'
+  [2154,800][2280,926] '' '调整 MSFT 第 2 笔的顺序'
+C [2280,800][2406,926] '' '删除 MSFT 第 2 笔'
+  [853,546][2448,673] '' 'MSFT，第 1 笔（共 2 笔），成本价 430.00，20 股，持仓日期 2026年12月5日'
+  [916,583][1034,636] 'MSFT' ''
+  [1210,563][1461,652] '' '成本价，MSFT 第 1 笔'
+  [1503,563][1755,652] '' '数量，MSFT 第 1 笔'
+  [1776,546][2154,672] '' '持仓日期，MSFT 第 1 笔, 2026年12月5日'
+  [2154,546][2280,672] '' '调整 MSFT 第 1 笔的顺序'
+C [2280,546][2406,672] '' '删除 MSFT 第 1 笔'
+  [853,800][2448,927] '' 'MSFT，第 2 笔（共 2 笔），成本价 400.00，10 股，持仓日期 2026年12月1日'
+  [916,837][1034,890] 'MSFT' ''
+  [1210,817][1461,906] '' '成本价，MSFT 第 2 笔'
+  [1503,817][1755,906] '' '数量，MSFT 第 2 笔'
+  [1776,800][2154,926] '' '持仓日期，MSFT 第 2 笔, 2026年12月1日'
+  [2154,800][2280,926] '' '调整 MSFT 第 2 笔的顺序'
+C [2280,800][2406,926] '' '删除 MSFT 第 2 笔'
+
+exec
+/bin/zsh -lc './a.sh shell am force-stop info.zhuoyin.marketviewer
+./a.sh shell monkey -p info.zhuoyin.marketviewer -c android.intent.category.LAUNCHER 1
+sleep 1
+./a.sh shell input tap 645 180
+./ui.sh' in /Users/zyin/dev/market_viewer_verify_work
+ succeeded in 3504ms:
+  bash arg: -p
+  bash arg: info.zhuoyin.marketviewer
+  bash arg: -c
+  bash arg: android.intent.category.LAUNCHER
+  bash arg: 1
+args: [-p, info.zhuoyin.marketviewer, -c, android.intent.category.LAUNCHER, 1]
+ arg: "-p"
+ arg: "info.zhuoyin.marketviewer"
+ arg: "-c"
+ arg: "android.intent.category.LAUNCHER"
+ arg: "1"
+data="info.zhuoyin.marketviewer"
+data="android.intent.category.LAUNCHER"
+Events injected: 1
+## Network stats: elapsed time=20ms (0ms mobile, 0ms wifi, 20ms not connected)
+  [716,302][794,360] '盈亏' ''
+  [716,428][909,486] '编辑自选股' ''
+  [716,554][870,612] '编辑持仓' ''
+  [716,680][870,738] '财经新闻' ''
+  [716,807][794,865] '设置' ''
+
+exec
+/bin/zsh -lc "./a.sh shell input tap 790 580
+./ui.sh > /Users/zyin/dev/market_viewer_verify_0.1.9d_shots/40-inner-relaunch-order.txt
+/Users/zyin/dev/market_viewer_verify_0.1.9d_shots/shot.sh 40-inner-relaunch-order
+rg '第 .*成本价' /Users/zyin/dev/market_viewer_verify_0.1.9d_shots/40-inner-relaunch-order.txt
+./a.sh shell input tap 645 180
+sleep 1
+./a.sh shell input tap 755 330
+./ui.sh > /Users/zyin/dev/market_viewer_verify_0.1.9d_shots/40-inner-msft-merged.txt
+/Users/zyin/dev/market_viewer_verify_0.1.9d_shots/shot.sh 40-inner-msft-merged
+rg 'MSFT|30|420|2026/12/01' /Users/zyin/dev/market_viewer_verify_0.1.9d_shots/40-inner-msft-merged.txt" in /Users/zyin/dev/market_viewer_verify_work
+ succeeded in 7222ms:
+/Users/zyin/dev/market_viewer_verify_0.1.9d_shots//40-inner-relaunch-order.jpg
+  [853,419][2448,546] '' 'IBKR，第 1 笔（共 1 笔），成本价 11.58，16744 股，持仓日期 2026年12月8日'
+  [853,546][2448,673] '' 'MSFT，第 1 笔（共 2 笔），成本价 430.00，20 股，持仓日期 2026年12月5日'
+  [853,673][2448,800] '' 'NVDA，第 1 笔（共 1 笔），成本价 5.29，6400 股，持仓日期 2026年12月8日'
+  [853,800][2448,927] '' 'MSFT，第 2 笔（共 2 笔），成本价 400.00，10 股，持仓日期 2026年12月1日'
+/Users/zyin/dev/market_viewer_verify_0.1.9d_shots//40-inner-msft-merged.jpg
+  [42,384][420,427] 'Space Exploration Technologies' ''
+  [0,493][851,687] '' 'TSLA, Tesla, Inc., 349.02, -4.30%'
+  [678,580][793,623] '-4.30%' ''
+  [42,945][420,988] 'Advanced Micro Devices, Inc.' ''
+  [0,1636][851,1830] '' 'META, Meta Platforms, Inc., 651.17, -1.43%'
+  [0,1830][851,1848] '' 'VOO, Vanguard S&amp;P 500 ETF, 666.08, +0.03%'
+  [895,258][2262,303] '持仓组合 · 3 个持仓' ''
+  [2014,829][2130,874] '持仓市值' ''
+  [1930,953][2140,991] '$1,326,292.24' '持仓市值, $1,326,292.24'
+  [1930,1078][2140,1121] '$854,016.00' '持仓市值, $854,016.00'
+  [895,1200][1013,1253] 'MSFT' ''
+  [1074,1205][1221,1248] '30' '持股数量, 30'
+  [1263,1205][1431,1248] '$420.00' '均价, $420.00'
+  [1473,1205][1683,1248] '2026/12/01' '开仓日期, 2026年12月1日'
+  [1930,1204][2140,1249] '$13,635.00' '持仓市值, $13,635.00'
+
+codex
+MSFT merges correctly into one P&L row: 10 × $400 plus 20 × $430 gives 30 shares at $420, with December 1 as the earliest date. The reordered lots also survived force-stop and relaunch, while IBKR stayed before NVDA. I’ll check the cover layout and delete/undo behavior next.
+
+exec
+/bin/zsh -lc "./a.sh shell cmd device_state state 0
+sleep 1
+./a.sh shell dumpsys window | grep -iE 'isKeyguardShowing|mDreamingLockscreen'
+/Users/zyin/dev/market_viewer_verify_0.1.9d_shots/shot.sh 40-cover-msft-merged
+./ui.sh > /Users/zyin/dev/market_viewer_verify_0.1.9d_shots/40-cover-msft-merged.txt
+cat /Users/zyin/dev/market_viewer_verify_0.1.9d_shots/40-cover-msft-merged.txt" in /Users/zyin/dev/market_viewer_verify_work
+ succeeded in 3471ms:
+    mShowingDream=false mDreamingLockscreen=false
+    isKeyguardShowing=false
+    mShowingDream=false mDreamingLockscreen=false
+    isKeyguardShowing=false
+/Users/zyin/dev/market_viewer_verify_0.1.9d_shots//40-cover-msft-merged.jpg
+  [53,145][153,203] '‹ 股市' ''
+  [206,133][1227,213] '盈亏' ''
+  [42,263][1062,308] '持仓组合 · 3 个持仓' ''
+  [1088,267][1206,304] '06:51:54' ''
+  [42,324][187,369] '含盘前报价' ''
+  [42,385][147,439] '总市值' ''
+  [42,439][550,531] '$2,193,751.24' ''
+  [42,531][362,585] '总成本 $240,351.52' ''
+  [68,627][184,672] '当日盈亏' ''
+  [68,672][264,759] '' '亏损 $5,032.58, -0.23%'
+  [68,672][264,719] '-$5,032.58' ''
+  [68,719][168,759] '-0.23%' ''
+  [438,627][555,672] 'YTD盈亏' ''
+  [438,672][719,759] '' '盈利 $1,953,399.72, +812.73%'
+  [438,672][719,719] '+$1,953,399.72' ''
+  [438,719][586,759] '+812.73%' ''
+  [809,627][925,672] '开仓盈亏' ''
+  [809,672][1090,759] '' '盈利 $1,953,399.72, +812.73%'
+  [809,672][1090,719] '+$1,953,399.72' ''
+  [809,719][957,759] '+812.73%' ''
+  [42,801][837,846] '12月10日 周四交易日 · 年初至今对比 2025年12月31日收盘价' ''
+  [42,911][1016,960] '持仓明细' ''
+  [1016,883][1206,988] '' '编辑持仓明细列'
+  [1096,907][1174,965] '编辑' ''
+  [0,998][200,1114] '' '代码，未排序, 已固定'
+  [42,1034][100,1079] '代码' ''
+  [200,998][389,1114] '' '持股数量，未排序'
+  [257,1034][373,1079] '持股数量' ''
+  [389,998][599,1114] '' '均价，未排序'
+  [525,1034][583,1079] '均价' ''
+  [599,998][851,1114] '' '开仓日期，未排序'
+  [719,1034][835,1079] '开仓日期' ''
+  [851,998][1056,1114] '' '价格，未排序'
+  [982,1034][1040,1079] '价格' ''
+  [1056,998][1248,1114] '' '持仓市值，降序排列'
+  [1161,1034][1248,1079] '持仓市值' ''
+  [42,1151][139,1204] 'IBKR' ''
+  [221,1156][368,1199] '16,744' '持股数量, 16,744'
+  [410,1156][578,1199] '$11.58' '均价, $11.58'
+  [620,1156][830,1199] '2026/12/08' '开仓日期, 2026年12月8日'
+  [872,1156][1035,1199] '$79.21' '价格, $79.21'
+  [1077,1158][1248,1196] '$1,326,292.24' '持仓市值, $1,326,292.24'
+  [42,1278][161,1331] 'NVDA' ''
+  [221,1283][368,1326] '6,400' '持股数量, 6,400'
+  [410,1283][578,1326] '$5.29' '均价, $5.29'
+  [620,1283][830,1326] '2026/12/08' '开仓日期, 2026年12月8日'
+  [872,1283][1035,1326] '$133.41' '价格, $133.41'
+  [1077,1283][1248,1326] '$853,824.00' '持仓市值, $853,824.00'
+  [42,1405][160,1458] 'MSFT' ''
+  [221,1410][368,1453] '30' '持股数量, 30'
+  [410,1410][578,1453] '$420.00' '均价, $420.00'
+  [620,1410][830,1453] '2026/12/01' '开仓日期, 2026年12月1日'
+  [872,1410][1035,1453] '$454.50' '价格, $454.50'
+  [1077,1409][1248,1454] '$13,635.00' '持仓市值, $13,635.00'
+  [42,1516][1206,1599] '当日按交易日计算。年初至今对比上年末收盘价，今年开仓则对比成本。开仓以来使用拆股调整后的成本。盈亏不含分红与已平仓交易。' ''
+
+exec
+/bin/zsh -lc "python3 - <<'PY'
+import subprocess,pathlib
+D=pathlib.Path('/Users/zyin/dev/market_viewer_verify_0.1.9d_shots')
+for i in range(1,4):
+ subprocess.run(['./a.sh','shell','input','tap','730','1050'])
+ (D/f'30-cover-date-tap{i}.txt').write_text(subprocess.check_output(['./ui.sh'],text=True))
+ subprocess.run([str(D/'shot.sh'),f'30-cover-date-tap{i}'])
+(D/'msft_merge_math.txt').write_text('Lot 1: 10 shares × "'$400.00 = $4,000.00, 2026-12-01'"\\nLot 2: 20 shares × "'$430.00 = $8,600.00, 2026-12-05'"\\nExpected: 30 shares, ("'$4,000 + $8,600) / 30 = $420.00, earliest 2026-12-01'"\\nObserved inner and cover: one MSFT row, 30, "'$420.00, 2026/12/01'"\\nEvidence: 40-inner-two-lots.txt, 40-inner-msft-merged.txt, 40-cover-msft-merged.txt\\n')
+PY" in /Users/zyin/dev/market_viewer_verify_work
+ succeeded in 7826ms:
+/Users/zyin/dev/market_viewer_verify_0.1.9d_shots//30-cover-date-tap1.jpg
+/Users/zyin/dev/market_viewer_verify_0.1.9d_shots//30-cover-date-tap2.jpg
+/Users/zyin/dev/market_viewer_verify_0.1.9d_shots//30-cover-date-tap3.jpg
+
+exec
+/bin/zsh -lc './a.sh shell input tap 100 170
+sleep 1
+./ui.sh' in /Users/zyin/dev/market_viewer_verify_work
+ succeeded in 3133ms:
+  [42,131][212,255] '股市' ''
+  [42,255][412,384] '12月10日' ''
+  [97,393][155,438] '盘前' ''
+  [189,393][1206,438] '12月10日 周四交易日 · 周四 06:52 美东时间' ''
+  [42,442][442,482] '涨跌幅基准：收盘 · 12月9日 周三' ''
+  [1088,442][1206,479] '06:52:09' ''
+  [0,522][1248,716] '' 'QQQ, Invesco QQQ Trust, 653.69, +0.61%'
+  [42,546][138,602] 'QQQ' ''
+  [42,607][347,650] 'Invesco QQQ Trust' ''
+  [1068,535][1206,568] '653.69' ''
+  [1069,609][1190,652] '+0.61%' ''
+  [79,670][988,715] '盘前' ''
+  [999,674][1098,711] '647.89' ''
+  [1109,674][1206,711] '-0.89%' ''
+  [0,716][1248,910] '' 'IBKR, Interactive Brokers Group, Inc., 79.73, +2.24%'
+  [42,740][146,796] 'IBKR' ''
+  [172,748][279,788] '16744股' ''
+  [42,801][534,844] 'Interactive Brokers Group, Inc.' ''
+  [1093,729][1206,762] '79.73' ''
+  [1069,803][1190,846] '+2.24%' ''
+  [79,864][1006,909] '盘前' ''
+  [1017,868][1098,905] '79.21' ''
+  [1109,868][1206,905] '-0.65%' ''
+  [0,910][1248,1104] '' 'NVDA, NVIDIA Corporation, 132.82, +2.28%'
+  [42,934][168,990] 'NVDA' ''
+  [194,942][285,982] '6400股' ''
+  [42,995][364,1038] 'NVIDIA Corporation' ''
+  [1068,923][1206,956] '132.82' ''
+  [1069,997][1190,1040] '+2.28%' ''
+  [79,1058][982,1103] '盘前' ''
+  [993,1062][1092,1099] '133.46' ''
+  [1103,1062][1206,1099] '+0.48%' ''
+  [0,1104][1248,1298] '' 'SPCX, Space Exploration Technologies, 137.98, +2.11%'
+  [42,1128][162,1184] 'SPCX' ''
+  [42,1189][566,1232] 'Space Exploration Technologies' ''
+  [1068,1117][1206,1150] '137.98' ''
+  [1069,1191][1190,1234] '+2.11%' ''
+  [79,1252][982,1297] '盘前' ''
+  [993,1256][1092,1293] '138.74' ''
+  [1103,1256][1206,1293] '+0.55%' ''
+  [0,1298][1248,1492] '' 'TSLA, Tesla, Inc., 349.02, -4.30%'
+  [42,1322][157,1378] 'TSLA' ''
+  [42,1383][206,1426] 'Tesla, Inc.' ''
+  [1068,1311][1206,1344] '349.02' ''
+  [1075,1385][1190,1428] '-4.30%' ''
+  [79,1446][982,1491] '盘前' ''
+  [993,1450][1092,1487] '351.76' ''
+  [1103,1450][1206,1487] '+0.79%' ''
+  [0,1492][1248,1671] '' 'BTC-USD, Bitcoin USD, 48147.31, -4.52%'
+  [42,1530][239,1586] 'BTC-USD' ''
+  [42,1591][234,1634] 'Bitcoin USD' ''
+  [1018,1518][1206,1551] '48147.31' ''
+  [1075,1592][1190,1635] '-4.52%' ''
+  [0,1671][1248,1865] '' 'AMD, Advanced Micro Devices, Inc., 437.85, +4.51%'
+  [42,1695][146,1751] 'AMD' ''
+  [42,1756][521,1799] 'Advanced Micro Devices, Inc.' ''
+  [1068,1684][1206,1717] '437.85' ''
+  [1069,1758][1190,1801] '+4.51%' ''
+  [79,1819][988,1864] '盘前' ''
+  [999,1823][1098,1860] '429.50' ''
+  [1109,1823][1206,1860] '-1.91%' ''
+  [0,1865][1248,1972] '' 'GOOG, Alphabet Inc., 278.59, -0.52%'
+  [42,1889][170,1945] 'GOOG' ''
+  [42,1950][257,1972] 'Alphabet Inc.' ''
+  [1068,1878][1206,1911] '278.59' ''
+  [1075,1952][1190,1972] '-0.52%' ''
+  [1015,173][1068,226] '' '更多'
+  [1128,176][1175,223] '' '搜索'
+
+exec
+/bin/zsh -lc './a.sh shell input tap 1040 195
+./ui.sh' in /Users/zyin/dev/market_viewer_verify_work
+ succeeded in 2095ms:
+  [766,317][844,375] '盈亏' ''
+  [766,443][959,501] '编辑自选股' ''
+  [766,569][920,627] '编辑持仓' ''
+  [766,695][920,753] '财经新闻' ''
+  [766,822][844,880] '设置' ''
+
+exec
+/bin/zsh -lc './a.sh shell input tap 840 598
+./ui.sh > /Users/zyin/dev/market_viewer_verify_0.1.9d_shots/40-cover-two-lots.txt
+/Users/zyin/dev/market_viewer_verify_0.1.9d_shots/shot.sh 40-cover-two-lots
+cat /Users/zyin/dev/market_viewer_verify_0.1.9d_shots/40-cover-two-lots.txt' in /Users/zyin/dev/market_viewer_verify_work
+ succeeded in 2438ms:
+/Users/zyin/dev/market_viewer_verify_0.1.9d_shots//40-cover-two-lots.jpg
+  [53,145][153,203] '‹ 股市' ''
+  [206,133][1227,213] '持仓' ''
+  [21,258][255,307] '持仓 · 4 笔 · 3 只' ''
+  [37,353][95,398] '代码' ''
+  [437,353][524,398] '成本价' ''
+  [754,353][812,398] '数量' ''
+  [885,353][1001,398] '持仓日期' ''
+  [0,424][1248,551] '' 'IBKR，第 1 笔（共 1 笔），成本价 11.58，16744 股，持仓日期 2026年12月8日'
+  [37,461][134,514] 'IBKR' ''
+C [205,423][524,549] '11.58' ''
+  [205,441][524,530] '' '成本价，IBKR 第 1 笔'
+  [205,462][524,509] '11.58' ''
+C [556,423][812,549] '16744' ''
+  [556,441][812,530] '' '数量，IBKR 第 1 笔'
+  [556,462][812,509] '16744' ''
+  [828,424][1017,550] '' '持仓日期，IBKR 第 1 笔, 2026年12月8日'
+  [844,466][1001,509] '26/12/08' ''
+  [1017,424][1112,550] '' '调整 IBKR 第 1 笔的顺序'
+C [1112,424][1238,550] '' '删除 IBKR 第 1 笔'
+  [0,551][1248,678] '' 'MSFT，第 1 笔（共 2 笔），成本价 430.00，20 股，持仓日期 2026年12月5日'
+  [37,588][151,641] 'MSFT' ''
+C [205,550][524,676] '430.00' ''
+  [205,568][524,657] '' '成本价，MSFT 第 1 笔'
+  [205,589][524,636] '430.00' ''
+C [556,550][812,676] '20' ''
+  [556,568][812,657] '' '数量，MSFT 第 1 笔'
+  [556,589][812,636] '20' ''
+  [828,551][1017,677] '' '持仓日期，MSFT 第 1 笔, 2026年12月5日'
+  [844,593][1001,636] '26/12/05' ''
+  [1017,551][1112,677] '' '调整 MSFT 第 1 笔的顺序'
+C [1112,551][1238,677] '' '删除 MSFT 第 1 笔'
+  [0,678][1248,805] '' 'NVDA，第 1 笔（共 1 笔），成本价 5.29，6400 股，持仓日期 2026年12月8日'
+  [37,715][156,768] 'NVDA' ''
+C [205,677][524,803] '5.29' ''
+  [205,695][524,784] '' '成本价，NVDA 第 1 笔'
+  [205,716][524,763] '5.29' ''
+C [556,677][812,803] '6400' ''
+  [556,695][812,784] '' '数量，NVDA 第 1 笔'
+  [556,716][812,763] '6400' ''
+  [828,678][1017,804] '' '持仓日期，NVDA 第 1 笔, 2026年12月8日'
+  [844,720][1001,763] '26/12/08' ''
+  [1017,678][1112,804] '' '调整 NVDA 第 1 笔的顺序'
+C [1112,678][1238,804] '' '删除 NVDA 第 1 笔'
+  [0,805][1248,932] '' 'MSFT，第 2 笔（共 2 笔），成本价 400.00，10 股，持仓日期 2026年12月1日'
+  [37,842][151,895] 'MSFT' ''
+C [205,804][524,930] '400.00' ''
+  [205,822][524,911] '' '成本价，MSFT 第 2 笔'
+  [205,843][524,890] '400.00' ''
+C [556,804][812,930] '10' ''
+  [556,822][812,911] '' '数量，MSFT 第 2 笔'
+  [556,843][812,890] '10' ''
+  [828,805][1017,931] '' '持仓日期，MSFT 第 2 笔, 2026年12月1日'
+  [844,847][1001,890] '26/12/01' ''
+  [1017,805][1112,931] '' '调整 MSFT 第 2 笔的顺序'
+C [1112,805][1238,931] '' '删除 MSFT 第 2 笔'
+C [21,932][147,1058] '' '搜索代码以添加持仓'
+  [205,938][524,1049] '' '成本价'
+  [205,959][524,1028] '成本价' ''
+  [556,938][812,1049] '' '数量'
+  [556,959][812,1028] '数量' ''
+  [828,932][1017,1058] '' '持仓日期，默认今日'
+  [844,968][1001,1022] '今日' ''
+  [37,1085][965,1130] '修改会自动保存。每行为一笔买入；盈亏页会合并同一代码的多笔持仓。' ''
+
+exec
+/bin/zsh -lc "./a.sh shell input tap 1170 865
+./ui.sh > /Users/zyin/dev/market_viewer_verify_0.1.9d_shots/40-cover-delete-undo.txt
+/Users/zyin/dev/market_viewer_verify_0.1.9d_shots/shot.sh 40-cover-delete-undo
+rg '撤|删除|MSFT' /Users/zyin/dev/market_viewer_verify_0.1.9d_shots/40-cover-delete-undo.txt" in /Users/zyin/dev/market_viewer_verify_work
+ succeeded in 2587ms:
+/Users/zyin/dev/market_viewer_verify_0.1.9d_shots//40-cover-delete-undo.jpg
+C [1112,424][1238,550] '' '删除 IBKR 第 1 笔'
+  [0,551][1248,678] '' 'MSFT，第 1 笔（共 1 笔），成本价 430.00，20 股，持仓日期 2026年12月5日'
+  [37,588][151,641] 'MSFT' ''
+  [205,568][524,657] '' '成本价，MSFT 第 1 笔'
+  [556,568][812,657] '' '数量，MSFT 第 1 笔'
+  [828,551][1017,677] '' '持仓日期，MSFT 第 1 笔, 2026年12月5日'
+  [1017,551][1112,677] '' '调整 MSFT 第 1 笔的顺序'
+C [1112,551][1238,677] '' '删除 MSFT 第 1 笔'
+C [1112,678][1238,804] '' '删除 NVDA 第 1 笔'
+  [116,1806][554,1864] '已删除 MSFT 的一笔持仓' ''
+  [1038,1806][1116,1864] '撤销' ''
+
+exec
+/bin/zsh -lc "./a.sh shell input tap 1070 1835
+./ui.sh > /Users/zyin/dev/market_viewer_verify_0.1.9d_shots/40-cover-undo-result.txt
+rg '持仓 ·|第 .*成本价' /Users/zyin/dev/market_viewer_verify_0.1.9d_shots/40-cover-undo-result.txt" in /Users/zyin/dev/market_viewer_verify_work
+ succeeded in 2175ms:
+  [21,258][255,307] '持仓 · 4 笔 · 3 只' ''
+  [0,424][1248,551] '' 'IBKR，第 1 笔（共 1 笔），成本价 11.58，16744 股，持仓日期 2026年12月8日'
+  [0,551][1248,678] '' 'MSFT，第 1 笔（共 2 笔），成本价 430.00，20 股，持仓日期 2026年12月5日'
+  [0,678][1248,805] '' 'NVDA，第 1 笔（共 1 笔），成本价 5.29，6400 股，持仓日期 2026年12月8日'
+  [0,805][1248,932] '' 'MSFT，第 2 笔（共 2 笔），成本价 400.00，10 股，持仓日期 2026年12月1日'
+
+exec
+/bin/zsh -lc './a.sh shell input tap 1170 865
+sleep 1
+./a.sh shell input tap 1170 610
+./ui.sh > /Users/zyin/dev/market_viewer_verify_0.1.9d_shots/40-cover-cleaned-positions.txt
+/Users/zyin/dev/market_viewer_verify_0.1.9d_shots/shot.sh 40-cover-cleaned-positions
+./a.sh shell input tap 100 170
+sleep 1
+./a.sh shell input tap 1040 195
+./ui.sh' in /Users/zyin/dev/market_viewer_verify_work
+ succeeded in 7027ms:
+/Users/zyin/dev/market_viewer_verify_0.1.9d_shots//40-cover-cleaned-positions.jpg
+  [766,317][844,375] '盈亏' ''
+  [766,443][959,501] '编辑自选股' ''
+  [766,569][920,627] '编辑持仓' ''
+  [766,695][920,753] '财经新闻' ''
+  [766,822][844,880] '设置' ''
+
+exec
+/bin/zsh -lc './a.sh shell input tap 800 850
+./ui.sh > /Users/zyin/dev/market_viewer_verify_0.1.9d_shots/10-cover-settings.txt
+cat /Users/zyin/dev/market_viewer_verify_0.1.9d_shots/10-cover-settings.txt' in /Users/zyin/dev/market_viewer_verify_work
+ succeeded in 2092ms:
+C [1,122][127,248] '' '返回'
+  [126,144][231,224] '设置' ''
+  [74,268][240,317] '小组件刷新' ''
+  [84,380][946,444] '小组件刷新频率' ''
+  [978,381][1116,442] '15 分钟' ''
+  [74,506][1174,647] '应用打开时行情将实时自动更新；此频率仅控制桌面小组件的后台刷新。1 分钟与 5 分钟闹钟仅在交易时段运行（夜盘为 5 分钟），并可能受 Android 省电模式延迟。' ''
+  [74,700][141,749] '颜色' ''
+  [84,802][336,866] '涨跌颜色反转' ''
+  [84,866][294,920] '红涨绿跌显示' ''
+  [100,943][203,980] '+2.76%' ''
+  [251,943][348,980] '-1.49%' ''
+  [74,1070][240,1119] '显示与语言' ''
+  [84,1182][924,1246] '外观主题' ''
+  [956,1183][1116,1244] '跟随系统' ''
+  [84,1330][924,1394] '语言' ''
+  [956,1331][1116,1392] '跟随系统' ''
+  [74,1477][1174,1527] '所有设置将立即同步生效于应用与桌面小组件。' ''
+
+codex
+The cover display shows the same merged MSFT values, and its date sort also returns to the default on the third tap. Delete and undo worked; both temporary MSFT lots are now removed. Widget refresh remains 15 minutes. Next are widget screenshots, chart gestures, and idle measurements.
+
+exec
+/bin/zsh -lc './a.sh shell input keyevent 3
+./ui.sh > /Users/zyin/dev/market_viewer_verify_0.1.9d_shots/10-cover-home.txt
+/Users/zyin/dev/market_viewer_verify_0.1.9d_shots/shot.sh 10-cover-widget
+./a.sh shell dumpsys appwidget > /Users/zyin/dev/market_viewer_verify_0.1.9d_shots/appwidget-full.txt
+./a.sh logcat -d -s MVWidgetSize:D > /Users/zyin/dev/market_viewer_verify_0.1.9d_shots/widget_size_logcat.txt
+cat /Users/zyin/dev/market_viewer_verify_0.1.9d_shots/10-cover-home.txt' in /Users/zyin/dev/market_viewer_verify_work
+ succeeded in 4959ms:
+/Users/zyin/dev/market_viewer_verify_0.1.9d_shots//10-cover-widget.jpg
+  [104,188][580,598] '' '日历小组件'
+  [121,200][292,239] '十二月' ''
+  [299,203][331,235] '' '日出'
+  [334,205][426,233] '上午7:09' ''
+  [436,203][467,235] '' '日落'
+  [471,205][563,233] '下午5:33' ''
+  [116,239][180,261] '一' ''
+  [180,239][245,261] '二' ''
+  [245,239][309,261] '三' ''
+  [309,239][374,261] '四' ''
+  [374,239][439,261] '五' ''
+  [439,239][503,261] '六' ''
+  [503,239][568,261] '日' ''
+  [127,261][169,305] '30' ''
+  [127,301][169,327] '廿二' ''
+  [191,301][233,327] '廿三' ''
+  [201,261][223,305] '1' ''
+  [256,301][297,327] '廿四' ''
+  [266,261][287,305] '2' ''
+  [321,301][362,327] '廿五' ''
+  [331,261][352,305] '3' ''
+  [385,301][427,327] '廿六' ''
+  [395,261][417,305] '4' ''
+  [450,301][491,327] '廿七' ''
+  [460,261][481,305] '5' ''
+  [515,301][556,327] '廿八' ''
+  [525,261][546,305] '6' ''
+  [127,367][169,392] '廿九' ''
+  [137,327][159,371] '7' ''
+  [191,367][233,392] '三十' ''
+  [201,327][223,371] '8' ''
+  [256,367][297,392] '冬月' ''
+  [266,327][287,371] '9' ''
+  [321,327][363,371] '10' ''
+  [321,367][362,392] '初二' ''
+  [385,327][427,371] '11' ''
+  [385,367][427,392] '初三' ''
+  [450,327][492,371] '12' ''
+  [450,367][491,392] '初四' ''
+  [515,327][557,371] '13' ''
+  [515,367][556,392] '初五' ''
+  [127,392][169,436] '14' ''
+  [127,432][169,457] '初六' ''
+  [191,392][233,436] '15' ''
+  [191,432][233,457] '初七' ''
+  [256,392][298,436] '16' ''
+  [256,432][297,457] '初八' ''
+  [321,392][363,436] '17' ''
+  [321,432][362,457] '初九' ''
+  [385,392][427,436] '18' ''
+  [385,432][427,457] '初十' ''
+  [450,392][492,436] '19' ''
+  [450,432][491,457] '十一' ''
+  [515,392][557,436] '20' ''
+  [515,432][556,457] '十二' ''
+  [127,457][169,501] '21' ''
+  [127,497][169,523] '十三' ''
+  [191,457][233,501] '22' ''
+  [191,497][233,523] '十四' ''
+  [256,457][298,501] '23' ''
+  [256,497][297,523] '十五' ''
+  [321,457][363,501] '24' ''
+  [321,497][362,523] '十六' ''
+  [385,457][427,501] '25' ''
+  [385,497][427,523] '十七' ''
+  [450,457][492,501] '26' ''
+  [450,497][491,523] '十八' ''
+  [515,457][557,501] '27' ''
+  [515,497][556,523] '十九' ''
+  [127,523][169,567] '28' ''
+  [127,563][169,589] '二十' ''
+  [191,523][233,567] '29' ''
+  [191,563][233,589] '廿一' ''
+  [256,523][298,567] '30' ''
+  [256,563][297,589] '廿二' ''
+  [321,523][363,567] '31' ''
+  [321,563][362,589] '廿三' ''
+  [385,563][427,589] '廿四' ''
+  [395,523][417,567] '1' ''
+  [450,563][491,589] '廿五' ''
+  [460,523][481,567] '2' ''
+  [515,563][556,589] '廿六' ''
+  [525,523][546,567] '3' ''
+  [670,188][1146,598] '' '股市 2×2'
+  [691,222][777,255] 'QQQ' ''
+  [789,229][811,248] '' '盘前'
+  [811,226][947,251] '647.90 -0.89%' ''
+  [1015,206][1125,237] '653.69' ''
+  [1029,237][1125,271] '+0.61%' ''
+  [691,299][777,331] 'IBKR' ''
+  [801,305][823,325] '' '盘前'
+  [823,303][947,327] '79.21 -0.65%' ''
+  [1015,283][1125,314] '79.73' ''
+  [1029,314][1125,347] '+2.24%' ''
+  [691,375][777,408] 'NVDA' ''
+  [785,382][807,401] '' '盘前'
+  [807,379][947,404] '133.46 +0.48%' ''
+  [1015,359][1125,391] '132.82' ''
+  [1029,391][1125,424] '+2.28%' ''
+  [691,452][777,485] 'SPCX' ''
+  [785,459][807,478] '' '盘前'
+  [807,456][947,481] '138.85 +0.63%' ''
+  [1015,436][1125,467] '137.98' ''
+  [1029,467][1125,501] '+2.11%' ''
+  [691,529][777,562] 'TSLA' ''
+  [785,536][807,555] '' '盘前'
+  [807,533][947,558] '351.84 +0.81%' ''
+  [1015,513][1125,545] '349.02' ''
+  [1029,545][1125,578] '-4.30%' ''
+  [104,650][1146,1060] '' '当前天气和预报'
+  [141,842][198,919] '6°' ''
+  [141,924][409,971] '今天夜间可能会降雨' ''
+  [141,976][269,1023] '' '当前位置 \uf899雨花区'
+  [141,976][269,1023] '\uf899雨花区' ''
+  [417,671][552,806] '' '局部多云'
+  [573,687][1109,1023] '' '周四,白天 局部多云,夜间 夜间有阵雨,高 7 度, 低 5 度,周五,白天 上午有阵雨,夜间 夜间有阵雨,高 10 度, 低 8 度,周六,白天 雨,夜间 雨,高 9 度, 低 5 度,周日,白天 上午有阵雨,夜间 夜间有阵雨,高 6 度, 低 4 度,'
+  [578,705][638,752] '周四' ''
+  [578,789][638,836] '周五' ''
+  [578,873][638,920] '周六' ''
+  [578,957][638,1004] '周日' ''
+  [1033,707][1104,751] '7° 5°' ''
+  [1017,791][1104,835] '10° 8°' ''
+  [1032,875][1104,919] '9° 5°' ''
+  [1032,959][1104,1003] '6° 4°' ''
+C [59,1086][342,1317] '' '文件夹'
+C [342,1086][625,1317] '' '乐活， 文件夹'
+  [342,1086][625,1317] '乐活' ''
+C [625,1086][908,1317] '' 'AI， 文件夹， 1 条通知'
+  [625,1086][908,1317] 'AI' ''
+C [908,1086][1189,1317] '' '文件夹'
+C [59,1317][342,1548] '' '文件夹'
+C [342,1317][625,1548] '' '文件夹， 2 条通知'
+C [908,1317][1189,1548] '' 'App Store， 文件夹'
+  [908,1317][1189,1548] 'App Store' ''
+C [480,1601][528,1649] '' '第 1 页，共 6 页。  按钮'
+C [528,1601][576,1649] '' '第 2 页，共 6 页。  按钮'
+C [576,1601][624,1649] '' '第 3 页，共 6 页。  按钮'
+C [624,1601][672,1649] '' '第 4 页，共 6 页。  按钮'
+C [672,1601][720,1649] '' '第 5 页，共 6 页。  按钮'
+C [720,1601][768,1649] '' '第 6 页，共 6 页。  按钮'
+C [59,1701][285,1933] '' 'Voice'
+  [59,1701][285,1933] 'Voice' ''
+C [285,1701][511,1933] '' '微信'
+  [285,1701][511,1933] '微信' ''
+C [511,1701][737,1933] '' 'Gmail'
+  [511,1701][737,1933] 'Gmail' ''
+C [737,1701][963,1933] '' 'Firefox'
+  [737,1701][963,1933] 'Firefox' ''
+C [963,1701][1189,1933] '' '相机'
+  [963,1701][1189,1933] '相机' ''
+
+exec
+/bin/zsh -lc "./a.sh shell cmd device_state state 3
+sleep 1
+./ui.sh > /Users/zyin/dev/market_viewer_verify_0.1.9d_shots/10-inner-widget.txt
+/Users/zyin/dev/market_viewer_verify_0.1.9d_shots/shot.sh 10-inner-widget
+rg --files /Users/zyin/dev/market_viewer_verify_0.1.9c_shots | rg '/10-.*widget.*jpg"'$'"'
+rg -i 'marketviewer|appWidgetId' /Users/zyin/dev/market_viewer_verify_0.1.9d_shots/appwidget-full.txt > /Users/zyin/dev/market_viewer_verify_0.1.9d_shots/appwidget.txt" in /Users/zyin/dev/market_viewer_verify_work
+ succeeded in 4939ms:
+/Users/zyin/dev/market_viewer_verify_0.1.9d_shots//10-inner-widget.jpg
+/Users/zyin/dev/market_viewer_verify_0.1.9c_shots/10-cover-widget-before.jpg
+/Users/zyin/dev/market_viewer_verify_0.1.9c_shots/10-inner-widget-before.jpg
+/Users/zyin/dev/market_viewer_verify_0.1.9c_shots/10-cover-widget-after.jpg
+/Users/zyin/dev/market_viewer_verify_0.1.9c_shots/10-inner-widget-after.jpg
+
+exec
+/bin/zsh -lc 'cp /Users/zyin/dev/market_viewer_verify_0.1.9c_shots/10-cover-widget-after.jpg /Users/zyin/dev/market_viewer_verify_0.1.9d_shots/reference-9d-cover.jpg
+cp /Users/zyin/dev/market_viewer_verify_0.1.9c_shots/10-inner-widget-after.jpg /Users/zyin/dev/market_viewer_verify_0.1.9d_shots/reference-9d-inner.jpg
+./a.sh shell monkey -p info.zhuoyin.marketviewer -c android.intent.category.LAUNCHER 1
+sleep 1
+./a.sh shell input keyevent 4
+./ui.sh' in /Users/zyin/dev/market_viewer_verify_work
+ succeeded in 3387ms:
+  bash arg: -p
+  bash arg: info.zhuoyin.marketviewer
+  bash arg: -c
+  bash arg: android.intent.category.LAUNCHER
+  bash arg: 1
+args: [-p, info.zhuoyin.marketviewer, -c, android.intent.category.LAUNCHER, 1]
+ arg: "-p"
+ arg: "info.zhuoyin.marketviewer"
+ arg: "-c"
+ arg: "android.intent.category.LAUNCHER"
+ arg: "1"
+data="info.zhuoyin.marketviewer"
+data="android.intent.category.LAUNCHER"
+Events injected: 1
+## Network stats: elapsed time=11ms (0ms mobile, 0ms wifi, 11ms not connected)
+  [0,105][851,299] '' 'NVDA, NVIDIA Corporation, 132.82, +2.28%'
+  [79,253][585,298] '盘前' ''
+  [596,257][695,294] '133.46' ''
+  [706,257][809,294] '+0.48%' ''
+  [0,299][851,493] '' 'SPCX, Space Exploration Technologies, 137.98, +2.11%'
+  [42,323][162,379] 'SPCX' ''
+  [42,384][420,427] 'Space Exploration Technologies' ''
+  [671,312][809,345] '137.98' ''
+  [672,386][793,429] '+2.11%' ''
+  [79,447][585,492] '盘前' ''
+  [596,451][695,488] '138.85' ''
+  [706,451][809,488] '+0.63%' ''
+  [0,493][851,687] '' 'TSLA, Tesla, Inc., 349.02, -4.30%'
+  [42,517][157,573] 'TSLA' ''
+  [42,578][206,621] 'Tesla, Inc.' ''
+  [671,506][809,539] '349.02' ''
+  [678,580][793,623] '-4.30%' ''
+  [79,641][585,686] '盘前' ''
+  [596,645][695,682] '351.84' ''
+  [706,645][809,682] '+0.81%' ''
+  [0,687][851,860] '' 'BTC-USD, Bitcoin USD, 48145.02, -4.52%'
+  [42,722][239,778] 'BTC-USD' ''
+  [42,783][234,826] 'Bitcoin USD' ''
+  [621,710][809,763] '48145.02' ''
+  [678,784][793,827] '-4.52%' ''
+  [0,860][851,1054] '' 'AMD, Advanced Micro Devices, Inc., 437.85, +4.51%'
+  [42,884][146,940] 'AMD' ''
+  [42,945][420,988] 'Advanced Micro Devices, Inc.' ''
+  [671,873][809,906] '437.85' ''
+  [672,947][793,990] '+4.51%' ''
+  [79,1008][591,1053] '盘前' ''
+  [602,1012][701,1049] '430.07' ''
+  [712,1012][809,1049] '-1.78%' ''
+  [0,1054][851,1248] '' 'GOOG, Alphabet Inc., 278.59, -0.52%'
+  [42,1078][170,1134] 'GOOG' ''
+  [42,1139][257,1182] 'Alphabet Inc.' ''
+  [671,1067][809,1100] '278.59' ''
+  [678,1141][793,1184] '-0.52%' ''
+  [79,1202][591,1247] '盘前' ''
+  [602,1206][701,1243] '276.95' ''
+  [712,1206][809,1243] '-0.59%' ''
+  [0,1248][851,1442] '' 'AAPL, Apple Inc., 352.27, -0.50%'
+  [42,1272][161,1328] 'AAPL' ''
+  [42,1333][205,1376] 'Apple Inc.' ''
+  [671,1261][809,1294] '352.27' ''
+  [678,1335][793,1378] '-0.50%' ''
+  [79,1396][591,1441] '盘前' ''
+  [602,1400][701,1437] '347.82' ''
+  [712,1400][809,1437] '-1.26%' ''
+  [0,1442][851,1636] '' 'AMZN, Amazon.com, Inc., 257.55, -0.72%'
+  [42,1466][177,1522] 'AMZN' ''
+  [42,1527][334,1570] 'Amazon.com, Inc.' ''
+  [671,1455][809,1488] '257.55' ''
+  [678,1529][793,1572] '-0.72%' ''
+  [79,1590][591,1635] '盘前' ''
+  [602,1594][701,1631] '254.80' ''
+  [712,1594][809,1631] '-1.07%' ''
+  [0,1636][851,1830] '' 'META, Meta Platforms, Inc., 651.17, -1.43%'
+  [42,1660][168,1716] 'META' ''
+  [42,1721][372,1764] 'Meta Platforms, Inc.' ''
+  [671,1649][809,1682] '651.17' ''
+  [678,1723][793,1766] '-1.43%' ''
+  [79,1784][585,1829] '盘前' ''
+  [596,1788][695,1825] '651.50' ''
+  [706,1788][809,1825] '+0.05%' ''
+  [0,1830][851,1848] '' 'VOO, Vanguard S&amp;P 500 ETF, 666.08, +0.03%'
+  [671,1843][809,1848] '666.08' ''
+  [42,144][132,213] '股市' ''
+  [618,158][671,211] '' '更多'
+  [731,161][778,208] '' '搜索'
+  [895,114][1093,201] 'NVDA' ''
+  [2187,105][2406,210] '' '将 NVDA 移出自选股'
+  [2269,131][2374,185] '自选股' ''
+  [895,215][1245,262] 'NVIDIA Corporation' ''
+  [895,270][1341,319] '交易时段：美股 23/5 · Nasdaq' ''
+  [895,352][1185,463] '132.82' ''
+  [1206,401][1489,450] '+2.96 (+2.28%)' ''
+  [1510,397][1820,451] '收盘 · 12月9日 周三' ''
+  [950,485][1008,530] '盘前' ''
+  [1039,481][1155,524] '133.46' ''
+  [1168,481][1418,524] '+0.64 (+0.48%)' ''
+  [921,547][1546,596] '12月10日 周四交易日 · 周四 06:52 美东时间' ''
+  [930,636][986,690] '1日' ''
+  [1207,636][1263,690] '1周' ''
+  [1484,636][1540,690] '1月' ''
+  [1761,636][1817,690] '3月' ''
+  [2038,636][2094,690] '1年' ''
+  [2315,636][2371,690] '5年' ''
+  [895,728][1151,765] 'O —  H —  L —  C —' ''
+  [895,1381][1011,1426] '核心指标' ''
+  [2060,1379][2406,1428] '常规时段 · 12月9日 周三' ''
+  [895,1444][965,1498] '今开' ''
+  [1508,1449][1624,1492] '129.97' ''
+  [1677,1444][1747,1498] '昨收' ''
+  [2290,1449][2406,1492] '129.86' ''
+  [895,1524][965,1578] '最高' ''
+  [1508,1529][1624,1572] '134.39' ''
+  [1677,1524][1747,1578] '最低' ''
+  [2290,1529][2406,1572] '128.76' ''
+  [895,1604][1042,1658] '52周最高' ''
+  [1508,1609][1624,1652] '243.37' ''
+  [1677,1604][1824,1658] '52周最低' ''
+  [2290,1609][2406,1652] '124.50' ''
+  [895,1684][1000,1738] '成交量' ''
+  [1515,1684][1624,1738] '2.59亿' ''
+  [1677,1684][1747,1738] '收盘' ''
+  [2290,1689][2406,1732] '132.82' ''
+  [895,1764][1000,1818] '交易所' ''
+  [2378,1769][2406,1812] '—' ''
+
+exec
+/bin/zsh -lc './a.sh shell input tap 958 660
+sleep 2
+./ui.sh > /Users/zyin/dev/market_viewer_verify_0.1.9d_shots/50-inner-detail.txt
+/Users/zyin/dev/market_viewer_verify_0.1.9d_shots/shot.sh 60-inner-detail
+/Users/zyin/dev/market_viewer_verify_0.1.9d_shots/idle_019b.sh inner_detail 60' in /Users/zyin/dev/market_viewer_verify_work
+exec
+/bin/zsh -lc "rg '开仓日期，|持仓市值，' /Users/zyin/dev/market_viewer_verify_0.1.9d_shots/30-cover-date-tap*.txt
+rg '第 .*成本价' /Users/zyin/dev/market_viewer_verify_0.1.9d_shots/40-cover-cleaned-positions.txt
+cat /Users/zyin/dev/market_viewer_verify_0.1.9d_shots/widget_size_logcat.txt" in /Users/zyin/dev/market_viewer_verify_work
+ succeeded in 0ms:
+/Users/zyin/dev/market_viewer_verify_0.1.9d_shots/30-cover-date-tap1.txt:  [599,998][851,1114] '' '开仓日期，升序排列'
+/Users/zyin/dev/market_viewer_verify_0.1.9d_shots/30-cover-date-tap1.txt:  [1056,998][1248,1114] '' '持仓市值，未排序'
+/Users/zyin/dev/market_viewer_verify_0.1.9d_shots/30-cover-date-tap2.txt:  [599,998][851,1114] '' '开仓日期，降序排列'
+/Users/zyin/dev/market_viewer_verify_0.1.9d_shots/30-cover-date-tap2.txt:  [1056,998][1248,1114] '' '持仓市值，未排序'
+/Users/zyin/dev/market_viewer_verify_0.1.9d_shots/30-cover-date-tap3.txt:  [599,998][851,1114] '' '开仓日期，未排序'
+/Users/zyin/dev/market_viewer_verify_0.1.9d_shots/30-cover-date-tap3.txt:  [1056,998][1248,1114] '' '持仓市值，降序排列'
+  [0,424][1248,551] '' 'IBKR，第 1 笔（共 1 笔），成本价 11.58，16744 股，持仓日期 2026年12月8日'
+  [0,551][1248,678] '' 'NVDA，第 1 笔（共 1 笔），成本价 5.29，6400 股，持仓日期 2026年12月8日'
+--------- beginning of main
+12-10 19:45:47.341 29162 15078 D MVWidgetSize: trigger=updateAll id=54 provider=.SmallWidget orientation=2 dpi=420 radius=24.0 min=257x217 max=257x217 sizes=[257.14285x217.14285] resolved=[257x217->5x40.0dp]
+12-10 19:45:55.550 29162 15078 D MVWidgetSize: trigger=updateAll id=54 provider=.SmallWidget orientation=2 dpi=420 radius=24.0 min=257x217 max=257x217 sizes=[257.14285x217.14285] resolved=[257x217->5x40.0dp]
+12-10 19:45:56.895 29162 15137 D MVWidgetSize: trigger=updateAll id=54 provider=.SmallWidget orientation=2 dpi=420 radius=24.0 min=257x217 max=257x217 sizes=[257.14285x217.14285] resolved=[257x217->5x40.0dp]
+12-10 19:46:02.359 29162 15138 D MVWidgetSize: trigger=updateAll id=54 provider=.SmallWidget orientation=2 dpi=420 radius=24.0 min=257x217 max=257x217 sizes=[257.14285x217.14285] resolved=[257x217->5x40.0dp]
+12-10 19:46:02.360 29162 17160 D MVWidgetSize: trigger=updateAll id=54 provider=.SmallWidget orientation=2 dpi=420 radius=24.0 min=257x217 max=257x217 sizes=[257.14285x217.14285] resolved=[257x217->5x40.0dp]
+12-10 19:46:08.809 29162 11296 D MVWidgetSize: trigger=updateAll id=54 provider=.SmallWidget orientation=2 dpi=420 radius=24.0 min=257x217 max=257x217 sizes=[257.14285x217.14285] resolved=[257x217->5x40.0dp]
+12-10 19:46:08.809 29162 15138 D MVWidgetSize: trigger=updateAll id=54 provider=.SmallWidget orientation=2 dpi=420 radius=24.0 min=257x217 max=257x217 sizes=[257.14285x217.14285] resolved=[257x217->5x40.0dp]
+12-10 19:46:31.709 15583 15706 D MVWidgetSize: trigger=updateAll id=54 provider=.SmallWidget orientation=2 dpi=420 radius=24.0 min=257x217 max=257x217 sizes=[257.14285x217.14285] resolved=[257x217->5x40.0dp]
+12-10 19:46:42.345 15583 15671 D MVWidgetSize: trigger=updateAll id=54 provider=.SmallWidget orientation=2 dpi=420 radius=24.0 min=257x217 max=257x217 sizes=[257.14285x217.14285] resolved=[257x217->5x40.0dp]
+12-10 19:46:43.260 15583 16435 D MVWidgetSize: trigger=updateAll id=54 provider=.SmallWidget orientation=2 dpi=420 radius=24.0 min=257x217 max=257x217 sizes=[257.14285x217.14285] resolved=[257x217->5x40.0dp]
+12-10 19:47:46.202 15583 15682 D MVWidgetSize: trigger=updateAll id=54 provider=.SmallWidget orientation=2 dpi=420 radius=24.0 min=257x217 max=257x217 sizes=[257.14285x217.14285] resolved=[257x217->5x40.0dp]
+12-10 19:48:13.075 15583 15709 D MVWidgetSize: trigger=updateAll id=54 provider=.SmallWidget orientation=2 dpi=420 radius=24.0 min=257x217 max=257x217 sizes=[257.14285x217.14285] resolved=[257x217->5x40.0dp]
+12-10 19:51:18.507 19996 20034 D MVWidgetSize: trigger=updateAll id=54 provider=.SmallWidget orientation=2 dpi=420 radius=24.0 min=257x217 max=257x217 sizes=[257.14285x217.14285] resolved=[257x217->5x40.0dp]
+12-10 19:51:18.865 19996 20047 D MVWidgetSize: trigger=updateAll id=54 provider=.SmallWidget orientation=2 dpi=420 radius=24.0 min=257x217 max=257x217 sizes=[257.14285x217.14285] resolved=[257x217->5x40.0dp]
+12-10 19:51:29.400 19996 20047 D MVWidgetSize: trigger=updateAll id=54 provider=.SmallWidget orientation=2 dpi=420 radius=24.0 min=257x217 max=257x217 sizes=[257.14285x217.14285] resolved=[257x217->5x40.0dp]
+12-10 19:51:30.630 19996 20027 D MVWidgetSize: trigger=updateAll id=54 provider=.SmallWidget orientation=2 dpi=420 radius=24.0 min=257x217 max=257x217 sizes=[257.14285x217.14285] resolved=[257x217->5x40.0dp]
+12-10 19:51:55.879 19996 20035 D MVWidgetSize: trigger=updateAll id=54 provider=.SmallWidget orientation=1 dpi=420 radius=24.0 min=257x217 max=257x217 sizes=[257.14285x217.14285] resolved=[257x217->5x40.0dp]
+12-10 19:53:00.142 19996 20047 D MVWidgetSize: trigger=updateAll id=54 provider=.SmallWidget orientation=1 dpi=420 radius=24.0 min=257x217 max=257x217 sizes=[257.14285x217.14285] resolved=[257x217->5x40.0dp]
+12-10 19:53:04.029 19996 20033 D MVWidgetSize: trigger=updateAll id=54 provider=.SmallWidget orientation=1 dpi=420 radius=24.0 min=257x217 max=257x217 sizes=[257.14285x217.14285] resolved=[257x217->5x40.0dp]
+12-10 19:53:25.315 19996 19996 D MVWidgetSize: trigger=optionsChanged id=54 provider=SmallWidget orientation=1 dpi=420 radius=24.0 min=272x234 max=272x234 sizes=[272.0x234.28572] 
+12-10 19:53:25.326 19996 20037 D MVWidgetSize: trigger=updateAll id=54 provider=.SmallWidget orientation=1 dpi=420 radius=24.0 min=272x234 max=272x234 sizes=[272.0x234.28572] resolved=[272x234->5x43.5dp]
+12-10 19:53:25.430 19996 19996 D MVWidgetSize: trigger=factory cell=Cell(width=257, height=217, size=Small, radius=24.0) dpi=420 rows=5
+12-10 19:53:25.433 19996 19996 D MVWidgetSize: trigger=fit cell=Cell(width=257, height=217, size=Small, radius=24.0) rows=5 scale=1.26 change=true gap=121.0dp sym=16.0 price=14.5 spark=40x21
+12-10 19:53:25.450 19996 19996 D MVWidgetSize: trigger=fit cell=Cell(width=257, height=217, size=Small, radius=24.0) rows=5 scale=1.18 change=true gap=4.0dp sym=15.0 price=13.5 spark=32x17
+12-10 19:53:25.452 19996 19996 D MVWidgetSize: trigger=factory cell=Cell(width=272, height=234, size=Small, radius=24.0) dpi=420 rows=5
+12-10 19:53:25.453 19996 19996 D MVWidgetSize: trigger=fit cell=Cell(width=272, height=234, size=Small, radius=24.0) rows=5 scale=1.36 change=true gap=131.2dp sym=17.0 price=15.5 spark=40x21
+12-10 19:53:25.467 19996 20062 D MVWidgetSize: trigger=fit cell=Cell(width=257, height=217, size=Small, radius=24.0) rows=5 scale=1.18 change=true gap=4.0dp sym=15.0 price=13.5 spark=32x17
+12-10 19:53:25.468 19996 19996 D MVWidgetSize: trigger=fit cell=Cell(width=272, height=234, size=Small, radius=24.0) rows=5 scale=1.28 change=true gap=4.0dp sym=16.0 price=14.5 spark=29x16
+12-10 19:53:25.482 19996 20063 D MVWidgetSize: trigger=fit cell=Cell(width=272, height=234, size=Small, radius=24.0) rows=5 scale=1.28 change=true gap=4.0dp sym=16.0 price=14.5 spark=29x16
+12-10 19:53:26.272 19996 20047 D MVWidgetSize: trigger=updateAll id=54 provider=.SmallWidget orientation=1 dpi=420 radius=24.0 min=272x234 max=272x234 sizes=[272.0x234.28572] resolved=[272x234->5x43.5dp]
+12-10 19:53:26.308 19996 20021 D MVWidgetSize: trigger=fit cell=Cell(width=272, height=234, size=Small, radius=24.0) rows=5 scale=1.28 change=true gap=4.0dp sym=16.0 price=14.5 spark=29x16
+
+exec
+/bin/zsh -lc "python3 - <<'PY'
+from pathlib import Path
+import datetime,zoneinfo,re
+D=Path('/Users/zyin/dev/market_viewer_verify_0.1.9d_shots')
+s=(D/'widget_size_logcat.txt').read_text()
+def cv(m):
+ dt=datetime.datetime.strptime('2026-'+m[0],'%Y-%m-%d %H:%M:%S.%f').replace(tzinfo=zoneinfo.ZoneInfo('Asia/Shanghai')).astimezone(zoneinfo.ZoneInfo('America/New_York'))
+ return dt.strftime('%Y-%m-%d %H:%M:%S.%f')[:-3]+' EST'
+(D/'widget_size_logcat_et.txt').write_text(re.sub(r'12-10 \\d\\d:\\d\\d:\\d\\d\\.\\d{3}',cv,s))
+PY" in /Users/zyin/dev/market_viewer_verify_work
+ succeeded in 0ms:
+codex
+Both widget screenshots show five full rows with no footer and compact spacing before the pre-market quote. The text appears larger than in the copied Round 9d references. Pre-market icons are visible; night and after-hours icons aren’t exercised in this session. The first 60-second idle sample is running on NVDA detail.
+
+exec
+/bin/zsh -lc "tail -4 /Users/zyin/dev/market_viewer_verify_0.1.9d_shots/idle_inner_detail.txt
+TZ=America/New_York date '+%Y-%m-%d %H:%M:%S %Z'" in /Users/zyin/dev/market_viewer_verify_work
+ succeeded in 0ms:
+06:54:33 total_frames_since_reset=3
+06:54:38 total_frames_since_reset=5
+06:54:43 total_frames_since_reset=5
+06:54:48 total_frames_since_reset=5
+2026-12-10 06:54:49 EST
+
+ succeeded in 67775ms:
+/Users/zyin/dev/market_viewer_verify_0.1.9d_shots//60-inner-detail.jpg
+cpu_ticks=72 over 61s clk_tck=100  => cpu_pct_of_one_core=1.2
+Total frames rendered: 10
+Janky frames: 5 (50.00%)
+Janky frames (legacy): 8 (80.00%)
+50th percentile: 46ms
+90th percentile: 73ms
+50th gpu percentile: 4ms
+90th gpu percentile: 10ms
+  PID USER         PR  NI VIRT  RES  SHR S[%CPU] %MEM     TIME+ ARGS
+19996 u0_a524      10 -10  18G 226M 120M S  0.0   2.0   0:20.82 info.zhuoyin.marketviewer
+== inner_detail pid=19996 start 06:54:08 ET window=60s
+06:54:13 total_frames_since_reset=0
+06:54:18 total_frames_since_reset=0
+06:54:23 total_frames_since_reset=3
+06:54:28 total_frames_since_reset=3
+06:54:33 total_frames_since_reset=3
+06:54:38 total_frames_since_reset=5
+06:54:43 total_frames_since_reset=5
+06:54:48 total_frames_since_reset=5
+06:54:53 total_frames_since_reset=7
+06:54:58 total_frames_since_reset=7
+06:55:03 total_frames_since_reset=8
+06:55:09 total_frames_since_reset=10
+cpu_ticks=72 over 61s clk_tck=100  => cpu_pct_of_one_core=1.2
+
+exec
+/bin/zsh -lc "python3 - <<'PY'
+import subprocess,time,pathlib
+D=pathlib.Path('/Users/zyin/dev/market_viewer_verify_0.1.9d_shots')
+p=subprocess.Popen(['./a.sh','shell','input','swipe','1300','1000','1450','1015','6000']); time.sleep(2); subprocess.run([str(D/'shot.sh'),'50-inner-day-crosshair']); p.wait()
+PY
+./a.sh shell input tap 1510 660
+sleep 2
+./ui.sh > /Users/zyin/dev/market_viewer_verify_0.1.9d_shots/50-inner-month.txt
+python3 - <<'PY'
+import subprocess,time,pathlib
+D=pathlib.Path('/Users/zyin/dev/market_viewer_verify_0.1.9d_shots')
+p=subprocess.Popen(['./a.sh','shell','input','swipe','1300','1000','1450','1015','6000']); time.sleep(2); subprocess.run([str(D/'shot.sh'),'50-inner-month-crosshair']); p.wait()
+PY" in /Users/zyin/dev/market_viewer_verify_work
+ succeeded in 16408ms:
+/Users/zyin/dev/market_viewer_verify_0.1.9d_shots//50-inner-day-crosshair.jpg
+/Users/zyin/dev/market_viewer_verify_0.1.9d_shots//50-inner-month-crosshair.jpg
+
+exec
+/bin/zsh -lc './a.sh shell input tap 645 180
+sleep 1
+./a.sh shell input tap 755 330
+sleep 1
+./ui.sh > /Users/zyin/dev/market_viewer_verify_0.1.9d_shots/60-inner-pnl.txt
+/Users/zyin/dev/market_viewer_verify_0.1.9d_shots/shot.sh 60-inner-pnl
+/Users/zyin/dev/market_viewer_verify_0.1.9d_shots/idle_019b.sh inner_pnl 60' in /Users/zyin/dev/market_viewer_verify_work
+exec
+/bin/zsh -lc "python3 - <<'PY'
+from PIL import Image
+from pathlib import Path
+import subprocess
+D=Path('/Users/zyin/dev/market_viewer_verify_0.1.9d_shots')
+for period in ['day','month']:
+ im=Image.open(D/f'50-inner-{period}-crosshair.png'); im=im.crop((2220,775,2448,1297)); im=im.resize((im.width*3,im.height*3)); p=D/f'50-inner-{period}-crosshair-crop-3x.png'; im.save(p)
+ subprocess.run(['sips','-s','format','jpeg','-s','formatOptions','70','-Z','1600',str(p),'--out',str(p.with_suffix('.jpg'))],stdout=subprocess.DEVNULL)
+PY" in /Users/zyin/dev/market_viewer_verify_work
+ exited 1 in 0ms:
+Traceback (most recent call last):
+  File "<stdin>", line 1, in <module>
+ModuleNotFoundError: No module named 'PIL'
+
+2026-12-10T11:55:59.456643Z ERROR codex_core::tools::router: error=unable to locate image at `/Users/zyin/dev/market_viewer_verify_0.1.9d_shots/50-inner-day-crosshair-crop-3x.png`: No such file or directory (os error 2)
+codex
+NVDA detail rendered 10 frames over 61 seconds (0.16 fps), using 1.2% of one CPU core. The inner 1-day and 1-month crosshair captures show clear axis labels, though the 1-day current-price tag disappears during the hold; I’ll note that limitation. P&L idle measurement is now running.
+
+exec
+/bin/zsh -lc "python3 - <<'PY'
+import subprocess,pathlib
+D=pathlib.Path('/Users/zyin/dev/market_viewer_verify_0.1.9d_shots')
+for period in ['day','month']:
+ p=D/f'50-inner-{period}-crosshair-crop-3x.png'
+ for args in [ ['-c','522','228','--cropOffset','775','2220',str(D/f'50-inner-{period}-crosshair.png'),'--out',str(p)], ['-z','1566','684',str(p)], ['-s','format','jpeg','-s','formatOptions','70','-Z','1600',str(p),'--out',str(p.with_suffix('.jpg'))] ]:
+  subprocess.run(['sips']+args,check=True,stdout=subprocess.DEVNULL)
+PY" in /Users/zyin/dev/market_viewer_verify_work
+ succeeded in 217ms:
+exec
+/bin/zsh -lc "cat /Users/zyin/dev/market_viewer_verify_0.1.9d_shots/before_settings.txt | head -10
+rg 'appWidgetId=54|id=54|host=' /Users/zyin/dev/market_viewer_verify_0.1.9d_shots/appwidget-full.txt" in /Users/zyin/dev/market_viewer_verify_work
+ succeeded in 0ms:
+settings get system screen_off_timeout
+30000
+
+settings get global stay_on_while_plugged_in
+2
+
+settings get system accelerometer_rotation
+0
+
+dumpsys device_state
+    host=HostId{user:0, app:10161, hostId:1025, pkg:com.sec.android.app.launcher}
+    host=HostId{user:0, app:10161, hostId:1024, pkg:com.sec.android.app.launcher}
+    host=HostId{user:0, app:10161, hostId:1024, pkg:com.sec.android.app.launcher}
+    host=HostId{user:0, app:10161, hostId:1024, pkg:com.sec.android.app.launcher}
+    host=HostId{user:0, app:10055, hostId:2304, pkg:com.android.systemui}
+    host=HostId{user:0, app:10055, hostId:2304, pkg:com.android.systemui}
+    host=HostId{user:0, app:10161, hostId:1025, pkg:com.sec.android.app.launcher}
+    host=HostId{user:0, app:10161, hostId:1025, pkg:com.sec.android.app.launcher}
+    host=HostId{user:0, app:10161, hostId:1024, pkg:com.sec.android.app.launcher}
+    host=HostId{user:0, app:10161, hostId:1024, pkg:com.sec.android.app.launcher}
+    host=HostId{user:0, app:10161, hostId:1024, pkg:com.sec.android.app.launcher}
+    host=HostId{user:0, app:10161, hostId:1025, pkg:com.sec.android.app.launcher}
+    host=HostId{user:0, app:10161, hostId:1025, pkg:com.sec.android.app.launcher}
+  [13] id=54
+    host=HostId{user:0, app:10161, hostId:1025, pkg:com.sec.android.app.launcher}
+
+ succeeded in 66471ms:
+/Users/zyin/dev/market_viewer_verify_0.1.9d_shots//60-inner-pnl.jpg
+cpu_ticks=62 over 61s clk_tck=100  => cpu_pct_of_one_core=1.0
+Total frames rendered: 6
+Janky frames: 5 (83.33%)
+Janky frames (legacy): 5 (83.33%)
+50th percentile: 65ms
+90th percentile: 81ms
+50th gpu percentile: 3ms
+90th gpu percentile: 7ms
+  PID USER         PR  NI VIRT  RES  SHR S[%CPU] %MEM     TIME+ ARGS
+19996 u0_a524      10 -10  18G 250M 119M S  0.0   2.2   0:25.32 info.zhuoyin.marketviewer
+== inner_pnl pid=19996 start 06:55:49 ET window=60s
+06:55:55 total_frames_since_reset=1
+06:56:00 total_frames_since_reset=2
+06:56:05 total_frames_since_reset=2
+06:56:10 total_frames_since_reset=3
+06:56:15 total_frames_since_reset=3
+06:56:20 total_frames_since_reset=3
+06:56:25 total_frames_since_reset=5
+06:56:30 total_frames_since_reset=5
+06:56:35 total_frames_since_reset=5
+06:56:40 total_frames_since_reset=6
+06:56:45 total_frames_since_reset=6
+06:56:50 total_frames_since_reset=6
+cpu_ticks=62 over 61s clk_tck=100  => cpu_pct_of_one_core=1.0
+
+exec
+/bin/zsh -lc './a.sh shell input tap 645 180
+sleep 1
+./a.sh shell input tap 790 580
+sleep 1
+./ui.sh > /Users/zyin/dev/market_viewer_verify_0.1.9d_shots/60-inner-positions.txt
+/Users/zyin/dev/market_viewer_verify_0.1.9d_shots/shot.sh 60-inner-positions
+/Users/zyin/dev/market_viewer_verify_0.1.9d_shots/idle_019b.sh inner_positions 60' in /Users/zyin/dev/market_viewer_verify_work
+exec
+/bin/zsh -lc "rg --files /Users/zyin/dev/market_viewer_verify_0.1.9c_shots | rg 'idle|REPORT'" in /Users/zyin/dev/market_viewer_verify_work
+ succeeded in 0ms:
+/Users/zyin/dev/market_viewer_verify_0.1.9c_shots/idle_cover_pnl.txt
+/Users/zyin/dev/market_viewer_verify_0.1.9c_shots/idle_inner_detail.txt
+/Users/zyin/dev/market_viewer_verify_0.1.9c_shots/REPORT.md
+/Users/zyin/dev/market_viewer_verify_0.1.9c_shots/REPORT_NOTES.md
+/Users/zyin/dev/market_viewer_verify_0.1.9c_shots/idle_summary.json
+/Users/zyin/dev/market_viewer_verify_0.1.9c_shots/CODEX_REPORT.md
+/Users/zyin/dev/market_viewer_verify_0.1.9c_shots/idle_cover_list.txt
+/Users/zyin/dev/market_viewer_verify_0.1.9c_shots/idle_inner_list.txt
+/Users/zyin/dev/market_viewer_verify_0.1.9c_shots/idle_inner_pnl.txt
+/Users/zyin/dev/market_viewer_verify_0.1.9c_shots/idle_inner_news.txt
+/Users/zyin/dev/market_viewer_verify_0.1.9c_shots/idle_019b.sh
+
+exec
+/bin/zsh -lc "rg -n 'inner_list|main list|主列表|split|双栏|空白' /Users/zyin/dev/market_viewer_verify_0.1.9c_shots/CODEX_REPORT.md /Users/zyin/dev/market_viewer_verify_0.1.9c_shots/REPORT_NOTES.md" in /Users/zyin/dev/market_viewer_verify_work
+ succeeded in 0ms:
+/Users/zyin/dev/market_viewer_verify_0.1.9c_shots/CODEX_REPORT.md:78:| inner | list | 61 | 11 | 0.180 | 1.6 | [idle_inner_list.txt](idle_inner_list.txt), [gfxinfo_inner_list.txt](gfxinfo_inner_list.txt), [60-inner-list.jpg](60-inner-list.jpg) |
+/Users/zyin/dev/market_viewer_verify_0.1.9c_shots/CODEX_REPORT.md:409:gfxinfo_inner_list.txt
+/Users/zyin/dev/market_viewer_verify_0.1.9c_shots/CODEX_REPORT.md:416:idle_inner_list.txt
+
+ succeeded in 66424ms:
+/Users/zyin/dev/market_viewer_verify_0.1.9d_shots//60-inner-positions.jpg
+cpu_ticks=7 over 61s clk_tck=100  => cpu_pct_of_one_core=0.1
+Total frames rendered: 1
+Janky frames: 1 (100.00%)
+Janky frames (legacy): 1 (100.00%)
+50th percentile: 32ms
+90th percentile: 32ms
+50th gpu percentile: 3ms
+90th gpu percentile: 3ms
+  PID USER         PR  NI VIRT  RES  SHR S[%CPU] %MEM     TIME+ ARGS
+19996 u0_a524      10 -10  18G 225M 106M S  0.0   2.0   0:25.98 info.zhuoyin.marketviewer
+== inner_positions pid=19996 start 06:57:05 ET window=60s
+06:57:10 total_frames_since_reset=0
+06:57:16 total_frames_since_reset=0
+06:57:21 total_frames_since_reset=0
+06:57:26 total_frames_since_reset=0
+06:57:31 total_frames_since_reset=0
+06:57:36 total_frames_since_reset=0
+06:57:41 total_frames_since_reset=0
+06:57:46 total_frames_since_reset=0
+06:57:51 total_frames_since_reset=0
+06:57:56 total_frames_since_reset=0
+06:58:01 total_frames_since_reset=1
+06:58:06 total_frames_since_reset=1
+cpu_ticks=7 over 61s clk_tck=100  => cpu_pct_of_one_core=0.1
+
+codex
+P&L rendered 6 frames over 61 seconds (0.10 fps), using 1.0% of one core. The positions-page sample is running with only the original two holdings. I’ll finish the list sample, cover chart checks, and final cleanup verification.
+
+exec
+/bin/zsh -lc './a.sh shell input tap 2350 170
+sleep 1
+./a.sh shell input tap 958 660
+sleep 1
+./a.sh shell input swipe 400 450 400 1500 400
+./a.sh shell input swipe 400 450 400 1500 400
+./ui.sh > /Users/zyin/dev/market_viewer_verify_0.1.9d_shots/60-inner-list.txt
+/Users/zyin/dev/market_viewer_verify_0.1.9d_shots/shot.sh 60-inner-list
+/Users/zyin/dev/market_viewer_verify_0.1.9d_shots/idle_019b.sh inner_list 60' in /Users/zyin/dev/market_viewer_verify_work
+exec
+/bin/zsh -lc "rg --files /Users/zyin/dev/market_viewer_verify_0.1.9c_shots | rg '10-.*widget.*txt'
+rg '股市 2|QQQ|IBKR|NVDA' /Users/zyin/dev/market_viewer_verify_0.1.9d_shots/10-inner-widget.txt
+rg 'versionCode|versionName' /Users/zyin/dev/market_viewer_verify_0.1.9d_shots/installed_package.txt" in /Users/zyin/dev/market_viewer_verify_work
+ succeeded in 0ms:
+/Users/zyin/dev/market_viewer_verify_0.1.9c_shots/10-inner-widget-after-ui.txt
+/Users/zyin/dev/market_viewer_verify_0.1.9c_shots/10-cover-widget-after-ui.txt
+  [725,160][1175,540] '' '股市 2×2'
+  [746,193][828,224] 'QQQ' ''
+  [746,263][828,295] 'IBKR' ''
+  [746,333][828,365] 'NVDA' ''
+    versionCode=10 minSdk=26 targetSdk=35
+    versionName=0.1.9
+
+exec
+/bin/zsh -lc "rg 'TSLA|BTC-USD|AMD|股市 2' /Users/zyin/dev/market_viewer_verify_0.1.9c_shots/10-inner-widget-after-ui.txt /Users/zyin/dev/market_viewer_verify_0.1.9c_shots/10-cover-widget-after-ui.txt" in /Users/zyin/dev/market_viewer_verify_work
+ succeeded in 0ms:
+/Users/zyin/dev/market_viewer_verify_0.1.9c_shots/10-cover-widget-after-ui.txt:  [670,188][1146,598] '' '股市 2×2'
+/Users/zyin/dev/market_viewer_verify_0.1.9c_shots/10-cover-widget-after-ui.txt:  [691,201][818,207] 'TSLA' ''
+/Users/zyin/dev/market_viewer_verify_0.1.9c_shots/10-cover-widget-after-ui.txt:  [691,257][818,283] 'BTC-USD' ''
+/Users/zyin/dev/market_viewer_verify_0.1.9c_shots/10-cover-widget-after-ui.txt:  [691,333][818,360] 'AMD' ''
+/Users/zyin/dev/market_viewer_verify_0.1.9c_shots/10-inner-widget-after-ui.txt:  [725,160][1175,540] '' '股市 2×2'
+/Users/zyin/dev/market_viewer_verify_0.1.9c_shots/10-inner-widget-after-ui.txt:  [746,176][851,203] 'TSLA' ''
+/Users/zyin/dev/market_viewer_verify_0.1.9c_shots/10-inner-widget-after-ui.txt:  [746,246][851,273] 'BTC-USD' ''
+/Users/zyin/dev/market_viewer_verify_0.1.9c_shots/10-inner-widget-after-ui.txt:  [746,317][851,343] 'AMD' ''
+
+exec
+/bin/zsh -lc "cp /Users/zyin/dev/market_viewer_verify_0.1.9c_shots/10-inner-widget-after-ui.txt /Users/zyin/dev/market_viewer_verify_0.1.9d_shots/reference-9d-inner-ui.txt
+cp /Users/zyin/dev/market_viewer_verify_0.1.9c_shots/10-cover-widget-after-ui.txt /Users/zyin/dev/market_viewer_verify_0.1.9d_shots/reference-9d-cover-ui.txt
+python3 - <<'PY'
+from pathlib import Path
+D=Path('/Users/zyin/dev/market_viewer_verify_0.1.9d_shots')
+(D/'widget_comparison.txt').write_text('Same widget bounds inner: [725,160][1175,540]; cover: [670,188][1146,598].\\nInner prior TSLA text bounds height 27 px; current TSLA height to be read from 10-inner-widget.txt; current QQQ 31 px, IBKR/NVDA 32 px. Cover prior full AMD text height 27 px; current QQQ/NVDA 33 px.\\nBoth current screenshots show 5 complete rows and no footer. Compact pre-market symbol/quote gap. Only pre-market icons observed in current session; night and after-hours runtime icons not verified.\\nSources: reference-9d-*-ui.txt, 10-inner-widget.txt, 10-cover-home.txt and associated JPGs.\\n')
+PY" in /Users/zyin/dev/market_viewer_verify_work
+ succeeded in 0ms:
+ succeeded in 67662ms:
+/Users/zyin/dev/market_viewer_verify_0.1.9d_shots//60-inner-list.jpg
+cpu_ticks=70 over 61s clk_tck=100  => cpu_pct_of_one_core=1.1
+Total frames rendered: 10
+Janky frames: 8 (80.00%)
+Janky frames (legacy): 8 (80.00%)
+50th percentile: 57ms
+90th percentile: 65ms
+50th gpu percentile: 3ms
+90th gpu percentile: 11ms
+  PID USER         PR  NI VIRT  RES  SHR S[%CPU] %MEM     TIME+ ARGS
+19996 u0_a524      10 -10  18G 222M 108M S  0.0   1.9   0:28.22 info.zhuoyin.marketviewer
+== inner_list pid=19996 start 06:58:24 ET window=60s
+06:58:30 total_frames_since_reset=1
+06:58:35 total_frames_since_reset=1
+06:58:40 total_frames_since_reset=3
+06:58:45 total_frames_since_reset=3
+06:58:50 total_frames_since_reset=3
+06:58:55 total_frames_since_reset=5
+06:59:00 total_frames_since_reset=6
+06:59:05 total_frames_since_reset=6
+06:59:10 total_frames_since_reset=8
+06:59:15 total_frames_since_reset=8
+06:59:20 total_frames_since_reset=8
+06:59:25 total_frames_since_reset=10
+cpu_ticks=70 over 61s clk_tck=100  => cpu_pct_of_one_core=1.1
+
+codex
+All four inner idle samples are complete: 0.1–1.2% CPU and 1–10 frames per 61-second window. The list sample includes the selected NVDA detail pane, matching the prior round’s layout. I’m finishing the cover chart gestures, then restoring settings and checking the final data and APK hash.
+
+exec
+/bin/zsh -lc "./a.sh shell cmd device_state state 0
+sleep 1
+./a.sh shell dumpsys window | grep -iE 'isKeyguardShowing|mDreamingLockscreen'
+./ui.sh" in /Users/zyin/dev/market_viewer_verify_work
+ succeeded in 3118ms:
+    mShowingDream=false mDreamingLockscreen=false
+    isKeyguardShowing=false
+    mShowingDream=false mDreamingLockscreen=false
+    isKeyguardShowing=false
+  [21,116][163,242] '' '返回股市'
+  [79,147][163,211] '股市' ''
+  [987,116][1206,242] '' '将 NVDA 移出自选股'
+  [1069,152][1174,206] '自选股' ''
+  [42,258][237,345] 'NVDA' ''
+  [258,295][517,335] 'NasdaqGS · USD' ''
+  [42,350][392,397] 'NVIDIA Corporation' ''
+  [42,405][488,454] '交易时段：美股 23/5 · Nasdaq' ''
+  [42,513][332,624] '132.82' ''
+  [42,639][325,688] '+2.96 (+2.28%)' ''
+  [346,635][656,689] '收盘 · 12月9日 周三' ''
+  [97,711][155,756] '盘前' ''
+  [186,707][302,750] '133.33' ''
+  [315,707][565,750] '+0.51 (+0.38%)' ''
+  [68,773][693,822] '12月10日 周四交易日 · 周四 06:59 美东时间' ''
+  [77,875][133,929] '1日' ''
+  [285,875][341,929] '1周' ''
+  [492,875][548,929] '1月' ''
+  [700,875][756,929] '3月' ''
+  [907,875][963,929] '1年' ''
+  [1115,875][1171,929] '5年' ''
+  [42,976][610,1021] '开 129.97  高 134.39  低 128.76  收 132.82' ''
+  [891,976][1206,1021] '常规时段 · 12月9日 周三' ''
+  [42,1027][1206,1586] '' 'NVDA 1日K线图，12月10日 周四，37 根K线，415 笔纳斯达克成交'
+  [42,1598][385,1643] 'Nasdaq 夜盘 · Yahoo K线' ''
+  [958,1601][1012,1641] '夜盘' ''
+  [1055,1601][1109,1641] '盘前' ''
+  [1152,1601][1206,1641] '盘后' ''
+  [42,1644][1206,1770] '' '今日，第 1 页，共 6 页'
+  [488,1672][506,1743] '‹' '更早交易日'
+  [593,1677][657,1726] '今日' ''
+  [745,1672][763,1743] '›' '较晚交易日'
+  [42,1796][158,1841] '核心指标' ''
+  [860,1794][1206,1843] '常规时段 · 12月9日 周三' ''
+  [42,1859][112,1913] '今开' ''
+  [481,1864][597,1907] '129.97' ''
+  [650,1859][720,1913] '昨收' ''
+  [1090,1864][1206,1907] '129.86' ''
+  [42,1939][112,1972] '最高' ''
+  [481,1944][597,1972] '134.39' ''
+  [650,1939][720,1972] '最低' ''
+  [1090,1944][1206,1972] '128.76' ''
+
+exec
+/bin/zsh -lc "python3 - <<'PY'
+import subprocess,time,pathlib
+D=pathlib.Path('/Users/zyin/dev/market_viewer_verify_0.1.9d_shots')
+p=subprocess.Popen(['./a.sh','shell','input','swipe','350','1250','450','1280','6000']); time.sleep(2); subprocess.run([str(D/'shot.sh'),'50-cover-day-crosshair']); p.wait()
+subprocess.run(['./a.sh','shell','input','swipe','300','1300','1000','1300','180']); time.sleep(1.2)
+subprocess.run([str(D/'shot.sh'),'50-cover-day-fling-settled']); (D/'50-cover-day-fling-settled.txt').write_text(subprocess.check_output(['./ui.sh'],text=True))
+subprocess.run(['./a.sh','shell','input','tap','520','900']); time.sleep(2)
+p=subprocess.Popen(['./a.sh','shell','input','swipe','350','1250','450','1280','6000']); time.sleep(2); subprocess.run([str(D/'shot.sh'),'50-cover-month-crosshair']); p.wait()
+PY" in /Users/zyin/dev/market_viewer_verify_work
+ succeeded in 18100ms:
+/Users/zyin/dev/market_viewer_verify_0.1.9d_shots//50-cover-day-crosshair.jpg
+/Users/zyin/dev/market_viewer_verify_0.1.9d_shots//50-cover-day-fling-settled.jpg
+/Users/zyin/dev/market_viewer_verify_0.1.9d_shots//50-cover-month-crosshair.jpg
+
+exec
+/bin/zsh -lc "python3 - <<'PY'
+import subprocess,pathlib
+D=pathlib.Path('/Users/zyin/dev/market_viewer_verify_0.1.9d_shots')
+for period in ['day','month']:
+ p=D/f'50-cover-{period}-crosshair-crop-3x.png'
+ for args in [['-c','559','228','--cropOffset','1027','1020',str(D/f'50-cover-{period}-crosshair.png'),'--out',str(p)],['-z','1677','684',str(p)],['-s','format','jpeg','-s','formatOptions','70','-Z','1600',str(p),'--out',str(p.with_suffix('.jpg'))]]:
+  subprocess.run(['sips']+args,check=True,stdout=subprocess.DEVNULL)
+PY
+./a.sh shell input tap 100 180
+sleep 1
+./ui.sh > /Users/zyin/dev/market_viewer_verify_0.1.9d_shots/90-cover-final-list-top.txt
+/Users/zyin/dev/market_viewer_verify_0.1.9d_shots/shot.sh 90-cover-final-list-top
+./a.sh shell input swipe 600 1600 600 500 400
+./a.sh shell input swipe 600 1600 600 500 400
+./ui.sh > /Users/zyin/dev/market_viewer_verify_0.1.9d_shots/90-cover-final-list-bottom.txt
+/Users/zyin/dev/market_viewer_verify_0.1.9d_shots/shot.sh 90-cover-final-list-bottom
+./a.sh shell cmd device_state state 3
+sleep 1
+./a.sh shell input tap 645 180
+./ui.sh" in /Users/zyin/dev/market_viewer_verify_work
+ succeeded in 10589ms:
+/Users/zyin/dev/market_viewer_verify_0.1.9d_shots//90-cover-final-list-top.jpg
+/Users/zyin/dev/market_viewer_verify_0.1.9d_shots//90-cover-final-list-bottom.jpg
+  [716,302][794,360] '盈亏' ''
+  [716,428][909,486] '编辑自选股' ''
+  [716,554][870,612] '编辑持仓' ''
+  [716,680][870,738] '财经新闻' ''
+  [716,807][794,865] '设置' ''
+
+exec
+/bin/zsh -lc "./a.sh shell input tap 755 330
+sleep 1
+./a.sh shell input tap 2330 730
+./ui.sh > /Users/zyin/dev/market_viewer_verify_0.1.9d_shots/90-inner-reset-dialog.txt
+/Users/zyin/dev/market_viewer_verify_0.1.9d_shots/shot.sh 90-inner-reset-dialog
+./a.sh shell input tap 1224 1785
+sleep 1
+./a.sh shell input tap 1815 190
+./ui.sh > /Users/zyin/dev/market_viewer_verify_0.1.9d_shots/90-inner-final-pnl.txt
+/Users/zyin/dev/market_viewer_verify_0.1.9d_shots/shot.sh 90-inner-final-pnl
+rg '排序|持股数量,|均价,' /Users/zyin/dev/market_viewer_verify_0.1.9d_shots/90-inner-final-pnl.txt" in /Users/zyin/dev/market_viewer_verify_work
+ succeeded in 7663ms:
+/Users/zyin/dev/market_viewer_verify_0.1.9d_shots//90-inner-reset-dialog.jpg
+/Users/zyin/dev/market_viewer_verify_0.1.9d_shots//90-inner-final-pnl.jpg
+  [853,793][1053,909] '' '代码，未排序, 已固定'
+  [1053,793][1242,909] '' '持股数量，未排序'
+  [1242,793][1452,909] '' '均价，未排序'
+  [1452,793][1704,909] '' '开仓日期，未排序'
+  [1704,793][1909,909] '' '价格，未排序'
+  [2161,793][2403,909] '' '当日盈亏，未排序'
+  [2403,793][2448,909] '' '当日%，未排序'
+  [1074,951][1221,994] '16,744' '持股数量, 16,744'
+  [1263,951][1431,994] '$11.58' '均价, $11.58'
+  [1074,1078][1221,1121] '6,400' '持股数量, 6,400'
+  [1263,1078][1431,1121] '$5.29' '均价, $5.29'
+
+exec
+/bin/zsh -lc "./a.sh shell input tap 645 180
+sleep 1
+./a.sh shell input tap 790 580
+./ui.sh > /Users/zyin/dev/market_viewer_verify_0.1.9d_shots/90-inner-final-positions.txt
+/Users/zyin/dev/market_viewer_verify_0.1.9d_shots/shot.sh 90-inner-final-positions
+./a.sh shell input tap 645 180
+sleep 1
+./a.sh shell input tap 790 835
+./ui.sh > /Users/zyin/dev/market_viewer_verify_0.1.9d_shots/90-final-widget-settings.txt
+/Users/zyin/dev/market_viewer_verify_0.1.9d_shots/shot.sh 90-final-widget-settings
+rg '分钟' /Users/zyin/dev/market_viewer_verify_0.1.9d_shots/90-final-widget-settings.txt" in /Users/zyin/dev/market_viewer_verify_work
+ succeeded in 7382ms:
+/Users/zyin/dev/market_viewer_verify_0.1.9d_shots//90-inner-final-positions.jpg
+/Users/zyin/dev/market_viewer_verify_0.1.9d_shots//90-final-widget-settings.jpg
+  [1689,536][1827,597] '15 分钟' ''
+  [563,661][1885,756] '应用打开时行情将实时自动更新；此频率仅控制桌面小组件的后台刷新。1 分钟与 5 分钟闹钟仅在交易时段运行（夜盘为 5 分钟），并可能受 Android 省电模式延迟。' ''
+
+codex
+The cover chart settled on December 9 after the fling, with no neighbouring-day sliver visible. Both cover crosshair captures have readable axis labels. Final positions are IBKR and NVDA only; P&L defaults are restored and widget refresh is still 15 minutes. I’m verifying the final watchlist and restoring the phone settings.
+
+exec
+/bin/zsh -lc "python3 - <<'PY'
+from pathlib import Path
+import re,subprocess,hashlib,datetime,zoneinfo
+D=Path('/Users/zyin/dev/market_viewer_verify_0.1.9d_shots'); a=['/opt/homebrew/bin/adb','-s','RFGL80ME0WA']
+seen=[]
+for n in ['top','bottom']:
+ s=(D/f'90-cover-final-list-{n}.txt').read_text()
+ for t in re.findall(r\"'' '(["'^,'"']+),\",s):
+  if t not in seen: seen.append(t)
+expected='QQQ,IBKR,NVDA,SPCX,TSLA,BTC-USD,AMD,GOOG,AAPL,AMZN,META,VOO,ANT'
+print('final watchlist:',','.join(seen),','.join(seen)==expected)
+(D/'after_watchlist_order.txt').write_text(','.join(seen)+'\\nEvidence: 90-cover-final-list-top.txt + 90-cover-final-list-bottom.txt\\n')
+s=(D/'90-inner-final-positions.txt').read_text(); rows=re.findall(r\"'' '(["'^'"']+，第 .*?持仓日期 ["'^'"']+)'\",s); print(rows)
+(D/'after_positions.txt').write_text('\\n'.join(rows)+'\\nEvidence: 90-inner-final-positions.txt\\n')
+(D/'data_integrity.txt').write_text('Watchlist expected/final exact match: '+str(','.join(seen)==expected)+'\\nBaseline: IBKR 16744 @ "'$11.58; NVDA 6400 @ $5.29'"\\nFinal rows:\\n'+'\\n'.join(rows)+'\\n')
+p=subprocess.check_output(a+['shell','pm','path','info.zhuoyin.marketviewer'],text=True).strip().split('package:')[1]
+subprocess.run(a+['pull',p,str(D/'final-base.apk')],check=True)
+f=D/'final-base.apk'; (D/'final_apk_sha.txt').write_text(f'size={f.stat().st_size}\\nsha256={hashlib.sha256(f.read_bytes()).hexdigest()}\\n')
+for c in ['settings put system screen_off_timeout 30000','svc power stayon false','settings put global stay_on_while_plugged_in 2','settings put system accelerometer_rotation 0','cmd device_state state reset']:
+ subprocess.run(a+['shell']+c.split(),check=True)
+(D/'final_settings.txt').write_text(datetime.datetime.now(zoneinfo.ZoneInfo('America/New_York')).isoformat()+'\\n'+'\\n'.join(c+'\\n'+subprocess.check_output(a+['shell']+c.split(),text=True) for c in ['settings get system screen_off_timeout','settings get global stay_on_while_plugged_in','settings get system accelerometer_rotation','dumpsys device_state']))
+print((D/'final_apk_sha.txt').read_text())
+PY" in /Users/zyin/dev/market_viewer_verify_work
+ succeeded in 1882ms:
+/data/app/~~e258vZIe0LYPASvEwbutIQ==/info.zhuoyin.marketviewer-2A2ckFEjmnAPIgJXXLIPRw==/base.apk: 1 file pulled, 0 skipped. 37.6 MB/s (13119373 bytes in 0.333s)
+final watchlist: QQQ,IBKR,NVDA,SPCX,TSLA,BTC-USD,AMD,GOOG,AAPL,AMZN,META,VOO,ANT True
+['IBKR，第 1 笔（共 1 笔），成本价 11.58，16744 股，持仓日期 2026年12月8日', 'NVDA，第 1 笔（共 1 笔），成本价 5.29，6400 股，持仓日期 2026年12月8日']
+size=13119373
+sha256=0c62126d0cf24e392a900848ad1b82879f9034841888bda73b79e87055fe5904
+
+
+exec
+/bin/zsh -lc "rg 'mOverrideState|mCommittedState' /Users/zyin/dev/market_viewer_verify_0.1.9d_shots/final_settings.txt
+rg '持仓市值，' /Users/zyin/dev/market_viewer_verify_0.1.9d_shots/90-inner-final-pnl.txt
+rg 'TSLA' /Users/zyin/dev/market_viewer_verify_0.1.9d_shots/10-inner-widget.txt
+ps -axo pid,command | rg '[a]db.*logcat'" in /Users/zyin/dev/market_viewer_verify_work
+ exited 1 in 0ms:
+  mCommittedState=Optional[DeviceState{identifier=3, name='OPENED', app_accessible=true, cancel_when_requester_not_on_top=false}]
+  mOverrideState=Optional.empty
+  [1909,793][2161,909] '' '持仓市值，降序排列'
+  [746,475][828,506] 'TSLA' ''
+
+exec
+/bin/zsh -lc "python3 - <<'PY'
+from pathlib import Path
+import datetime,zoneinfo,re,json
+D=Path('/Users/zyin/dev/market_viewer_verify_0.1.9d_shots')
+(D/'cleanup_notes.txt').write_text('No background logcat was started; only adb logcat -d was used. Final host process query ps -axo pid,command filtered for adb logcat returned no matches.\\nNo system IME setting was changed. MSFT input succeeded as Latin text with the existing Pinyin keyboard.\\nDevice-state overrides used CLOSED=0 and OPENED=3; physical base state remained OPENED. Final override reset is recorded in final_settings.txt.\\n')
+files=sorted(D.iterdir()); missing=[p.name for p in files if p.suffix=='.png' and not p.with_suffix('.jpg').exists()]
+(D/'artifact_audit.txt').write_text('PNG missing adjacent JPG: '+str(missing)+'\\n'+ '\\n'.join(f'{datetime.datetime.fromtimestamp(p.stat().st_mtime,zoneinfo.ZoneInfo(\"America/New_York\")).isoformat()} {p.name}' for p in files if p.is_file()))
+rows=[]
+for view in ['list','detail','pnl','positions']:
+ s=(D/f'idle_inner_{view}.txt').read_text(); ticks,secs,clk,cpu=re.search(r'cpu_ticks=(\\d+) over (\\d+)s clk_tck=(\\d+)\\s+=> cpu_pct_of_one_core=([\\d.]+)',s).groups(); frames=int(re.search(r'Total frames rendered: (\\d+)',s)[1]); rows.append(f'| Inner {view} | {secs} | {frames} | {frames/int(secs):.3f} | {cpu}% | [idle](idle_inner_{view}.txt), [gfxinfo](gfxinfo_inner_{view}.txt), [shot](60-inner-{view}.jpg) |')
+report='''# Round 9e — market_viewer 0.1.9 / vc10
+
+Tool/model note requested in the brief: Codex gpt-6-astra (agy was unavailable). Testing used adb directly; no delegated agents or Claude Code.
+
+## Result
+
+Migration and final data integrity **PASS**: the complete watchlist order and the two original positions match the baseline. Both temporary MSFT lots were removed. The installed and final APK hashes match the supplied APK. [Integrity comparison](data_integrity.txt), [baseline positions](before_positions.txt), [final positions](after_positions.txt), [installed hash](installed_apk_sha.txt), [final hash](final_apk_sha.txt).
+
+This is not an unconditional pass of every requested edge case. Night/after-hours widget icons were not exercised during the pre-market session; blank-date validation was not separately tested; current-price-tag coexistence during crosshair hold remains unverified. Cover idle samples were omitted (optional). See the scope notes below.
+
+## Device, timing, installation
+
+Device RFGL80ME0WA was connected as "'`device` (SM_F971U1), unlocked (`isKeyguardShowing=false`, `deviceLocked=0`), physically OPENED with no override at start. The start screenshot shows an unlocked foreground app. [Device evidence](00-device-start.txt), [start screen](00-start-inner.jpg).
+
+All reported test times are America/New_York (EST, UTC−5), on December 10, 2026. The run began around 06:45 EST. Exact artifact modification timestamps are in the [artifact audit](artifact_audit.txt); final restoration time is in [final settings](final_settings.txt). Phone screenshot clocks and raw Android log timestamps retain their original clock; an EST-converted widget log is supplied as [widget_size_logcat_et.txt](widget_size_logcat_et.txt).
+
+The Mac APK was **13,119,373 bytes**, SHA-256 `0c62126d0cf24e392a900848ad1b82879f9034841888bda73b79e87055fe5904`. Verification preceded installation. `adb install -r` succeeded; the pulled installed base APK had the same size/hash. Installed versionCode=10, versionName=0.1.9; the previous build also reported 10 / 0.1.9, so the hash distinguishes these builds. [Mac hash](apk_mac_sha.txt), [install result](install_result.txt), [installed path](installed_path.txt), [installed hash](installed_apk_sha.txt), [installed package](installed_package.txt), [before package](before_package.txt).
+
+## Check matrix
+
+| Item | Cover | Inner | Evidence |
+|---|---|---|---|
+| 1 Migration | Original values confirmed after temporary-lot cleanup | PASS immediately after install | [Before holdings](00-before-inner-positions.txt), [after-install holdings](01-after-inner-positions.txt), [after-install P&L](01-after-inner-pnl.txt), [cover holdings](40-cover-cleaned-positions.txt) |
+| 2 Widget id 54 | 5 complete rows, no footer; larger text and compact pre-market gap | 5 complete rows, no footer; larger text and compact pre-market gap | [Cover](10-cover-widget.jpg), [inner](10-inner-widget.jpg), [comparison](widget_comparison.txt), [widget service](appwidget-full.txt), [size log](widget_size_logcat_et.txt) |
+| 3 P&L details / sort | PASS sampled cycle, with unequal dates | PASS header cycle and tighter single-line rows | [Cover asc](30-cover-date-tap1.txt), [desc](30-cover-date-tap2.txt), [default](30-cover-date-tap3.txt); [inner asc](30-inner-date-tap1.txt), [desc](30-inner-date-tap2.txt), [default](30-inner-date-tap3.txt) |
+| 4 Multi-lot | Merge, four-column layout, delete/undo and cleanup verified | Add, date picker, merge and reorder persistence verified | [New row](40-inner-msft-new.txt), [picker](40-inner-date-picker.txt), [lots](40-inner-two-lots.txt), [relaunch](40-inner-relaunch-order.txt), [cover lots](40-cover-two-lots.txt), [undo](40-cover-undo-result.txt), [math](msft_merge_math.txt) |
+| 5 Chart | Sampled day/month axis labels clear; settled older-day page aligned | Sampled day/month axis labels clear | [Cover day crop](50-cover-day-crosshair-crop-3x.png), [cover month crop](50-cover-month-crosshair-crop-3x.png), [settled fling](50-cover-day-fling-settled.jpg), [inner day crop](50-inner-day-crosshair-crop-3x.png), [inner month crop](50-inner-month-crosshair-crop-3x.png) |
+| 6 Idle | Not measured (optional) | Four 61-second samples completed | Idle table below |
+
+## Migration and final integrity
+
+Watchlist, before → immediately after installation → final:
+
+`QQQ,IBKR,NVDA,SPCX,TSLA,BTC-USD,AMD,GOOG,AAPL,AMZN,META,VOO,ANT`
+
+All three match. Order was read from row content descriptions across top/bottom list dumps. [Before order](before_watchlist_order.txt), [before top](00-before-inner-list-top.txt), [before lower list](00-before-inner-pnl.txt), [after-install order](after_install_watchlist_order.txt), [after-install top](01-after-inner-list-top.txt), [after-install bottom](01-after-inner-list-bottom.txt), [final order](after_watchlist_order.txt), [final top](90-cover-final-list-top.txt), [final bottom](90-cover-final-list-bottom.txt).
+
+| Position | Before | After install | Final |
+|---|---|---|---|
+| IBKR | 16,744 @ $11.58 | 16,744 @ $11.58 | 16,744 @ $11.58 |
+| NVDA | 6,400 @ $5.29 | 6,400 @ $5.29 | 6,400 @ $5.29 |
+
+Sources: [baseline](00-before-inner-positions.txt), [migration](01-after-inner-positions.txt), [final](90-inner-final-positions.txt). Final dates are December 8, 2026 for both. No MSFT remains in the final two-row table. [Final screenshot](90-inner-final-positions.jpg).
+
+## Multi-lot details
+
+- Lot A: **10 shares @ $400.00, December 1, 2026**.
+- Lot B: **20 shares @ $430.00, December 5, 2026**.
+- Expected quantity: `10 + 20 = 30`.
+- Expected average: `(10×400 + 20×430) / 30 = $420.00`.
+- Expected earliest date: **December 1, 2026**.
+- Observed: one MSFT P&L row, **30**, **$420.00**, **2026/12/01**, on both displays. [Exact calculation](msft_merge_math.txt), [inner](40-inner-msft-merged.txt), [cover](40-cover-msft-merged.txt).
+
+Selecting the magnifier and MSFT created a draft MSFT row and another empty row. The date defaulted to December 10 and opened a picker. The initial draft explicitly required cost and quantity before saving. Blank-date rejection was not separately exercised. [Draft](40-inner-msft-new.txt), [today lot](40-inner-lot1-today.txt), [picker](40-inner-date-picker.txt).
+
+Dragging Lot B upward placed it between IBKR and NVDA: `IBKR, MSFT B, NVDA, MSFT A`. IBKR remained before NVDA; neither original holding was edited. This order survived force-stop and relaunch. [Before drag](40-inner-two-lots.txt), [after drag](40-inner-reordered.txt), [after relaunch](40-inner-relaunch-order.txt).
+
+Deleting Lot A offered 撤销; tapping it restored both MSFT lots. Both MSFT lots were then deleted for real. [Undo offered](40-cover-delete-undo.txt), [undo result](40-cover-undo-result.txt), [cleaned table](40-cover-cleaned-positions.txt).
+
+## Layout and chart observations
+
+P&L symbols no longer have dates beneath them. Inner row spacing decreased from 148 px between symbol rows in the baseline to 127 px after installation. 开仓日期 follows 均价. Both display header cycles were ascending → descending → date unsorted / 持仓市值 descending. Cover testing included MSFT'"'s earlier date, so it also exercised a visible row-order change. [Baseline](00-before-inner-pnl.txt), [inner default](30-inner-date-tap3.txt), [cover ascending](30-cover-date-tap1.txt), [cover descending](30-cover-date-tap2.txt), [cover default](30-cover-date-tap3.txt).
+
+Widget comparisons use the same widget bounds. Inner TSLA text bounds increased from 27 to 31 px high; cover full-row symbol text increased from about 27 to 33 px. Five complete rows and pre-market icons are visible on both displays, with no footer or large symbol-to-session-quote gap. Only pre-market icons were exercised in this build during this run. [Old inner UI](reference-9d-inner-ui.txt), [new inner UI](10-inner-widget.txt), [old cover UI](reference-9d-cover-ui.txt), [new cover UI](10-cover-home.txt), [old inner image](reference-9d-inner.jpg), [old cover image](reference-9d-cover.jpg).
+
+Crosshair images were captured during six-second slow held drags on NVDA 1日 and 1月. The sampled white price tags do not obscure the visible right-axis tick labels. The ordinary 132.82 tag visible before the day hold is absent during the hold on both displays; therefore simultaneous visibility/non-overlap with that tag is **not proven**, and this is not marked an unconditional Item 5 PASS. [Before hold](60-inner-detail.jpg), [inner day](50-inner-day-crosshair.jpg), [cover day](50-cover-day-crosshair.jpg), [inner month](50-inner-month-crosshair.jpg), [cover month](50-cover-month-crosshair.jpg).
+
+The cover fling was a 180 ms rightward swipe followed by a 1.2-second settling wait before capture. The chart shows December 9, correctly aligned without an adjacent-day edge sliver. [Settled screenshot](50-cover-day-fling-settled.jpg), [page description](50-cover-day-fling-settled.txt). Four 3× crops are supplied as PNGs, with adjacent JPGs; JPG dimensions are capped at 1600 as requested. [Artifact audit](artifact_audit.txt).
+
+## Idle CPU and frames
+
+Method: gfxinfo reset; "'`/proc/<pid>/stat` utime+stime before/after; CLK_TCK=100; no UI interactions during each sample. CPU is percentage of one core. FPS is rendered frames / elapsed seconds, not display refresh rate. The inner list and detail samples both use the split list/detail layout (with different list scroll positions). [Helper used](idle_019b.sh), [list screen](60-inner-list.jpg), [detail screen](60-inner-detail.jpg).
+
+| View | Seconds | Frames | FPS | CPU / core | Evidence |
+|---|---:|---:|---:|---:|---|
+'"'''+ '\\n'.join(rows)+'''
+
+Low frame counts make gfxinfo's jank percentages unstable as an interaction-performance measure; raw gfxinfo files are retained. These samples establish the observed idle activity, not a comprehensive smoothness benchmark.
+
+## Final cleanup and state
+
+P&L columns were reset with 恢复默认; date is unsorted and 持仓市值 is descending. Original holdings and exact watchlist order are preserved. Widget refresh remains **15 分钟**. [Reset dialog](90-inner-reset-dialog.txt), [final P&L](90-inner-final-pnl.txt), [final P&L screenshot](90-inner-final-pnl.jpg), [integrity](data_integrity.txt), [widget setting](90-final-widget-settings.txt).
+
+Restored values: screen_off_timeout=30000, stay_on_while_plugged_in=2 (after "'`svc power stayon false`), accelerometer_rotation=0. Device override is **Optional.empty**, committed state OPENED. Final pulled APK again matches the expected size/hash. No background logcat process remained; no IME setting was changed. [Original settings](before_settings.txt), [final settings](final_settings.txt), [final APK hash](final_apk_sha.txt), [cleanup notes](cleanup_notes.txt).
+
+## Bugs / limitations
+
+No data-migration, merge-math, persistence, undo, or settled-page-offset failure was observed in the cited checks. Potential UX issue requiring a product decision: the current-price tag disappears during crosshair hold, so the requirement to keep both tags readable was not established. [Before](60-inner-detail.jpg), [during](50-inner-day-crosshair.jpg), [cover during](50-cover-day-crosshair.jpg).
+
+Unverified scope: night/after-hours widget runtime icons; explicit empty-date validation; cover add/reorder gestures (creation/reorder tested on inner, persisted results inspected on cover); optional cover idle measurements. No blanket PASS is assigned to those subcases.
+
+## Eight key screenshots
+
+1. [Baseline positions](00-before-inner-positions.jpg)
+2. [Final original positions](90-inner-final-positions.jpg)
+3. [Inner widget](10-inner-widget.jpg)
+4. [Cover widget](10-cover-widget.jpg)
+5. [Two MSFT lots](40-inner-two-lots.jpg)
+6. [Merged MSFT row](40-inner-msft-merged.jpg)
+7. [Cover settled older-day chart](50-cover-day-fling-settled.jpg)
+8. [Final P&L default sort](90-inner-final-pnl.jpg)
+'"'''
+(D/'CODEX_REPORT.md').write_text(report)
+print('Report written; missing JPGs:',missing)
+PY" in /Users/zyin/dev/market_viewer_verify_work
+ succeeded in 0ms:
+Report written; missing JPGs: []
+
+exec
+/bin/zsh -lc "python3 - <<'PY'
+from pathlib import Path
+import re
+D=Path('/Users/zyin/dev/market_viewer_verify_0.1.9d_shots')
+s=(D/'CODEX_REPORT.md').read_text()
+missing=[x for x in re.findall(r'\\]\\((["'^)]+)'"\\)',s) if not (D/x).exists()]
+print('Missing report targets:',missing)
+for n in [1,2,3]:
+ s=(D/f'30-cover-date-tap{n}.txt').read_text(); print('cover sort',n,re.findall(r\"'((?:IBKR|NVDA|MSFT))' ''\",s))
+print((D/'final_settings.txt').read_text().split('Registered processes:')[0])
+PY" in /Users/zyin/dev/market_viewer_verify_work
+ succeeded in 0ms:
+Missing report targets: []
+cover sort 1 ['MSFT', 'IBKR', 'NVDA']
+cover sort 2 ['IBKR', 'NVDA', 'MSFT']
+cover sort 3 ['IBKR', 'NVDA', 'MSFT']
+2026-12-10T07:01:51.126654-05:00
+settings get system screen_off_timeout
+30000
+
+settings get global stay_on_while_plugged_in
+2
+
+settings get system accelerometer_rotation
+0
+
+dumpsys device_state
+DEVICE STATE MANAGER (dumpsys device_state)
+  mCommittedState=Optional[DeviceState{identifier=3, name='OPENED', app_accessible=true, cancel_when_requester_not_on_top=false}]
+  mPendingState=Optional.empty
+  mBaseState=Optional[DeviceState{identifier=3, name='OPENED', app_accessible=true, cancel_when_requester_not_on_top=false}]
+  mOverrideState=Optional.empty
+  mDeviceStates={0=DeviceState{identifier=0, name='CLOSED', app_accessible=true, cancel_when_requester_not_on_top=false}, 1=DeviceState{identifier=1, name='TENT', app_accessible=true, cancel_when_requester_not_on_top=false}, 2=DeviceState{identifier=2, name='HALF_OPENED', app_accessible=false, cancel_when_requester_not_on_top=false}, 3=DeviceState{identifier=3, name='OPENED', app_accessible=true, cancel_when_requester_not_on_top=false}, 4=DeviceState{identifier=4, name='CONCURRENT_INNER_DEFAULT', app_accessible=true, cancel_when_requester_not_on_top=true}, 5=DeviceState{identifier=5, name='CONCURRENT_OUTER_DEFAULT', app_accessible=true, cancel_when_requester_not_on_top=false}}
+
+
+
+codex
+[Report and evidence]( /Users/zyin/dev/market_viewer_verify_0.1.9d_shots/CODEX_REPORT.md) saved.
+
+- APK size/hash verified.
+- Watchlist and original positions preserved.
+- MSFT merge, persistence, and undo verified; test lots removed.
+- Settings and P&L defaults restored.
+- Inner idle CPU: 0.1–1.2% of one core.
+
+Crosshair current-price-tag visibility and other untested subcases are explicitly flagged in the report.
+tokens used
+162,648
+[Report and evidence]( /Users/zyin/dev/market_viewer_verify_0.1.9d_shots/CODEX_REPORT.md) saved.
+
+- APK size/hash verified.
+- Watchlist and original positions preserved.
+- MSFT merge, persistence, and undo verified; test lots removed.
+- Settings and P&L defaults restored.
+- Inner idle CPU: 0.1–1.2% of one core.
+
+Crosshair current-price-tag visibility and other untested subcases are explicitly flagged in the report.
