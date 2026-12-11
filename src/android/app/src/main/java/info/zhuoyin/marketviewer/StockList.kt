@@ -16,6 +16,7 @@ import androidx.compose.ui.draw.*
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.*
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.*
@@ -25,8 +26,8 @@ import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun StockList(state: MarketState, list: LazyListState, openDetail: (Ticker) -> Unit, busy: Boolean, edit: Boolean, snack: SnackbarHostState, refresh: () -> Unit,
-              open: (String) -> Unit, toggleEdit: () -> Unit, restore: () -> Unit, move: (Ticker, Ticker) -> Unit, sidebar: Int, selected: String?, attemptFinished: Boolean, remove: (Ticker) -> Unit) {
+internal fun StockList(state: MarketState, list: LazyListState, openDetail: (Ticker) -> Unit, busy: Boolean, edit: Boolean, snack: SnackbarHostState, refresh: () -> Unit,
+              open: (String) -> Unit, toggleEdit: () -> Unit, restore: () -> Unit, move: (Ticker, Ticker) -> Unit, sidebar: Int, selected: String?, attemptFinished: Boolean, remove: (Ticker) -> Unit, geometry: SidebarRow? = null) {
     val ctx = androidx.compose.ui.platform.LocalContext.current
     val p = LocalPalette.current
     val clock = displayClock()
@@ -49,14 +50,27 @@ fun StockList(state: MarketState, list: LazyListState, openDetail: (Ticker) -> U
     val canvas = Color(if (sidebar == 0) p.canvas else if (p.dark) 0xff0e0e10.toInt() else 0xfff5f5f7.toInt())
     BoxWithConstraints(Modifier.fillMaxSize().background(canvas)) {
         val banner = state.quoteBanner(clock.millis(), attemptFinished)
-        val narrow = maxWidth < 360.dp
+        val paneWidth = maxWidth
+        val narrow = paneWidth < 360.dp
         PullToRefreshBox(isRefreshing = busy, onRefresh = refresh,
             modifier = Modifier.fillMaxSize()) {
             LazyColumn(state = list, contentPadding = PaddingValues(bottom = 16.dp), modifier = Modifier.fillMaxSize()) {
                 item(key = "header") {
                     Column(Modifier.semantics { customActions = listOf(CustomAccessibilityAction(ctx.getString(R.string.refresh)) { refresh(); true }) }.padding(start = 16.dp, top = 8.dp, bottom = 12.dp)) {
                         Label(ctx.getString(R.string.stocks), if (sidebar > 0) 26 else 34, p.text, weight = FontWeight.Bold, lineHeight = if (sidebar > 0) 29.sp else 38.sp, letterSpacing = (-.4).sp)
-                        Label(LocalDate.now(clock.withZone(ZoneId.systemDefault())).format(locale.dateFormat("MMMM d")), if (sidebar > 0) 22 else 34, p.secondary, Modifier.offset(y = (-2).dp), FontWeight.SemiBold, lineHeight = if (sidebar > 0) 25.sp else 38.sp, letterSpacing = (-.4).sp)
+                        val today = LocalDate.now(clock.withZone(ZoneId.systemDefault()))
+                        val fullDate = today.format(locale.dateFormat("MMMM d"))
+                        val dateText = if (sidebar > 0) {
+                            val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+                            val baseStyle = LocalTextStyle.current
+                            val fullWidth = with(density) {
+                                measurer.measure(fullDate, baseStyle.merge(androidx.compose.ui.text.TextStyle(fontSize = 22.sp,
+                                    fontWeight = FontWeight.SemiBold, letterSpacing = (-.4).sp, fontFeatureSettings = "tnum")),
+                                    maxLines = 1, softWrap = false).size.width.toDp()
+                            }
+                            if (16.dp + fullWidth > paneWidth - 100.dp - 8.dp) today.format(locale.dateFormat("MMM d")) else fullDate
+                        } else fullDate
+                        Label(dateText, if (sidebar > 0) 22 else 34, p.secondary, Modifier.offset(y = (-2).dp).testTag("listDate"), FontWeight.SemiBold, lineHeight = if (sidebar > 0) 25.sp else 38.sp, letterSpacing = (-.4).sp)
                         if (schedule?.session == Session.REGULAR) LiveStatus(schedule,false,null)
                         if (schedule != null && (sidebar > 0 || schedule.session != Session.REGULAR || schedule.window.early)) {
                             val tight = narrow || density.fontScale >= 1.2f
@@ -102,7 +116,7 @@ fun StockList(state: MarketState, list: LazyListState, openDetail: (Ticker) -> U
                 itemsIndexed(state.tickers, key = { _, ticker -> ticker.symbol }) { index, ticker ->
                     val quote = state.snapshot.availableQuote(ticker.symbol)
                     val row: @Composable () -> Unit = {
-                        StockRow(ticker, state.positions[ticker.symbol], quote, marketSchedule(ticker,quote?.venue ?: VenueInfo(),clock), narrow, sidebar, sidebar > 0 && ticker.symbol == selected, points, state.settings.invert,
+                        StockRow(ticker, state.positions[ticker.symbol], quote, marketSchedule(ticker,quote?.venue ?: VenueInfo(),clock), narrow, sidebar, geometry, sidebar > 0 && ticker.symbol == selected, points, state.settings.invert,
                             busy && quote == null && state.snapshot.attempted == 0L, index < state.tickers.lastIndex && (sidebar == 0 || (ticker.symbol != selected && state.tickers[index + 1].symbol != selected)), {
                                 if (quote != null) points = !points else scope.launch {
                                     snack.currentSnackbarData?.dismiss()
@@ -147,7 +161,7 @@ fun StockList(state: MarketState, list: LazyListState, openDetail: (Ticker) -> U
         }
         var menu by remember { mutableStateOf(false) }
         Box(Modifier.align(Alignment.TopEnd).padding(end = 16.dp, top = if (compact) 6.dp else 10.dp)) {
-            Row(Modifier.height(48.dp).drawBehind {
+            Row(Modifier.testTag("listActions").height(48.dp).drawBehind {
                 val h = 36.dp.toPx(); val y = (size.height - h) / 2
                 val origin = androidx.compose.ui.geometry.Offset(0f, y); val bounds = androidx.compose.ui.geometry.Size(size.width, h)
                 val radius = androidx.compose.ui.geometry.CornerRadius(h / 2)
@@ -218,17 +232,59 @@ internal fun android.content.Context.age(time: Long, now: Long = System.currentT
     }
 }
 
+private fun String.widthTemplate() = map { if (it.isDigit()) '0' else if (it == '-') '+' else it }.joinToString("")
+
+@Composable internal fun sidebarNeeds(state: MarketState): SidebarNeeds {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val density = LocalDensity.current
+    val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+    val base = LocalTextStyle.current
+    return remember(state.tickers, state.positions, state.snapshot, ctx, density) {
+        fun w(text: String, size: Int, weight: FontWeight = FontWeight.Normal, spacing: Float = 0f) = with(density) {
+            measurer.measure(text.widthTemplate(), base.merge(androidx.compose.ui.text.TextStyle(fontSize = size.sp, fontWeight = weight,
+                letterSpacing = spacing.sp, fontFeatureSettings = "tnum")), maxLines = 1, softWrap = false).size.width.toDp().value
+        }
+        val titles = listOf(Session.OVERNIGHT, Session.PRE_MARKET, Session.AFTER_HOURS).maxOf { w(it.title(ctx), 11, FontWeight.SemiBold) }
+        val awaiting = w(ctx.getString(R.string.session_awaiting_quote), 11)
+        var symbol = 0f; var price = 0f; var change = 0f; var line = 0f
+        for (t in state.tickers) {
+            val q = state.snapshot.availableQuote(t.symbol)
+            val pos = state.positions[t.symbol]
+            val shares = pos?.let { ctx.getString(R.string.pos_row_shares_short, decimal(it.shares)) }
+            symbol = maxOf(symbol, w(t.symbol, 17, FontWeight.Bold, -.2f) + (shares?.let { 5f + w(it, 10) + 10f } ?: 0f))
+            price = maxOf(price, w(formatPrice(q?.price), 16, FontWeight.SemiBold, -.1f))
+            change = maxOf(change, w(formatChange(q?.percent, true), 13, FontWeight.SemiBold, -.1f), w(formatChange(q?.change, false), 13, FontWeight.SemiBold, -.1f))
+            if (q != null) {
+                val extPrice = maxOf(w(formatPrice(q.price), 11, FontWeight.SemiBold), q.print?.let { w(formatPrice(it.price), 11, FontWeight.SemiBold) } ?: 0f)
+                val extPct = maxOf(w("+00.00%", 11, FontWeight.SemiBold), q.print?.let { w(formatChange(it.percentFrom(q), true), 11, FontWeight.SemiBold) } ?: 0f)
+                line = maxOf(line, 32f + 14f + titles + 4f + maxOf(extPrice + 4f + extPct, awaiting))
+            }
+            if (pos != null && shares != null) {
+                val value = q?.price?.times(pos.shares); val gain = value?.minus(pos.totalCost)
+                val pct = gain?.takeIf { pos.totalCost > 0 }?.let { " (${formatChange(it / pos.totalCost * 100, true)})" }.orEmpty()
+                line = maxOf(line, 32f + w(shares, 11) + w(" · " + money(value, q?.currency.orEmpty(), digits = 0), 11) + 8f +
+                    w(money(gain, q?.currency.orEmpty(), true, 0) + pct, 11))
+            }
+        }
+        SidebarNeeds(symbol, price, change, line)
+    }
+}
+
 @Composable
-private fun StockRow(ticker: Ticker, position: Position?, quote: Quote?, schedule: MarketSchedule?, narrow: Boolean, sidebar: Int, active: Boolean, points: Boolean, invert: Boolean,
+private fun StockRow(ticker: Ticker, position: Position?, quote: Quote?, schedule: MarketSchedule?, narrow: Boolean, sidebar: Int, geometry: SidebarRow?, active: Boolean, points: Boolean, invert: Boolean,
                      loading: Boolean, divider: Boolean, changeClick: () -> Unit, click: () -> Unit) {
     val ctx = androidx.compose.ui.platform.LocalContext.current
     val p = LocalPalette.current
     val market = p.market(quote?.percent, invert)
     val extended = quote.activePrint(schedule)
     val session = extended?.session ?: schedule.waitingSession(quote)
-    Box(Modifier.fillMaxWidth().height(if (session != null || position != null) 74.dp else if (sidebar > 0) 66.dp else 68.dp)
+    val s = ticker.symbol
+    val shares = position?.let { ctx.getString(R.string.pos_row_shares_short, decimal(it.shares)) }
+    val scale = if (geometry != null) LocalDensity.current.fontScale.coerceAtLeast(1f) else 1f
+    Box(Modifier.fillMaxWidth().height((if (session != null || position != null) 74.dp else if (sidebar > 0) 66.dp else 68.dp) * scale)
+        .testTag("stockRow_$s")
         .clickable(onClick = click)
-        .semantics { contentDescription = "${ticker.symbol}, ${ticker.name}, " +
+        .semantics { contentDescription = "$s, ${ticker.name}, " +
             (quote?.let { formatPrice(it.price) + ", " + formatChange(it.percent, true) } ?: ctx.getString(R.string.a11y_stock_row_unavailable)) }) {
         if (active) {
             val shape = RoundedCornerShape(12.dp)
@@ -238,46 +294,57 @@ private fun StockRow(ticker: Ticker, position: Position?, quote: Quote?, schedul
                 .border(.5.dp, Color(p.border), shape))
             Spacer(Modifier.align(Alignment.CenterStart).padding(start = 12.dp).size(3.dp, 28.dp).background(Color(p.accent), CircleShape))
         }
-        Row(Modifier.fillMaxSize().padding(bottom = if (session == null && position == null) 0.dp else 16.dp).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(if (narrow) 8.dp else 12.dp)) {
+        Row(Modifier.fillMaxSize().padding(bottom = (if (session == null && position == null) 0.dp else 16.dp) * scale).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(if (geometry != null || narrow) 8.dp else 12.dp)) {
             Column(Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.CenterVertically,horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                    Label(ticker.symbol, 17, p.text, weight = FontWeight.Bold, lineHeight = 21.sp, letterSpacing = (-.2).sp)
-                    if (session != null && position != null) Label(ctx.getString(R.string.pos_row_shares_short,decimal(position.shares)),10,p.secondary,
-                        Modifier.background(Color(p.elevated),RoundedCornerShape(4.dp)).padding(horizontal = 5.dp))
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Label(s, 17, p.text, Modifier.testTag("rowSymbol_$s"), FontWeight.Bold, lineHeight = 21.sp, letterSpacing = (-.2).sp)
+                    if (session != null && shares != null) Label(shares, 10, p.secondary,
+                        Modifier.testTag("rowShares_$s").background(Color(p.elevated), RoundedCornerShape(4.dp)).padding(horizontal = 5.dp))
                 }
-                Label(ticker.name, 13, p.secondary, Modifier.padding(top = 2.dp), lineHeight = 16.sp)
+                Label(ticker.name, 13, p.secondary, Modifier.padding(top = 2.dp).testTag("rowName_$s"), lineHeight = 16.sp)
             }
-            val width = when (sidebar) { 264 -> 0.dp; 304 -> 54.dp; 324 -> 60.dp; 360 -> 72.dp; else -> if (narrow) 60.dp else 76.dp }
-            if (loading) LoadingBar(Modifier.size(width, if (sidebar > 0) 30.dp else 34.dp)) else Canvas(Modifier.size(width, if (sidebar > 0) 30.dp else 34.dp)) {
-                Sparkline.draw(drawContext.canvas.nativeCanvas, size.width, size.height, density, quote, p, invert, false, true)
+            val width = geometry?.sparkline?.dp ?: if (narrow) 60.dp else 76.dp
+            if (width > 0.dp) {
+                val spark = Modifier.size(width, if (sidebar > 0) 30.dp else 34.dp).testTag("rowSpark_$s")
+                if (loading) LoadingBar(spark) else Canvas(spark) {
+                    Sparkline.draw(drawContext.canvas.nativeCanvas, size.width, size.height, density, quote, p, invert, false, true)
+                }
             }
-            Column(Modifier.width(if (narrow) 72.dp else 88.dp), horizontalAlignment = Alignment.End) {
+            Column(Modifier.width(geometry?.right?.dp ?: if (narrow) 72.dp else 88.dp).testTag("rowRight_$s"), horizontalAlignment = Alignment.End) {
                 if (loading) LoadingBar(Modifier.size(52.dp, 16.dp)) else Label(formatPrice(quote?.price), 16,
-                    if (quote == null) p.secondary else p.text, weight = FontWeight.SemiBold, lineHeight = 20.sp, letterSpacing = (-.1).sp)
+                    if (quote == null) p.secondary else p.text, Modifier.testTag("rowPrice_$s"), FontWeight.SemiBold, lineHeight = 20.sp, letterSpacing = (-.1).sp)
                 Spacer(Modifier.height(4.dp))
-                val cap = Modifier.size(if (narrow) 68.dp else 74.dp, 24.dp)
+                val cap = Modifier.size(geometry?.let { (it.right - 4).dp } ?: if (narrow) 68.dp else 74.dp, 24.dp).testTag("rowChange_$s")
                 if (loading) LoadingBar(cap) else Box(cap.clickable(onClick = changeClick).background(Color(market.fill), RoundedCornerShape(6.dp)).padding(horizontal = 6.dp), contentAlignment = Alignment.CenterEnd) {
-                    Label(formatChange(if (points) quote?.change else quote?.percent, !points), 13, market.text, weight = FontWeight.SemiBold, lineHeight = 16.sp, letterSpacing = (-.1).sp)
+                    Label(formatChange(if (points) quote?.change else quote?.percent, !points), 13, market.text, Modifier.testTag("rowChangeText_$s"), FontWeight.SemiBold, lineHeight = 16.sp, letterSpacing = (-.1).sp)
                 }
             }
         }
-        if (position != null && session == null) Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(18.dp).padding(horizontal = 16.dp)) {
+        if (position != null && shares != null && session == null) {
             val value = quote?.price?.times(position.shares)
             val gain = value?.minus(position.totalCost)
-            Label(ctx.getString(R.string.pos_row_shares_short,decimal(position.shares)) + " · " + money(value,quote?.currency.orEmpty(),digits = 0),11,p.secondary,Modifier.weight(1f))
+            val cur = quote?.currency.orEmpty()
             val percent = gain?.takeIf { position.totalCost > 0 }?.let { " (${formatChange(it/position.totalCost*100,true)})" }.orEmpty()
-            Label(money(gain,quote?.currency.orEmpty(),true,if (narrow) 0 else 2)+percent,11,p.market(gain,invert).stroke)
+            if (geometry != null) Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth().heightIn(min = 18.dp * scale).padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(0.dp), verticalAlignment = Alignment.CenterVertically) {
+                Label(shares, 11, p.secondary, Modifier.testTag("rowPosShares_$s"))
+                Label(" · " + money(value, cur, digits = 0), 11, p.secondary, Modifier.weight(1f).testTag("rowPosValue_$s"))
+                Spacer(Modifier.width(8.dp))
+                Label(money(gain, cur, true, 0) + percent, 11, p.market(gain, invert).stroke, Modifier.testTag("rowPosGain_$s"))
+            } else Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(18.dp).padding(horizontal = 16.dp)) {
+                Label(shares + " · " + money(value, cur, digits = 0), 11, p.secondary, Modifier.weight(1f))
+                Label(money(gain, cur, true, if (narrow) 0 else 2) + percent, 11, p.market(gain, invert).stroke)
+            }
         }
-        if (session != null) Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(18.dp).padding(horizontal = 16.dp),
-            verticalAlignment = Alignment.CenterVertically,horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            SessionIcon(session,10.dp)
-            Label(session.title(ctx),11,session.tint(p),Modifier.weight(1f),FontWeight.SemiBold)
-            if (extended == null) Label(ctx.getString(R.string.session_awaiting_quote),11,p.secondary)
+        if (session != null) Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth().heightIn(min = 18.dp * scale).padding(horizontal = 16.dp).testTag("rowSession_$s"),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            SessionIcon(session, 10.dp)
+            Label(session.title(ctx), 11, session.tint(p), Modifier.weight(1f).testTag("rowSessionTitle_$s"), FontWeight.SemiBold)
+            if (extended == null) Label(ctx.getString(R.string.session_awaiting_quote), 11, p.secondary, Modifier.testTag("rowSessionAwaiting_$s"))
             else {
-                Label(formatPrice(extended.price),11,p.text,weight = FontWeight.SemiBold)
+                Label(formatPrice(extended.price), 11, p.text, Modifier.testTag("rowSessionPrice_$s"), FontWeight.SemiBold)
                 val percent = extended.percentFrom(quote)
-                Label(formatChange(percent,true),11,p.market(percent,invert).stroke,weight = FontWeight.SemiBold)
+                Label(formatChange(percent, true), 11, p.market(percent, invert).stroke, Modifier.testTag("rowSessionPct_$s"), FontWeight.SemiBold)
             }
         }
         if (divider) HorizontalDivider(Modifier.align(Alignment.BottomCenter).padding(start = 16.dp), .5.dp, Color(p.divider))

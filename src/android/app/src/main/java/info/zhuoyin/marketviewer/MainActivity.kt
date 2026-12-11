@@ -14,6 +14,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.window.layout.WindowInfoTracker
 import androidx.window.layout.FoldingFeature
 import androidx.compose.foundation.layout.*
@@ -154,7 +155,9 @@ private fun MarketScreen(app: MarketApplication, state: MarketState, fold: Foldi
         val density = LocalDensity.current
         val hinge = fold?.takeIf { it.isSeparating && it.orientation == FoldingFeature.Orientation.VERTICAL }
         val hingeStart = hinge?.let { with(density) { it.bounds.left.toDp() } }?.takeIf { it in 280.dp..440.dp }
-        val sidebar = hingeStart ?: tier.dp
+        val needs = if (wide) sidebarNeeds(state) else SidebarNeeds(0f, 0f, 0f, 0f)
+        val row = sidebarRow(tier, maxWidth.value.toInt(), needs, hingeStart?.value?.toInt())
+        val sidebar = row.width.dp
         val gutter = if (hingeStart != null && hinge != null) with(density) { hinge.bounds.width().toDp().coerceAtLeast(1.dp) } else 1.dp
         val showDetail = wide || (explicit && !edit)
         val ticker = if (!wide && explicit) opened ?: selected else preview ?: selected
@@ -227,6 +230,7 @@ private fun MarketScreen(app: MarketApplication, state: MarketState, fold: Foldi
             val pnlPane = wide && (page == "PnL" || page == "Positions")
             val hideList = covered && !pnlPane || (!wide && showDetail && ticker != null)
             Box((if (wide) Modifier.width(sidebar) else Modifier.fillMaxWidth()).fillMaxHeight()
+                .testTag("watchlistPane")
                 .then(if (hideList) Modifier.clearAndSetSemantics {} else Modifier)) {
                 StockList(state, list, { next ->
                     if (!wide) {
@@ -237,12 +241,13 @@ private fun MarketScreen(app: MarketApplication, state: MarketState, fold: Foldi
                     openDetail(next)
                 }, busy, edit, snack, refresh, { searchDetail = null; newsRequested = it == "News"; page = it }, { if (pnlPane) closePage(); edit = !edit },
                     { restore = true }, { from, to -> scope.launch { app.store.move(from.symbol, to.symbol) } },
-                    tier, ticker?.symbol.takeUnless { pnlPane }, attemptFinished, remove)
+                    row.width, ticker?.symbol.takeUnless { pnlPane }, attemptFinished, remove, row.takeIf { wide })
             }
             if (wide) Spacer(Modifier.padding(start = sidebar).width(gutter).fillMaxHeight().background(Color(p.divider)))
             if (showDetail && (wide || ticker != null)) Box(Modifier.fillMaxSize()
-                .padding(start = if (wide) sidebar + gutter else 0.dp).background(Color(p.canvas))
-                .then(if (covered) Modifier.clearAndSetSemantics {} else Modifier), contentAlignment = Alignment.TopCenter) {
+                .padding(start = if (wide) sidebar + gutter else 0.dp)
+                .then(if (covered) Modifier.clearAndSetSemantics {} else Modifier.testTag("rightPane"))
+                .background(Color(p.canvas)), contentAlignment = Alignment.TopCenter) {
                 if (ticker != null) key(ticker.symbol) {
                     val markRead = if (wide) Modifier.pointerInput(ticker) {
                         awaitEachGesture {
@@ -276,7 +281,7 @@ private fun MarketScreen(app: MarketApplication, state: MarketState, fold: Foldi
             } else if (covered && page != "News") {
                 if (!pnlPane) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = .55f))
                     .clickable(interactionSource = null, indication = null, onClick = closePage))
-                val card = if (pnlPane) Modifier.padding(start = sidebar + gutter) else if (wide) Modifier.align(Alignment.Center).padding(24.dp).widthIn(max = 560.dp)
+                val card = if (pnlPane) Modifier.padding(start = sidebar + gutter).testTag("rightPane") else if (wide) Modifier.align(Alignment.Center).padding(24.dp).widthIn(max = 560.dp)
                     .heightIn(max = 720.dp).fillMaxHeight(.88f).clip(RoundedCornerShape(20.dp)) else Modifier
                 Box(card.fillMaxSize().background(Color(if (page == "Settings") p.grouped else p.canvas))
                     .pointerInput(Unit) {}) {
