@@ -77,17 +77,37 @@ internal fun Context.openNews(url: String): Boolean {
       catch (_: android.util.AndroidRuntimeException) { false }
 }
 
+/** Rows shown for one stock's own news, in the sheet and on the detail page (same cache, same items). */
+internal const val SymbolNewsShown = 8
+
+/** Sheet filter chips: "All" followed by every watchlist symbol, in watchlist order. */
+internal fun newsFilters(tickers: List<Ticker>): List<String> = listOf("All") + tickers.map(Ticker::symbol).distinct()
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun NewsScreen(state: MarketState, busy: Boolean, refresh: () -> Unit, close: () -> Unit) {
+fun NewsScreen(app: MarketApplication, state: MarketState, busy: Boolean, refresh: () -> Unit, close: () -> Unit) {
     val ctx = androidx.compose.ui.platform.LocalContext.current
     val p = LocalPalette.current
     val snack = remember { SnackbarHostState() }
     val openArticle = articleOpener(snack)
     var selected by rememberSaveable { mutableStateOf("All") }
-    val filters = listOf("All") + state.tickers.map { it.symbol }.filter { symbol -> state.snapshot.news.any { symbol in it.symbols } }
+    val filters = newsFilters(state.tickers)
     val filter = selected.takeIf { it in filters } ?: "All"
-    val articles = state.snapshot.news.filter { filter == "All" || filter in it.symbols }
+    val stock = filter.takeIf { it != "All" }
+    // The selected stock's own news, from the same per-symbol cache as DetailNews. Not re-filtered by tag:
+    // RSS fallback results carry no symbols.
+    var stockNews by remember(stock) { mutableStateOf<List<Article>?>(null) }
+    var stockFailed by remember(stock) { mutableStateOf(false) }
+    var stockRetry by remember(stock) { mutableIntStateOf(0) }
+    LaunchedEffect(stock, stockRetry) {
+        if (stock != null) {
+            stockFailed = false
+            try { stockNews = app.symbolHeadlines(stock, false) } catch (_: java.io.IOException) { stockFailed = true }
+        }
+    }
+    val articles = if (stock == null) state.snapshot.news else stockNews.orEmpty().take(SymbolNewsShown)
+    val skeleton = if (stock == null) busy && state.snapshot.news.isEmpty() else stockNews == null && !stockFailed
+    val list = remember(filter) { LazyListState() }
     ModalBottomSheet(onDismissRequest = close, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         scrimColor = Color.Black.copy(alpha = if (p.dark) .5f else .3f), containerColor = Color(p.surface), dragHandle = null, shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)) {
         Box(Modifier.fillMaxWidth().fillMaxHeight(.88f)) {
@@ -97,21 +117,28 @@ fun NewsScreen(state: MarketState, busy: Boolean, refresh: () -> Unit, close: ()
                     horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     filters.forEach { symbol ->
                         val active = filter == symbol
-                        Box(Modifier.clip(CircleShape).background(Color(if (active) p.text else p.elevated)).clickable { selected = symbol }
+                        Box(Modifier.testTag("newsChip-$symbol").clip(CircleShape).background(Color(if (active) p.text else p.elevated)).clickable { selected = symbol }
                             .height(28.dp).padding(horizontal = 12.dp), contentAlignment = Alignment.Center) {
                             Label(if (symbol == "All") ctx.getString(R.string.news_filter_all) else symbol, 13, if (active) p.canvas else p.secondary, weight = FontWeight.SemiBold)
                         }
                     }
                 }
                 HorizontalDivider(thickness = .5.dp, color = Color(p.divider))
-                if (state.snapshot.newsFailed || (!busy && state.snapshot.news.isEmpty())) {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                        Label(if (state.snapshot.news.isEmpty()) ctx.getString(R.string.news_unable_load) else ctx.getString(R.string.news_showing_saved), 14, p.secondary)
-                        TextButton(onClick = refresh) { Text(ctx.getString(R.string.action_retry)) }
+                if (stock == null) {
+                    if (state.snapshot.newsFailed || (!busy && state.snapshot.news.isEmpty())) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                            Label(if (state.snapshot.news.isEmpty()) ctx.getString(R.string.news_unable_load) else ctx.getString(R.string.news_showing_saved), 14, p.secondary)
+                            TextButton(onClick = refresh) { Text(ctx.getString(R.string.action_retry)) }
+                        }
+                    }
+                } else if (stockFailed) {
+                    Row(Modifier.fillMaxWidth().testTag("newsSheetFailed"), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                        Label(ctx.getString(R.string.news_unable_load), 14, p.secondary)
+                        TextButton(onClick = { stockRetry++ }) { Text(ctx.getString(R.string.action_retry)) }
                     }
                 }
-                LazyColumn(Modifier.weight(1f)) {
-                    if (busy && state.snapshot.news.isEmpty()) items(4) {
+                LazyColumn(Modifier.weight(1f), state = list) {
+                    if (skeleton) items(4) {
                         Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                 LoadingBar(Modifier.size(90.dp, 12.dp))
@@ -121,8 +148,12 @@ fun NewsScreen(state: MarketState, busy: Boolean, refresh: () -> Unit, close: ()
                             LoadingBar(Modifier.size(76.dp))
                         }
                     }
-                    items(articles, key = Article::link) { article ->
-                        ArticleRow(article, Modifier, true, 76.dp, openArticle) {
+                    if (stock != null && stockNews?.isEmpty() == true) item {
+                        Label(ctx.getString(R.string.detail_news_empty, stock), 14, p.secondary,
+                            Modifier.fillMaxWidth().testTag("newsSheetEmpty").padding(16.dp))
+                    }
+                    itemsIndexed(articles, key = { _, article -> article.link }) { index, article ->
+                        ArticleRow(article, Modifier.testTag("newsSheetItem-$index"), true, 76.dp, openArticle) {
                             val symbols = article.symbols.filter { key -> state.tickers.any { it.symbol == key } }.take(2)
                             if (symbols.isNotEmpty()) Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 symbols.forEach { symbol ->
@@ -218,7 +249,7 @@ fun NewsScreen(state: MarketState, busy: Boolean, refresh: () -> Unit, close: ()
             } else if (articles == null) Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 repeat(3) { LoadingBar(Modifier.fillMaxWidth(.7f).height(12.dp)) }
             } else if (articles.isNullOrEmpty()) Label(ctx.getString(R.string.detail_news_empty, symbol), 13, p.secondary, Modifier.padding(14.dp))
-            articles.orEmpty().take(8).forEachIndexed { index, article ->
+            articles.orEmpty().take(SymbolNewsShown).forEachIndexed { index, article ->
                 ArticleRow(article, Modifier.testTag("detailNewsItem-$index"), !compact, 56.dp, open) {}
                 Rule()
             }

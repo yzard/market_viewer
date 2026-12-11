@@ -21,7 +21,7 @@ class ArticleIntentTest {
         val article = Article("Market headline",url,"Fixture",0,null)
         val state = MarketState(snapshot = Snapshot(news = listOf(article)))
         ActivityScenario.launch(MainActivity::class.java).use { activity ->
-            activity.onActivity { it.setContent { NewsScreen(state,false,{}, {}) } }
+            activity.onActivity { it.setContent { NewsScreen(it.application as MarketApplication, state, false, {}, {}) } }
             var dispatched: Intent? = null
             val monitor = object : Instrumentation.ActivityMonitor() {
                 override fun onStartActivity(intent: Intent): Instrumentation.ActivityResult? {

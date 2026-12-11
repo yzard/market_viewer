@@ -30,6 +30,9 @@ open class MarketApplication : Application() {
         else yahoo.symbolNews(symbol).also { headlines.put(symbol, clock.millis() to it) }
     }
 
+    /** Test seam: the per-symbol cache outlives Activities, and connected tests share one process. */
+    internal fun clearSymbolHeadlines() = headlines.evictAll()
+
     internal suspend fun marketHeadlines(refresh: Boolean) = newsLock.withLock {
         val snapshot = store.state.first().snapshot
         if (!refresh && !snapshot.newsFailed && snapshot.newsFetched > 0 && clock.millis() - snapshot.newsFetched in 0 until 300_000L)

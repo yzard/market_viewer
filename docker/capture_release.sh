@@ -2,6 +2,31 @@
 set -euo pipefail
 pkg=info.zhuoyin.marketviewer
 suites=${MARKET_CAPTURE_SUITES:-round8}
+if [[ $suites == news-sheet || $suites == news-sheet-before ]]; then
+    dest=/screenshots/v0.1.9-news-sheet
+    mkdir -p "$dest"
+    adb shell cmd connectivity airplane-mode enable
+    adb shell cmd uimode night yes
+    adb shell cmd overlay disable --user 0 com.android.systemui.emulation.pixel_6
+    adb shell run-as "$pkg" rm -rf files/news-sheet
+    if [[ $suites == news-sheet-before ]]; then
+        phase=before
+        methods=(coverAllAndNvda innerPortraitAllAndNvda innerLandscapeAllAndNvda beforeCoverChips)
+    else
+        phase=after
+        methods=(coverAllAndNvda innerPortraitAllAndNvda innerLandscapeAllAndNvda afterCoverAmdRss afterInnerPortraitAmdRss afterCoverLoading afterCoverEmpty afterCoverFailed)
+    fi
+    for method in "${methods[@]}"; do
+        result=$(adb shell am instrument -w -e releaseShots yes -e newsPhase "$phase" -e class "$pkg.NewsSheetCapture#$method" "$pkg.test/$pkg.MarketTestRunner")
+        echo "$result"
+        [[ $result == *'OK ('* ]]
+    done
+    for name in $(adb shell run-as "$pkg" ls files/news-sheet | tr -d '\r'); do
+        [[ $name == *.png ]] || continue
+        adb exec-out run-as "$pkg" cat "files/news-sheet/$name" > "$dest/$name"
+    done
+    exit 0
+fi
 if [[ $suites == round8k-pane || $suites == round8k-pane-before ]]; then
     dest=/screenshots/v0.1.9-pane-width
     mkdir -p "$dest"
