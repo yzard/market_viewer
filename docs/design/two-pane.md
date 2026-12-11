@@ -77,6 +77,8 @@ When `foldingFeature != null && foldingFeature.orientation == FoldingFeature.Ori
 - If `foldingFeature.bounds.left` (converted to `dp`) falls within `[280.dp, 440.dp]`, optionally snap the sidebar width to `foldingFeature.bounds.left` and pad the divider gutter by `foldingFeature.bounds.width()` so the vertical pane divider aligns naturally with the physical hinge crease.
 - Otherwise, use the standard width-tier sidebar measurement below; never let a non-zero hinge occlusion cut across the ticker text or candlestick Y-axis.
 
+> **v0.1.9 Round 8k update:** Fixed sidebar width tiers in §3.1 below are superseded by [round8k-pane-width.md](round8k-pane-width.md) (30% window base clamped to `248–300 dp`, raised to measured row content, capped at `0.45 × W`).
+
 ---
 
 ## 3. Exact Pane & Component Measurements (`dp` / `sp`)
