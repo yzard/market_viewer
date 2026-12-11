@@ -1,0 +1,176 @@
+bash: cannot set terminal process group (336839): Inappropriate ioctl for device
+bash: no job control in this shell
+                  -`                     zyin@archlinux
+                 .o+`                    --------------
+                `ooo/                    OS: Arch Linux x86_64
+               `+oooo:                   Host: MS-7E59 (2.0)
+              `+oooooo:                  Kernel: Linux 7.3.7-arch1-1
+              -+oooooo+:                 Uptime: 1 day, 1 hour, 2 mins
+            `/:-:++oooo+:                Packages: 1 (appimage), 17 (flatpak), 1524 (pacman)
+           `/++++/+++++++:               Shell: bash 5.3.20
+          `/++++++++++++++:              Display (GSM5BCD): 3840x2160 @ 1.5x in 27", 60 Hz [External]
+         `/+++ooooooooooooo/`            Display (27GN950): 2160x3840 @ 1.5x in 27", 144 Hz [External]
+        ./ooosssso++osssssso+`           Display (PG27UCDM): 3840x2160 @ 1.5x in 27", 60 Hz [External]
+       .oossssso-````/ossssss+`          Desktop Environment: sway;wlroots
+      -osssssso.      :ssssssso.         Window Manager: Sway 1.12 (Wayland)
+     :osssssss/        osssso+++.        Theme: Breeze-Dark [GTK2], Breeze [GTK3/4]
+    /ossssssss/        +ssssooo/-        Icons: breeze-dark [GTK2/3/4]
+  `/ossssso+/:-        -:/+osssso+-      Font: Noto Sans (10pt) [GTK2/3/4]
+ `+sso+:-`                 `.-/+oso:     Cursor: breeze (36px)
+`++:.                           `-/+/    Terminal: grok-bot
+.`                                 `/    CPU: AMD Ryzen 7 9800X3D (16) @ 5.27 GHz
+                                         GPU 1: AMD Radeon 610M [Integrated]
+                                         GPU 2: NVIDIA GeForce RTX 5090 [Discrete]
+                                         Memory: 4.03 GiB / 60.23 GiB (7%)
+                                         Swap: Disabled
+                                         Disk (/): 724.76 GiB / 914.83 GiB (79%) - ext4
+                                         Disk (/mnt/game): 598.41 GiB / 915.82 GiB (65%) - ext4
+                                         Local IP (enp7s0): 192.168.1.20/24
+                                         Locale: en_US.UTF-8
+                                         
+                                         [40m   [41m   [42m   [43m   [44m   [45m   [46m   [47m   [m
+                                         [100m   [101m   [102m   [103m   [104m   [105m   [106m   [107m   [m
+root agent idle; waiting for 1 background task(s) to finish
+Running `./build_android.sh verify` to compile the app and tests, run unit tests, and check Android lint. I'll process the results once it finishes.
+Waiting for `./build_android.sh verify` to finish so I can inspect the 6 unit test failures and lint report.
+Fixed the 6 unit test failures (IEEE 754 single-lot average precision in `Positions.kt`, stacked-row gap/height handling in `WidgetFit`, and `WidgetFitTest` expectations for `R=24` and the `PREFER_CHANGE` transition). Re-running `./build_android.sh verify` now.
+All 148 unit tests passed. Fixed the single lint error in `PortfolioScreen.kt` and re-running `./build_android.sh verify` and `./build_android.sh assemble-debug`.
+`./build_android.sh verify` (148 unit tests, 0 lint errors) and `assemble-debug` passed. Now running `./build_android.sh instrumented-test` on the Pixel 6 API 35 Docker emulator.
+Fixed the `IntrinsicSize.Min` + `BoxWithConstraints` crash in `LotTable.kt` (using `drawBehind` for the draft accent bar instead) and the mid-swipe touch release target in `ChartCrosshairAndSwipeTest.kt`. Cleaned up the prior container and re-running `verify` + `instrumented-test`.
+Diagnosed and fixed all 6 root causes behind the 12 instrumented test failures (clearing semantics behind the search pick overlay in `LotTable.kt`, preventing `app.live` quote leakage from Dec 9 test fixtures, fixing mid-drag Compose idling and IME back dismissal in `LotTableDeviceTest.kt`, adjusting swipe coordinates in `PnlTableDeviceTest.kt`, and measuring the widest symbol row gap in `WidgetPreviewTest.kt`). Re-running `verify`, `assemble-debug`, and `instrumented-test` now.
+Fixed the remaining 4 instrumented test failures (clicking the non-editable search result row in `LotTableDeviceTest.kt` and removing the `show_ime_with_hard_keyboard` reset race in `Round8DeviceTest.kt`). Re-running `./build_android.sh instrumented-test` now.
+66/68 connected tests passed on the previous run. Fixed the final 2 test issues in `LotTableDeviceTest.kt` (scoping the AMD pick matcher inside `lotPickOverlay` for two-pane width and handling IME dismissal before `BackHandler`). Re-running `./build_android.sh instrumented-test` now.
+All 68 connected tests plus exact-alarm, idle-redraw (0 frames on list, detail, detail-expanded, pnl, and positions), and Chinese system locale checks passed. Now capturing all round 8g `after` screenshots on the emulator.
+Fixed the mid-drag screenshot capture in `LotTableDeviceTest.kt` and re-running the round 8g `after` screenshot capture suite on the emulator.
+Captured all 42 `before` screenshots from `f497711` via a temporary worktree (now removed) and applied a small 2-line CJK readout height polish in [DayChart.kt](file:///home/zyin/dev/market_viewer/src/android/app/src/main/java/info/zhuoyin/marketviewer/DayChart.kt#L124-L127). Waiting for `./build_android.sh verify && ./build_android.sh assemble-debug` to finish before refreshing the `after` screenshots and running the final instrumented suite.
+Verified `./build_android.sh verify` (148 unit tests, 0 lint errors / 84 warnings) and `./build_android.sh assemble-debug` (13,111,158 bytes, SHA-256 `1fcccd9fd3e2da25307b3adf11b366dc02a245129ebf93668031bf152e2bd998`). Waiting for the refreshed `after` screenshot capture to finish.
+Refreshed all 98 `after` screenshots (confirming the CJK 2-line chart readout now sits cleanly above the chart canvas with zero clipping) and verified all 140 PNGs are under 300 KB (max 215,496 bytes). Waiting for the final `./build_android.sh instrumented-test` run to finish.
+### Tip, Commits, and Git Status
+- **Local tip:** `53aba5d` on `main` (base `f497711`; version kept at `0.1.9`, `versionCode = 10`).
+- **Commits (local only; nothing pushed, no remotes added):**
+  1. `59ce2f5` — `Specify round 8g P&L open date, lots edit table, 2x2 fonts, and chart/sort fixes` (5 round 8g design specs + 16 round 8g mockup files).
+  2. `8f8b8c5` — `Implement round 8g P&L open date, lot editing, 2x2 scaling, and chart fixes` (production code, strings, unit + instrumented tests, capture harness).
+  3. `53aba5d` — `Add round 8g screenshots and verification evidence` (140 PNGs + `MANIFEST.md` in [docs/screenshots/v0.1.9-pnl-opendate/MANIFEST.md](file:///home/zyin/dev/market_viewer/docs/screenshots/v0.1.9-pnl-opendate/MANIFEST.md)).
+- **`git status -sb`:** `## main...origin/main [ahead 23]` (clean working tree).
+
+---
+
+### Debug APK
+- **Path:** [market-viewer-0.1.9-debug.apk](file:///home/zyin/dev/market_viewer/dist/android/debug/market-viewer-0.1.9-debug.apk)
+- **Size:** `13,111,158` bytes
+- **SHA-256:** `1fcccd9fd3e2da25307b3adf11b366dc02a245129ebf93668031bf152e2bd998`
+
+---
+
+### Verification: Tests, Lint, and Idle Frames
+All three commands (`./build_android.sh verify`, `./build_android.sh assemble-debug`, `./build_android.sh instrumented-test`) passed cleanly on the API 35 Pixel 6 Docker emulator (`America/New_York`):
+- **Unit tests:** `148 / 148` passed (`0` failed, `0` skipped) — includes [PnlTableTest.kt](file:///home/zyin/dev/market_viewer/tests/android/unit/PnlTableTest.kt) (16: `pnlTable.v1` v1→v2 migration, chronological `open_date` sort, 3rd-tap sort reset), [LotsTest.kt](file:///home/zyin/dev/market_viewer/tests/android/unit/LotsTest.kt) (28: lot merge, weighted average, earliest date, per-lot split adjustment, `positions.v1`→`positions.v2` migration, order persistence, single-lot delete & undo), [LotTableStateTest.kt](file:///home/zyin/dev/market_viewer/tests/android/unit/LotTableStateTest.kt) (10: always-last entry row after pick, draft validation/commit, reorder/delete invariants), [WidgetFitTest.kt](file:///home/zyin/dev/market_viewer/tests/android/unit/WidgetFitTest.kt) (8), [ChartGutterTest.kt](file:///home/zyin/dev/market_viewer/tests/android/unit/ChartGutterTest.kt) (4), plus all existing suites (`82` tests).
+- **Connected Android tests:** `68 / 68` passed (`0` failed, `0` skipped) — includes [PnlTableDeviceTest.kt](file:///home/zyin/dev/market_viewer/tests/android/instrumented/PnlTableDeviceTest.kt) (12), [LotTableDeviceTest.kt](file:///home/zyin/dev/market_viewer/tests/android/instrumented/LotTableDeviceTest.kt) (11), [ChartCrosshairAndSwipeTest.kt](file:///home/zyin/dev/market_viewer/tests/android/instrumented/ChartCrosshairAndSwipeTest.kt) (3), [HostedWidgetTest.kt](file:///home/zyin/dev/market_viewer/tests/android/instrumented/HostedWidgetTest.kt) (incl. `smallWidgetScrollFitsPageOneExactly`), [WidgetPreviewTest.kt](file:///home/zyin/dev/market_viewer/tests/android/instrumented/WidgetPreviewTest.kt), [PositionFlowTest.kt](file:///home/zyin/dev/market_viewer/tests/android/instrumented/PositionFlowTest.kt), [Round8DeviceTest.kt](file:///home/zyin/dev/market_viewer/tests/android/instrumented/Round8DeviceTest.kt), and prior suites.
+- **Other instrumentation checks:** `3 / 3` passed — Exact alarm access (`1/1`), Idle redraw (`1/1`), Chinese system locale (`1/1`).
+- **Android Lint:** `0` errors, `84` warnings.
+- **Idle frames ([instrumented-idle.tsv](file:///home/zyin/dev/market_viewer/build/android/v019/instrumented-idle.tsv)):**
+
+| Screen | Frames | Elapsed (ms) |
+| --- | ---: | ---: |
+| `list` | 0 | 8000 |
+| `detail` | 0 | 8000 |
+| `detail-expanded` | 0 | 8001 |
+| `pnl` | 0 | 8000 |
+| `positions` | 0 | 8000 |
+
+---
+
+### Screenshots & Manifests
+Identical copies (`diff -rq` clean; `140` PNGs + `MANIFEST.md` = `141` files) written to:
+- Repo: [docs/screenshots/v0.1.9-pnl-opendate/MANIFEST.md](file:///home/zyin/dev/market_viewer/docs/screenshots/v0.1.9-pnl-opendate/MANIFEST.md)
+- Notes: [MANIFEST.md](file:///home/zyin/market_viewer_notes/v0.1.9-pnl-opendate/shots/MANIFEST.md)
+
+Every PNG is `< 300,000` bytes (largest is `pnl-r8g-sort-reset-cover-zh.png` at `215,496` bytes). Breakdown:
+- **P&L table (18 PNGs):** `pnl-r8g-{default,edit-sheet,sorted-open-date,scrolled-frozen}-{cover,inner}-{zh,en}.png` (16) + `pnl-r8g-sort-reset-{cover-zh,inner-en}.png` (2).
+- **Lots edit table & merged P&L (35 PNGs):** `lots-r8g-{edit-table,magnifier-search,date-picker,pnl-merged,edit-multilot,entry-after-pick,row-buttons,reordered}-{cover,inner}-{zh,en}.png` (32) + `lots-r8g-reorder-lifted-cover-zh.png` (1) + `lots-r8g-delete-undo-cover-{zh,en}.png` (2).
+- **2×2 widgets before `f497711` vs after `8f8b8c5` (62 PNGs):** `before-2x2-*` (30) and `after-2x2-*` (32) across `reference` (168×162), `cover` (132×140), `cover-4x5` (152×180), `inner-portrait` (168×200), `inner-landscape` (196×156), tall cells (`132x200`, `132x240`, `152x240`, `168x260`, `196x300`, `220x360`), and Fold sizes `fold-inner-257x217` and `fold-cover-272x234` (both `overnight` and `regular`, in `en-dark` and `zh-light`), plus 4-digit stress shots `after-2x2-fold-{inner,cover}-stress4digit-en-dark.png`.
+- **Detail chart crosshair before vs after (15 PNGs):** `chart-r8g-{before,after}-crosshair-today-{cover,inner}-{zh,en}.png` (8), `chart-r8g-{before,after}-crosshair-history-{cover,inner}-zh.png` (4), `chart-r8g-{before,after}-crosshair-1m-cover-en.png` (2), `chart-r8g-after-scrub-history-cover.png` (1).
+- **Detail chart swipe before vs after (10 PNGs):** `chart-r8g-{before,after}-swipe-{mid,settled}-{cover,inner}.png` (8) + `chart-r8g-{before,after}-swipe-tail-cover.png` (2).
+
+---
+
+### Migrations
+- **`pnlTable.v1` schema `1 → 2` ([PnlTablePrefs.kt](file:///home/zyin/dev/market_viewer/src/android/app/src/main/java/info/zhuoyin/marketviewer/PnlTablePrefs.kt)):**
+  - Added `PnlColumn.OPEN_DATE` (96 dp default, 64–140 dp clamp) immediately after `AVG_COST`.
+  - When decoding stored prefs with `version < 2` and `OPEN_DATE` absent from `order`, `normalized()` inserts `OPEN_DATE` immediately after `AVG_COST` (or right after `SYMBOL` if `AVG_COST` was missing) and upgrades `version` to `2` without altering existing column order, hidden flags, custom widths, or sort state.
+  - Serializes with `encodeDefaults = true` so `"version":2` is always written.
+  - Removed the secondary open-date line under the ticker in [PnlTableCells.kt](file:///home/zyin/dev/market_viewer/src/android/app/src/main/java/info/zhuoyin/marketviewer/PnlTableCells.kt) and compacted table rows from `56 dp` to `48 dp` in [PnlHoldingsTable.kt](file:///home/zyin/dev/market_viewer/src/android/app/src/main/java/info/zhuoyin/marketviewer/PnlHoldingsTable.kt).
+- **`positions.v1 → positions.v2` ([Positions.kt](file:///home/zyin/dev/market_viewer/src/android/app/src/main/java/info/zhuoyin/marketviewer/Positions.kt), [MarketStore.kt](file:///home/zyin/dev/market_viewer/src/android/app/src/main/java/info/zhuoyin/marketviewer/MarketStore.kt), [MarketApplication.kt](file:///home/zyin/dev/market_viewer/src/android/app/src/main/java/info/zhuoyin/marketviewer/MarketApplication.kt)):**
+  - `positions.v2` stores `LotBook(version = 2, lots: List<Lot>)` where each `Lot` carries `id`, `symbol`, `shares`, `unitCost`, `totalCost`, mandatory ISO `date`, `adjustedFor`, and `dismissedFor`.
+  - Eager idempotent migration runs in `MarketApplication.onCreate()`: converts every valid v1 `Position` into a `Lot` (preserving `shares`, `unitCost`, `totalCost`, `date` or falling back to `today`, `adjustedFor`, `dismissedFor`), ordered by watchlist order followed by unwatched symbols A→Z.
+  - Leaves `positions.v1` intact (read-only rollback safety); corrupt `positions.v2` JSON is backed up to `positions.v2.corrupt` instead of crashing.
+  - [Portfolio.kt](file:///home/zyin/dev/market_viewer/src/android/app/src/main/java/info/zhuoyin/marketviewer/Portfolio.kt) merges lots per ticker (`Σshares`, `ΣtotalCost`, weighted `avgCost = ΣtotalCost / Σshares`, earliest `openDate`), applies split adjustments per lot (`event.date > lot.date`), and computes YTD and Today P&L per lot before summing.
+  - [LotTable.kt](file:///home/zyin/dev/market_viewer/src/android/app/src/main/java/info/zhuoyin/marketviewer/LotTable.kt) implements the 4-column `代码 | 成本价 | 数量 | 持仓日期` table with always-last empty entry row, pick-mode search converting the entry row into a `Draft` row and spawning a fresh entry row beneath, immediate drag-handle reorder (persisted as `LotBook.lots` order), and per-row delete with Undo snackbar.
+
+---
+
+### 2×2 Widget Font Sizes and Row Counts per Window
+Implemented the continuous grow ladder (`1.36` down to `1.00` in `0.02` steps, `VMIN = 2 dp`, `PREFER_CHANGE = 0.16`, `SPARK_MAX_W = 40`, `SPARK_MAX_H = 21`) in [WidgetFit.kt](file:///home/zyin/dev/market_viewer/src/android/app/src/main/java/info/zhuoyin/marketviewer/WidgetFit.kt) and [StockWidget.kt](file:///home/zyin/dev/market_viewer/src/android/app/src/main/java/info/zhuoyin/marketviewer/StockWidget.kt). Real-device emulator measurements (`420 dpi`, `28 dp` corner radius, before `f497711` → after `8f8b8c5`):
+
+| Window (dp) | Session | Rows (before → after) | Before fonts (`sym/sess/price/chg` sp) | After fonts (`sym/sess/price/chg` sp) | Sparkline after (dp) | Min visible gap (dp) |
+| --- | --- | ---: | --- | --- | ---: | ---: |
+| `reference` (168×162) | overnight | 5 → 5 | 11.0 / 8.5 / 10.5 / 8.0 | 11.0 / 8.5 / 10.5 / 8.0 | 31×17 | 7.6 → 5.0 |
+| `cover` (132×140) | overnight | 4 → 4 | 8.5 / 7.5 / 8.5 / 7.0 | 8.5 / 7.5 / 8.5 / 7.0 | 19×13 | 3.8 → 3.8 |
+| `cover-4x5` (152×180) | overnight | 5 → 5 | 10.0 / 8.0 / 10.0 / 8.0 | 10.0 / 8.0 / 10.0 / 8.0 | 26×14 | 5.0 → 5.0 |
+| `inner-portrait` (168×200) | overnight | 5 → 5 | 11.0 / 8.5 / 10.5 / 8.0 | 11.0 / 8.5 / 10.5 / 8.0 | 31×17 | 6.9 → 5.0 |
+| `inner-landscape` (196×156) | overnight | 4 → 4 | 12.5 / 9.5 / 11.5 / 9.0 | 13.5 / 10.5 / 12.5 / 9.5 | 29×16 | 17.1 → 7.2 |
+| `132x200` | overnight | 5 → 5 | 8.5 / 7.5 / 8.5 / 7.0 | 8.5 / 7.5 / 8.5 / 7.0 | 19×13 | 3.8 → 3.8 |
+| `132x240` | overnight | 5 → 5 | 8.5 / 7.5 / 8.5 / 7.0 | 8.5 / 7.5 / 8.5 / 7.0 | 19×13 | 3.8 → 3.8 |
+| `152x240` | overnight | 5 → 5 | 10.0 / 8.0 / 10.0 / 8.0 | 10.0 / 8.0 / 10.0 / 8.0 | 26×14 | 5.0 → 5.0 |
+| `168x260` | overnight | 5 → 5 | 11.0 / 8.5 / 10.5 / 8.0 | 11.0 / 8.5 / 10.5 / 8.0 | 31×17 | 5.0 → 5.0 |
+| `196x300` | overnight | 5 → 5 | 13.5 / 10.5 / 12.5 / 9.5 | 13.5 / 10.5 / 12.5 / 9.5 | 29×16 | 7.2 → 7.2 |
+| `220x360` | overnight | 5 → 5 | 14.5 / 11.0 / 13.5 / 10.5 | 16.0 / 12.0 / 14.5 / 11.5 | 29×16 | 10.7 → 8.4 |
+| `fold-inner` (257×217) | overnight | 5 → 5 | 12.5 / 9.5 / 11.5 / 9.0 | **15.5 / 12.0+chg / 14.5 / 11.0** | 30×16 | 44.6 → 8.4 |
+| `fold-cover` (272×234) | overnight | 5 → 5 | 13.0 / 10.0 / 12.0 / 9.5 | **17.0 / 12.5+chg / 15.5 / 12.0** | 34×18 | 48.0 → 8.8 |
+| `fold-inner` (257×217) | regular | 5 → 5 | 12.5 / 9.5 / 11.5 / 9.0 | **15.5 / 12.0 / 14.5 / 11.0** | 40×21 | — |
+| `fold-cover` (272×234) | regular | 5 → 5 | 13.0 / 10.0 / 12.0 / 9.5 | **17.0 / 12.5 / 15.5 / 12.0** | 40×21 | — |
+| `fold-inner` (257×217) | 4-digit stress | — → 5 | — | 15.5 / 11.5+chg / 14.0 / 11.0 | 29×16 | — → 8.8 |
+| `fold-cover` (272×234) | 4-digit stress | — → 5 | — | 16.5 / 12.5+chg / 15.0 / 12.0 | 30×16 | — → 8.4 |
+
+---
+
+### Why the 2×2 Widget List Scrolls
+Scrolling is **intentional**: `StockWidget`'s `RemoteViewsService` adapter exposes the entire watchlist (`state.tickers.size`), while `WidgetFit` sizes each row so that `rows` (4–5, capped at 5 on tall 2×2 cells) fill the corner-safe `ListView` viewport height to the pixel (`list.getChildAt(list.childCount - 1).bottom == list.height`). When a user has more than 5 tickers, page 1 displays 5 whole unclipped rows and the remaining tickers remain reachable by scrolling the `ListView` (verified by `HostedWidgetTest.smallWidgetScrollFitsPageOneExactly`).
+
+---
+
+### Crosshair Fix
+- **Observation on `f497711`:** While scrubbing, `DayChart` drew only a vertical dashed line (no horizontal crosshair line and no crosshair price chip), while leaving the right-axis reference price tag (`134.97`/`132.82`) baked into the static `Picture` backdrop AND leaving the historical blue `Now`/`现价` label drawn right over static grid ticks.
+- **Fix ([DayChart.kt](file:///home/zyin/dev/market_viewer/src/android/app/src/main/java/info/zhuoyin/marketviewer/DayChart.kt), [CandleChart.kt](file:///home/zyin/dev/market_viewer/src/android/app/src/main/java/info/zhuoyin/marketviewer/CandleChart.kt)):** Introduced pure `gutterTags()` + `GutterTagsKey` semantics, moved the reference price tag out of the `Picture` backdrop into the live overlay pass gated on `selection == null`, gated historical `Now` and `CandleChart` base tags on `selection == null`, and rendered a horizontal dashed crosshair line + high-contrast inverted crosshair price pill (`p.text` fill, `p.canvas` bold text) clamped within the price pane while scrubbing.
+
+---
+
+### P&L Sort Cycle Rule
+Implemented in [PnlTablePrefs.kt](file:///home/zyin/dev/market_viewer/src/android/app/src/main/java/info/zhuoyin/marketviewer/PnlTablePrefs.kt) (`defaultSort()` and `sort()`) and [PnlHoldingsTable.kt](file:///home/zyin/dev/market_viewer/src/android/app/src/main/java/info/zhuoyin/marketviewer/PnlHoldingsTable.kt):
+- Default sort is `MARKET_VALUE` descending (`持仓市值 ▾`), or `SYMBOL` ascending (`代码 ▴`) if `MARKET_VALUE` is hidden.
+- **Non-default column:**
+  - Tap 1 → column's first direction (`SYMBOL` / `OPEN_DATE`: ascending; all numeric columns: descending).
+  - Tap 2 → flip direction.
+  - Tap 3 → restore `defaultSort()`, persist to `pnlTable.v1`, and announce the reset for accessibility.
+- **Default column itself:** toggles between descending and ascending only (no redundant 3rd-tap no-op), and tapping a different column starts that column at Tap 1.
+
+---
+
+### Chart Swipe Fix
+- **Root cause confirmed on `f497711`:** `chart-r8g-before-swipe-tail-cover.png` (200 ms after release) showed the `HorizontalPager` still visibly mid-snap (`VERNIGHT` clipped on the left, adjacent page peeking on the right), and `chart-r8g-before-swipe-mid-cover.png` showed mismatched vertical chart tops between today (2-line OHLC) and historical days (1-line `vs close`) with zero `pageSpacing`.
+- **Fix ([DayChart.kt](file:///home/zyin/dev/market_viewer/src/android/app/src/main/java/info/zhuoyin/marketviewer/DayChart.kt), [TradeDayPager.kt](file:///home/zyin/dev/market_viewer/src/android/app/src/main/java/info/zhuoyin/marketviewer/TradeDayPager.kt)):** Reserved a uniform readout slot height (`readoutHeight`) across all `DayChart` pages (using default 11 sp font metrics with CJK sample `"开 Ag"` so 2-line Chinese readouts never clip), set `verticalAlignment = Alignment.Top`, `pageSpacing = 16.dp`, and critically damped `spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMedium)` snap fling behavior (`PagerStatusKey` semantics verified in `ChartCrosshairAndSwipeTest` — settles within ≤360 ms with `0.000` residual offset and identical canvas bounds).
+
+---
+
+### Caveats
+1. **No physical Z Fold 8 hardware:** All screenshots and tests ran on the API 35 Pixel 6 Docker emulator simulating cover (`345×840 dp`) and inner (`1100×840 dp`) displays plus real Fold 2×2 bounds (`257×217 dp`, `272×234 dp`). Physical Fold 8 home-screen captures and Fold 8 `screenrecord` MP4s could not be recorded on this host.
+2. **Pure JVM unit tests (no Robolectric dependency):** `WidgetFit` was factored with an injectable text-width measurer (`Cell.fitWith(...)`) so pure JVM unit tests run offline in [WidgetFitTest.kt](file:///home/zyin/dev/market_viewer/tests/android/unit/WidgetFitTest.kt) while real Android `TextPaint` + `RemoteViews.apply` rendering is verified on-device in [WidgetPreviewTest.kt](file:///home/zyin/dev/market_viewer/tests/android/instrumented/WidgetPreviewTest.kt) and [WidgetComparison.kt](file:///home/zyin/dev/market_viewer/tests/android/instrumented/WidgetComparison.kt).
+3. **`PREFER_CHANGE = 0.16f` width transition:** As designed in `round8g-2x2-fonts-spacing.md` §1.3, when widening crosses the threshold where `session %` fits within 2 sp of the no-change layout (e.g., `248 → 252 dp` at `h=240`), symbol size deliberately trades up to 2 sp (`17.0 → 15.0 sp`) to display the session percentage; within fixed `showSessionChange`, symbol size is strictly monotonic with width.
+4. **Visible gap vs widest ticker:** In the 2×2 geometry table, `Min visible gap` (`8.4–8.8 dp` on `257×217`/`272×234`) is measured across the first 5 visible rows (`VOO`, `QQQ`, `IBKR`, `NVDA`, `SPCX`), while `WidgetFit` reserves symbol width for the widest watchlist tickers (`AMZN`/`META`/`GOOG`), keeping their gap tight (`~5 dp`) without clipping when scrolled.
+
+---
+
+### Processes & Cleanup
+- Temporary `f497711` git worktree removed (`git worktree list` shows only `/home/zyin/dev/market_viewer`).
+- Zero `market-viewer` Docker containers running (`docker ps` shows only unrelated pre-existing containers).
+- Zero emulator, `qemu`, `adb`, or `gradle` processes running; pre-existing interactive `agy` PID `215925` left untouched.

@@ -1,0 +1,53 @@
+bash: cannot set terminal process group (907071): Inappropriate ioctl for device
+bash: no job control in this shell
+                  -`                     zyin@archlinux
+                 .o+`                    --------------
+                `ooo/                    OS: Arch Linux x86_64
+               `+oooo:                   Host: MS-7E59 (2.0)
+              `+oooooo:                  Kernel: Linux 7.3.5-arch1-1
+              -+oooooo+:                 Uptime: 15 days, 9 hours, 23 mins
+            `/:-:++oooo+:                Packages: 1 (appimage), 17 (flatpak), 1521 (pacman)
+           `/++++/+++++++:               Shell: bash 5.3.20
+          `/++++++++++++++:              Display (27GN950): 2160x3840 @ 1.5x in 27", 144 Hz [External]
+         `/+++ooooooooooooo/`            Display (GSM5BCD): 3840x2160 @ 1.5x in 27", 60 Hz [External]
+        ./ooosssso++osssssso+`           Display (PG27UCDM): 3840x2160 @ 1.5x in 27", 60 Hz [External]
+       .oossssso-````/ossssss+`          Desktop Environment: sway;wlroots
+      -osssssso.      :ssssssso.         Window Manager: Sway 1.12 (Wayland)
+     :osssssss/        osssso+++.        Theme: Breeze-Dark [GTK2], Breeze [GTK3/4]
+    /ossssssss/        +ssssooo/-        Icons: breeze [GTK2/3/4]
+  `/ossssso+/:-        -:/+osssso+-      Font: Noto Sans (10pt) [GTK2/3/4]
+ `+sso+:-`                 `.-/+oso:     Cursor: breeze (36px)
+`++:.                           `-/+/    Terminal: xterm-256color
+.`                                 `/    CPU: AMD Ryzen 7 9800X3D (16) @ 5.27 GHz
+                                         GPU 1: AMD Radeon 610M [Integrated]
+                                         GPU 2: NVIDIA GeForce RTX 5090 [Discrete]
+                                         Memory: 5.68 GiB / 60.23 GiB (9%)
+                                         Swap: Disabled
+                                         Disk (/): 759.19 GiB / 914.83 GiB (83%) - ext4
+                                         Disk (/mnt/game): 598.41 GiB / 915.82 GiB (65%) - ext4
+                                         Local IP (enp7s0): 192.168.1.20/24
+                                         Locale: en_US.UTF-8
+                                         
+                                         [40m   [41m   [42m   [43m   [44m   [45m   [46m   [47m   [m
+                                         [100m   [101m   [102m   [103m   [104m   [105m   [106m   [107m   [m
+Completed the **v0.1.6 Fold-8 polish** design pass exclusively under `docs/design/**` (zero Kotlin/XML edits, left uncommitted) and appended the summary to [agy-summary.md](file:///home/zyin/market_viewer_notes/v0.1.6/agy-summary.md).
+
+### Key Decisions & Updated Specs
+1. **Widget Undo empty row**: Documented as an implementation bug (no design change) in [round5-v016.md](file:///home/zyin/dev/market_viewer/docs/design/round5-v016.md#L101-L110).
+2. **Landscape Detail Yahoo source footer**: Confirmed the attribution footer must never clip—either 100% visible above the fold or cleanly scrollable with `paddingBottom = 24dp` (Two-Pane / single-column) and `paddingBottom = 16dp` (compact 2-column landscape right column; `12dp` left column) inside `safeDrawingPadding()` ([detail.md](file:///home/zyin/dev/market_viewer/docs/design/detail.md#L223-L228), [detail.md](file:///home/zyin/dev/market_viewer/docs/design/detail.md#L301-L303)).
+3. **Whole-row `2×2` / `2×4` formula & scroll pill**: Added `computeRowLayout()` (`minRowDp = 32f`, `maxWholeRowDp = 40f`, `dividerDp = 0.5f`, `footerDp = 16.5f` extended / `0f` regular, pixel-exact remainder split into `topPadPx`/`bottomPadPx`) so `2×2` and `2×4` end on an **exact whole row** across `130–220dp` heights (peek allowed only if `>= 12dp` + scroll pill). Right-edge scroll pill (`2.5×24dp`) **stays** whenever `tickers.size > maxVisibleFullRows` at `marginEnd = 4dp`, `marginTop = max(topPadDp + 16dp, ceil(R))` ([widgets.md](file:///home/zyin/dev/market_viewer/docs/design/widgets.md#L156-L220)).
+4. **Long company name ellipsis**: Confirmed single-line end ellipsis (`maxLines = 1`, `ellipsize = end`, e.g. `"Space Exploration Technologies"` → `"Space Exploration Tec…"` / `"Space Explor…"`) is acceptable and preferred over wrapping across `2×2` and `2×4` ([widgets.md](file:///home/zyin/dev/market_viewer/docs/design/widgets.md#L127-L130)).
+5. **Removed-from-watchlist `[Undo]` snackbar duration**: Spec'd at **`7000 ms`** (`motionMs.undoSnackbarDuration = 7000`, replacing `4000 ms`; respects Accessibility recommended timeout extensions; info snackbars remain `3000 ms`) ([round5-v016.md](file:///home/zyin/dev/market_viewer/docs/design/round5-v016.md#L131-L134), [tokens.json](file:///home/zyin/dev/market_viewer/docs/design/tokens.json#L620-L630)).
+6. **Two-Pane portrait collapsed `"Stocks"` header**: Replaced translucent `0.97f` `52dp` bar with a **solid `alpha = 1.0f`, `56dp`-tall header** using `color.twoPane.collapsedHeaderBg` (**`#161618`** Dark / **`#F5F5F7`** Light + `1dp` light shadow; single-pane uses opaque `color.bg.canvas` `#000000` / `#FFFFFF`), full-width `0.5dp` bottom `color.divider.hairline`, click-through consumption, and `CenterStart` (`paddingStart = 16dp`) title alignment in the Two-Pane sidebar ([two-pane.md](file:///home/zyin/dev/market_viewer/docs/design/two-pane.md#L123-L124)).
+7. **Compact `2×2` / `2×4` — drop per-row Overnight line (Option A selected)**: Dropped the per-row Overnight second line and inline row moon glyphs on `2×2` and `2×4` (keeping Ticker + 1-line ellipsized Company Name, Sparkline, Regular Price, Regular `%` Capsule, and the fixed `16dp` bottom session caption bar); **`4×4` keeps** the per-row Overnight line ([widgets.md](file:///home/zyin/dev/market_viewer/docs/design/widgets.md#L117-L125)).
+   - **Expected visible whole rows (`Overnight / Regular`)**: Pixel Ref `162dp` (`R=24dp`): `4 / 4` (`32.5 / 36.5dp`); One UI Ref `162dp` (`R=28dp`): `4 / 4` (`32.0 / 36.0dp`); Fold Cover `5×6` `140dp`: `3 / 3` (`35.5 / 40.0dp`); Fold Cover `4×5` `180dp`: `4 / 5` (`36.5 / 32.0dp`); Fold Inner Portrait `200dp`: `5 / 5` (`33.0 / 36.0dp`); Fold Inner Landscape `156dp`: `3 / 4` (`40.0 / 34.5dp`).
+8. **`2×2` corner-safe spacing (`R = 28dp` One UI)**: Derives `R` from `@android:dimen/system_app_widget_background_radius` (API 31+, clamped `16–32dp`, fallback **`24dp`**): `hInsetDp = clamp(round(0.46 × R), 12, 15)` on `W2` (`13dp` at `R=28dp`, `12dp` fallback; `W1`: `11–13dp`, `12dp` at `R=28dp`), `baseVerticalInsetDp = clamp(round(0.29 × R), 7, 10)` (`8dp` at `R=28dp`, `7dp` fallback → `3.0dp` box / `~5.0dp` glyph clearance from `28dp` arc). Inward `2×2` column widths (`168dp` ref): Ticker+Company `weight(1f)` (`56dp`), **`4dp`** ticker↔sparkline gap, **`28×16dp`** sparkline, **`6dp`** sparkline↔price gap, **`48dp`** price+capsule column (`46×15dp` capsule) ([widgets.md](file:///home/zyin/dev/market_viewer/docs/design/widgets.md#L132-L154)).
+
+### New `@2x` Mockups (`60–148 KB`, headless Chrome)
+- `2×2` Compact (Option A): [widget-2x2-compact-dark.png](file:///home/zyin/dev/market_viewer/docs/design/mockups/png/widget-2x2-compact-dark.png) · [widget-2x2-compact-light.png](file:///home/zyin/dev/market_viewer/docs/design/mockups/png/widget-2x2-compact-light.png) ([dark HTML](file:///home/zyin/dev/market_viewer/docs/design/mockups/widget-2x2-compact-dark.html) · [light HTML](file:///home/zyin/dev/market_viewer/docs/design/mockups/widget-2x2-compact-light.html))
+- `2×4` Compact (Option A): [widget-2x4-compact-dark.png](file:///home/zyin/dev/market_viewer/docs/design/mockups/png/widget-2x4-compact-dark.png) · [widget-2x4-compact-light.png](file:///home/zyin/dev/market_viewer/docs/design/mockups/png/widget-2x4-compact-light.png) ([dark HTML](file:///home/zyin/dev/market_viewer/docs/design/mockups/widget-2x4-compact-dark.html) · [light HTML](file:///home/zyin/dev/market_viewer/docs/design/mockups/widget-2x4-compact-light.html))
+- `2×2` Corner-Safe `28dp` Overlay: [widget-2x2-corners-dark.png](file:///home/zyin/dev/market_viewer/docs/design/mockups/png/widget-2x2-corners-dark.png) · [widget-2x2-corners-light.png](file:///home/zyin/dev/market_viewer/docs/design/mockups/png/widget-2x2-corners-light.png) ([dark HTML](file:///home/zyin/dev/market_viewer/docs/design/mockups/widget-2x2-corners-dark.html) · [light HTML](file:///home/zyin/dev/market_viewer/docs/design/mockups/widget-2x2-corners-light.html))
+- Preserved `4×4` Overnight contrast mockups: [widget-4x4-overnight-dark.png](file:///home/zyin/dev/market_viewer/docs/design/mockups/png/widget-4x4-overnight-dark.png) · [widget-4x4-overnight-light.png](file:///home/zyin/dev/market_viewer/docs/design/mockups/png/widget-4x4-overnight-light.png)
+
+### Updated Index & Notes
+- [round5-v016.md](file:///home/zyin/dev/market_viewer/docs/design/round5-v016.md) · [widgets.md](file:///home/zyin/dev/market_viewer/docs/design/widgets.md) · [detail.md](file:///home/zyin/dev/market_viewer/docs/design/detail.md) · [two-pane.md](file:///home/zyin/dev/market_viewer/docs/design/two-pane.md) · [tokens.json](file:///home/zyin/dev/market_viewer/docs/design/tokens.json) · [README.md](file:///home/zyin/dev/market_viewer/docs/design/README.md) · [agy-summary.md](file:///home/zyin/market_viewer_notes/v0.1.6/agy-summary.md)

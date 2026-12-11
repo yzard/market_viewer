@@ -1,0 +1,115 @@
+bash: cannot set terminal process group (538943): Inappropriate ioctl for device
+bash: no job control in this shell
+                  -`                     zyin@archlinux
+                 .o+`                    --------------
+                `ooo/                    OS: Arch Linux x86_64
+               `+oooo:                   Host: MS-7E59 (2.0)
+              `+oooooo:                  Kernel: Linux 7.3.7-arch1-1
+              -+oooooo+:                 Uptime: 1 day, 16 hours, 34 mins
+            `/:-:++oooo+:                Packages: 1 (appimage), 17 (flatpak), 1524 (pacman)
+           `/++++/+++++++:               Shell: bash 5.3.20
+          `/++++++++++++++:              Display (GSM5BCD): 3840x2160 @ 1.5x in 27", 60 Hz [External]
+         `/+++ooooooooooooo/`            Display (27GN950): 2160x3840 @ 1.5x in 27", 144 Hz [External]
+        ./ooosssso++osssssso+`           Display (PG27UCDM): 3840x2160 @ 1.5x in 27", 60 Hz [External]
+       .oossssso-````/ossssss+`          Desktop Environment: sway;wlroots
+      -osssssso.      :ssssssso.         Window Manager: Sway 1.12 (Wayland)
+     :osssssss/        osssso+++.        Theme: Breeze-Dark [GTK2], Breeze [GTK3/4]
+    /ossssssss/        +ssssooo/-        Icons: breeze-dark [GTK2/3/4]
+  `/ossssso+/:-        -:/+osssso+-      Font: Noto Sans (10pt) [GTK2/3/4]
+ `+sso+:-`                 `.-/+oso:     Cursor: breeze (36px)
+`++:.                           `-/+/    Terminal: grok-bot
+.`                                 `/    CPU: AMD Ryzen 7 9800X3D (16) @ 5.27 GHz
+                                         GPU 1: AMD Radeon 610M [Integrated]
+                                         GPU 2: NVIDIA GeForce RTX 5090 [Discrete]
+                                         Memory: 4.05 GiB / 60.23 GiB (7%)
+                                         Swap: Disabled
+                                         Disk (/): 726.10 GiB / 914.83 GiB (79%) - ext4
+                                         Disk (/mnt/game): 598.41 GiB / 915.82 GiB (65%) - ext4
+                                         Local IP (enp7s0): 192.168.1.20/24
+                                         Locale: en_US.UTF-8
+                                         
+                                         [40m   [41m   [42m   [43m   [44m   [45m   [46m   [47m   [m
+                                         [100m   [101m   [102m   [103m   [104m   [105m   [106m   [107m   [m
+root agent idle; waiting for 1 background task(s) to finish
+I have committed the round 8k design document (`1784cb3`), implemented the pane-width and row layout changes in `WatchlistLayout.kt`, `StockList.kt`, and `MainActivity.kt`, updated `WatchlistLayoutTest.kt`, and started `./build_android.sh verify` to run unit tests and lint. Waiting for verification to finish.
+I have added `PaneWidthDeviceTest.kt`, `PaneWidthFormulaDeviceTest.kt`, and the `round8k-pane` / `round8k-pane-before` capture branch in `docker/capture_release.sh`. Waiting for `./build_android.sh verify` to finish compiling and linting.
+`./build_android.sh verify` succeeded (`174/174` unit tests passed, 0 lint errors). I have started `MARKET_CAPTURE_SUITES=round8k-pane ./build_android.sh screenshots` on the API 35 Pixel 6 Docker emulator to verify `PaneWidthDeviceTest` and `PaneWidthFormulaDeviceTest` and capture the "after" screenshots. Waiting for completion.
+Re-running `MARKET_CAPTURE_SUITES=round8k-pane ./build_android.sh screenshots` after updating the stock-row matcher, width assertions for device Roboto/CJK font metrics, and horizontal overflow checks. Waiting for completion.
+Updated `PaneWidthFormulaDeviceTest.kt` to launch via `ActivityScenario` and measure device `SidebarNeeds` at both `fontScale = 1.0` and `1.3`. Waiting for the run to complete.
+`PaneWidthFormulaDeviceTest` passed and logged the exact device-measured `SidebarNeeds` on Pixel 6 API 35 (giving `256 dp` for `zh` and `264 dp` for `en` in portrait at `fontScale = 1.0`, and `320 dp` / `328 dp` at `fontScale = 1.3`). I updated the expected width/sparkline constants in `PaneWidthDeviceTest.kt` to match device font metrics and replaced the Compose 1.7 `didOverflowWidth` false positive on non-`fillMaxWidth()` `Text` nodes with direct line-end, line-right, ellipsis, and height-overflow checks. Re-running `MARKET_CAPTURE_SUITES=round8k-pane ./build_android.sh screenshots` now.
+All `fontScale = 1.0` checks, `leftPaneWidthMatchesDesign`, and `rightPaneShowsDetailPnlAndPositions` passed. The `fontScale = 1.3` test caught vertical clipping of CJK `盘后` inside the sidebar's fixed `18.dp` bottom sub-row; I updated the sidebar row and sub-row heights to scale with `fontScale > 1.0` (leaving `fontScale = 1.0` and cover paths unchanged) and am re-running `MARKET_CAPTURE_SUITES=round8k-pane ./build_android.sh screenshots`.
+`PaneWidthFormulaDeviceTest` (`1/1`) and `PaneWidthDeviceTest` (`3/3`) both passed on the emulator, and I inspected the resulting screenshots to confirm zero truncation or overlap. I also updated the test fixture's `history()` helper so the right-hand detail chart scales cleanly to GOOGL's `$312.45` price, and started `./build_android.sh verify && ./build_android.sh assemble-debug`. Waiting for completion.
+`./build_android.sh verify` and `./build_android.sh assemble-debug` succeeded (`0` lint errors, `84` pre-existing warnings; APK size `13,133,695` bytes, SHA-256 `f809cd2fcb9c7da3aa286ca9247a6d17523300bf69368fdefcb5171877f71875`). The full `./build_android.sh instrumented-test` suite is now running on the API 35 Pixel 6 Docker emulator. Waiting for completion.
+Full `./build_android.sh instrumented-test` passed (`84/84` connected tests, `3/3` separate checks, `0` idle frames across all 6 screens). I committed the implementation and tests as `eeac0c7` ("Narrow the inner-screen watchlist pane and keep rows complete") and started capturing the final 38 "after" screenshots with the scaled GOOGL chart. Waiting for completion.
+The final 38 "after" screenshots captured cleanly. I have created a temporary detached worktree at `1467bcd` with only `PaneWidthDeviceTest.kt` and `docker/capture_release.sh` copied in to capture the 32 "before" screenshots and measured widths; the script will remove the worktree on exit. Waiting for completion.
+Round 8k is complete on local `main` (version unchanged at `0.1.9` / `versionCode = 10`, nothing pushed).
+
+### Commits & Tip
+- **Tip:** `a9cb935` (`main`, 38 ahead of `origin/main` `f2eecf9`)
+  1. `1784cb3` — `Add round 8k pane-width investigation and design` ([round8k-pane-width.md](file:///home/zyin/dev/market_viewer/docs/design/round8k-pane-width.md), [two-pane.md](file:///home/zyin/dev/market_viewer/docs/design/two-pane.md))
+  2. `eeac0c7` — `Narrow the inner-screen watchlist pane and keep rows complete` ([WatchlistLayout.kt](file:///home/zyin/dev/market_viewer/src/android/app/src/main/java/info/zhuoyin/marketviewer/WatchlistLayout.kt), [StockList.kt](file:///home/zyin/dev/market_viewer/src/android/app/src/main/java/info/zhuoyin/marketviewer/StockList.kt), [MainActivity.kt](file:///home/zyin/dev/market_viewer/src/android/app/src/main/java/info/zhuoyin/marketviewer/MainActivity.kt), [WatchlistLayoutTest.kt](file:///home/zyin/dev/market_viewer/tests/android/unit/WatchlistLayoutTest.kt), [PaneWidthDeviceTest.kt](file:///home/zyin/dev/market_viewer/tests/android/instrumented/PaneWidthDeviceTest.kt), [PaneWidthFormulaDeviceTest.kt](file:///home/zyin/dev/market_viewer/tests/android/instrumented/PaneWidthFormulaDeviceTest.kt), [capture_release.sh](file:///home/zyin/dev/market_viewer/docker/capture_release.sh))
+  3. `a9cb935` — `Add round 8k pane-width verification evidence` ([MANIFEST.md](file:///home/zyin/dev/market_viewer/docs/screenshots/v0.1.9-pane-width/MANIFEST.md) + 70 before/after PNGs)
+
+### Debug APK
+- **Path:** [market-viewer-0.1.9-debug.apk](file:///home/zyin/dev/market_viewer/dist/android/debug/market-viewer-0.1.9-debug.apk)
+- **Size:** `13,133,695` bytes
+- **SHA-256:** `f809cd2fcb9c7da3aa286ca9247a6d17523300bf69368fdefcb5171877f71875`
+
+### Test, Lint & Idle Frame Results
+- **Unit tests (`./build_android.sh verify`):** `174 / 174` passed (`0` failed, `0` skipped)
+- **Connected Android tests (`./build_android.sh instrumented-test`, Pixel 6 API 35 Docker emulator):** `84 / 84` passed (`0` failed, `0` skipped), including `PaneWidthDeviceTest` (`3/3`) and `PaneWidthFormulaDeviceTest` (`1/1`)
+- **Separate instrumentation checks:** `3 / 3` passed — Exact alarm access (`1/1`), Idle redraw (`1/1`), Chinese system locale (`1/1`)
+- **Android Lint:** `0` errors, `84` warnings (unchanged from round 8j)
+- **Idle frames (`8000 ms` per screen):** `0` frames on all 6 screens (`list`: 0/8000 ms, `detail`: 0/8000 ms, `detail-after-scrub`: 0/8000 ms, `detail-expanded`: 0/8001 ms, `pnl`: 0/8000 ms, `positions`: 0/8000 ms)
+
+### Measured Left-Pane Widths (Before vs After, 420 dpi / density 2.625)
+Fixture: `GOOGL` (18,360 sh @ $245.20, $312.45, `$5,736,582`), `BKNG` (`$5234.56`, `-12.35%`), `NVDA` (`100 sh`), `BRK-B`.
+
+| Config | Window (dp) | Lang | fs | Before (dp / px / %) | After (dp / px / %) | Delta | Sparkline (after) |
+| --- | --- | --- | ---: | --- | --- | --- | ---: |
+| Inner portrait | 840×1100 | zh | 1.0 | 324.19 dp / 851 px / 38.59% | **256.00 dp** / 672 px / **30.48%** | −68.19 dp (−8.11 pp) | 28 dp |
+| Inner portrait | 840×1100 | en | 1.0 | 324.19 dp / 851 px / 38.59% | **264.00 dp** / 693 px / **31.43%** | −60.19 dp (−7.16 pp) | 33 dp |
+| Inner landscape | 1100×840 | zh/en | 1.0 | 360.00 dp / 945 px / 32.72% | **300.19 dp** / 788 px / **27.29%** | −59.81 dp (−5.43 pp) | 60 dp |
+| Fold 8 portrait | 704×932 | zh | 1.0 | 304.00 dp / 798 px / 43.18% | **256.00 dp** / 672 px / **36.36%** | −48.00 dp (−6.82 pp) | 28 dp |
+| Fold 8 portrait | 704×932 | en | 1.0 | 304.00 dp / 798 px / 43.18% | **264.00 dp** / 693 px / **37.50%** | −40.00 dp (−5.68 pp) | 33 dp |
+| Fold 8 landscape | 932×704 | zh/en | 1.0 | 324.19 dp / 851 px / 34.78% | **280.00 dp** / 735 px / **30.04%** | −44.19 dp (−4.74 pp) | 52 zh / 49 en dp |
+| Inner portrait | 840×1100 | zh/en | 1.3 | — | **320.00 / 328.00 dp** (38.10% / 39.05%) | — | 57 zh / 60 en dp |
+| Inner landscape | 1100×840 | zh/en | 1.3 | — | **320.00 / 328.00 dp** (29.09% / 29.81%) | — | 57 zh / 60 en dp |
+| Cover list | 345×840 | zh/en | 1.0 | — (unchanged) | **345.14 dp** / 906 px / **100.00%** | 0 dp | 60 dp |
+
+Device-measured `SidebarNeeds`:
+- `fs 1.0 zh`: `symbolLine=107.95, price=59.43, change=49.52, line=253.33`
+- `fs 1.0 en`: `symbolLine=110.62, price=59.43, change=49.52, line=256.38`
+- `fs 1.3 zh`: `symbolLine=131.19, price=73.90, change=66.29, line=318.86`
+- `fs 1.3 en`: `symbolLine=135.38, price=73.90, change=66.29, line=323.05`
+
+### Row & Layout Changes Made
+- **WatchlistLayout.kt:** Replaced fixed `264/304/324/360` tiers in `sidebarWidth()` with `round4(0.30 * W).coerceIn(248, 300)` (preserving single-pane, 480 dp height, and posture rules). Added `SidebarNeeds`, `SidebarRow`, and `sidebarRow()` (rounding required content up to 8 dp, capping at `max(base, floor(0.45 * W))`, computing sparkline from leftover space `>= 28 dp` capped at `60 dp`, preserving hinge-snap `forced` override).
+- **StockList.kt:** Added `widthTemplate()` + `sidebarNeeds(state)` (using `TextMeasurer` with tabular digits `tnum`), sidebar-only header date fallback (`MMMM d` → `MMM d` when `16 + width > paneWidth - 108`), sidebar-only `StockRow` geometry (`geometry != null`: leftover-sized sparkline omitted with no gap when `0`, right column `>= 72 dp` / badge `right - 4 dp`, position line split into non-shrinking `rowPosShares` + `weight(1f)` `rowPosValue` + `8 dp` Spacer + non-shrinking `rowPosGain` with exact Option A dollars, `fontScale > 1.0` row/sub-row height scaling), and test tags (`listDate`, `listActions`, `stockRow_*`, `rowSymbol_*`, `rowShares_*`, `rowName_*`, `rowSpark_*`, `rowRight_*`, `rowPrice_*`, `rowChange_*`, `rowChangeText_*`, `rowPos*_*`, `rowSession*_*`). Cover (`geometry == null`), widgets, split handling, and P&L sort are untouched.
+- **MainActivity.kt:** Wired `sidebarNeeds` (only when `wide`) + `sidebarRow` into left/right pane sizing and added `watchlistPane` / `rightPane` test tags (with `rightPane` placed after `padding(start = sidebar + gutter)` and omitted on covered detail behind P&L/Positions).
+
+### Deviations from Design
+1. **Device-measured `zh` width constants (`256 dp` / `320 dp` vs estimated `264` / `328`):** On Pixel 6 API 35 Roboto + Noto Sans CJK, `zh` measured `line = 253.33 dp` (fs 1.0) and `318.86 dp` (fs 1.3), producing one 8 dp step narrower widths via the exact design formula (`en` matches `264` / `328` exactly). Kept the formula untouched and updated test constants per design §4.2 / §6.
+2. **Sidebar row & sub-row height scaling at `fontScale > 1.0`:** Caught vertical clipping of CJK `盘后` (`54 px` vs `47 px`) inside the pre-existing fixed `18.dp` sub-row at `fontScale = 1.3`. In `StockRow` (`geometry != null` only), scaled row height, bottom padding, and sub-row `heightIn(min = 18.dp * scale)` by `fontScale.coerceAtLeast(1f)`. Zero change at `fontScale = 1.0` or on cover.
+3. **Extended-print width guard in `sidebarNeeds`:** Included `maxOf` with `q.print?.price` and `q.print?.percentFrom(q)` when measuring the session line (identical for normal quotes, guards digit-boundary extended prints).
+4. **Test class split for base-commit `before` compilation:** Split `PaneWidthFormulaDeviceTest.kt` out of `PaneWidthDeviceTest.kt` so `PaneWidthDeviceTest.kt` compiles unmodified in the `1467bcd` before-worktree while `PaneWidthFormulaDeviceTest.kt` directly invokes `sidebarNeeds()`/`sidebarRow()` and tests the September 30 `"MMM d"` fallback at `248 dp`.
+5. **Compose 1.7 `TextLayoutResult.hasVisualOverflow` quirk:** On non-`fillMaxWidth()` `Text` nodes with `TextOverflow.Ellipsis`, `didOverflowWidth` (`size.width < multiParagraph.width`) is falsely `true` even with >100 px spare width; `PaneWidthDeviceTest` asserts `!didOverflowHeight`, `!isLineEllipsized(0)`, `getLineEnd(0, visibleEnd = true) == expected.length`, `getLineRight(0) <= size.width + 0.5f`, and `size.width <= constraints.maxWidth`.
+
+### Evidence & Shot List
+- Repo manifest: [docs/screenshots/v0.1.9-pane-width/MANIFEST.md](file:///home/zyin/dev/market_viewer/docs/screenshots/v0.1.9-pane-width/MANIFEST.md)
+- Notes manifest & report: [MANIFEST.md](file:///home/zyin/market_viewer_notes/v0.1.9-pane-width/MANIFEST.md), [REPORT.md](file:///home/zyin/market_viewer_notes/v0.1.9-pane-width/REPORT.md)
+- **70 screenshots** (both in `docs/screenshots/v0.1.9-pane-width/` and copied to `~/market_viewer_notes/v0.1.9-pane-width/`):
+  - `32` `before` PNGs: `pane-width-r8k-before-{portrait,landscape,fold-portrait,fold-landscape}-{detail-regular,detail-ah,pnl,positions}-{zh,en}.png`
+  - `32` `after` PNGs: `pane-width-r8k-after-{portrait,landscape,fold-portrait,fold-landscape}-{detail-regular,detail-ah,pnl,positions}-{zh,en}.png`
+  - `6` `after`-only extras: `pane-width-r8k-after-{portrait,landscape}-detail-ah-fs130-{zh,en}.png`, `pane-width-r8k-after-cover-list-{zh,en}.png`
+- **4 side-by-side comparison PNGs** in `~/market_viewer_notes/v0.1.9-pane-width/` (all `< 300 KB`):
+  - [pane-width-r8k-compare-portrait-zh.png](file:///home/zyin/market_viewer_notes/v0.1.9-pane-width/pane-width-r8k-compare-portrait-zh.png) (`265,306` bytes)
+  - [pane-width-r8k-compare-portrait-en.png](file:///home/zyin/market_viewer_notes/v0.1.9-pane-width/pane-width-r8k-compare-portrait-en.png) (`268,809` bytes)
+  - [pane-width-r8k-compare-landscape-zh.png](file:///home/zyin/market_viewer_notes/v0.1.9-pane-width/pane-width-r8k-compare-landscape-zh.png) (`250,523` bytes)
+  - [pane-width-r8k-compare-landscape-en.png](file:///home/zyin/market_viewer_notes/v0.1.9-pane-width/pane-width-r8k-compare-landscape-en.png) (`251,921` bytes)
+
+### Git State, Push Status & Remaining Processes
+- **`git status -sb`:** `## main...origin/main [ahead 38]` (clean working tree)
+- **Push/remotes:** Nothing pushed; `origin` unchanged, no remotes added.
+- **Worktrees:** Throw-away `1467bcd` worktree removed; only `/home/zyin/dev/market_viewer` remains.
+- **Processes/containers:** Zero emulators, zero `qemu` processes, and zero `market-viewer` Docker containers remaining. Pre-existing interactive `agy` (`pid 215925`) is untouched; only this current `agy` runner (`pid 538950`) is active until exit.

@@ -1,0 +1,80 @@
+bash: cannot set terminal process group (863262): Inappropriate ioctl for device
+bash: no job control in this shell
+                  -`                     zyin@archlinux
+                 .o+`                    --------------
+                `ooo/                    OS: Arch Linux x86_64
+               `+oooo:                   Host: MS-7E59 (2.0)
+              `+oooooo:                  Kernel: Linux 7.3.5-arch1-1
+              -+oooooo+:                 Uptime: 15 days, 8 hours, 22 mins
+            `/:-:++oooo+:                Packages: 1 (appimage), 17 (flatpak), 1521 (pacman)
+           `/++++/+++++++:               Shell: bash 5.3.20
+          `/++++++++++++++:              Display (27GN950): 2160x3840 @ 1.5x in 27", 144 Hz [External]
+         `/+++ooooooooooooo/`            Display (GSM5BCD): 3840x2160 @ 1.5x in 27", 60 Hz [External]
+        ./ooosssso++osssssso+`           Display (PG27UCDM): 3840x2160 @ 1.5x in 27", 60 Hz [External]
+       .oossssso-````/ossssss+`          Desktop Environment: sway;wlroots
+      -osssssso.      :ssssssso.         Window Manager: Sway 1.12 (Wayland)
+     :osssssss/        osssso+++.        Theme: Breeze-Dark [GTK2], Breeze [GTK3/4]
+    /ossssssss/        +ssssooo/-        Icons: breeze [GTK2/3/4]
+  `/ossssso+/:-        -:/+osssso+-      Font: Noto Sans (10pt) [GTK2/3/4]
+ `+sso+:-`                 `.-/+oso:     Cursor: breeze (36px)
+`++:.                           `-/+/    Terminal: xterm-256color
+.`                                 `/    CPU: AMD Ryzen 7 9800X3D (16) @ 5.27 GHz
+                                         GPU 1: AMD Radeon 610M [Integrated]
+                                         GPU 2: NVIDIA GeForce RTX 5090 [Discrete]
+                                         Memory: 5.67 GiB / 60.23 GiB (9%)
+                                         Swap: Disabled
+                                         Disk (/): 759.05 GiB / 914.83 GiB (83%) - ext4
+                                         Disk (/mnt/game): 598.41 GiB / 915.82 GiB (65%) - ext4
+                                         Local IP (enp7s0): 192.168.1.20/24
+                                         Locale: en_US.UTF-8
+                                         
+                                         [40m   [41m   [42m   [43m   [44m   [45m   [46m   [47m   [m
+                                         [100m   [101m   [102m   [103m   [104m   [105m   [106m   [107m   [m
+### Final Responsive Chart Height Rule (Round 4b)
+
+Computed purely from the Detail pane's usable height **`paneHeightDp`** (`BoxWithConstraints.maxHeight` inside `WindowInsets.systemBars`, i.e., `windowHeightDp - statusBarDp - navBarDp`) — **never hardcoded by device model**:
+
+```kotlin
+val chartTotalHeightDp = (paneHeightDp * 0.30f).roundToInt().dp.coerceIn(160.dp, 296.dp)
+val xAxisHeightDp      = 20.dp
+val volumePaneHeightDp = if (hasVolume) (chartTotalHeightDp.value * 0.15f).roundToInt().dp.coerceIn(28.dp, 44.dp) else 0.dp
+val candlePaneHeightDp = chartTotalHeightDp - volumePaneHeightDp - xAxisHeightDp // reclaims volume height when absent
+```
+
+### Exact Posture Numbers & Vertical Budget Arithmetic
+
+Worst-case tallest US 23/5 header budgets:
+- **Two-Pane Landscape Header (`246 dp`, `212 dp` typical)**: Identity + Schedule (`79 dp`) + divider (`16.5 dp`) + inline hero price/delta + extended chip + trade-date/wall-clock meta (`85 dp`) + range chips (`42 dp`) + OHLC strip (`24 dp`).
+- **Single-Pane Portrait Header (`326 dp`, `304 dp` typical)**: Top Nav Bar (`52 dp`) + Identity + Schedule (`73 dp`) + divider (`22.5 dp`) + stacked price/delta/session/meta (`109 dp`) + range chips (`46 dp`) + OHLC strip (`24 dp`).
+- **Below Chart**: `1D` under-chart caption + legend = **`22 dp`**; `KEY STATISTICS` divider (`12.5 dp`) + header (`20 dp`) = **`32.5 dp`**; each stat row = **`34.5 dp`** (`138 dp` for all 4 rows) + `24 dp` footer (`194.5 dp` total).
+
+| Posture (`W × H dp`) | System Bars | Usable `paneHeightDp` | `chartTotalHeightDp` (`Candle + Vol + X`) | Header + Chart + Caption (Worst 23/5) | Remaining for Stats | Visible Above Fold (0 Scroll) |
+|---|---:|---:|---|---:|---:|---|
+| **Two-Pane Inner Landscape — Ref (`1100 × 840`)** | `52 dp` | **`788 dp`** | **`236 dp`** (`181 + 35 + 20`) | `246 + 236 + 22 = 504 dp` | **`284 dp`** | **`KEY STATISTICS` + ALL 4 rows + footer** (`+89.5 dp` spare) |
+| **Physical Z Fold 8 (`2448×1848 px @ 420 dpi` → `933 × 704`)** | `56 dp` | **`648 dp`** | **`194 dp`** (`145 + 29 + 20`) | `246 + 194 + 22 = 462 dp` | **`186 dp`** | **`KEY STATISTICS` + ALL 4 rows** (`+15.5 dp` spare) |
+| **Physical Z Fold 8 (`2448×1848 px @ 440 dpi` → `890 × 672`)** | `56 dp` | **`616 dp`** | **`185 dp`** (`137 + 28 + 20`) | `246 + 185 + 22 = 453 dp` | **`163 dp`** | **`KEY STATISTICS` + 3 full rows** (`+27 dp` Row 4 peek) |
+| **Physical Z Fold 8 (`2448×1848 px @ 460 dpi` → `852 × 643`)** | `56 dp` | **`587 dp`** | **`176 dp`** (`128 + 28 + 20`) | `246 + 176 + 22 = 444 dp` | **`143 dp`** | **`KEY STATISTICS` + 3 full rows** *(w/ `48 dp` 3-btn nav + stacked price: `paneH=563`, `chart=169`, `102 dp` left → Header + 2 full rows)* |
+| **Two-Pane Inner Portrait (`840 × 1100`)** | `52 dp` | **`1048 dp`** | **`296 dp`** (`232 + 44 + 20`) | `284 + 296 + 22 = 602 dp` | **`446 dp`** | **`KEY STATISTICS` + ALL 4 rows + footer** |
+| **Single-Pane Portrait Phone (`393 × 852`)** | `60 dp` | **`792 dp`** | **`238 dp`** (`182 + 36 + 20`) | `326 + 238 + 22 = 586 dp` | **`206 dp`** | **`KEY STATISTICS` + ALL 4 rows + footer** |
+| **Single-Pane Fold Cover (`345 × 844`)** | `60 dp` | **`784 dp`** | **`235 dp`** (`180 + 35 + 20`) | `326 + 235 + 22 = 583 dp` | **`201 dp`** | **`KEY STATISTICS` + ALL 4 rows + footer** (`>= 3` if ext wraps) |
+| **Single-Pane Landscape Phone (`852 × 393`, 2-Col)** | `44 dp` | **`349 dp`** | **`160 dp`** (`112 + 28 + 20`) | `44.5 dp` top bar; Left `297 / 304.5 dp` | Right col `304.5 dp` | **ALL 8 Key Statistics rows beside chart (`294 / 304.5 dp`, 0 scroll)** |
+
+- **Short Wide Single-Pane Decision (`paneHeightDp < 440 dp && paneWidthDp >= 600 dp`)**: Selected **2-column landscape arrangement** (`64%` left chart column + `0.5 dp` vertical divider + `36%` right `KEY STATISTICS` column) because stretching a `160 dp` chart across `820 dp` creates a distorted `5.1:1` ribbon while leaving `< 15 dp` for stats; 2 columns preserve a `~3.2:1` plot ratio, reuse the exact `160 dp` floor, and surface all 8 stats with zero scroll. Narrow-short multi-window (`paneWidthDp < 600 dp`) falls back to single-column scroll with the `160 dp` floor.
+- **Light Chart Loading Skeleton & Fast Fade-In**: Transparent over `color.bg.canvas` (never an opaque blank grey box), 4 faint `0.5 dp` gridlines, neutral translucent ghost-candle wave (`color.chart.skeletonBar`) + volume/axis pill stubs + `1200 ms` sweep clipped strictly to bars (static on reduced motion), keeping known header/price visible. **Shows ONLY while `Loading && candles.isEmpty()`** (with optional `100 ms` cache-hit debounce); **never after data-ready**, on range switch (`alpha = 0.45` old candles + `2 dp` top bar), or on refresh. Live chart fades in over **`160 ms`** (`FastOutSlowInEasing`, skeleton out in `100 ms`, `0 ms` reduced motion).
+
+### Updated & Created Files (`docs/design/` Only)
+
+**Specifications & Tokens**
+- [detail.md](file:///home/zyin/dev/market_viewer/docs/design/detail.md)
+- [two-pane.md](file:///home/zyin/dev/market_viewer/docs/design/two-pane.md)
+- [design-spec.md](file:///home/zyin/dev/market_viewer/docs/design/design-spec.md)
+- [round4-conformance.md](file:///home/zyin/dev/market_viewer/docs/design/round4-conformance.md)
+- [README.md](file:///home/zyin/dev/market_viewer/docs/design/README.md)
+- [tokens.json](file:///home/zyin/dev/market_viewer/docs/design/tokens.json)
+- [tokens.md](file:///home/zyin/dev/market_viewer/docs/design/tokens.md)
+
+**HTML & `@2x` PNG Mockups**
+- [two-pane-inner-landscape-dark.html](file:///home/zyin/dev/market_viewer/docs/design/mockups/two-pane-inner-landscape-dark.html) · [two-pane-inner-landscape-dark.png](file:///home/zyin/dev/market_viewer/docs/design/mockups/png/two-pane-inner-landscape-dark.png) (`2200×1680`)
+- [two-pane-inner-landscape-light.html](file:///home/zyin/dev/market_viewer/docs/design/mockups/two-pane-inner-landscape-light.html) · [two-pane-inner-landscape-light.png](file:///home/zyin/dev/market_viewer/docs/design/mockups/png/two-pane-inner-landscape-light.png) (`2200×1680`)
+- [detail-landscape-single-pane-dark.html](file:///home/zyin/dev/market_viewer/docs/design/mockups/detail-landscape-single-pane-dark.html) · [detail-landscape-single-pane-dark.png](file:///home/zyin/dev/market_viewer/docs/design/mockups/png/detail-landscape-single-pane-dark.png) (`1704×786`, new)
+- [detail-chart-skeleton-dark.html](file:///home/zyin/dev/market_viewer/docs/design/mockups/detail-chart-skeleton-dark.html) · [detail-chart-skeleton-dark.png](file:///home/zyin/dev/market_viewer/docs/design/mockups/png/detail-chart-skeleton-dark.png) (`786×1704`, new)

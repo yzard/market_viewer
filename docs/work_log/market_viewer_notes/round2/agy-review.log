@@ -1,0 +1,40 @@
+bash: cannot set terminal process group (663293): Inappropriate ioctl for device
+bash: no job control in this shell
+                  -`                     zyin@archlinux
+                 .o+`                    --------------
+                `ooo/                    OS: Arch Linux x86_64
+               `+oooo:                   Host: MS-7E59 (2.0)
+              `+oooooo:                  Kernel: Linux 7.3.5-arch1-1
+              -+oooooo+:                 Uptime: 15 days, 3 hours, 23 mins
+            `/:-:++oooo+:                Packages: 1 (appimage), 17 (flatpak), 1521 (pacman)
+           `/++++/+++++++:               Shell: bash 5.3.20
+          `/++++++++++++++:              Display (27GN950): 2160x3840 @ 1.5x in 27", 144 Hz [External]
+         `/+++ooooooooooooo/`            Display (GSM5BCD): 3840x2160 @ 1.5x in 27", 60 Hz [External]
+        ./ooosssso++osssssso+`           Display (PG27UCDM): 3840x2160 @ 1.5x in 27", 60 Hz [External]
+       .oossssso-````/ossssss+`          Desktop Environment: sway;wlroots
+      -osssssso.      :ssssssso.         Window Manager: Sway 1.12 (Wayland)
+     :osssssss/        osssso+++.        Theme: Breeze-Dark [GTK2], Breeze [GTK3/4]
+    /ossssssss/        +ssssooo/-        Icons: breeze [GTK2/3/4]
+  `/ossssso+/:-        -:/+osssso+-      Font: Noto Sans (10pt) [GTK2/3/4]
+ `+sso+:-`                 `.-/+oso:     Cursor: breeze (36px)
+`++:.                           `-/+/    Terminal: xterm-256color
+.`                                 `/    CPU: AMD Ryzen 7 9800X3D (16) @ 5.27 GHz
+                                         GPU 1: AMD Radeon 610M [Integrated]
+                                         GPU 2: NVIDIA GeForce RTX 5090 [Discrete]
+                                         Memory: 5.66 GiB / 60.23 GiB (9%)
+                                         Swap: Disabled
+                                         Disk (/): 760.60 GiB / 914.83 GiB (83%) - ext4
+                                         Disk (/mnt/game): 598.41 GiB / 915.82 GiB (65%) - ext4
+                                         Local IP (enp7s0): 192.168.1.20/24
+                                         Locale: en_US.UTF-8
+                                         
+                                         [40m   [41m   [42m   [43m   [44m   [45m   [46m   [47m   [m
+                                         [100m   [101m   [102m   [103m   [104m   [105m   [106m   [107m   [m
+Wrote the Round 2 design conformance checklist to [round2-conformance.md](file:///home/zyin/dev/market_viewer/docs/design/round2-conformance.md) (design review only; no code, XML, build, or git changes).
+
+### Key Mismatches Captured
+1. **Widgets (`2×2`, `2×4`, `4×4`)**: Pixel 6 Pixel Launcher allocates taller cards (`171×223`, `360×223`, `360×463 dp`), causing **4, 4, and 8** visible rows instead of **3, 3, and 6**; fixed-row math must bind target visible row counts (`3 / 3 / 6`) and compute row height dynamically. Also flagged: missing `4×4` header `0.5dp` divider and vector refresh icon (`15dp` SemiBold date), centered vs. right-aligned capsule text, missing `4dp` capsule radius on `2×2`, `0dp` left-to-sparkline gap, oversized footer rows, light border `#14000000` → `#0F000000`, missing scroll indicator (`2.5dp × 28/48dp`, `#38FFFFFF`/`#2E000000`, with a `FrameLayout` pill fallback for `RemoteViews`), and `2×2` company-name spacing/W1 sparkline hiding.
+2. **Unavailable-Quote State (`SPCX`)**: Documented dashed sparkline (`1.0dp`, `3/3dp`, `#636366`/`#AEAEB2`), `"—"` price, neutral `"N/A"` capsule tokens (`#3A3A3C`/`#AEAEB2` dark, `#E5E5EA`/`#6C6C70` light), clearing the capsule background for a plain right-aligned `"—"` on narrow `2×2` (`W1 < 155dp`), and fixing the app tap snackbar string to `"<SYMBOL>: Quote currently unavailable from Yahoo Finance"`.
+3. **Search Screen**: Missing exchange/type tags on all 6 Suggested tickers (`MSFT`, `SPY`, `AVGO`, `BRK-B`, `NFLX`, `BTC-USD`), missing `"Unlisted symbol?"` hint card and exact zero-results fallback wording, bare `"×"` clear button, blue vs. green bordered `"Added"` pill, and `Toast` instead of the `4000ms` `"Added <SYMBOL> to your watchlist"` snackbar with `"View"` action.
+4. **News**: Chrome Custom Tabs missing `setSecondaryToolbarColor`, `setNavigationBarColor`, `setNavigationBarDividerColor`, and scheme-specific params (`"Copy link"` → `"Copy Link"` fallback); expanded sheet missing the sticky `"Tap any headline to read in Chrome Custom Tabs"` footer hint.
+5. **List, Settings & News Sheet Polish + Defaults**: Confirmed production Settings defaults (`Follow System` + `15 minutes`) conform in [Models.kt](file:///home/zyin/dev/market_viewer/src/android/app/src/main/java/info/zhuoyin/marketviewer/Models.kt#L45); captured missing `lineHeight`/`letterSpacing` in `Label`, missing Stock List header divider, docked sheet bottom-edge inset seam and `yahoo!finance` baseline alignment, Settings footer copy/switch/chevron deltas, and News circular close pill/top alignment/tag sizing deltas.

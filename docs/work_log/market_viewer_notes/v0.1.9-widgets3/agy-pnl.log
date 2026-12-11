@@ -1,0 +1,50 @@
+bash: cannot set terminal process group (273501): Inappropriate ioctl for device
+bash: no job control in this shell
+                  -`                     zyin@archlinux
+                 .o+`                    --------------
+                `ooo/                    OS: Arch Linux x86_64
+               `+oooo:                   Host: MS-7E59 (2.0)
+              `+oooooo:                  Kernel: Linux 7.3.7-arch1-1
+              -+oooooo+:                 Uptime: 23 hours, 17 mins
+            `/:-:++oooo+:                Packages: 1 (appimage), 17 (flatpak), 1524 (pacman)
+           `/++++/+++++++:               Shell: bash 5.3.20
+          `/++++++++++++++:              Display (GSM5BCD): 3840x2160 @ 1.5x in 27", 60 Hz [External]
+         `/+++ooooooooooooo/`            Display (27GN950): 2160x3840 @ 1.5x in 27", 144 Hz [External]
+        ./ooosssso++osssssso+`           Display (PG27UCDM): 3840x2160 @ 1.5x in 27", 60 Hz [External]
+       .oossssso-````/ossssss+`          Desktop Environment: sway;wlroots
+      -osssssso.      :ssssssso.         Window Manager: Sway 1.12 (Wayland)
+     :osssssss/        osssso+++.        Theme: Breeze-Dark [GTK2], Breeze [GTK3/4]
+    /ossssssss/        +ssssooo/-        Icons: breeze-dark [GTK2/3/4]
+  `/ossssso+/:-        -:/+osssso+-      Font: Noto Sans (10pt) [GTK2/3/4]
+ `+sso+:-`                 `.-/+oso:     Cursor: breeze (36px)
+`++:.                           `-/+/    Terminal: grok-bot
+.`                                 `/    CPU: AMD Ryzen 7 9800X3D (16) @ 5.27 GHz
+                                         GPU 1: AMD Radeon 610M [Integrated]
+                                         GPU 2: NVIDIA GeForce RTX 5090 [Discrete]
+                                         Memory: 4.45 GiB / 60.23 GiB (7%)
+                                         Swap: Disabled
+                                         Disk (/): 724.36 GiB / 914.83 GiB (79%) - ext4
+                                         Disk (/mnt/game): 598.41 GiB / 915.82 GiB (65%) - ext4
+                                         Local IP (enp7s0): 192.168.1.20/24
+                                         Locale: en_US.UTF-8
+                                         
+                                         [40m   [41m   [42m   [43m   [44m   [45m   [46m   [47m   [m
+                                         [100m   [101m   [102m   [103m   [104m   [105m   [106m   [107m   [m
+Round 8f UI design for the P&L **持仓明细 / HOLDINGS** table is complete (design docs and mockups only; no app source/tests modified and nothing committed).
+
+### Deliverables
+- **Full Specification:** [round8f-pnl-columns.md](file:///home/zyin/dev/market_viewer/docs/design/round8f-pnl-columns.md)
+- **Executive Summary:** [agy-pnl-summary.md](file:///home/zyin/market_viewer_notes/v0.1.9-widgets3/agy-pnl-summary.md)
+- **HTML & `@2x` PNG Mockups** (visually verified):
+  - Fold cover defaults (`345×840`): [round8f-pnl-cover-zh-dark.html](file:///home/zyin/dev/market_viewer/docs/design/mockups/round8f-pnl-cover-zh-dark.html) ([PNG](file:///home/zyin/dev/market_viewer/docs/design/mockups/png/round8f-pnl-cover-zh-dark.png)) · [round8f-pnl-cover-en-dark.html](file:///home/zyin/dev/market_viewer/docs/design/mockups/round8f-pnl-cover-en-dark.html) ([PNG](file:///home/zyin/dev/market_viewer/docs/design/mockups/png/round8f-pnl-cover-en-dark.png))
+  - Fold inner two-pane defaults (`1100×840`): [round8f-pnl-inner-zh-dark.html](file:///home/zyin/dev/market_viewer/docs/design/mockups/round8f-pnl-inner-zh-dark.html) ([PNG](file:///home/zyin/dev/market_viewer/docs/design/mockups/png/round8f-pnl-inner-zh-dark.png)) · [round8f-pnl-inner-en-dark.html](file:///home/zyin/dev/market_viewer/docs/design/mockups/round8f-pnl-inner-en-dark.html) ([PNG](file:///home/zyin/dev/market_viewer/docs/design/mockups/png/round8f-pnl-inner-en-dark.png))
+  - Column Edit Sheet (`393×852`): [round8f-pnl-edit-sheet-zh-dark.html](file:///home/zyin/dev/market_viewer/docs/design/mockups/round8f-pnl-edit-sheet-zh-dark.html) ([PNG](file:///home/zyin/dev/market_viewer/docs/design/mockups/png/round8f-pnl-edit-sheet-zh-dark.png))
+  - Horizontally scrolled with frozen `代码` + active header sort (`345×840`): [round8f-pnl-scrolled-frozen-zh-dark.html](file:///home/zyin/dev/market_viewer/docs/design/mockups/round8f-pnl-scrolled-frozen-zh-dark.html) ([PNG](file:///home/zyin/dev/market_viewer/docs/design/mockups/png/round8f-pnl-scrolled-frozen-zh-dark.png))
+
+### Highlights Covered in the Spec
+- **11 Split Columns & Unified Table Everywhere (§1–§2):** `symbol` (`代码` / `Symbol`, locked & gray) | `shares` (`持股数量` / `Shares`) | `avg_cost` (`均价` / `Avg Cost`) | `price` (`价格` / `Price`) | `market_value` (`持仓市值` / `Mkt Value`) | `today_pnl` (`当日盈亏` / `Today P&L`) | `today_pct` (`当日%` / `Today %`) | `ytd_pnl` (`年初至今盈亏` / `YTD P&L`) | `ytd_pct` (`年初至今%` / `YTD %`) | `open_pnl` (`开仓以来盈亏` / `Open P&L`) | `open_pct` (`开仓以来%` / `Open %`), with explicit default/min/max widths and a shared-`ScrollState` frozen-column table across Fold cover, phone, and inner panes (`Edit Positions` `edit = true` untouched).
+- **Column Edit Sheet (§3):** Triggered from `Edit` / `编辑` on the `持仓明细` header; `ModalBottomSheet` with visibility checkboxes, `↑` (left) / `↓` (right) buttons, gray locked `代码` row at index 0, `Reset to Default` / `恢复默认`, and instant DataStore saves.
+- **Gesture Disambiguation & Accessibility (§4, §8):** Spatial split (`±10dp` right-edge divider vs. header interior) + `400ms` stationary hold / `touchSlop` gate cleanly separates horizontal/vertical scroll, quick tap-to-sort, long-press header drag-reorder (floating ghost + accent insertion bar + haptics), and long-press divider resize (full-height accent guide + live `dp` badge + min/max clamping), with full TalkBack `customActions` parity.
+- **Header Tap-to-Sort & Top-Right `排序` Removal (§5):** Top-right `排序` / `Sort` button and menu removed; tap inactive header → ascending (`▴`), tap active header → toggles `▴`/`▾`; nulls always last with `symbol` tie-break; fresh/upgrade default keeps `market_value` descending (`持仓市值 ▾`) and falls back cleanly if the sorted column is hidden.
+- **Auto-Shrink & DataStore Persistence (§6–§7):** 3-tier synchronous `TextMeasurer` ladder (`baseSp → 9.5sp` → locale-aware `K`/`M`/`B` or `万`/`亿` compaction → `TextOverflow.Ellipsis` with full TalkBack values) and `pnlTable.v1` schema with full normalization/resilience rules.
+- **Test Plan & Shot List (§10–§11):** Unit tests (`PnlTableTest.kt`), instrumented tests (`PnlTableDeviceTest.kt` + `IdleRedrawTest.kt` `0` idle frames), `testTag` registry, and 10 required verification screenshots across Fold cover/inner and `zh`/`en`.

@@ -1,0 +1,50 @@
+bash: cannot set terminal process group (664389): Inappropriate ioctl for device
+bash: no job control in this shell
+                  -`                     zyin@archlinux
+                 .o+`                    --------------
+                `ooo/                    OS: Arch Linux x86_64
+               `+oooo:                   Host: MS-7E59 (2.0)
+              `+oooooo:                  Kernel: Linux 7.3.5-arch1-1
+              -+oooooo+:                 Uptime: 15 days, 3 hours, 31 mins
+            `/:-:++oooo+:                Packages: 1 (appimage), 17 (flatpak), 1521 (pacman)
+           `/++++/+++++++:               Shell: bash 5.3.20
+          `/++++++++++++++:              Display (27GN950): 2160x3840 @ 1.5x in 27", 144 Hz [External]
+         `/+++ooooooooooooo/`            Display (GSM5BCD): 3840x2160 @ 1.5x in 27", 60 Hz [External]
+        ./ooosssso++osssssso+`           Display (PG27UCDM): 3840x2160 @ 1.5x in 27", 60 Hz [External]
+       .oossssso-````/ossssss+`          Desktop Environment: sway;wlroots
+      -osssssso.      :ssssssso.         Window Manager: Sway 1.12 (Wayland)
+     :osssssss/        osssso+++.        Theme: Breeze-Dark [GTK2], Breeze [GTK3/4]
+    /ossssssss/        +ssssooo/-        Icons: breeze [GTK2/3/4]
+  `/ossssso+/:-        -:/+osssso+-      Font: Noto Sans (10pt) [GTK2/3/4]
+ `+sso+:-`                 `.-/+oso:     Cursor: breeze (36px)
+`++:.                           `-/+/    Terminal: xterm-256color
+.`                                 `/    CPU: AMD Ryzen 7 9800X3D (16) @ 5.27 GHz
+                                         GPU 1: AMD Radeon 610M [Integrated]
+                                         GPU 2: NVIDIA GeForce RTX 5090 [Discrete]
+                                         Memory: 5.63 GiB / 60.23 GiB (9%)
+                                         Swap: Disabled
+                                         Disk (/): 760.34 GiB / 914.83 GiB (83%) - ext4
+                                         Disk (/mnt/game): 598.41 GiB / 915.82 GiB (65%) - ext4
+                                         Local IP (enp7s0): 192.168.1.20/24
+                                         Locale: en_US.UTF-8
+                                         
+                                         [40m   [41m   [42m   [43m   [44m   [45m   [46m   [47m   [m
+                                         [100m   [101m   [102m   [103m   [104m   [105m   [106m   [107m   [m
+Added the **Stock Detail / Candlestick (K-line)** design specification, tokens, self-contained HTML mockups, `@2x` PNG renders, and conformance checklist targets in the existing iOS Stocks visual language. No code was edited, built, committed, or pushed.
+
+### File List Summary
+
+**Added**
+- [detail.md](file:///home/zyin/dev/market_viewer/docs/design/detail.md) — Exact `dp`/`sp` layout measurements, `1D`/`1W`/`1M`/`3M`/`1Y`/`5Y` chip & Yahoo v8 `/v8/finance/chart` mapping, candlestick body/wick/volume geometry, empty/after-hours/market-closed/error states, `invertGainLoss` rules, and list/search navigation contract.
+- [detail-dark-1d.html](file:///home/zyin/dev/market_viewer/docs/design/mockups/detail-dark-1d.html) · [detail-dark-1d.png](file:///home/zyin/dev/market_viewer/docs/design/mockups/png/detail-dark-1d.png) — `NVDA` `1D` intraday candlestick mockup (Dark, after-hours shading, dotted previous close, `✓ Watchlist`).
+- [detail-light-1d.html](file:///home/zyin/dev/market_viewer/docs/design/mockups/detail-light-1d.html) · [detail-light-1d.png](file:///home/zyin/dev/market_viewer/docs/design/mockups/png/detail-light-1d.png) — `NVDA` `1D` intraday candlestick mockup (Light).
+- [detail-dark-1y.html](file:///home/zyin/dev/market_viewer/docs/design/mockups/detail-dark-1y.html) · [detail-dark-1y.png](file:///home/zyin/dev/market_viewer/docs/design/mockups/png/detail-dark-1y.png) — `MSFT` `1Y` weekly candlestick mockup (Dark, `< Search` entry, `+ Watchlist`, market closed status).
+- [detail-light-1y.html](file:///home/zyin/dev/market_viewer/docs/design/mockups/detail-light-1y.html) · [detail-light-1y.png](file:///home/zyin/dev/market_viewer/docs/design/mockups/png/detail-light-1y.png) — `MSFT` `1Y` weekly candlestick mockup (Light).
+- [detail-unavailable.html](file:///home/zyin/dev/market_viewer/docs/design/mockups/detail-unavailable.html) · [detail-unavailable.png](file:///home/zyin/dev/market_viewer/docs/design/mockups/png/detail-unavailable.png) — `SPCX` unavailable-quote / market-closed empty chart state with `[Retry]` and active `✓ Watchlist` removal affordance.
+
+**Updated**
+- [tokens.json](file:///home/zyin/dev/market_viewer/docs/design/tokens.json) — Added `chart`, `candle`, `chip` color tokens (Dark/Light), Stock Detail typography styles, dimensions, radii, `candlestick` geometry parameters, and `rangeSwitchCrossfade` motion timing.
+- [tokens.md](file:///home/zyin/dev/market_viewer/docs/design/tokens.md) — Documented all new Stock Detail, candlestick, extended-hours, grid, and range-chip tokens.
+- [design-spec.md](file:///home/zyin/dev/market_viewer/docs/design/design-spec.md) — Added Screen 6 (Stock Detail) and updated Watchlist & Search navigation contracts so tapping a row opens Stock Detail while preserving state on return.
+- [README.md](file:///home/zyin/dev/market_viewer/docs/design/README.md) — Indexed `detail.md`, `round2-conformance.md`, and the 5 new Stock Detail HTML/PNG mockups.
+- [round2-conformance.md](file:///home/zyin/dev/market_viewer/docs/design/round2-conformance.md) — Appended Section 6 (`Stock Detail (Candlestick / K-Line Screen)`) with target values for implementation while preserving Sections 1–5 intact.

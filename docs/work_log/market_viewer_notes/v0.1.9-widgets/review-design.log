@@ -1,0 +1,65 @@
+bash: cannot set terminal process group (214851): Inappropriate ioctl for device
+bash: no job control in this shell
+                  -`                     zyin@archlinux
+                 .o+`                    --------------
+                `ooo/                    OS: Arch Linux x86_64
+               `+oooo:                   Host: MS-7E59 (2.0)
+              `+oooooo:                  Kernel: Linux 7.3.7-arch1-1
+              -+oooooo+:                 Uptime: 20 hours, 41 mins
+            `/:-:++oooo+:                Packages: 1 (appimage), 17 (flatpak), 1524 (pacman)
+           `/++++/+++++++:               Shell: bash 5.3.20
+          `/++++++++++++++:              Display (27GN950): 2160x3840 @ 1.5x in 27", 144 Hz [External]
+         `/+++ooooooooooooo/`            Display (GSM5BCD): 3840x2160 @ 1.5x in 27", 60 Hz [External]
+        ./ooosssso++osssssso+`           Display (PG27UCDM): 3840x2160 @ 1.5x in 27", 60 Hz [External]
+       .oossssso-````/ossssss+`          Desktop Environment: sway;wlroots
+      -osssssso.      :ssssssso.         Window Manager: Sway 1.12 (Wayland)
+     :osssssss/        osssso+++.        Theme: Breeze-Dark [GTK2], Breeze [GTK3/4]
+    /ossssssss/        +ssssooo/-        Icons: breeze-dark [GTK2/3/4]
+  `/ossssso+/:-        -:/+osssso+-      Font: Noto Sans (10pt) [GTK2/3/4]
+ `+sso+:-`                 `.-/+oso:     Cursor: breeze (36px)
+`++:.                           `-/+/    Terminal: grok-bot
+.`                                 `/    CPU: AMD Ryzen 7 9800X3D (16) @ 5.27 GHz
+                                         GPU 1: AMD Radeon 610M [Integrated]
+                                         GPU 2: NVIDIA GeForce RTX 5090 [Discrete]
+                                         Memory: 5.28 GiB / 60.23 GiB (9%)
+                                         Swap: Disabled
+                                         Disk (/): 724.42 GiB / 914.83 GiB (79%) - ext4
+                                         Disk (/mnt/game): 598.41 GiB / 915.82 GiB (65%) - ext4
+                                         Local IP (enp7s0): 192.168.1.20/24
+                                         Locale: en_US.UTF-8
+                                         
+                                         [40m   [41m   [42m   [43m   [44m   [45m   [46m   [47m   [m
+                                         [100m   [101m   [102m   [103m   [104m   [105m   [106m   [107m   [m
+The design pass is done: a new spec `docs/design/round8b-widget-columns.md`, edits to `round8-v019.md` (new §1.7), `widgets.md` (new §3.6.6, §3.6.3 replaced) and the README index, plus 6 mockups. Everything is docs-only under `docs/design/**` and left uncommitted; I did not push or touch remotes. The summary is in `design-summary.md`.
+
+**One decision needs Zhuo's sign-off:** on the 132 dp Fold cover, the session price drops its cents (`668` instead of `668.42`). That goes beyond the "drop `%` or glyph only" rule. To keep cents on one line there, everything would have to shrink to about 9 sp symbol, 8 sp session, 9.5 sp price and a 16 dp sparkline, which I judged too small to read. If cents are required, the fallback is putting the session price under the sparkline (not under the symbol); it's written up in round8b §4.3.
+
+**Change 1 — the sparkline is never dropped**
+- The old L2 and L3 ("sparkline hidden") and L4 ("stacked") levels are gone. The new ladder:
+  1. drops the session %;
+  2. then drops the glyph (the session price takes the session colour);
+  3. then shrinks fonts and gaps;
+  4. only at the last levels narrows the sparkline. The minimum width is 20 dp on 2×2 and 40 dp on 2×4 and 4×4.
+- **The cost:** on the 168 dp Pixel reference, the symbol goes from 14 sp to 12 sp while an overnight/pre/post session is active. During regular hours there's no session column, so it goes back to 14 sp.
+
+| 2×2 device | Level | Symbol / session / price (sp) | Sparkline (dp) |
+|---|---|---|---|
+| Pixel reference and Fold inner portrait, 168 dp wide | L4 | 12 / 9.5 / 12 | 28×16 |
+| Fold inner landscape, 196 dp | L2 | 14 / 10.5 / 13 | 28×16 |
+| Fold cover, 152 dp | L5 | 11 / 9 / 11 | 24×15 |
+| Fold cover, 132 dp | L6 | 10.5 / 9.5 (no cents) / 10.5 | 20×14 |
+
+- 2×4 and 4×4 are at L0 on every device except the 268 dp cover, which is L1.
+
+**Change 2 — right-aligned session column**
+- The session quote is now a fixed-width column that ends just before the sparkline. Its width is set once per widget from the widest content at the chosen level: 30 dp on the 2×2 reference, 88 dp on 2×4/4×4 at L0, 48 dp at L1.
+- The regular price block also has a fixed width, so the sparkline starts at the same position on every row.
+- Rows without an extended print keep an empty column. If no row has a print, the column is removed from the whole widget.
+- On 4×4 the company name stays on line 2 and can run under the session column. There's no conflict, though it ellipsizes on the 268 dp cover ("Interactive Brokers Gro…").
+- The spec also covers the `widget_row.xml` and `StockWidget.kt` changes, and new expected results for the ladder, session-line and hosted-widget tests (§9).
+
+**Mockups:** the 6 requested files, with both themes where asked, rendered at 2× in headless Chrome, 103–153 KB each. I skipped the optional pre/post variants; only the glyph and colour differ.
+
+**Caveat:** Roboto Bold isn't installed on this machine, so I estimated bold widths as Roboto Medium × 1.03. The 168 dp reference fits L4 with only 1.4 dp to spare, so on some devices it may land on L5 (24 dp sparkline). Either way, the sparkline stays.
+
+The generator and width calculator are in `/home/zyin/market_viewer_notes/v0.1.9-widgets/tools/`, outside the repo.

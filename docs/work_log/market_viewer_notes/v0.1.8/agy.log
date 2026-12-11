@@ -1,0 +1,47 @@
+bash: cannot set terminal process group (980843): Inappropriate ioctl for device
+bash: no job control in this shell
+                  -`                     zyin@archlinux
+                 .o+`                    --------------
+                `ooo/                    OS: Arch Linux x86_64
+               `+oooo:                   Host: MS-7E59 (2.0)
+              `+oooooo:                  Kernel: Linux 7.3.5-arch1-1
+              -+oooooo+:                 Uptime: 15 days, 11 hours, 35 mins
+            `/:-:++oooo+:                Packages: 1 (appimage), 17 (flatpak), 1521 (pacman)
+           `/++++/+++++++:               Shell: bash 5.3.20
+          `/++++++++++++++:              Display (27GN950): 2160x3840 @ 1.5x in 27", 144 Hz [External]
+         `/+++ooooooooooooo/`            Display (GSM5BCD): 3840x2160 @ 1.5x in 27", 60 Hz [External]
+        ./ooosssso++osssssso+`           Display (PG27UCDM): 3840x2160 @ 1.5x in 27", 60 Hz [External]
+       .oossssso-````/ossssss+`          Desktop Environment: sway;wlroots
+      -osssssso.      :ssssssso.         Window Manager: Sway 1.12 (Wayland)
+     :osssssss/        osssso+++.        Theme: Breeze-Dark [GTK2], Breeze [GTK3/4]
+    /ossssssss/        +ssssooo/-        Icons: breeze [GTK2/3/4]
+  `/ossssso+/:-        -:/+osssso+-      Font: Noto Sans (10pt) [GTK2/3/4]
+ `+sso+:-`                 `.-/+oso:     Cursor: breeze (36px)
+`++:.                           `-/+/    Terminal: grok-bot
+.`                                 `/    CPU: AMD Ryzen 7 9800X3D (16) @ 5.27 GHz
+                                         GPU 1: AMD Radeon 610M [Integrated]
+                                         GPU 2: NVIDIA GeForce RTX 5090 [Discrete]
+                                         Memory: 5.73 GiB / 60.23 GiB (10%)
+                                         Swap: Disabled
+                                         Disk (/): 759.30 GiB / 914.83 GiB (83%) - ext4
+                                         Disk (/mnt/game): 598.41 GiB / 915.82 GiB (65%) - ext4
+                                         Local IP (enp7s0): 192.168.1.20/24
+                                         Locale: en_US.UTF-8
+                                         
+                                         [40m   [41m   [42m   [43m   [44m   [45m   [46m   [47m   [m
+                                         [100m   [101m   [102m   [103m   [104m   [105m   [106m   [107m   [m
+Completed the **v0.1.8 (Round 7)** design specification, doc updates, bilingual copy rules, and targeted light/dark mockups. All edits are docs-only under `docs/design/**`, [market-schedule.md](file:///home/zyin/dev/market_viewer/docs/market-schedule.md), and [refresh.md](file:///home/zyin/dev/market_viewer/docs/refresh.md) (zero Kotlin/XML changes, left uncommitted), with the handoff summary written to [agy-summary.md](file:///home/zyin/market_viewer_notes/v0.1.8/agy-summary.md).
+
+### Key Deliverables & Decisions
+- **Master spec**: [round7-v018.md](file:///home/zyin/dev/market_viewer/docs/design/round7-v018.md)
+  1. **Idle Redraw / Battery (P0)**: Confirmed `LiveStatus` (`StockList.kt:294–298`) runs `rememberInfiniteTransition` continuously (also invalidating `StockList`'s blurred News-dock `GraphicsLayer`). Replaced with a **static `5dp` green dot (`alpha = 1.0f`)**, optional bounded `360ms` one-shot pulse strictly on actual displayed quote changes (never on no-op ticks), and a formal `0 fps` idle-redraw invariant while keeping `displayClock()` once-per-minute and `ChartSkeleton`/`LoadingBar` strictly transient. Updated [refresh-v016.md](file:///home/zyin/dev/market_viewer/docs/design/refresh-v016.md) and [refresh.md](file:///home/zyin/dev/market_viewer/docs/refresh.md).
+  2. **Overnight → Pre-Market Handoff (`H1–H4`)**: Defined monotonic print retention so Nasdaq (`3:55–4:00 AM`) **holds its last valid `< 3:55 AM` overnight print** idempotently (no flicker or `74dp ↔ 68dp` row jump), Arca (`VOO`) stays active until `4:00 AM`, and `>= 4:00:00 AM` enters one stable Pre-Market waiting state across `74dp` List rows (`☀ Pre-Market | Awaiting quote` / `☀ 盘前 | 等待报价`), Detail (`[☀ Pre-Market] Awaiting quote` / `[☀ 盘前] 等待报价`), `2×4`/`4×4` widgets (`☀ Pre · Awaiting quote` / `W3`: `☀ Pre · Awaiting` / `☀ 盘前 · 等待报价`), and `2×2` (`View.GONE` centered ticker + `☀ Pre-Market`/`☀ 盘前` footer). Updated [sessions.md](file:///home/zyin/dev/market_viewer/docs/design/sessions.md) (§4.5) and [market-schedule.md](file:///home/zyin/dev/market_viewer/docs/market-schedule.md).
+  3. **Chinese Timezone Label**: Replaced `zh-CN` pattern `z` (`GMT-05:00` / `GMT-04:00`) with **`美东时间`** (full headers, Detail L3/L4, List strip, closed `LiveStatus`) and **`美东`** (`1D` chart axis at all widths, scrub readout, early-close widgets) covering both EST (`-05:00`) and EDT (`-04:00`), plus zone mappings for CME (`美中时间`/`美中`), LSE (`伦敦时间`/`伦敦`), HKEX (`香港时间`/`港时`), and `UTC`. Updated [language.md](file:///home/zyin/dev/market_viewer/docs/design/language.md).
+  4. **Edit Watchlist Polling**: Keep foreground polling active while `Edit Watchlist` is open (remove `!edit` from `watching` and `LocalQuotesVisible` in `MainActivity.kt`) so Two-Pane Detail stays live and `"Delayed · Retrying"` / `"行情延迟 · 重试中"` never appears from editing; keep the `EditWatchlist` top bar unchanged.
+  5. **`"day"` → `"trading day"` Unification**: Audited and standardized all three EN `"day"` sites (`MarketSchedule.kt:118`, `StockWidget.kt:188`, `StockWidget.kt:192`) to **`trading day`** (exact `W3`/`W4` fits verified), and confirmed `zh-CN` uses **`交易日`** uniformly. Updated [widgets.md](file:///home/zyin/dev/market_viewer/docs/design/widgets.md), [sessions.md](file:///home/zyin/dev/market_viewer/docs/design/sessions.md), [language.md](file:///home/zyin/dev/market_viewer/docs/design/language.md), and [design-spec.md](file:///home/zyin/dev/market_viewer/docs/design/design-spec.md).
+  6. **Position Form Landscape Keyboard**: Specified `android:windowSoftInputMode="adjustResize"`, a 3-part layout (fixed Header + `weight(1f, fill = false).verticalScroll(...)` Body + pinned sticky **`Save Position` / `保存持仓`** bar with `< 180dp` ultra-short fallback), `DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)` + `.safeDrawingPadding().imePadding()` for `Dialog`, and `contentWindowInsets = { WindowInsets(0) }` + root `.navigationBarsPadding().imePadding()` for `ModalBottomSheet`. Updated [positions.md](file:///home/zyin/dev/market_viewer/docs/design/positions.md).
+
+### Targeted Mockups Rendered (`@2x` PNG, All `< 300 KB`, Both Themes)
+Indexed in [README.md](file:///home/zyin/dev/market_viewer/docs/design/README.md):
+- Nasdaq `3:58 AM` Handoff List (EN): [list-handoff-nasdaq-dark.html](file:///home/zyin/dev/market_viewer/docs/design/mockups/list-handoff-nasdaq-dark.html) · [list-handoff-nasdaq-dark.png](file:///home/zyin/dev/market_viewer/docs/design/mockups/png/list-handoff-nasdaq-dark.png) (`179 KB`) · [list-handoff-nasdaq-light.html](file:///home/zyin/dev/market_viewer/docs/design/mockups/list-handoff-nasdaq-light.html) · [list-handoff-nasdaq-light.png](file:///home/zyin/dev/market_viewer/docs/design/mockups/png/list-handoff-nasdaq-light.png) (`178 KB`)
+- Pre-Market Waiting + `美东时间` Detail (简体中文): [detail-waiting-pre-zh-dark.html](file:///home/zyin/dev/market_viewer/docs/design/mockups/detail-waiting-pre-zh-dark.html) · [detail-waiting-pre-zh-dark.png](file:///home/zyin/dev/market_viewer/docs/design/mockups/png/detail-waiting-pre-zh-dark.png) (`141 KB`) · [detail-waiting-pre-zh-light.html](file:///home/zyin/dev/market_viewer/docs/design/mockups/detail-waiting-pre-zh-light.html) · [detail-waiting-pre-zh-light.png](file:///home/zyin/dev/market_viewer/docs/design/mockups/png/detail-waiting-pre-zh-light.png) (`139 KB`)
