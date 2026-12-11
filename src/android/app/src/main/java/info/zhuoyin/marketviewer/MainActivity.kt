@@ -277,7 +277,7 @@ private fun MarketScreen(app: MarketApplication, state: MarketState, fold: Foldi
                     loading = true
                     try { app.marketHeadlines(reload > 0) } finally { loading = false }
                 }
-                NewsScreen(state, loading, { reload++ }, closePage)
+                NewsScreen(app, state, loading, { reload++ }, closePage)
             } else if (covered && page != "News") {
                 if (!pnlPane) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = .55f))
                     .clickable(interactionSource = null, indication = null, onClick = closePage))
