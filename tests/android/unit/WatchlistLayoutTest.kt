@@ -29,10 +29,27 @@ class WatchlistLayoutTest {
             assertEquals(0, sidebarWidth(844, 345, fold))
             assertEquals(0, sidebarWidth(599, 900, fold))
             assertEquals(0, sidebarWidth(1024, 479, fold))
-            assertEquals(264, sidebarWidth(600, 480, fold))
-            assertEquals(304, sidebarWidth(700, 900, fold))
-            assertEquals(324, sidebarWidth(840, 1100, fold))
-            assertEquals(360, sidebarWidth(1100, 840, fold))
+            assertEquals(248, sidebarWidth(600, 480, fold))
+            assertEquals(248, sidebarWidth(700, 900, fold))
+            assertEquals(248, sidebarWidth(704, 932, fold))
+            assertEquals(248, sidebarWidth(642, 851, fold))
+            assertEquals(252, sidebarWidth(840, 1100, fold))
+            assertEquals(256, sidebarWidth(851, 642, fold))
+            assertEquals(280, sidebarWidth(932, 704, fold))
+            assertEquals(300, sidebarWidth(1100, 840, fold))
+            assertEquals(300, sidebarWidth(1280, 800, fold))
         }
+    }
+
+    @Test fun sidebarRowGrowsOnlyForMeasuredContent() {
+        assertEquals(SidebarRow(252, 60, 72), sidebarRow(252, 840, SidebarNeeds(50f, 58f, 47f, 190f)))
+        val enFixture = SidebarNeeds(111.1f, 60f, 47.5f, 259.6f)
+        assertEquals(SidebarRow(264, 32, 72), sidebarRow(252, 840, enFixture))
+        assertEquals(SidebarRow(300, 60, 72), sidebarRow(300, 1100, enFixture))
+        assertEquals(SidebarRow(316, 40, 88), sidebarRow(248, 704, SidebarNeeds(139.9f, 78f, 71.3f, 325.4f)))
+        assertEquals(SidebarRow(352, 60, 72), sidebarRow(252, 840, enFixture, forced = 352))
+        assertEquals(SidebarRow(0, 0, 0), sidebarRow(0, 345, enFixture))
+        // main = 32 + 120 + 8 + 72 = 232; width = 264 -> free = 264 - 232 - 8 = 24 < 28 -> sparkline 0.
+        assertEquals(SidebarRow(264, 0, 72), sidebarRow(252, 840, SidebarNeeds(120f, 60f, 47.5f, 259.6f)))
     }
 }
