@@ -1,0 +1,63 @@
+bash: cannot set terminal process group (333208): Inappropriate ioctl for device
+bash: no job control in this shell
+                  -`                     zyin@archlinux
+                 .o+`                    --------------
+                `ooo/                    OS: Arch Linux x86_64
+               `+oooo:                   Host: MS-7E59 (2.0)
+              `+oooooo:                  Kernel: Linux 7.3.7-arch1-1
+              -+oooooo+:                 Uptime: 1 day, 42 mins
+            `/:-:++oooo+:                Packages: 1 (appimage), 17 (flatpak), 1524 (pacman)
+           `/++++/+++++++:               Shell: bash 5.3.20
+          `/++++++++++++++:              Display (GSM5BCD): 3840x2160 @ 1.5x in 27", 60 Hz [External]
+         `/+++ooooooooooooo/`            Display (27GN950): 2160x3840 @ 1.5x in 27", 144 Hz [External]
+        ./ooosssso++osssssso+`           Display (PG27UCDM): 3840x2160 @ 1.5x in 27", 60 Hz [External]
+       .oossssso-````/ossssss+`          Desktop Environment: sway;wlroots
+      -osssssso.      :ssssssso.         Window Manager: Sway 1.12 (Wayland)
+     :osssssss/        osssso+++.        Theme: Breeze-Dark [GTK2], Breeze [GTK3/4]
+    /ossssssss/        +ssssooo/-        Icons: breeze-dark [GTK2/3/4]
+  `/ossssso+/:-        -:/+osssso+-      Font: Noto Sans (10pt) [GTK2/3/4]
+ `+sso+:-`                 `.-/+oso:     Cursor: breeze (36px)
+`++:.                           `-/+/    Terminal: grok-bot
+.`                                 `/    CPU: AMD Ryzen 7 9800X3D (16) @ 5.27 GHz
+                                         GPU 1: AMD Radeon 610M [Integrated]
+                                         GPU 2: NVIDIA GeForce RTX 5090 [Discrete]
+                                         Memory: 4.02 GiB / 60.23 GiB (7%)
+                                         Swap: Disabled
+                                         Disk (/): 724.76 GiB / 914.83 GiB (79%) - ext4
+                                         Disk (/mnt/game): 598.41 GiB / 915.82 GiB (65%) - ext4
+                                         Local IP (enp7s0): 192.168.1.20/24
+                                         Locale: en_US.UTF-8
+                                         
+                                         [40m   [41m   [42m   [43m   [44m   [45m   [46m   [47m   [m
+                                         [100m   [101m   [102m   [103m   [104m   [105m   [106m   [107m   [m
+I've written the four new round 8g design docs in `docs/design/` and added cross-links to `round8g-pnl-open-date.md`. The combined summary is at `claude-round8g-summary.md`, with short per-addendum summaries next to it. No app source or tests were touched, nothing was committed or pushed, and no HTML mockups were made for the new docs.
+
+**(A) `round8g-lots-edit-table.md`: lots and the 4-column edit table**
+- Positions become lots, stored under a new `positions.v2` key. The old `positions.v1` is never changed, so a downgrade is safe.
+- Each existing position becomes exactly one lot with every field kept. A missing date becomes today.
+- The rest of the app still sees one combined position per symbol, so the watchlist rows, P&L columns and totals need no changes.
+- On the P&L page, average cost is weighted by what was paid, splits adjust each lot separately, and 开仓日期 is the earliest lot date.
+- YTD uses each lot's own basis: last year's close for lots bought before Jan 1, the purchase cost for lots bought this year. If last year's close is missing it shows nothing rather than a partial number.
+- 编辑持仓 becomes the table `代码 | 成本价 | 数量 | 持仓日期` with the magnifier entry row and a date picker. Every cell saves as soon as it's valid; there's no Save button.
+
+**(B) `round8g-edit-table-entry-reorder-delete.md`: entry row, reorder, delete**
+- Picking a symbol turns the entry row into a row for it straight away, and a new empty entry row appears below.
+- That new row isn't saved until both cost and shares are valid.
+- The drag handle starts a drag immediately.
+- Row order is one order across all tickers and saves automatically; it doesn't affect the P&L page.
+- Delete shows an Undo snackbar rather than a confirmation dialog, matching how watchlist removal works.
+
+**(C) `round8g-2x2-fonts-spacing.md`: 2×2 widget**
+- The real Fold 8 cells (257×217 and 272×234 dp) are wider than any size we tested before, which left a 46–50 dp gap.
+- The fix lets fonts grow as far as both the width and the row height allow.
+- On the Fold 8 sizes, the symbol goes from 12.5 to about 15.5 sp (inner) and 13 to about 17 sp (cover), and the gap drops to about 5 dp.
+- Row counts don't change, and no size gets smaller text than before.
+- These sizes come from a desktop simulation, not the device, so expect about ±0.5 sp differences. The tests check the behaviour (gap at most 6 dp, nothing shrinks, row counts) rather than exact sizes.
+
+**(D) `round8g-chart-sort-fixes.md`: the Fold 8 fixes**
+- **2×2 scrolling:** this is by design. The list holds the whole watchlist and the first five rows fit exactly; I added a test for that.
+- **Crosshair overlap:** I couldn't find a crosshair price label in the f497711 code; the crosshair is only a vertical line. The doc defines the end state anyway: hide the last-price tag while scrubbing (rather than move it) and draw a crosshair price chip. The implementer needs to reproduce it on the Fold first and note which two elements overlapped.
+- **Sort reset:** the cycle is ascending → descending → back to 持仓市值 descending, and it's saved. 持仓市值 itself just toggles between descending and ascending. If 持仓市值 is hidden, the default is 代码 ascending.
+- **Offset after a swipe:** the likely cause is that today's chart header is two lines on the cover while past days' headers are one line, so pages have different heights. The fix gives every page the same header height, adds a 16 dp gap between pages, and makes the snap settle faster.
+
+Each doc includes its test plan and shot list (zh and en, cover and inner, before and after).

@@ -1,0 +1,87 @@
+bash: cannot set terminal process group (-1): Inappropriate ioctl for device
+bash: no job control in this shell
+                  -`                     zyin@archlinux
+                 .o+`                    --------------
+                `ooo/                    OS: Arch Linux x86_64
+               `+oooo:                   Host: MS-7E59 (2.0)
+              `+oooooo:                  Kernel: Linux 7.3.7-arch1-1
+              -+oooooo+:                 Uptime: 1 day, 20 hours, 53 mins
+            `/:-:++oooo+:                Packages: 1 (appimage), 17 (flatpak), 1524 (pacman)
+           `/++++/+++++++:               Shell: bash 5.3.20
+          `/++++++++++++++:              Display (GSM5BCD): 3840x2160 @ 1.5x in 27", 60 Hz [External]
+         `/+++ooooooooooooo/`            Display (27GN950): 2160x3840 @ 1.5x in 27", 144 Hz [External]
+        ./ooosssso++osssssso+`           Display (PG27UCDM): 3840x2160 @ 1.5x in 27", 60 Hz [External]
+       .oossssso-````/ossssss+`          Desktop Environment: sway;wlroots
+      -osssssso.      :ssssssso.         Window Manager: Sway 1.12 (Wayland)
+     :osssssss/        osssso+++.        Theme: Breeze-Dark [GTK2], Breeze [GTK3/4]
+    /ossssssss/        +ssssooo/-        Icons: breeze-dark [GTK2/3/4]
+  `/ossssso+/:-        -:/+osssso+-      Font: Noto Sans (10pt) [GTK2/3/4]
+ `+sso+:-`                 `.-/+oso:     Cursor: breeze (36px)
+`++:.                           `-/+/    Terminal: grok-bot
+.`                                 `/    CPU: AMD Ryzen 7 9800X3D (16) @ 5.27 GHz
+                                         GPU 1: AMD Radeon 610M [Integrated]
+                                         GPU 2: NVIDIA GeForce RTX 5090 [Discrete]
+                                         Memory: 4.11 GiB / 60.23 GiB (7%)
+                                         Swap: Disabled
+                                         Disk (/): 726.16 GiB / 914.83 GiB (79%) - ext4
+                                         Disk (/mnt/game): 598.41 GiB / 915.82 GiB (65%) - ext4
+                                         Local IP (enp7s0): 192.168.1.20/24
+                                         Locale: en_US.UTF-8
+                                         
+                                         [40m   [41m   [42m   [43m   [44m   [45m   [46m   [47m   [m
+                                         [100m   [101m   [102m   [103m   [104m   [105m   [106m   [107m   [m
+The design is written to `~/market_viewer_notes/v0.1.9-news-sheet/claude-design.md`. Nothing in the repo was changed (`git status` is clean), and no build or emulator was run, so none of the design is tested yet.
+
+**Root cause:** the sheet never fetches news for a stock.
+- `BusinessNews.kt:88` only makes a chip for a watchlist stock if one of the 15 market articles is tagged with it. `BusinessNews.kt:90` then just filters those 15 items by tag.
+- `NewsScreen` doesn't receive `app` (`MainActivity.kt:280`), so it can't call `symbolHeadlines`. That function already does the per-stock fetch with a 12-entry, 5-minute cache (`MarketApplication.kt:27-31`). `Yahoo.kt:266-272` fetches 10 items and falls back to RSS for the same stock.
+- The RSS parser never stores tags (`FallbackSources.kt:100`). So when market news comes from RSS, the sheet shows no stock chips at all.
+
+**Chip list:** "All" plus every watchlist stock, in watchlist order, through a small helper `newsFilters`.
+- The chip row already scrolls sideways, so a long watchlist just scrolls.
+- The row now shows whenever the watchlist isn't empty, including RSS fallback and market failure. In those cases the sheet is 40 dp taller than before.
+- If the selected stock disappears from the list, the sheet falls back to All, as it does today.
+
+**State design:**
+- `NewsScreen` now takes `app` as a parameter, the same way `DetailNews` does.
+- Tapping a stock calls `app.symbolHeadlines(stock, false)`, so the sheet and the detail page share one cache. The result is not filtered by tag again, so RSS results still show.
+- The four states mirror `DetailNews`:
+  - **Loading:** a skeleton.
+  - **Loaded:** 8 items.
+  - **Empty:** reuses `detail_news_empty`.
+  - **Failed:** reuses `news_unable_load` with Retry.
+- Both screens show 8 items through one shared constant, `SymbolNewsShown`, so the lists can't drift apart.
+- Switching stocks quickly cancels the old request. A cancelled result never reaches the screen or the cache.
+- Re-tapping the selected chip does nothing. Each chip starts scrolled to the top.
+- "All" keeps its current data, failure banner and Retry. Articles still open in the external browser.
+
+**One addition outside the sheet:** a one-line test-only `clearSymbolHeadlines()` in `MarketApplication`. The test clock is fixed, so cached news never expires between tests. Without this, a cached NVDA entry from the new test would break the existing `Round8DeviceTest`.
+
+**Tests:**
+- **Unit (`NewsSheetTest`):** the chip list helper and the shared 8-item limit.
+- **Connected (`NewsSheetDeviceTest`):**
+  - Every watchlist stock gets a chip.
+  - Tapping NVDA records exactly one NVDA fetch and shows 8 of its own headlines that aren't in the market list.
+  - The sheet and the detail page show the same items in order, from a single fetch.
+  - "All" is unchanged, including its banner and Retry.
+  - Untagged RSS-style results still display.
+  - The empty message shows in English and Chinese.
+  - Failure, then Retry, recovers.
+  - A fast switch shows only the latest stock and doesn't cache the cancelled one.
+  - Tapping a row opens the browser.
+- **Regression reruns:** `Round8DeviceTest`, `IdleRedrawTest`, `ArticleIntentTest`.
+
+**Screenshots (36):**
+- **Before and after:** `news-sheet-{before,after}-{cover,inner-portrait,inner-landscape}-{all,nvda}-{zh,en}`.
+- **After only:** `news-sheet-after-cover-{amd-rss,loading,empty,failed}-{zh,en}` and `news-sheet-after-inner-portrait-amd-rss-{zh,en}`.
+- **Before only:** `news-sheet-before-cover-chips-{zh,en}`.
+- **How:** they come from a new `NewsSheetCapture` class that also compiles at `a9cb935`, so before shots can be taken in a throwaway worktree. They're selected with `MARKET_CAPTURE_SUITES=news-sheet` or `news-sheet-before`.
+- **Output:** `docs/screenshots/v0.1.9-news-sheet/` and a copy in `~/market_viewer_notes/v0.1.9-news-sheet/shots/`.
+- **Fixtures:** the market news tags NVDA once, while NVDA's own fetch returns 10 different items, so the before and after shots differ visibly.
+
+**Commit plan for agy:**
+1. Design doc `docs/design/round8l-news-sheet-symbol-news.md`.
+2. Implementation, with the tests and the capture setup.
+3. Screenshots and test output.
+
+No push, and the version stays 0.1.9.

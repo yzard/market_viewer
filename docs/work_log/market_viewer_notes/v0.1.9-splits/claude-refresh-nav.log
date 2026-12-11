@@ -1,0 +1,60 @@
+bash: cannot set terminal process group (416302): Inappropriate ioctl for device
+bash: no job control in this shell
+                  -`                     zyin@archlinux
+                 .o+`                    --------------
+                `ooo/                    OS: Arch Linux x86_64
+               `+oooo:                   Host: MS-7E59 (2.0)
+              `+oooooo:                  Kernel: Linux 7.3.7-arch1-1
+              -+oooooo+:                 Uptime: 1 day, 4 hours, 47 mins
+            `/:-:++oooo+:                Packages: 1 (appimage), 17 (flatpak), 1524 (pacman)
+           `/++++/+++++++:               Shell: bash 5.3.20
+          `/++++++++++++++:              Display (GSM5BCD): 3840x2160 @ 1.5x in 27", 60 Hz [External]
+         `/+++ooooooooooooo/`            Display (27GN950): 2160x3840 @ 1.5x in 27", 144 Hz [External]
+        ./ooosssso++osssssso+`           Display (PG27UCDM): 3840x2160 @ 1.5x in 27", 60 Hz [External]
+       .oossssso-````/ossssss+`          Desktop Environment: sway;wlroots
+      -osssssso.      :ssssssso.         Window Manager: Sway 1.12 (Wayland)
+     :osssssss/        osssso+++.        Theme: Breeze-Dark [GTK2], Breeze [GTK3/4]
+    /ossssssss/        +ssssooo/-        Icons: breeze-dark [GTK2/3/4]
+  `/ossssso+/:-        -:/+osssso+-      Font: Noto Sans (10pt) [GTK2/3/4]
+ `+sso+:-`                 `.-/+oso:     Cursor: breeze (36px)
+`++:.                           `-/+/    Terminal: xterm-256color
+.`                                 `/    CPU: AMD Ryzen 7 9800X3D (16) @ 5.27 GHz
+                                         GPU 1: AMD Radeon 610M [Integrated]
+                                         GPU 2: NVIDIA GeForce RTX 5090 [Discrete]
+                                         Memory: 9.30 GiB / 60.23 GiB (15%)
+                                         Swap: Disabled
+                                         Disk (/): 727.91 GiB / 914.83 GiB (80%) - ext4
+                                         Disk (/mnt/game): 598.41 GiB / 915.82 GiB (65%) - ext4
+                                         Local IP (enp7s0): 192.168.1.20/24
+                                         Locale: en_US.UTF-8
+                                         
+                                         [40m   [41m   [42m   [43m   [44m   [45m   [46m   [47m   [m
+                                         [100m   [101m   [102m   [103m   [104m   [105m   [106m   [107m   [m
+The design is written to `~/market_viewer_notes/v0.1.9-splits/claude-refresh-nav-design.md`, with a `## Summary` at the end. Nothing was built or run; this is from reading the code. I didn't change anything in the repo (the working tree is the same as at the start), didn't touch the emulator or any process, and left agy's work alone.
+
+**Root cause.** I found no code path where a price refresh changes the page. Every place that sets the page is either a user action or a News-only effect. I also ruled out activity recreation, `key()` resets, widget or alarm intents, and pager state. What does produce the symptom is touches passing through the P&L and 编辑持仓 pages:
+- **Missing touch block:** Settings, Search and the stock detail all block touches from reaching what's underneath (`Overlays.kt:53,273`, `StockDetail.kt:163`). The container for P&L and Positions doesn't (`MainActivity.kt:281`, `PortfolioScreen.kt:77`).
+- **Cover screen:** a tap or tiny drag on a static or empty part of the page lands on an invisible full-screen scrim whose tap handler is `closePage` (`MainActivity.kt:277-278`). That sends Zhuo back to 个股看盘. It also skips the "discard unsaved drafts" prompt, so draft rows are silently lost.
+- **Inner screen:** the tap reaches the hidden stock detail under the P&L pane. It can open that stock's 编辑持仓 sheet, change the chart range, or even remove the stock from the watchlist.
+- **Why it looks like the refresh did it:** by default P&L sorts by market value and re-sorts on every price tick, and loading placeholders change heights. A tap aimed at a row can land on empty space instead.
+- **A second, real refresh effect:** P&L loses its scroll and row positions on every tick. The live re-sort moves the rows, and the banner and summary items have no stable keys.
+
+**Fix.**
+- **F1:** add `.pointerInput(Unit) {}` (the same pattern Settings and Search use) to the page container and the P&L screen root.
+- **F2:** give the P&L list stable item keys, a hoisted list state and `fillMaxSize`.
+- **F3:** freeze the P&L row order while the page is open. Values still update live; the order changes only on a sort change, holdings change, explicit refresh or reopening the page.
+- Navigation state, polling, `LotTable` and the widgets stay unchanged.
+
+**Repro and tests.**
+- **Emulator repro:** on the cover size, tap below the footnote on P&L or on the 持仓 title. On current main the page closes. Refreshes with prices swapping order reproduce the row shuffle.
+- **Unit tests:** three, for the order-freezing helpers.
+- **New instrumented test:** `RefreshNavigationDeviceTest`, five cases on cover and inner, zh and en. They trigger several `app.refresh()` calls plus real poll cycles with a ticking clock. They check that the page, row positions, typed input `123.4`, focus and draft row survive, and that the scrim still closes Settings on the inner screen. Three of them should fail on current main.
+- **Safety:** they write the app's data store, so run them only on the emulator, never on Zhuo's phone.
+
+**Screenshots.** Files named `nav-r8i-{pnl-before-refresh,pnl-after-refresh,pnl-after-tap-empty,edit-after-refresh}-{cover,inner}-{zh,en}.png`. They come from a separate `round8i-nav` block in `capture_release.sh` and go to both output folders.
+
+**Sequencing with agy.** No source files overlap: the fix touches only `MainActivity.kt`, `PortfolioScreen.kt` and `PnlTablePrefs.kt`. Land it after agy's round 8i commit. The test's fake data source must return no splits, and its lots should set `basisDate`, so `checkSplits` doesn't change lots mid-test.
+
+**Questions for Zhuo:**
+1. Should the P&L row order stay frozen while the page is open, or keep live re-sorting and accept that rows move?
+2. Was the jump right after touching or scrolling the page? If Zhuo is sure he touched nothing, there's a cause I haven't found, and it should be traced on the emulator before shipping this as the fix.

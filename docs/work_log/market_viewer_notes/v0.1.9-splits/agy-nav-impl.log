@@ -1,0 +1,167 @@
+bash: cannot set terminal process group (435057): Inappropriate ioctl for device
+bash: no job control in this shell
+                  -`                     zyin@archlinux
+                 .o+`                    --------------
+                `ooo/                    OS: Arch Linux x86_64
+               `+oooo:                   Host: MS-7E59 (2.0)
+              `+oooooo:                  Kernel: Linux 7.3.7-arch1-1
+              -+oooooo+:                 Uptime: 1 day, 5 hours, 10 mins
+            `/:-:++oooo+:                Packages: 1 (appimage), 17 (flatpak), 1524 (pacman)
+           `/++++/+++++++:               Shell: bash 5.3.20
+          `/++++++++++++++:              Display (GSM5BCD): 3840x2160 @ 1.5x in 27", 60 Hz [External]
+         `/+++ooooooooooooo/`            Display (27GN950): 2160x3840 @ 1.5x in 27", 144 Hz [External]
+        ./ooosssso++osssssso+`           Display (PG27UCDM): 3840x2160 @ 1.5x in 27", 60 Hz [External]
+       .oossssso-````/ossssss+`          Desktop Environment: sway;wlroots
+      -osssssso.      :ssssssso.         Window Manager: Sway 1.12 (Wayland)
+     :osssssss/        osssso+++.        Theme: Breeze-Dark [GTK2], Breeze [GTK3/4]
+    /ossssssss/        +ssssooo/-        Icons: breeze-dark [GTK2/3/4]
+  `/ossssso+/:-        -:/+osssso+-      Font: Noto Sans (10pt) [GTK2/3/4]
+ `+sso+:-`                 `.-/+oso:     Cursor: breeze (36px)
+`++:.                           `-/+/    Terminal: xterm-256color
+.`                                 `/    CPU: AMD Ryzen 7 9800X3D (16) @ 5.27 GHz
+                                         GPU 1: AMD Radeon 610M [Integrated]
+                                         GPU 2: NVIDIA GeForce RTX 5090 [Discrete]
+                                         Memory: 4.08 GiB / 60.23 GiB (7%)
+                                         Swap: Disabled
+                                         Disk (/): 726.94 GiB / 914.83 GiB (79%) - ext4
+                                         Disk (/mnt/game): 598.41 GiB / 915.82 GiB (65%) - ext4
+                                         Local IP (enp7s0): 192.168.1.20/24
+                                         Locale: en_US.UTF-8
+                                         
+                                         [40m   [41m   [42m   [43m   [44m   [45m   [46m   [47m   [m
+                                         [100m   [101m   [102m   [103m   [104m   [105m   [106m   [107m   [m
+root agent idle; waiting for 1 background task(s) to finish
+Running the Step 0 repro probe on the emulator against the current unmodified code (`378c080` + design doc commit `62c9091`) to verify Repro A (tap-through on cover/inner P&L and Positions) and Repro B (refreshes alone). I'll report the findings as soon as the run completes.
+Re-running the Step 0 repro probe (now using localized string resources from `R.string`). Waiting for the emulator run to finish.
+Implemented F1, F2, and F3 across `MainActivity.kt`, `PortfolioScreen.kt`, and `PnlTablePrefs.kt`, added unit tests U1–U3 in `PnlTableTest.kt` and instrumented tests N1–N5 in `RefreshNavigationDeviceTest.kt`, and wired `MARKET_CAPTURE_SUITES=round8i-nav` in `docker/capture_release.sh`. Running `./build_android.sh verify` now.
+Fixed the `lot_search_placeholder` resource reference in `RefreshNavigationDeviceTest.kt` and re-running `./build_android.sh verify`.
+`./build_android.sh verify` passed (`171 / 171` unit tests, `0` lint errors). Running `MARKET_CAPTURE_SUITES=round8i-nav ./build_android.sh screenshots` on the emulator now to exercise `RefreshNavigationDeviceTest` N1–N4 and capture the round 8i-nav screenshots.
+N1, N2, and N3 all passed on the first run. Fixed the scroll-container selector in N4 (`performScrollTo()`) and re-running `MARKET_CAPTURE_SUITES=round8i-nav ./build_android.sh screenshots`.
+All 4 screenshot tests (N1–N4) passed and all 20 `nav-r8i-*.png` screenshots are captured (every file `< 210 KB`, well under the `300 KB` limit). `./build_android.sh assemble-debug` succeeded (`13,123,962` bytes, SHA-256 `6e5b580568a1746cb2746d3e33382a0aa6942e5d34d587d7796c82fefbf070d8`). Now waiting for the full `./build_android.sh instrumented-test` suite to finish.
+### Tip & Local Commits
+
+- **Base:** `378c080` (round 8i split handling, 29 ahead of `origin/main`)
+- **New tip:** `717ad8f` (`main`, 32 ahead of `origin/main`, version kept at `0.1.9` / `versionCode = 10`)
+- **Commits (all local only):**
+  1. `62c9091` — `Specify round 8i refresh navigation investigation and fix` ([round8i-refresh-navigation.md](file:///home/zyin/dev/market_viewer/docs/design/round8i-refresh-navigation.md))
+  2. `023a2ce` — `Keep P&L and Positions in place across refreshes and static taps` (F1/F2/F3 implementation + U1–U3 + N1–N5 + `round8i-nav` capture branch)
+  3. `717ad8f` — `Add round 8i refresh navigation verification evidence` (20 `nav-r8i-*.png` screenshots + updated [MANIFEST.md](file:///home/zyin/dev/market_viewer/docs/screenshots/v0.1.9-splits/MANIFEST.md))
+
+---
+
+### Debug APK
+
+- **Path:** [market-viewer-0.1.9-debug.apk](file:///home/zyin/dev/market_viewer/dist/android/debug/market-viewer-0.1.9-debug.apk)
+- **Size:** `13,123,962` bytes
+- **SHA-256:** `6e5b580568a1746cb2746d3e33382a0aa6942e5d34d587d7796c82fefbf070d8`
+
+---
+
+### Build, Tests, Lint, and Idle Frames
+
+- `./build_android.sh verify`: **PASSED**
+  - **Unit tests (`:app:testDebugUnitTest`):** `171 / 171` passed (`0` failed, `0` skipped; includes new U1–U3 in [PnlTableTest.kt](file:///home/zyin/dev/market_viewer/tests/android/unit/PnlTableTest.kt#L339-L407))
+  - **Android Lint (`:app:lintDebug`):** `0` errors, `84` warnings (0 new warnings)
+- `./build_android.sh assemble-debug`: **PASSED**
+- `./build_android.sh instrumented-test` (Pixel 6 API 35 Docker emulator, `America/New_York`): **PASSED**
+  - **Connected Android tests (`:app:connectedDebugAndroidTest`):** `78 / 78` passed (`0` failed, `0` skipped; includes new N1–N5 in [RefreshNavigationDeviceTest.kt](file:///home/zyin/dev/market_viewer/tests/android/instrumented/RefreshNavigationDeviceTest.kt))
+  - **Separate instrumentation checks:** `3 / 3` passed (`Exact alarm access: 1/1`, `Idle redraw: 1/1`, `Chinese system locale: 1/1`)
+- **Idle redraw frames** ([instrumented-idle.tsv](file:///home/zyin/dev/market_viewer/build/android/v019/instrumented-idle.tsv)):
+
+| Screen | Frames | Elapsed (ms) |
+| --- | ---: | ---: |
+| `list` | 0 | 8000 |
+| `detail` | 0 | 8001 |
+| `detail-after-scrub` | 0 | 8000 |
+| `detail-expanded` | 0 | 8001 |
+| `pnl` | 0 | 8000 |
+| `positions` | 0 | 8000 |
+
+---
+
+### Step 0 Pre-Fix Repro Results & Root Cause Confirmation
+
+Executed on unmodified production code (`378c080` / `62c9091`) on the API 35 Pixel 6 emulator before any fix:
+
+- **Repro A (tap-through — CONFIRMED):**
+  - **Cover P&L (`345×840 dp`, zh):** Tapping empty space below the footnote (`bottom - 24 dp`) immediately closed 盈亏 (`pnlStillThere=false`) and dropped back to `股市` (`stocksVisible=true`). Captured in [nav-r8i-pnl-tap-empty-before-cover-zh.png](file:///home/zyin/dev/market_viewer/docs/screenshots/v0.1.9-splits/nav-r8i-pnl-tap-empty-before-cover-zh.png).
+  - **Cover Edit Positions (`345×840 dp`, zh):** With an unsaved `AMD` draft row open (`draftBefore=1`), tapping the static title `持仓` closed 编辑持仓 (`editStillThere=false`, `stocksVisible=true`) and silently bypassed the discard guard (`discardShown=false`).
+  - **Inner P&L pane (`1100×840 dp`, zh):** Tapping empty space below the footnote (`bottom = 1680 px`) at the hidden `StockDetail` `PositionCard` `编辑` coordinate (`Offset(2754.0, 2026.5)`) fired through the P&L card and popped up `持仓 · NVDA` (`SymbolLotsSheet`, `sheetOpened=true`) directly over 盈亏. Captured in [nav-r8i-pnl-tap-empty-before-inner-zh.png](file:///home/zyin/dev/market_viewer/docs/screenshots/v0.1.9-splits/nav-r8i-pnl-tap-empty-before-inner-zh.png).
+- **Repro B (refreshes alone, no touch):**
+  - **Cover P&L:** After 3× `app.refresh()` + 2 live foreground poll cycles (11 quote ticks on a ticking clock), P&L **never navigated** (`pnlStillThere=true`, `stocksVisible=false`).
+  - **Cover Edit Positions:** After 3× `app.refresh()` with `123.4` typed in `lotCost_nvda-1`, Positions **never navigated** (`editStillThere=true`, `stocksVisible=false`, `costText=123.4`).
+- **Repro C (P&L row shuffle — CONFIRMED):** During Repro B on P&L, NVDA and VOO swapped positions live (`nvdaTop: 1161.0 -> 1034.0`, `vooTop: 1034.0 -> 1161.0`).
+- **Root cause confirmation:** The design's diagnosis is **100% confirmed** — touch pass-through on the unguarded P&L / Positions container causes the jump back (and draft-guard bypass / hidden detail activation), while live re-sorting + unkeyed items caused P&L row/scroll jumps on refresh.
+
+---
+
+### Code Changes (`file:line`)
+
+- **F1 (touch pass-through blocker):**
+  - [MainActivity.kt](file:///home/zyin/dev/market_viewer/src/android/app/src/main/java/info/zhuoyin/marketviewer/MainActivity.kt#L281-L282): added `.pointerInput(Unit) {}` on the covered card container `Box` (blocks pass-through to the cover scrim and inner hidden `StockDetail` while keeping the outer scrim clickable for inner Settings/Search dialogs).
+  - [PortfolioScreen.kt](file:///home/zyin/dev/market_viewer/src/android/app/src/main/java/info/zhuoyin/marketviewer/PortfolioScreen.kt#L15) & [PortfolioScreen.kt](file:///home/zyin/dev/market_viewer/src/android/app/src/main/java/info/zhuoyin/marketviewer/PortfolioScreen.kt#L86): imported `pointerInput` and added `.pointerInput(Unit) {}` on `PortfolioScreen`'s root `BoxWithConstraints`.
+- **F2 (stable P&L list keys, hoisted state, `fillMaxSize`):**
+  - [PortfolioScreen.kt](file:///home/zyin/dev/market_viewer/src/android/app/src/main/java/info/zhuoyin/marketviewer/PortfolioScreen.kt#L91): hoisted `val pnlList = rememberLazyListState()`.
+  - [PortfolioScreen.kt](file:///home/zyin/dev/market_viewer/src/android/app/src/main/java/info/zhuoyin/marketviewer/PortfolioScreen.kt#L111-L187): passed `state = pnlList` and `modifier = Modifier.fillMaxSize()` to the P&L `LazyColumn`, and added stable keys `pnl:banner`, `pnl:empty`, `pnl:summary`, `pnl:holdingsHeader`, `pnl:tableHeader`, `pnl:footer`, `pnl:addFrom`.
+- **F3 (frozen P&L row order while page is open):**
+  - [PnlTablePrefs.kt](file:///home/zyin/dev/market_viewer/src/android/app/src/main/java/info/zhuoyin/marketviewer/PnlTablePrefs.kt#L130-L144): added `PnlTablePrefs.orderKey(rows)` and `List<Holding>.inOrder(symbols)`.
+  - [PortfolioScreen.kt](file:///home/zyin/dev/market_viewer/src/android/app/src/main/java/info/zhuoyin/marketviewer/PortfolioScreen.kt#L75-L83) & [PortfolioScreen.kt](file:///home/zyin/dev/market_viewer/src/android/app/src/main/java/info/zhuoyin/marketviewer/PortfolioScreen.kt#L113): added `reorder` state + `explicitRefresh` wrapper for banner retry, `remember(edit, state.pnlTable.orderKey(rows), reorder)` for frozen symbol order, and `rows.inOrder(order)`.
+- **Tests & capture script:**
+  - [PnlTableTest.kt](file:///home/zyin/dev/market_viewer/tests/android/unit/PnlTableTest.kt#L339-L407): added unit tests U1–U3 (`orderKeyIgnoresPriceTicksAndChangesOnStructuralOrNullTransitions`, `inOrderKeepsFrozenSequenceDropsRemovedAndAppendsNew`, `frozenOrderHoldsAcrossPriceSwapUntilReordered`).
+  - [RefreshNavigationDeviceTest.kt](file:///home/zyin/dev/market_viewer/tests/android/instrumented/RefreshNavigationDeviceTest.kt): added instrumented tests N1–N5 with `TickingClock`, price-swapping fake quotes (`splits = emptyList()`), `basisDate = "2026-12-09"` lots, and clean `live`/`pollStatus`/store restoration in `@After`.
+  - [capture_release.sh](file:///home/zyin/dev/market_viewer/docker/capture_release.sh#L5-L18): added separate `MARKET_CAPTURE_SUITES=round8i-nav` branch alongside existing `round8i`.
+
+---
+
+### Screenshots (20 PNGs, all `< 300 KB`)
+
+Saved to both `docs/screenshots/v0.1.9-splits/` and `~/market_viewer_notes/v0.1.9-splits/`, with [MANIFEST.md](file:///home/zyin/dev/market_viewer/docs/screenshots/v0.1.9-splits/MANIFEST.md) updated in both locations:
+
+1. [nav-r8i-pnl-tap-empty-before-cover-zh.png](file:///home/zyin/dev/market_viewer/docs/screenshots/v0.1.9-splits/nav-r8i-pnl-tap-empty-before-cover-zh.png) (`181,126` B) — Pre-fix Repro A1: cover P&L bottom empty tap drops back to `股市`.
+2. [nav-r8i-pnl-tap-empty-before-inner-zh.png](file:///home/zyin/dev/market_viewer/docs/screenshots/v0.1.9-splits/nav-r8i-pnl-tap-empty-before-inner-zh.png) (`140,210` B) — Pre-fix Repro A3: inner P&L empty-area tap opens hidden detail's `持仓 · NVDA` sheet over P&L.
+3. [nav-r8i-pnl-before-refresh-cover-zh.png](file:///home/zyin/dev/market_viewer/docs/screenshots/v0.1.9-splits/nav-r8i-pnl-before-refresh-cover-zh.png) (`192,557` B) — Cover zh P&L scrolled to footnote before refresh (`$57,080.65`, `VOO` above `NVDA`).
+4. [nav-r8i-pnl-before-refresh-cover-en.png](file:///home/zyin/dev/market_viewer/docs/screenshots/v0.1.9-splits/nav-r8i-pnl-before-refresh-cover-en.png) (`199,524` B) — Cover en P&L before refresh (`$57,080.65`, `VOO` above `NVDA`).
+5. [nav-r8i-pnl-before-refresh-inner-zh.png](file:///home/zyin/dev/market_viewer/docs/screenshots/v0.1.9-splits/nav-r8i-pnl-before-refresh-inner-zh.png) (`207,091` B) — Inner zh P&L before refresh (`VOO $16,734.25` above `NVDA $13,881.00`).
+6. [nav-r8i-pnl-before-refresh-inner-en.png](file:///home/zyin/dev/market_viewer/docs/screenshots/v0.1.9-splits/nav-r8i-pnl-before-refresh-inner-en.png) (`209,411` B) — Inner en P&L before refresh (`VOO $16,734.25` above `NVDA $13,881.00`).
+7. [nav-r8i-pnl-after-refresh-cover-zh.png](file:///home/zyin/dev/market_viewer/docs/screenshots/v0.1.9-splits/nav-r8i-pnl-after-refresh-cover-zh.png) (`190,848` B) — Cover zh P&L after 3× `app.refresh()` + ≥2 live polls: total updated to `$61,470.70`, frozen row order and scroll preserved.
+8. [nav-r8i-pnl-after-refresh-cover-en.png](file:///home/zyin/dev/market_viewer/docs/screenshots/v0.1.9-splits/nav-r8i-pnl-after-refresh-cover-en.png) (`198,540` B) — Cover en P&L after refreshes/polls: `$61,470.70`, frozen row order and scroll preserved.
+9. [nav-r8i-pnl-after-refresh-inner-zh.png](file:///home/zyin/dev/market_viewer/docs/screenshots/v0.1.9-splits/nav-r8i-pnl-after-refresh-inner-zh.png) (`206,879` B) — Inner zh P&L after refreshes/polls: `NVDA $19,615.00` > `VOO $15,278.75`, yet `VOO` stays Row 1 above `NVDA` Row 2.
+10. [nav-r8i-pnl-after-refresh-inner-en.png](file:///home/zyin/dev/market_viewer/docs/screenshots/v0.1.9-splits/nav-r8i-pnl-after-refresh-inner-en.png) (`209,029` B) — Inner en P&L after refreshes/polls: live values updated (`$61,470.70`), frozen order & pixel positions unchanged.
+11. [nav-r8i-pnl-after-tap-empty-cover-zh.png](file:///home/zyin/dev/market_viewer/docs/screenshots/v0.1.9-splits/nav-r8i-pnl-after-tap-empty-cover-zh.png) (`192,589` B) — Cover zh P&L remains open after tapping title, eyebrow, and bottom empty space.
+12. [nav-r8i-pnl-after-tap-empty-cover-en.png](file:///home/zyin/dev/market_viewer/docs/screenshots/v0.1.9-splits/nav-r8i-pnl-after-tap-empty-cover-en.png) (`199,947` B) — Cover en P&L remains open after static/empty taps.
+13. [nav-r8i-pnl-after-tap-empty-inner-zh.png](file:///home/zyin/dev/market_viewer/docs/screenshots/v0.1.9-splits/nav-r8i-pnl-after-tap-empty-inner-zh.png) (`207,178` B) — Inner zh P&L remains open after static taps + tapping over hidden detail's `编辑`; no sheet opened, watchlist & `1日` range intact.
+14. [nav-r8i-pnl-after-tap-empty-inner-en.png](file:///home/zyin/dev/market_viewer/docs/screenshots/v0.1.9-splits/nav-r8i-pnl-after-tap-empty-inner-en.png) (`209,411` B) — Inner en P&L remains open after static/empty taps; hidden detail unaffected.
+15. [nav-r8i-edit-after-refresh-cover-zh.png](file:///home/zyin/dev/market_viewer/docs/screenshots/v0.1.9-splits/nav-r8i-edit-after-refresh-cover-zh.png) (`165,992` B) — Cover zh 编辑持仓 after 3× refresh + title tap: `123.4` focused with blue underline in NVDA cost, `AMD` draft row intact.
+16. [nav-r8i-edit-after-refresh-cover-en.png](file:///home/zyin/dev/market_viewer/docs/screenshots/v0.1.9-splits/nav-r8i-edit-after-refresh-cover-en.png) (`173,441` B) — Cover en Positions after 3× refresh + title tap: `123.4` focused, `AMD` draft row intact.
+17. [nav-r8i-edit-after-refresh-inner-zh.png](file:///home/zyin/dev/market_viewer/docs/screenshots/v0.1.9-splits/nav-r8i-edit-after-refresh-inner-zh.png) (`140,981` B) — Inner zh 编辑持仓: sidebar prices updated live while `123.4` input, focus, and `AMD` draft row remain intact.
+18. [nav-r8i-edit-after-refresh-inner-en.png](file:///home/zyin/dev/market_viewer/docs/screenshots/v0.1.9-splits/nav-r8i-edit-after-refresh-inner-en.png) (`149,199` B) — Inner en Positions: sidebar prices updated live while `123.4` input, focus, and `AMD` draft row remain intact.
+19. [nav-r8i-detail-sheet-after-refresh-cover-zh.png](file:///home/zyin/dev/market_viewer/docs/screenshots/v0.1.9-splits/nav-r8i-detail-sheet-after-refresh-cover-zh.png) (`116,195` B) — Cover zh NVDA detail `持仓 · NVDA` sheet stays open across 3× refresh + ≥2 live polls.
+20. [nav-r8i-detail-sheet-after-refresh-cover-en.png](file:///home/zyin/dev/market_viewer/docs/screenshots/v0.1.9-splits/nav-r8i-detail-sheet-after-refresh-cover-en.png) (`115,139` B) — Cover en NVDA detail `Positions · NVDA` sheet stays open across 3× refresh + ≥2 live polls.
+
+---
+
+### Deviations from Design Spec (Minor, All Improvements)
+
+1. **`remember(edit, state.pnlTable.orderKey(rows), reorder)`** in `PortfolioScreen.kt:80`: included `edit` in the `remember` key so toggling directly between `Positions` (`edit=true`) and `PnL` (`edit=false`) on the inner two-pane layout re-sorts freshly after edits.
+2. **N3 step order**: in `RefreshNavigationDeviceTest.editPositionsKeepsInputAcrossRefreshesAndTaps`, we add the `AMD` draft row *before* clicking `lotCost_nvda-1` and typing `123.4`, because clicking `lotEntrySearch` would otherwise unfocus and commit `lotCost_nvda-1`. This preserves uncommitted `123.4`, active focus (`assertIsFocused()`), and the draft row simultaneously across refreshes and static title taps.
+3. **N3 polling**: because `MainActivity.kt:170` intentionally disables foreground polling while `page == "Positions"`, N3 runs 3× `app.refresh()` (verifying the store snapshot quote updates) while N1 and N4 run both 3× `app.refresh()` and ≥2 live foreground poll cycles on `TickingClock`.
+4. **Test cleanup of `MarketApplication.live`**: `RefreshNavigationDeviceTest` clears `MarketApplication.live` and `pollStatus` in `@Before`/`@After` (via reflection in test code only, keeping `MarketApplication.kt` untouched) so later tests in the same instrumentation process using earlier replay clocks are never overridden by live quotes.
+
+---
+
+### Caveats & Open Questions
+
+- **Design Q1 (F3 row-order freeze policy):** Implemented as designed (freeze row order while P&L is open; re-sort on sort change, holdings change, null↔non-null sort value transition, explicit banner retry, or reopen). Pending Zhuo's confirmation if he prefers live re-sorting instead.
+- **Design Q2 (hands-off repro confirmation):** Emulator repro confirmed tap-through causes the jump and refreshes alone never navigate. If Zhuo ever sees a jump with zero screen contact on his phone, collect `adb logcat` / `dumpsys activity` from an emulator repro before shipping.
+- **Pre-existing observation (out of scope):** In `nav-r8i-detail-sheet-after-refresh-cover-zh.png` (and `nav-r8i-pnl-tap-empty-before-inner-zh.png`), `ModalBottomSheet` inside `SymbolLotsSheet` inherits the window's default English locale for `LotTable` column headers while the sheet title (`持仓 · NVDA` / `完成`) is Chinese; left untouched as pre-existing and outside round 8i-nav scope.
+
+---
+
+### Git Status, Push Confirmation & Process Hygiene
+
+- **`git status -sb`:** `## main...origin/main [ahead 32]` (clean working tree)
+- **Nothing pushed:** Confirmed local only; no remote added, no `git push` run (`origin/main..HEAD` = 32 local commits).
+- **Processes:**
+  - Zero remaining emulator, qemu, or Docker containers (`docker ps -a --filter "name=market-viewer"` is empty).
+  - Pre-existing interactive `agy` PID `215925` is untouched and running.
+  - Only this current invocation (`435072`) and untouched PID `215925` remain.

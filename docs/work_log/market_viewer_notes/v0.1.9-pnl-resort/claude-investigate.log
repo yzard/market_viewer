@@ -1,0 +1,58 @@
+bash: cannot set terminal process group (450926): Inappropriate ioctl for device
+bash: no job control in this shell
+                  -`                     zyin@archlinux
+                 .o+`                    --------------
+                `ooo/                    OS: Arch Linux x86_64
+               `+oooo:                   Host: MS-7E59 (2.0)
+              `+oooooo:                  Kernel: Linux 7.3.7-arch1-1
+              -+oooooo+:                 Uptime: 1 day, 5 hours, 46 mins
+            `/:-:++oooo+:                Packages: 1 (appimage), 17 (flatpak), 1524 (pacman)
+           `/++++/+++++++:               Shell: bash 5.3.20
+          `/++++++++++++++:              Display (GSM5BCD): 3840x2160 @ 1.5x in 27", 60 Hz [External]
+         `/+++ooooooooooooo/`            Display (27GN950): 2160x3840 @ 1.5x in 27", 144 Hz [External]
+        ./ooosssso++osssssso+`           Display (PG27UCDM): 3840x2160 @ 1.5x in 27", 60 Hz [External]
+       .oossssso-````/ossssss+`          Desktop Environment: sway;wlroots
+      -osssssso.      :ssssssso.         Window Manager: Sway 1.12 (Wayland)
+     :osssssss/        osssso+++.        Theme: Breeze-Dark [GTK2], Breeze [GTK3/4]
+    /ossssssss/        +ssssooo/-        Icons: breeze-dark [GTK2/3/4]
+  `/ossssso+/:-        -:/+osssso+-      Font: Noto Sans (10pt) [GTK2/3/4]
+ `+sso+:-`                 `.-/+oso:     Cursor: breeze (36px)
+`++:.                           `-/+/    Terminal: xterm-256color
+.`                                 `/    CPU: AMD Ryzen 7 9800X3D (16) @ 5.27 GHz
+                                         GPU 1: AMD Radeon 610M [Integrated]
+                                         GPU 2: NVIDIA GeForce RTX 5090 [Discrete]
+                                         Memory: 4.07 GiB / 60.23 GiB (7%)
+                                         Swap: Disabled
+                                         Disk (/): 726.08 GiB / 914.83 GiB (79%) - ext4
+                                         Disk (/mnt/game): 598.41 GiB / 915.82 GiB (65%) - ext4
+                                         Local IP (enp7s0): 192.168.1.20/24
+                                         Locale: en_US.UTF-8
+                                         
+                                         [40m   [41m   [42m   [43m   [44m   [45m   [46m   [47m   [m
+                                         [100m   [101m   [102m   [103m   [104m   [105m   [106m   [107m   [m
+At tip 717ad8f, tapping a column header after a price refresh already sorts by the latest values. That holds for every step of the cycle (升序 → 降序 → 默认 持仓市值降序, and the 持仓市值 asc/desc toggle) on both the cover and inner layouts. No production code change is needed. I traced this by reading the code only; nothing was built or run. The repo is untouched (`git status` is clean), and the full write-up is in `/home/zyin/market_viewer_notes/v0.1.9-pnl-resort/claude-investigate.md`.
+
+**Why the sort uses the latest values**
+- **Rows are never cached:** `PortfolioScreen.kt:33-41` rebuilds `rows` on every recomposition from `state.snapshot.quotes`.
+- **Quotes and sort settings arrive together:** `state` is a single object holding both the quotes and the sort settings (`MarketApplication.kt:47-50`, `MarketStore.kt:179-183`). If a refresh lands between the tap and the saved sort setting coming back, the re-sort just uses quotes that are newer still.
+- **Every tap forces a re-sort:** each branch of `sort()` (`PnlTablePrefs.kt:84-92`) changes the sort column or direction. That pair is part of `orderKey` (`:130-138`), which is the key of the `remember` block at `PortfolioScreen.kt:80-82`. So the order is always recomputed from the current rows. Neither the cleanup step `normalized()` nor the "unchanged, don't save" check at `MarketStore.kt:60` can cancel a header tap.
+- **One P&L list:** there is a single `PortfolioScreen(` call site (`MainActivity.kt:285`), used for both the cover overlay and the inner pane. 编辑持仓 / Positions has no sort header.
+- **One theoretical gap:** if several taps are applied in the same frame and cancel out (e.g. a double tap on 持仓市值), the order is not refreshed. That needs taps a few milliseconds apart, so a person can't hit it. The tests must wait between taps so they don't hit it themselves.
+
+**What the existing tests miss**
+- The header-cycle tests (`PnlTableDeviceTest.kt:249-289`) use quotes that never change, so a stale sort and a fresh sort look identical.
+- The refresh test (`RefreshNavigationDeviceTest.kt:247-291`) never taps a header.
+
+**Test plan**
+- **New connected test `PnlResortDeviceTest`:**
+  - Inject prices through the test data-source hook at `MarketTestRunner.kt:34-35`, holding the current price "phase" in a variable, then call `app.refresh()`. Foreground polls return the same prices, so they can't reorder anything.
+  - Fixture: four holdings and six price phases (A–F). I checked with a script that at every step the expected order differs from the page-open order, the previous refresh's order and the frozen order on screen.
+  - It asserts the order stays frozen after each refresh and matches the new values after each of the five taps.
+  - Runs at 345dp and 1100dp, Chinese and English, waiting for the saved setting and for idle between taps.
+- **Two unit tests:**
+  - Every possible tap changes `orderKey`.
+  - A JVM version of the same tap script.
+
+**Screenshots:** `pnl-resort-r8j-01…09-{cover,inner}-zh.png`, saved to `~/market_viewer_notes/v0.1.9-pnl-resort/` and `docs/screenshots/v0.1.9-pnl-resort/`. They follow the page from opening, through a refresh with the order frozen, then 升序, frozen, 降序, frozen, 默认, 持仓市值升序 and 持仓市值降序.
+
+Split handling is unchanged.

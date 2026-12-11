@@ -1,0 +1,55 @@
+bash: cannot set terminal process group (546609): Inappropriate ioctl for device
+bash: no job control in this shell
+                  -`                     zyin@archlinux
+                 .o+`                    --------------
+                `ooo/                    OS: Arch Linux x86_64
+               `+oooo:                   Host: MS-7E59 (2.0)
+              `+oooooo:                  Kernel: Linux 7.3.5-arch1-1
+              -+oooooo+:                 Uptime: 15 days, 1 hour, 57 mins
+            `/:-:++oooo+:                Packages: 1 (appimage), 17 (flatpak), 1520 (pacman)
+           `/++++/+++++++:               Shell: bash 5.3.20
+          `/++++++++++++++:              Display (27GN950): 2160x3840 @ 1.5x in 27", 144 Hz [External]
+         `/+++ooooooooooooo/`            Display (GSM5BCD): 3840x2160 @ 1.5x in 27", 60 Hz [External]
+        ./ooosssso++osssssso+`           Display (PG27UCDM): 3840x2160 @ 1.5x in 27", 60 Hz [External]
+       .oossssso-````/ossssss+`          Desktop Environment: sway;wlroots
+      -osssssso.      :ssssssso.         Window Manager: Sway 1.12 (Wayland)
+     :osssssss/        osssso+++.        Theme: Breeze-Dark [GTK2], Breeze [GTK3/4]
+    /ossssssss/        +ssssooo/-        Icons: breeze [GTK2/3/4]
+  `/ossssso+/:-        -:/+osssso+-      Font: Noto Sans (10pt) [GTK2/3/4]
+ `+sso+:-`                 `.-/+oso:     Cursor: breeze (36px)
+`++:.                           `-/+/    Terminal: xterm-256color
+.`                                 `/    CPU: AMD Ryzen 7 9800X3D (16) @ 5.27 GHz
+                                         GPU 1: AMD Radeon 610M [Integrated]
+                                         GPU 2: NVIDIA GeForce RTX 5090 [Discrete]
+                                         Memory: 5.55 GiB / 60.23 GiB (9%)
+                                         Swap: Disabled
+                                         Disk (/): 752.60 GiB / 914.83 GiB (82%) - ext4
+                                         Disk (/mnt/game): 598.41 GiB / 915.82 GiB (65%) - ext4
+                                         Local IP (enp7s0): 192.168.1.20/24
+                                         Locale: en_US.UTF-8
+                                         
+                                         [40m   [41m   [42m   [43m   [44m   [45m   [46m   [47m   [m
+                                         [100m   [101m   [102m   [103m   [104m   [105m   [106m   [107m   [m
+Design artifacts for **`market_viewer`** (`info.zhuoyin.marketviewer`) have been created under `/home/zyin/dev/market_viewer/docs/design/` (design-only; no Kotlin/Android code, build, commit, or push).
+
+### Core Specifications
+- [README.md](file:///home/zyin/dev/market_viewer/docs/design/README.md) — Index of all design specs, tokens, HTML mockups, rendered PNGs, and implementation handoff notes.
+- [design-spec.md](file:///home/zyin/dev/market_viewer/docs/design/design-spec.md) — Complete screen and interaction spec: Stock List (matching the iOS Stocks dark screenshot + light theme, 11 default tickers in order including `SPCX` placeholder, frosted `"Business News"` dock), Search & Add Ticker, Edit/Remove Watchlist (swipe-to-delete + Edit mode), Settings (strictly one option per row + WorkManager 15-min vs. 1m/5m trade-off), Business News sheet + Chrome Custom Tabs detail, and loading/error/empty/unavailable states.
+- [tokens.md](file:///home/zyin/dev/market_viewer/docs/design/tokens.md) & [tokens.json](file:///home/zyin/dev/market_viewer/docs/design/tokens.json) — Dark/light surfaces, WCAG-verified text colors, normal & inverted gain/loss semantic mappings, `sp` typography with tabular numerals (`tnum`), `dp` spacing/sizing/corner radii, sparkline stroke/gradient/dotted-baseline rules, and frosted blur fallback specs.
+- [widgets.md](file:///home/zyin/dev/market_viewer/docs/design/widgets.md) — `2×2`, `2×4` (`4w×2h`), and `4×4` iOS-Stocks-style vertically scrolling widgets (exact row heights, visible row counts, width/height breakpoints), Samsung One UI / Galaxy Z Fold cover & inner screen cell size budgets, recommended `appwidget-provider` XML attributes, and a justified recommendation of **Classic `RemoteViews` `ListView` + `RemoteViewsService`** over Glance `LazyColumn`.
+
+### Self-Contained HTML Mockups & Rendered PNGs (`@2x` via headless Chrome)
+- **App screens (`393 × 852 dp`)**:
+  - [list-dark.html](file:///home/zyin/dev/market_viewer/docs/design/mockups/list-dark.html) · [list-dark.png](file:///home/zyin/dev/market_viewer/docs/design/mockups/png/list-dark.png)
+  - [list-light.html](file:///home/zyin/dev/market_viewer/docs/design/mockups/list-light.html) · [list-light.png](file:///home/zyin/dev/market_viewer/docs/design/mockups/png/list-light.png)
+  - [search.html](file:///home/zyin/dev/market_viewer/docs/design/mockups/search.html) · [search.png](file:///home/zyin/dev/market_viewer/docs/design/mockups/png/search.png)
+  - [settings-dark.html](file:///home/zyin/dev/market_viewer/docs/design/mockups/settings-dark.html) · [settings-dark.png](file:///home/zyin/dev/market_viewer/docs/design/mockups/png/settings-dark.png)
+  - [settings-light.html](file:///home/zyin/dev/market_viewer/docs/design/mockups/settings-light.html) · [settings-light.png](file:///home/zyin/dev/market_viewer/docs/design/mockups/png/settings-light.png)
+  - [news.html](file:///home/zyin/dev/market_viewer/docs/design/mockups/news.html) · [news.png](file:///home/zyin/dev/market_viewer/docs/design/mockups/png/news.png)
+- **Home-screen widgets (real `dp` proportions: `168×162`, `336×162`, `336×346`)**:
+  - [widget-2x2-dark.html](file:///home/zyin/dev/market_viewer/docs/design/mockups/widget-2x2-dark.html) · [widget-2x2-dark.png](file:///home/zyin/dev/market_viewer/docs/design/mockups/png/widget-2x2-dark.png)
+  - [widget-2x2-light.html](file:///home/zyin/dev/market_viewer/docs/design/mockups/widget-2x2-light.html) · [widget-2x2-light.png](file:///home/zyin/dev/market_viewer/docs/design/mockups/png/widget-2x2-light.png)
+  - [widget-2x4-dark.html](file:///home/zyin/dev/market_viewer/docs/design/mockups/widget-2x4-dark.html) · [widget-2x4-dark.png](file:///home/zyin/dev/market_viewer/docs/design/mockups/png/widget-2x4-dark.png)
+  - [widget-2x4-light.html](file:///home/zyin/dev/market_viewer/docs/design/mockups/widget-2x4-light.html) · [widget-2x4-light.png](file:///home/zyin/dev/market_viewer/docs/design/mockups/png/widget-2x4-light.png)
+  - [widget-4x4-dark.html](file:///home/zyin/dev/market_viewer/docs/design/mockups/widget-4x4-dark.html) · [widget-4x4-dark.png](file:///home/zyin/dev/market_viewer/docs/design/mockups/png/widget-4x4-dark.png)
+  - [widget-4x4-light.html](file:///home/zyin/dev/market_viewer/docs/design/mockups/widget-4x4-light.html) · [widget-4x4-light.png](file:///home/zyin/dev/market_viewer/docs/design/mockups/png/widget-4x4-light.png)

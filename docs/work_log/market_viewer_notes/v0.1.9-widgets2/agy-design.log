@@ -1,0 +1,67 @@
+bash: cannot set terminal process group (232464): Inappropriate ioctl for device
+bash: no job control in this shell
+                  -`                     zyin@archlinux
+                 .o+`                    --------------
+                `ooo/                    OS: Arch Linux x86_64
+               `+oooo:                   Host: MS-7E59 (2.0)
+              `+oooooo:                  Kernel: Linux 7.3.7-arch1-1
+              -+oooooo+:                 Uptime: 21 hours, 10 mins
+            `/:-:++oooo+:                Packages: 1 (appimage), 17 (flatpak), 1524 (pacman)
+           `/++++/+++++++:               Shell: bash 5.3.20
+          `/++++++++++++++:              Display (GSM5BCD): 3840x2160 @ 1.5x in 27", 60 Hz [External]
+         `/+++ooooooooooooo/`            Display (27GN950): 2160x3840 @ 1.5x in 27", 144 Hz [External]
+        ./ooosssso++osssssso+`           Display (PG27UCDM): 3840x2160 @ 1.5x in 27", 60 Hz [External]
+       .oossssso-````/ossssss+`          Desktop Environment: sway;wlroots
+      -osssssso.      :ssssssso.         Window Manager: Sway 1.12 (Wayland)
+     :osssssss/        osssso+++.        Theme: Breeze-Dark [GTK2], Breeze [GTK3/4]
+    /ossssssss/        +ssssooo/-        Icons: breeze-dark [GTK2/3/4]
+  `/ossssso+/:-        -:/+osssso+-      Font: Noto Sans (10pt) [GTK2/3/4]
+ `+sso+:-`                 `.-/+oso:     Cursor: breeze (36px)
+`++:.                           `-/+/    Terminal: grok-bot
+.`                                 `/    CPU: AMD Ryzen 7 9800X3D (16) @ 5.27 GHz
+                                         GPU 1: AMD Radeon 610M [Integrated]
+                                         GPU 2: NVIDIA GeForce RTX 5090 [Discrete]
+                                         Memory: 3.94 GiB / 60.23 GiB (7%)
+                                         Swap: Disabled
+                                         Disk (/): 724.45 GiB / 914.83 GiB (79%) - ext4
+                                         Disk (/mnt/game): 598.41 GiB / 915.82 GiB (65%) - ext4
+                                         Local IP (enp7s0): 192.168.1.20/24
+                                         Locale: en_US.UTF-8
+                                         
+                                         [40m   [41m   [42m   [43m   [44m   [45m   [46m   [47m   [m
+                                         [100m   [101m   [102m   [103m   [104m   [105m   [106m   [107m   [m
+Designed the **v0.1.9 Round 8c** widget revision under `docs/design/**` (building on your uncommitted Round 8b edits, leaving all changes uncommitted, zero Kotlin/XML edits, no pushes/remote changes) and wrote the summary to [agy-summary.md](file:///home/zyin/market_viewer_notes/v0.1.9-widgets2/agy-summary.md).
+
+### Key Design Decisions ([round8c-widget-footer-icons.md](file:///home/zyin/dev/market_viewer/docs/design/round8c-widget-footer-icons.md))
+
+1. **Footer removed on `2×2` & `2×4` only (`4×4` header & footer unchanged):**
+   - `R.id.caption_bar` + `R.id.caption_rule` (`16.5dp`) are `GONE` on `Small` (`2×2`) and `Medium` (`2×4`) in all sessions; scrollable `widget_footer.xml` is also omitted when the watchlist is non-empty (`getCount() = if (it.isEmpty()) 1 else it.size`) so short watchlists and scroll-end pages stay strictly whole-row.
+   - **Refresh affordances:** Tapping any `2×2`/`2×4` row still opens `MainActivity` (triggering immediate `ON_START` launch refresh and pushing fresh quotes to all widgets); periodic WorkManager/AlarmManager and best-effort screen-on/unlock refresh (`ACTION_SCREEN_ON` + `ACTION_USER_PRESENT`) continue unchanged. Dedicated in-widget `↻` and caption-bar manual refresh remain on `4×4`; the `Interval.Manual` trade-off is explicitly documented in §1.2.
+   - Corner-derived `hInset`/`vInset` are unchanged (`≥ 4.4dp` radial clearance from the bottom-row capsule on One UI `R = 28dp`).
+
+2. **Session icon on every extended row (`2×2`, `2×4`, `4×4`, including `2×2` cover):**
+   - **No ladder level drops the icon** (Round 8b's L2 glyph-drop is removed). `R.id.session_col` (`gravity="end|center_vertical"`, fixed via `setMinimumWidth(fit.sessionPx + gap)` for API 26–35 compatibility) renders a cached tinted vector `Bitmap` (`R.id.session_icon`, `7.0–9.5dp`) left of the full-precision price (`color.text.secondary`, plus `%` at L0).
+   - **Icons:** Overnight = `session_overnight` (crescent moon, `#9E9BFF` D / `#4338CA` L); Pre-Market = `session_pre_market` (sunrise + rays + horizon, `#64D2FF` D / `#006B9A` L); After Hours = `session_after_hours` refined to the **twilight half-disc `◐`** (`#BF94FF` D / `#6001D2` L) so Pre-Market and After Hours are 100% shape-distinct at `7–9.5dp` and match `Session.glyph = "◐"`.
+   - Rows without a print (`IBKR`, `SPCX`, waiting handoffs) hide `R.id.session_icon` and set `R.id.session_quote` to `""` at the exact same fixed width so the sparkline never shifts. Regular hours omit `R.id.session_col` (`View.GONE`).
+
+3. **Slightly smaller fonts overall, sparkline always kept, full precision with cents, whole rows everywhere:**
+   - Base (`L0`) fonts (`COMPLEX_UNIT_DIP`): **`2×2`** `12.5 / 9.5 / 11.5 / 9` (`43×13.5` cap, `28×15` spark); **`2×4`** `13.5 / 10.5 / 12 / 9.5` (`56×13.5` cap, `54×18` spark); **`4×4`** `13.5 / 10.5 / 9.5 comp / 12.5 / 10` (`58×15` cap, `56×19` spark).
+   - `2×2` per-window extended fonts: Ref `168×162` & inner port `168×200` **L3** (`11 / 8.5 / 10.5 / 8`, `7.5dp` icon, `28×15` spark); inner land `196×156` **L1** (`12.5 / 9.5 / 11.5 / 9`); cover `152×180` **L4** (`10 / 8 / 10 / 8`, `25×14` spark); cover `132×140` **L5** (`8.5 / 7.5 / 8.5 / 7`, `7.0dp` icon, full `668.42`, `16–18×13` spark; L5-stacked overflow fallback only if `< 0.85×` symbol fit).
+   - **New whole-row counts (`minRowDp`: `28.0dp` on `2×2`/`2×4`, `33.0dp` on `4×4`; `maxWholeRowDp = 40.0dp`, zero half rows):**
+
+| Device & Grid | `2×2` & `2×4` Overnight / Regular | `4×4` Overnight / Regular |
+|---|---|---|
+| Pixel Ref (`162` / `346`, `R=24`) | **`5` / `5` whole** (`29.0dp`, +1 Ext) | **`8` / `9` whole** (`35.5` / `33.0dp`) |
+| One UI Ref (`162` / `346`, `R=28`) | **`5` / `5` whole** (`28.5dp`, +1 Ext) | **`8` / `9` whole** (`35.0` / `33.0dp`) |
+| Fold Cover `5×6` (`140` / `292`) | **`4` / `4` whole** (`30.5dp`, +1 Ext) | **`7` / `7` whole** (`33.0` / `35.0dp`) |
+| Fold Cover `4×5` (`180` / `368`) | **`5` / `5` whole** (`32.0dp`, +1 Ext) | **`9` / `9` whole** (`33.5` / `35.5dp`) |
+| Fold Inner Portrait (`200` / `408`) | **`6` / `6` whole** (`30.0dp`, +1 Ext) | **`10` / `10` whole** (`34.0` / `36.0dp`) |
+| Fold Inner Landscape (`156` / `320`) | **`4` / `4` whole** (`34.5dp`, +1 Ext) | **`7` / `8` whole** (`37.0` / `34.0dp`) |
+
+### Updated Docs & Mockups (`@2x` PNG, all `40–242 KB < 300 KB`)
+- Docs: [round8c-widget-footer-icons.md](file:///home/zyin/dev/market_viewer/docs/design/round8c-widget-footer-icons.md), [widgets.md](file:///home/zyin/dev/market_viewer/docs/design/widgets.md), [round8b-widget-columns.md](file:///home/zyin/dev/market_viewer/docs/design/round8b-widget-columns.md), [README.md](file:///home/zyin/dev/market_viewer/docs/design/README.md)
+- `2×2` no-footer overnight: [dark PNG](file:///home/zyin/dev/market_viewer/docs/design/mockups/png/widget-2x2-nofooter-overnight-dark.png) · [light PNG](file:///home/zyin/dev/market_viewer/docs/design/mockups/png/widget-2x2-nofooter-overnight-light.png)
+- `2×2` Fold cover no-footer overnight: [dark PNG](file:///home/zyin/dev/market_viewer/docs/design/mockups/png/widget-2x2-cover-nofooter-overnight-dark.png) · [light PNG](file:///home/zyin/dev/market_viewer/docs/design/mockups/png/widget-2x2-cover-nofooter-overnight-light.png)
+- `2×4` no-footer overnight: [dark PNG](file:///home/zyin/dev/market_viewer/docs/design/mockups/png/widget-2x4-nofooter-overnight-dark.png) · [light PNG](file:///home/zyin/dev/market_viewer/docs/design/mockups/png/widget-2x4-nofooter-overnight-light.png)
+- `4×4` compact + moon (header & footer unchanged): [dark PNG](file:///home/zyin/dev/market_viewer/docs/design/mockups/png/widget-4x4-icons-overnight-dark.png) · [light PNG](file:///home/zyin/dev/market_viewer/docs/design/mockups/png/widget-4x4-icons-overnight-light.png)
+- Pre-Market & After-Hours icon examples: [dark PNG](file:///home/zyin/dev/market_viewer/docs/design/mockups/png/widget-sessions-pre-post-dark.png) · [light PNG](file:///home/zyin/dev/market_viewer/docs/design/mockups/png/widget-sessions-pre-post-light.png)

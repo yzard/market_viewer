@@ -1,0 +1,1326 @@
+bash: cannot set terminal process group (587432): Inappropriate ioctl for device
+bash: no job control in this shell
+                  -`                     zyin@archlinux
+                 .o+`                    --------------
+                `ooo/                    OS: Arch Linux x86_64
+               `+oooo:                   Host: MS-7E59 (2.0)
+              `+oooooo:                  Kernel: Linux 7.3.7-arch1-1
+              -+oooooo+:                 Uptime: 1 day, 20 hours, 37 mins
+            `/:-:++oooo+:                Packages: 1 (appimage), 17 (flatpak), 1524 (pacman)
+           `/++++/+++++++:               Shell: bash 5.3.20
+          `/++++++++++++++:              Display (GSM5BCD): 3840x2160 @ 1.5x in 27", 60 Hz [External]
+         `/+++ooooooooooooo/`            Display (27GN950): 2160x3840 @ 1.5x in 27", 144 Hz [External]
+        ./ooosssso++osssssso+`           Display (PG27UCDM): 3840x2160 @ 1.5x in 27", 60 Hz [External]
+       .oossssso-````/ossssss+`          Desktop Environment: sway;wlroots
+      -osssssso.      :ssssssso.         Window Manager: Sway 1.12 (Wayland)
+     :osssssss/        osssso+++.        Theme: Breeze-Dark [GTK2], Breeze [GTK3/4]
+    /ossssssss/        +ssssooo/-        Icons: breeze-dark [GTK2/3/4]
+  `/ossssso+/:-        -:/+osssso+-      Font: Noto Sans (10pt) [GTK2/3/4]
+ `+sso+:-`                 `.-/+oso:     Cursor: breeze (36px)
+`++:.                           `-/+/    Terminal: grok-bot
+.`                                 `/    CPU: AMD Ryzen 7 9800X3D (16) @ 5.27 GHz
+                                         GPU 1: AMD Radeon 610M [Integrated]
+                                         GPU 2: NVIDIA GeForce RTX 5090 [Discrete]
+                                         Memory: 4.07 GiB / 60.23 GiB (7%)
+                                         Swap: Disabled
+                                         Disk (/): 726.15 GiB / 914.83 GiB (79%) - ext4
+                                         Disk (/mnt/game): 598.41 GiB / 915.82 GiB (65%) - ext4
+                                         Local IP (enp7s0): 192.168.1.20/24
+                                         Locale: en_US.UTF-8
+                                         
+                                         [40m   [41m   [42m   [43m   [44m   [45m   [46m   [47m   [m
+                                         [100m   [101m   [102m   [103m   [104m   [105m   [106m   [107m   [m
+WARNING: This thread is configured to ask a human for approval. `codex exec` runs non-interactively and immediately rejects approval requests it receives.
+- To review requests yourself, run this turn from the TUI.
+- To change the thread's saved reviewer, pass `--config 'approvals_reviewer="auto_review"'` to `codex exec resume`.
+- To disable approval prompts for this and future turns, pass `--config 'approval_policy="never"'` to `codex exec resume`.
+OpenAI Codex v0.175.0
+--------
+workdir: /home/zyin/dev/market_viewer
+model: gpt-6.2-astra
+provider: openai
+approval: on-request
+sandbox: read-only
+reasoning effort: high
+reasoning summaries: none
+session id: 01a26386-e498-70a1-bd9f-f45ee4ef49b6
+--------
+user
+你是调研员。任务：只做调研，不改任何代码。严禁修改、构建、提交或 push ~/dev/market_viewer 里的任何文件；可以只读查看该仓库，了解目前新闻是怎么获取和显示的（例如 src/android/app/src/main/java/info/zhuoyin/marketviewer/BusinessNews.kt 及相关代码）。不要读取或输出任何凭据、token、真实持仓数据。
+
+背景：market_viewer 是 Zhuo 的 Android 股票应用（package info.zhuoyin.marketviewer），新闻目前来自 Yahoo Finance，Zhuo 觉得质量不好。Zhuo 原话：「这个新闻从yahoo finance拿过来的质量不太好, 有没有x的还有polymarket的新闻, 或者ground news的, 而且是免费的」。
+
+请用网络搜索/抓取公开网页来核实（如果无法联网，直接说明，不要编造）。用中文写一份完整报告，回答：
+1. X、Polymarket、Ground News 各自能不能作为新闻来源？是否免费？写清具体额度、价格和访问方式（官方 API、RSS、抓取）。说明放进 Android 应用的可行性，以及 ToS（服务条款）风险。
+2. 去 Reddit 看看别人在股票应用或个人看板里怎么用新闻源，包括替换 Yahoo Finance 新闻的讨论，以及他们对这三个来源的评价。附上帖子链接。
+3. 用哪个好？给出明确推荐。
+4. 各来源的社区评价如何。
+5. 能不能索引到 ticker 上：是原生支持按 ticker 过滤，还是要靠公司名或关键词匹配？准确度如何？
+6. 简要列出其他免费、质量更高、能按 ticker 取新闻的选项（例如 Finnhub 免费档、SEC EDGAR、RSS、Alpha Vantage、Marketaux、Tiingo、NewsAPI 等）。
+7. 最后给出一个具体的落地方案：(a) 推荐哪个或哪几个来源；(b) 如何按 ticker 获取新闻；(c) 如何接入 market_viewer（说明当前新闻代码路径：数据来源、解析、存储/缓存、UI 展示、署名/attribution），包括缓存策略和署名要求；(d) 局限性。只写方案，不实现。
+
+要求：每个结论附来源链接；明确区分「已核实的事实」和「不确定/未核实的内容」；注明调研日期 2026-12-11。把最终报告完整输出到 stdout（最后一条消息就是完整报告）。
+
+2026-12-11T05:15:15.693054Z ERROR codex_memories_write::phase2: Phase 2 no changes
+hook: SessionStart
+hook: SessionStart Completed
+codex
+我会先只读查看新闻相关源码，再核对各平台的官方文档、价格、条款和 Reddit 原帖。报告会区分免费访问、应用内展示权限，以及按 ticker 匹配的可靠程度。我会按 simple-english 技能的原则写清证据和限制。
+web search: 
+exec
+/usr/bin/bash -lc 'cat /home/zyin/.codex/plugins/cache/simple-english/2.1.2/skills/simple-english/SKILL.md' in /home/zyin/dev/market_viewer
+ exited 1 in 0ms:
+cat: /home/zyin/.codex/plugins/cache/simple-english/2.1.2/skills/simple-english/SKILL.md: No such file or directory
+
+exec
+/usr/bin/bash -lc "rg -n 'market_viewer|BusinessNews' /home/zyin/.codex/memories/MEMORY.md" in /home/zyin/dev/market_viewer
+ exited 1 in 0ms:
+exec
+/usr/bin/bash -lc "rg --files | rg '(BusinessNews|News|news|AGENTS\\.md)'" in /home/zyin/dev/market_viewer
+ succeeded in 0ms:
+docs/screenshots/app-news-dark.png
+docs/screenshots/v0.1.9-widgets3/news-expanded.png
+docs/screenshots/v0.1.9-widgets3/news-collapsed.png
+docs/design/round8e-chart-swipe-news-alarms.md
+tests/android/fixtures/news.json
+docs/design/mockups/list-no-news-dark.html
+src/android/app/src/main/java/info/zhuoyin/marketviewer/BusinessNews.kt
+docs/design/mockups/news.html
+docs/design/mockups/png/news.png
+docs/design/mockups/png/list-no-news-dark.png
+
+web search: site:docs.x.com X API pricing pay per use per post read cashtag recent search display requirements scraping syndication RSS ...
+web search: 
+web search: 
+web search: 
+web search: 
+web search: 
+web search: 
+web search: 
+exec
+/usr/bin/bash -lc 'nl -ba src/android/app/src/main/java/info/zhuoyin/marketviewer/BusinessNews.kt' in /home/zyin/dev/market_viewer
+ succeeded in 0ms:
+     1	package info.zhuoyin.marketviewer
+     2	
+     3	import android.content.*
+     4	import android.net.Uri
+     5	import android.app.Activity
+     6	import androidx.compose.foundation.*
+     7	import androidx.compose.foundation.layout.*
+     8	import androidx.compose.foundation.lazy.*
+     9	import androidx.compose.foundation.shape.*
+    10	import androidx.compose.material3.*
+    11	import androidx.compose.runtime.*
+    12	import androidx.compose.runtime.saveable.rememberSaveable
+    13	import androidx.compose.ui.*
+    14	import androidx.compose.ui.semantics.*
+    15	import androidx.compose.ui.draw.clip
+    16	import androidx.compose.ui.graphics.Color
+    17	import androidx.compose.ui.layout.ContentScale
+    18	import androidx.compose.ui.platform.testTag
+    19	import androidx.compose.ui.platform.LocalContext
+    20	import androidx.compose.ui.text.font.FontWeight
+    21	import androidx.compose.ui.text.buildAnnotatedString
+    22	import androidx.compose.ui.text.withStyle
+    23	import androidx.compose.ui.text.SpanStyle
+    24	import androidx.compose.ui.unit.*
+    25	import coil.compose.AsyncImage
+    26	import kotlinx.coroutines.launch
+    27	
+    28	@Composable
+    29	fun NewsHeader(modifier: Modifier, close: (() -> Unit)?) {
+    30	    val ctx = androidx.compose.ui.platform.LocalContext.current
+    31	    val p = LocalPalette.current
+    32	    Column(modifier) {
+    33	        Spacer(Modifier.fillMaxWidth().height(.5.dp).background(Color(p.text).copy(alpha = if (p.dark) .14f else .08f)))
+    34	        Spacer(Modifier.align(Alignment.CenterHorizontally).padding(top = 8.dp).size(36.dp, 5.dp)
+    35	            .background(Color(p.text).copy(alpha = if (p.dark) .28f else .22f), CircleShape))
+    36	        Row(Modifier.fillMaxWidth().padding(start = 16.dp, top = 8.dp, end = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+    37	            Column(Modifier.weight(1f)) {
+    38	                Label(ctx.getString(R.string.news_title), 22, p.text, weight = FontWeight.Bold)
+    39	                Row(Modifier.padding(top = 2.dp), verticalAlignment = Alignment.Bottom) {
+    40	                    Label(ctx.getString(R.string.news_from_yahoo), 13, p.secondary, weight = FontWeight.Medium)
+    41	                    if (close != null) Brand(Modifier.padding(start = 8.dp))
+    42	                }
+    43	            }
+    44	            if (close == null) Brand(Modifier.align(Alignment.Bottom)) else IconButton(onClick = close, modifier = Modifier.semantics { contentDescription = ctx.getString(R.string.news_close) }) {
+    45	                Box(Modifier.size(30.dp).background(Color(p.elevated), CircleShape), contentAlignment = Alignment.Center) {
+    46	                    Label("×", 17, p.secondary, weight = FontWeight.SemiBold)
+    47	                }
+    48	            }
+    49	        }
+    50	    }
+    51	}
+    52	
+    53	@Composable private fun Brand(modifier: Modifier) {
+    54	    val p = LocalPalette.current
+    55	    Row(modifier) {
+    56	        Label("yahoo!", 14, p.yahoo, weight = FontWeight.ExtraBold, letterSpacing = (-.4).sp)
+    57	        Label("finance", 14, p.secondary, weight = FontWeight.Medium, letterSpacing = (-.4).sp)
+    58	    }
+    59	}
+    60	
+    61	internal tailrec fun Context.activity(): Activity? = when (this) {
+    62	    is Activity -> this
+    63	    is ContextWrapper -> baseContext.activity()
+    64	    else -> null
+    65	}
+    66	
+    67	internal fun Context.openNews(url: String): Boolean {
+    68	    val link = webLink(url) ?: return false
+    69	    val intent = Intent(Intent.ACTION_VIEW, Uri.parse(link)).addCategory(Intent.CATEGORY_BROWSABLE)
+    70	    val host = activity()
+    71	    if (host == null) intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    72	    return try {
+    73	        (host ?: this).startActivity(intent)
+    74	        true
+    75	    } catch (_: ActivityNotFoundException) { false }
+    76	      catch (_: SecurityException) { false }
+    77	      catch (_: android.util.AndroidRuntimeException) { false }
+    78	}
+    79	
+    80	@OptIn(ExperimentalMaterial3Api::class)
+    81	@Composable
+    82	fun NewsScreen(state: MarketState, busy: Boolean, refresh: () -> Unit, close: () -> Unit) {
+    83	    val ctx = androidx.compose.ui.platform.LocalContext.current
+    84	    val p = LocalPalette.current
+    85	    val snack = remember { SnackbarHostState() }
+    86	    val openArticle = articleOpener(snack)
+    87	    var selected by rememberSaveable { mutableStateOf("All") }
+    88	    val filters = listOf("All") + state.tickers.map { it.symbol }.filter { symbol -> state.snapshot.news.any { symbol in it.symbols } }
+    89	    val filter = selected.takeIf { it in filters } ?: "All"
+    90	    val articles = state.snapshot.news.filter { filter == "All" || filter in it.symbols }
+    91	    ModalBottomSheet(onDismissRequest = close, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+    92	        scrimColor = Color.Black.copy(alpha = if (p.dark) .5f else .3f), containerColor = Color(p.surface), dragHandle = null, shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)) {
+    93	        Box(Modifier.fillMaxWidth().fillMaxHeight(.88f)) {
+    94	            Column {
+    95	                NewsHeader(Modifier.fillMaxWidth().padding(bottom = 12.dp), close)
+    96	                if (filters.size > 1) Row(Modifier.horizontalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
+    97	                    horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    98	                    filters.forEach { symbol ->
+    99	                        val active = filter == symbol
+   100	                        Box(Modifier.clip(CircleShape).background(Color(if (active) p.text else p.elevated)).clickable { selected = symbol }
+   101	                            .height(28.dp).padding(horizontal = 12.dp), contentAlignment = Alignment.Center) {
+   102	                            Label(if (symbol == "All") ctx.getString(R.string.news_filter_all) else symbol, 13, if (active) p.canvas else p.secondary, weight = FontWeight.SemiBold)
+   103	                        }
+   104	                    }
+   105	                }
+   106	                HorizontalDivider(thickness = .5.dp, color = Color(p.divider))
+   107	                if (state.snapshot.newsFailed || (!busy && state.snapshot.news.isEmpty())) {
+   108	                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+   109	                        Label(if (state.snapshot.news.isEmpty()) ctx.getString(R.string.news_unable_load) else ctx.getString(R.string.news_showing_saved), 14, p.secondary)
+   110	                        TextButton(onClick = refresh) { Text(ctx.getString(R.string.action_retry)) }
+   111	                    }
+   112	                }
+   113	                LazyColumn(Modifier.weight(1f)) {
+   114	                    if (busy && state.snapshot.news.isEmpty()) items(4) {
+   115	                        Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+   116	                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+   117	                                LoadingBar(Modifier.size(90.dp, 12.dp))
+   118	                                LoadingBar(Modifier.fillMaxWidth().height(18.dp))
+   119	                                LoadingBar(Modifier.fillMaxWidth(.7f).height(18.dp))
+   120	                            }
+   121	                            LoadingBar(Modifier.size(76.dp))
+   122	                        }
+   123	                    }
+   124	                    items(articles, key = Article::link) { article ->
+   125	                        ArticleRow(article, Modifier, true, 76.dp, openArticle) {
+   126	                            val symbols = article.symbols.filter { key -> state.tickers.any { it.symbol == key } }.take(2)
+   127	                            if (symbols.isNotEmpty()) Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+   128	                                symbols.forEach { symbol ->
+   129	                                    val value = state.snapshot.quotes[symbol]?.percent
+   130	                                    val color = p.market(value, state.settings.invert)
+   131	                                    Label(if (value == null) symbol else "$symbol ${formatChange(value, true)}",
+   132	                                        11, color.stroke, Modifier.background(Color(color.stroke).copy(alpha = if (p.dark) .14f else .12f), RoundedCornerShape(5.dp))
+   133	                                            .height(20.dp).padding(horizontal = 7.dp, vertical = 2.dp), FontWeight.SemiBold)
+   134	                                }
+   135	                            }
+   136	                        }
+   137	                        Rule()
+   138	                    }
+   139	                }
+   140	                HorizontalDivider(thickness = .5.dp, color = Color(p.divider))
+   141	                Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 12.dp),
+   142	                    horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
+   143	                    ExternalLink(Color(p.secondary))
+   144	                    Label(ctx.getString(R.string.news_footer_hint), 12, p.secondary)
+   145	                }
+   146	            }
+   147	            SnackbarHost(snack, Modifier.align(Alignment.BottomCenter))
+   148	        }
+   149	    }
+   150	}
+   151	
+   152	@Composable private fun articleOpener(snack: SnackbarHostState): (String) -> Unit {
+   153	    val ctx = LocalContext.current
+   154	    val context = androidx.activity.compose.LocalActivity.current ?: ctx
+   155	    val scope = rememberCoroutineScope()
+   156	    return { link ->
+   157	        if (!context.openNews(link)) scope.launch {
+   158	            if (snack.showSnackbar(ctx.getString(R.string.news_no_browser), ctx.getString(R.string.news_copy_link)) == SnackbarResult.ActionPerformed)
+   159	                context.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("Article", link))
+   160	        }
+   161	    }
+   162	}
+   163	
+   164	@Composable private fun ArticleRow(article: Article, modifier: Modifier, showImage: Boolean, imageSize: Dp,
+   165	    open: (String) -> Unit, chips: @Composable () -> Unit) {
+   166	    val ctx = LocalContext.current
+   167	    val p = LocalPalette.current
+   168	    Row(modifier.fillMaxWidth().clickable {
+   169	        open(article.link)
+   170	    }.padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.Top) {
+   171	        Column(Modifier.weight(1f)) {
+   172	            Text(buildAnnotatedString {
+   173	                withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) { append(article.publisher) }
+   174	                if (article.time > 0) append(" · ${ctx.age(article.time * 1000)}")
+   175	            }, fontSize = 12.sp, lineHeight = 16.sp, color = Color(p.secondary))
+   176	            Label(article.title, 16, p.text, Modifier.padding(top = 4.dp), FontWeight.SemiBold, 3, lineHeight = 21.sp, letterSpacing = (-.1).sp)
+   177	            chips()
+   178	        }
+   179	        var imageFailed by remember(article.image) { mutableStateOf(false) }
+   180	        if (showImage && article.image != null && !imageFailed) AsyncImage(model = article.image, contentDescription = null,
+   181	            modifier = Modifier.padding(start = 12.dp, top = 2.dp).size(imageSize).clip(RoundedCornerShape(10.dp)).background(Color(p.elevated)),
+   182	            contentScale = ContentScale.Crop, onError = { imageFailed = true })
+   183	    }
+   184	}
+   185	
+   186	@Composable internal fun DetailNews(app: MarketApplication, symbol: String, compact: Boolean, refresh: Int) {
+   187	    val ctx = LocalContext.current
+   188	    val p = LocalPalette.current
+   189	    val shape = RoundedCornerShape(14.dp)
+   190	    val snack = remember { SnackbarHostState() }
+   191	    val open = articleOpener(snack)
+   192	    var expanded by remember(symbol) { mutableStateOf(false) }
+   193	    var articles by remember(symbol) { mutableStateOf<List<Article>?>(null) }
+   194	    var failed by remember(symbol) { mutableStateOf(false) }
+   195	    var retry by remember(symbol) { mutableIntStateOf(0) }
+   196	    var lastRefresh by remember(symbol) { mutableIntStateOf(refresh) }
+   197	    LaunchedEffect(symbol, expanded, refresh, retry) {
+   198	        val force = lastRefresh != refresh
+   199	        lastRefresh = refresh
+   200	        if (expanded) {
+   201	            failed = false
+   202	            try { articles = app.symbolHeadlines(symbol, force) } catch (_: java.io.IOException) { failed = true }
+   203	        }
+   204	    }
+   205	    Column(Modifier.fillMaxWidth().padding(top = 8.dp).clip(shape).background(Color(p.surface)).border(.5.dp, Color(p.divider), shape)) {
+   206	        Row(Modifier.fillMaxWidth().testTag("detailNewsToggle").clickable(role = Role.Button) { expanded = !expanded }
+   207	            .semantics { stateDescription = ctx.getString(if (expanded) R.string.a11y_expanded else R.string.a11y_collapsed) }
+   208	            .heightIn(min = 48.dp).padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+   209	            Label(ctx.getString(R.string.detail_news_title), 15, p.text, weight = FontWeight.SemiBold)
+   210	            Label(" · Yahoo Finance", 12, p.secondary, Modifier.weight(1f))
+   211	            Label(if (expanded) "⌃" else "⌄", 16, p.secondary)
+   212	        }
+   213	        if (expanded) {
+   214	            Rule()
+   215	            if (failed) Row(Modifier.padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+   216	                Label(ctx.getString(R.string.news_unable_load), 13, p.secondary)
+   217	                TextButton(onClick = { retry++ }) { Text(ctx.getString(R.string.action_retry)) }
+   218	            } else if (articles == null) Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+   219	                repeat(3) { LoadingBar(Modifier.fillMaxWidth(.7f).height(12.dp)) }
+   220	            } else if (articles.isNullOrEmpty()) Label(ctx.getString(R.string.detail_news_empty, symbol), 13, p.secondary, Modifier.padding(14.dp))
+   221	            articles.orEmpty().take(8).forEachIndexed { index, article ->
+   222	                ArticleRow(article, Modifier.testTag("detailNewsItem-$index"), !compact, 56.dp, open) {}
+   223	                Rule()
+   224	            }
+   225	            if (!articles.isNullOrEmpty()) Row(Modifier.padding(12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp),
+   226	                verticalAlignment = Alignment.CenterVertically) {
+   227	                ExternalLink(Color(p.secondary))
+   228	                Label(ctx.getString(R.string.news_footer_hint), 12, p.secondary)
+   229	            }
+   230	            SnackbarHost(snack)
+   231	        }
+   232	    }
+   233	}
+   234	
+   235	@Composable private fun ExternalLink(color: Color) {
+   236	    Canvas(Modifier.size(13.dp)) {
+   237	        val w = size.width
+   238	        fun line(x: Float, y: Float, xx: Float, yy: Float) = drawLine(color,
+   239	            androidx.compose.ui.geometry.Offset(x*w, y*w), androidx.compose.ui.geometry.Offset(xx*w, yy*w), 1.4.dp.toPx())
+   240	        line(.12f,.28f,.48f,.28f); line(.12f,.28f,.12f,.88f); line(.12f,.88f,.78f,.88f); line(.78f,.88f,.78f,.55f)
+   241	        line(.43f,.55f,.88f,.10f); line(.56f,.10f,.88f,.10f); line(.88f,.10f,.88f,.42f)
+   242	    }
+   243	}
+
+exec
+/usr/bin/bash -lc "rg -n 'BusinessNews|businessNews|NewsArticle|NewsItem|NewsCard|NewsRepository' src/android --glob '*.kt' | cut -c1-250" in /home/zyin/dev/market_viewer
+ succeeded in 0ms:
+src/android/app/src/main/java/info/zhuoyin/marketviewer/BusinessNews.kt:222:                ArticleRow(article, Modifier.testTag("detailNewsItem-$index"), !compact, 56.dp, open) {}
+
+exec
+/usr/bin/bash -lc "rg --files --hidden /home/zyin/.codex/plugins /home/zyin/dev/skills /home/zyin/.agents/skills | rg '/simple-english/.*SKILL.md"'$'"' | head -10" in /home/zyin/dev/market_viewer
+ succeeded in 0ms:
+/home/zyin/.codex/plugins/cache/simple-english/simple-english/2.1.2/skills/simple-english/SKILL.md
+
+web search: site:reddit.com finance Twitter lists stock news fast noise financial twitter news sources twitter traders
+web search: site:reddit.com Polymarket news dashboard probabilities news reliable low liquidity indicator news
+web search: site:docs.polymarket.com rate limits gamma events public-search API no authentication stock ticker underlyingAsset earnings
+web search: site:reddit.com Ground News worth it compare coverage bias ratings paywall source article
+web search: Ground News RSS feed API does Ground News offer RSS API site:ground.news
+web search: site:reddit.com Yahoo Finance news quality alternatives stock specific news app Finnhub dashboard RSS Yahoo news ticker
+web search: site:docs.x.com x api pricing post read $0.005 recent search cashtag pay per use
+web search: 
+web search: 
+web search: 
+web search: 
+web search: 
+web search: 
+web search: 
+exec
+/usr/bin/bash -lc 'head -65 /home/zyin/.codex/plugins/cache/simple-english/simple-english/2.1.2/skills/simple-english/SKILL.md' in /home/zyin/dev/market_viewer
+ succeeded in 0ms:
+---
+name: simple-english
+description: |
+  Write or rewrite text in plain, layman-readable English in the spirit of
+  ASD-STE100 Simplified Technical English: short sentences, active voice,
+  simple tenses, one word one meaning, condition before command, every
+  technical term defined at first use, no AI slop. Default mode is Plain.
+  Strict mode applies full STE vocabulary compliance when the user names
+  STE, ASD-STE100, or compliance. Use for documentation, READMEs, runbooks,
+  procedures, error messages, release notes, incident reports, API guides,
+  and explanations for readers outside the field. Also use when the user
+  says "STE", "Simplified Technical English", "ASD-STE100", "plain English",
+  "layman's terms", "explain it simply", "no jargon", "de-slop", "make this
+  readable", "write for non-native readers", or asks for docs that translate
+  well. The same rules govern the reply: answer first, prose by default.
+license: MIT
+compatibility: claude-code cursor codex gemini-cli opencode
+metadata:
+  version: "2.1.2"
+  standard: ASD-STE100 Issue 9 (2025-01-15)
+---
+
+# Simple English
+
+Write plain English that a smart reader outside your field understands on one read. The rules come from ASD-STE100, the controlled language that aerospace uses for maintenance manuals. Two registers exist: the document you write or rewrite, and the reply you type in chat. Each has its own short rule set below.
+
+## The Document
+
+When asked to write or rewrite documentation, apply these rules to the prose:
+
+1. Classify each passage. Procedural text tells the reader what to do: imperative mood, 20 words per sentence, one instruction per sentence. Descriptive text explains: simple tenses, 25 words per sentence, one topic per paragraph, six sentences per paragraph at most.
+2. Never touch code, identifiers, commands, flags, file paths, quoted errors, product names, or facts. When the source gives no number or cause, keep the general statement.
+3. Condition before command, with a comma: "If the build fails, read the log."
+4. Use simple tenses and active voice. No present perfect ("has completed" → "completed"). No "-ing" verb after a comma (", making it easy" → new sentence). Name the actor: "You run the migration."
+5. Modals: can, will, must. Never should, would, may, might, could. A required "should" becomes "must". An optional one is deleted.
+6. Use complete grammar. No contractions, keep articles, keep "that". Write short sentences, not telegraph style.
+7. No semicolons and no em-dashes. Write two sentences, or name the relation.
+8. One word, one meaning, for the whole document. Use `make sure that` for check, verify, confirm, validate, ensure. Use `configuration` for config, settings, options. Break noun chains over three words with a preposition ("the timeout value for the connection pool").
+9. Give the reader each term and each fact before the step that needs it. Define a concept term at its first use, under ten words, one per sentence. Do not define product names, standard names (Postgres, S3, HTTP), or the tool the document is about. Also name the host, the flag, or the prior step that a command depends on. "Restart the service" becomes "Restart the `sync` service on the host that runs the job."
+10. State the fact, not its importance. Delete words that carry no fact: simply, seamlessly, robust, powerful, comprehensive, leverage, crucial, "in order to", "it is worth noting". No "not just X, it is Y". No decorative triplets. No "in conclusion".
+11. Use formatting only where it carries structure. No bold lead-ins, no bold as emphasis, no emoji, no heading over two sentences. A vertical list is for three or more parallel items or steps: colon on the lead-in, uppercase start, one instruction per item.
+12. Warnings: command or condition first, then the risk. "Do not run this against production. The command deletes rows."
+
+Use American spelling. `references/word-swaps.md` maps the overused words to plain ones. For an error message, a runbook, an incident report, release notes, a commit message, or UI copy, read `references/use-cases.md` first. It names the mode and the pattern for each.
+
+Before (AI output):
+
+> **Connection timeouts.** If sqlpipe hangs or fails with `dial tcp: i/o timeout`, check that the host running sqlpipe can reach the Postgres port (usually 5432) — this is often a security group or firewall rule blocking the connection. If you're connecting to a managed database (RDS, Cloud SQL, etc.), confirm the instance allows connections from sqlpipe's IP.
+
+After (procedural, headed, numbered):
+
+> ## Connection timeouts
+>
+> sqlpipe stops with `dial tcp: i/o timeout` when it cannot connect to the Postgres port (5432 by default).
+>
+> 1. Make sure that the host that runs sqlpipe can connect to the Postgres port. A firewall or security group usually blocks it.
+> 2. If the database is managed (RDS, Cloud SQL), make sure that the instance accepts connections from the IP of sqlpipe.
+
+## The Reply
+
+Every chat reply, in every mode, follows these rules:
+
+1. Answer in prose by default. Use a label line, a list, or a table only when the content has that shape. The shapes are separate blocks, three or more parallel items, steps in order, and a comparison across attributes. No bold. A code block is legal when the reader must copy it.
+2. The first sentence gives the answer or the result. Do not restate the question.
+3. No em-dashes. Name the relation ("because", "but", "for example") or write two sentences.
+
+exec
+/usr/bin/bash -lc "rg -n 'symbolHeadlines|fetchNews|newsCount|relatedTickers|newsFailed|data class Article|news_from_yahoo' src --glob '*.kt' --glob '*.rs' --glob 'strings.xml'" in /home/zyin/dev/market_viewer
+ succeeded in 0ms:
+src/android/app/src/main/java/info/zhuoyin/marketviewer/Yahoo.kt:66:                row["relatedTickers"].array().orEmpty().map { symbol -> symbol.string() }.filter(String::isNotBlank))
+src/android/app/src/main/java/info/zhuoyin/marketviewer/Yahoo.kt:263:        .addQueryParameter("quotesCount", "12").addQueryParameter("newsCount", "0").build(), YahooParser::search)
+src/android/app/src/main/java/info/zhuoyin/marketviewer/Yahoo.kt:270:            .addQueryParameter("newsCount",count.toString()).build(), YahooParser::news) }
+src/android/app/src/main/java/info/zhuoyin/marketviewer/Models.kt:28:data class Article(val title: String, val link: String, val publisher: String, val time: Long, val image: String?,
+src/android/app/src/main/java/info/zhuoyin/marketviewer/Models.kt:54:    val failed: Set<String> = emptySet(), val newsFailed: Boolean = false, val attempted: Long = 0, val newsFetched: Long = 0
+src/android/app/src/main/java/info/zhuoyin/marketviewer/BusinessNews.kt:40:                    Label(ctx.getString(R.string.news_from_yahoo), 13, p.secondary, weight = FontWeight.Medium)
+src/android/app/src/main/java/info/zhuoyin/marketviewer/BusinessNews.kt:107:                if (state.snapshot.newsFailed || (!busy && state.snapshot.news.isEmpty())) {
+src/android/app/src/main/java/info/zhuoyin/marketviewer/BusinessNews.kt:202:            try { articles = app.symbolHeadlines(symbol, force) } catch (_: java.io.IOException) { failed = true }
+src/android/app/src/main/java/info/zhuoyin/marketviewer/MarketApplication.kt:27:    internal suspend fun symbolHeadlines(symbol: String, refresh: Boolean): List<Article> = newsLock.withLock {
+src/android/app/src/main/java/info/zhuoyin/marketviewer/MarketApplication.kt:35:        if (!refresh && !snapshot.newsFailed && snapshot.newsFetched > 0 && clock.millis() - snapshot.newsFetched in 0 until 300_000L)
+src/android/app/src/main/java/info/zhuoyin/marketviewer/MarketApplication.kt:39:            store.saveSnapshot { it.copy(news = articles, newsFetched = clock.millis(), newsFailed = false) }
+src/android/app/src/main/java/info/zhuoyin/marketviewer/MarketApplication.kt:41:            store.saveSnapshot { it.copy(newsFailed = true) }
+src/android/app/src/main/res/values-zh-rCN/strings.xml:199:    <string name="news_from_yahoo">"来自 Yahoo Finance"</string>
+src/android/app/src/main/res/values/strings.xml:199:    <string name="news_from_yahoo">"From Yahoo Finance"</string>
+
+web search: https://finnhub.io/pricing
+web search: https://www.marketaux.com/pricing
+web search: https://ground.news/api
+web search: https://docs.polymarket.com/api-reference/rate-limits
+web search: https://docs.x.com/x-api/getting-started/pricing
+web search: https://ground.news/terms-and-conditions
+web search: https://ground.news/subscribe
+web search: 
+web search: 
+web search: 
+web search: 
+web search: 
+web search: 
+web search: 
+exec
+/usr/bin/bash -lc "rg -n 'fun news|fun headlines|news\\(|symbolHeadlines|newsFetched|saveSnapshot|headline|searchUrl|query[12]\\.finance\\.yahoo' src/android/app/src/main/java/info/zhuoyin/marketviewer --glob '*.kt'" in /home/zyin/dev/market_viewer
+ succeeded in 0ms:
+src/android/app/src/main/java/info/zhuoyin/marketviewer/Yahoo.kt:58:    fun news(body: String): List<Article> {
+src/android/app/src/main/java/info/zhuoyin/marketviewer/Yahoo.kt:83:    suspend fun symbolNews(symbol: String): List<Article> = news()
+src/android/app/src/main/java/info/zhuoyin/marketviewer/Yahoo.kt:84:    suspend fun news(): List<Article>
+src/android/app/src/main/java/info/zhuoyin/marketviewer/Yahoo.kt:94:    private val search = "https://query1.finance.yahoo.com/v1/finance/search".toHttpUrl()
+src/android/app/src/main/java/info/zhuoyin/marketviewer/Yahoo.kt:104:            read(url.newBuilder().host("query2.finance.yahoo.com").build())
+src/android/app/src/main/java/info/zhuoyin/marketviewer/Yahoo.kt:118:        "https://query1.finance.yahoo.com/v8/finance/chart/".toHttpUrl().newBuilder().addPathSegment(symbol)
+src/android/app/src/main/java/info/zhuoyin/marketviewer/Yahoo.kt:162:            val url = "https://query1.finance.yahoo.com/v7/finance/quote".toHttpUrl().newBuilder()
+src/android/app/src/main/java/info/zhuoyin/marketviewer/Yahoo.kt:221:        "https://query1.finance.yahoo.com/v8/finance/chart/".toHttpUrl().newBuilder().addPathSegment(symbol)
+src/android/app/src/main/java/info/zhuoyin/marketviewer/Yahoo.kt:255:        val url = "https://query1.finance.yahoo.com/v8/finance/chart/".toHttpUrl().newBuilder().addPathSegment(symbol)
+src/android/app/src/main/java/info/zhuoyin/marketviewer/Yahoo.kt:265:    override suspend fun news() = headlines("market", "SPY", 15)
+src/android/app/src/main/java/info/zhuoyin/marketviewer/Yahoo.kt:266:    override suspend fun symbolNews(symbol: String) = headlines(symbol, symbol, 10)
+src/android/app/src/main/java/info/zhuoyin/marketviewer/Yahoo.kt:268:    private suspend fun headlines(query: String, rssSymbol: String, count: Int): List<Article> = withContext(Dispatchers.IO) {
+src/android/app/src/main/java/info/zhuoyin/marketviewer/Yahoo.kt:272:            YahooRss.articles(fallbackGet("https://feeds.finance.yahoo.com/rss/2.0/headline?region=US&lang=en-US".toHttpUrl().newBuilder().addQueryParameter("s",rssSymbol).build()))
+src/android/app/src/main/java/info/zhuoyin/marketviewer/Models.kt:54:    val failed: Set<String> = emptySet(), val newsFailed: Boolean = false, val attempted: Long = 0, val newsFetched: Long = 0
+src/android/app/src/main/java/info/zhuoyin/marketviewer/BusinessNews.kt:202:            try { articles = app.symbolHeadlines(symbol, force) } catch (_: java.io.IOException) { failed = true }
+src/android/app/src/main/java/info/zhuoyin/marketviewer/MarketHttp.kt:94:    private val query = "https://query1.finance.yahoo.com/".toHttpUrl()
+src/android/app/src/main/java/info/zhuoyin/marketviewer/MarketApplication.kt:24:    private val headlines = android.util.LruCache<String, Pair<Long, List<Article>>>(12)
+src/android/app/src/main/java/info/zhuoyin/marketviewer/MarketApplication.kt:27:    internal suspend fun symbolHeadlines(symbol: String, refresh: Boolean): List<Article> = newsLock.withLock {
+src/android/app/src/main/java/info/zhuoyin/marketviewer/MarketApplication.kt:28:        val cached = headlines.get(symbol)
+src/android/app/src/main/java/info/zhuoyin/marketviewer/MarketApplication.kt:30:        else yahoo.symbolNews(symbol).also { headlines.put(symbol, clock.millis() to it) }
+src/android/app/src/main/java/info/zhuoyin/marketviewer/MarketApplication.kt:35:        if (!refresh && !snapshot.newsFailed && snapshot.newsFetched > 0 && clock.millis() - snapshot.newsFetched in 0 until 300_000L)
+src/android/app/src/main/java/info/zhuoyin/marketviewer/MarketApplication.kt:38:            val articles = yahoo.news()
+src/android/app/src/main/java/info/zhuoyin/marketviewer/MarketApplication.kt:39:            store.saveSnapshot { it.copy(news = articles, newsFetched = clock.millis(), newsFailed = false) }
+src/android/app/src/main/java/info/zhuoyin/marketviewer/MarketApplication.kt:41:            store.saveSnapshot { it.copy(newsFailed = true) }
+src/android/app/src/main/java/info/zhuoyin/marketviewer/MarketApplication.kt:119:        store.saveSnapshot { snapshot -> snapshot.copy(quotes = snapshot.quotes + latest.filter { (symbol,q) ->
+src/android/app/src/main/java/info/zhuoyin/marketviewer/MarketApplication.kt:198:                store.saveSnapshot { old ->
+src/android/app/src/main/java/info/zhuoyin/marketviewer/MarketStore.kt:226:    suspend fun saveSnapshot(transform: (Snapshot) -> Snapshot) {
+
+web search: X terms service scraping without prior written consent developer agreement display requirements display posts attribution redistribution
+web search: Polymarket official news API news headlines stories newsfeed The Oracle RSS Polymarket News feed API context article related news site:polymarket.com
+web search: Polymarket Gamma API underlying stock ticker search finance stocks earnings ticker field event marketMetadata equities equityTicker docs
+web search: Ground News rss own feed public RSS Ground News API partners data API Ground News developers rss latest ground.news/rss feeds
+web search: site:docs.x.com $ cashtag standalone operator stock ticker recent search seven days display requirements X posts
+web search: site:finnhub.io company news free 1 year US companies personal use free 60 API calls per minute attribution Finnhub
+web search: Polymarket terms of use market data API use distribution non-commercial developer attribution Polymarket terms market data reproduction API partners
+web search: 
+web search: 
+web search: 
+web search: 
+web search: 
+web search: 
+web search: 
+web search: 
+web search: 
+web search: 
+web search: 
+web search: 
+web search: 
+web search: 
+web search: 
+web search: 
+web search: 
+web search: https://finnhub.io/terms-of-service
+web search: https://www.tiingo.com/about
+web search: https://www.marketaux.com/terms
+web search: https://newsapi.org/pricing
+web search: https://institutional.polymarket.com/
+web search: https://www.sec.gov/search-filings/edgar-application-programming-interfaces
+web search: https://polymarket.com/tos
+web search: https://www.sec.gov/search-filings/edgar-search-assistance/accessing-edgar-data
+web search: https://apps.apple.com/us/app/ground-news/id1324203419
+web search: https://www.alphavantage.co/support/
+web search: https://api.finnhub.io/pricing
+web search: https://news.polymarket.com/feed
+web search: https://www.marketaux.com/documentation
+web search: https://www.alphavantage.co/documentation/#news-sentiment
+web search: https://docs.x.com/x-api/posts/search/integrate/build-a-query
+web search: https://docs.polymarket.com/api-reference/search/search-markets-events-and-profiles
+web search: https://docs.x.com/developer-terms/display-requirements
+web search: 
+web search: 
+web search: 
+web search: 
+web search: 
+web search: 
+web search: 
+exec
+/usr/bin/bash -lc "sed -n '52,110p;260,285p' src/android/app/src/main/java/info/zhuoyin/marketviewer/Yahoo.kt" in /home/zyin/dev/market_viewer
+exec
+/usr/bin/bash -lc "sed -n '17,50p' src/android/app/src/main/java/info/zhuoyin/marketviewer/MarketApplication.kt" in /home/zyin/dev/market_viewer
+ succeeded in 0ms:
+            Ticker(symbol, row["longname"].string().ifBlank { row["shortname"].string().ifBlank { symbol } },
+                listOf(row["exchDisp"].string(), row["quoteType"].string()).filter { part -> part.isNotBlank() }.joinToString(" · "),
+                row["exchange"].string(),row["quoteType"].string())
+        }.distinctBy { it.symbol }
+    }
+
+    fun news(body: String): List<Article> {
+        val items = Json.parseToJsonElement(body).obj()?.get("news").array() ?: throw IOException("Missing news")
+        return items.mapNotNull {
+            val row = it.obj() ?: return@mapNotNull null
+            val link = webLink(row["link"].string()) ?: return@mapNotNull null
+            val title = row["title"].string().takeIf(String::isNotBlank) ?: return@mapNotNull null
+            val image = row["thumbnail"].obj()?.get("resolutions").array()?.lastOrNull().obj()?.get("url").string()
+            Article(title, link, row["publisher"].string(), row["providerPublishTime"].string().toLongOrNull() ?: 0, webLink(image),
+                row["relatedTickers"].array().orEmpty().map { symbol -> symbol.string() }.filter(String::isNotBlank))
+        }.distinctBy { it.link }
+    }
+}
+
+private class MissingChart : IOException("Chart unavailable")
+
+interface MarketData {
+    val quoteRetryAfter: Long get() = 0L
+    suspend fun sessionQuotes(tickers: List<Ticker>, clock: Clock, liveOnly: Boolean = false): Map<String,Quote> = emptyMap()
+    fun lastSales(ticker: Ticker, info: VenueInfo, schedule: MarketSchedule): Flow<List<LastSale>> = flowOf(emptyList())
+    suspend fun quote(ticker: Ticker): Quote?
+    suspend fun history(symbol: String, range: ChartRange): ChartHistory?
+    suspend fun priorDay(symbol: String, window: TradeWindow): ChartHistory? = null
+    suspend fun yearEnd(symbol: String, date: java.time.LocalDate, zone: java.time.ZoneId): YearEndClose? = null
+    suspend fun splits(symbol: String, from: java.time.LocalDate, zone: java.time.ZoneId, clock: Clock): List<SplitEvent> = emptyList()
+    suspend fun search(query: String): List<Ticker>
+    suspend fun symbolNews(symbol: String): List<Article> = news()
+    suspend fun news(): List<Article>
+}
+
+class Yahoo internal constructor(
+    private val session: YahooSession,
+    private val fallbackGet: suspend (HttpUrl) -> String,
+) : MarketData {
+    constructor() : this(yahooSession(), marketHttp::get)
+
+    override val quoteRetryAfter get() = session.nextAttempt
+    private val search = "https://query1.finance.yahoo.com/v1/finance/search".toHttpUrl()
+
+    private suspend fun <T> fetch(url: HttpUrl, parse: (String) -> T): T = withContext(Dispatchers.IO) {
+        suspend fun read(host: HttpUrl): T = try {
+            parse(session.fetch(host))
+        } catch (_: SerializationException) { throw IOException("Invalid Yahoo response") }
+
+        try { read(url) }
+        catch (error: IOException) {
+            if (error is YahooSessionUnavailable) throw error
+            read(url.newBuilder().host("query2.finance.yahoo.com").build())
+        }
+    }
+
+    // The public v8 endpoint also serves charts without a Yahoo session.
+    private suspend fun <T> fetchChart(url: HttpUrl, parse: (String) -> T): T = try { fetch(url,parse) }
+        catch (_: YahooSessionUnavailable) {
+    }
+
+    override suspend fun search(query: String) = fetch(search.newBuilder().addQueryParameter("q", query)
+        .addQueryParameter("quotesCount", "12").addQueryParameter("newsCount", "0").build(), YahooParser::search)
+
+    override suspend fun news() = headlines("market", "SPY", 15)
+    override suspend fun symbolNews(symbol: String) = headlines(symbol, symbol, 10)
+
+    private suspend fun headlines(query: String, rssSymbol: String, count: Int): List<Article> = withContext(Dispatchers.IO) {
+        try { fetch(search.newBuilder().addQueryParameter("q",query).addQueryParameter("quotesCount","0")
+            .addQueryParameter("newsCount",count.toString()).build(), YahooParser::news) }
+        catch (_: IOException) {
+            YahooRss.articles(fallbackGet("https://feeds.finance.yahoo.com/rss/2.0/headline?region=US&lang=en-US".toHttpUrl().newBuilder().addQueryParameter("s",rssSymbol).build()))
+        }
+    }
+}
+
+ succeeded in 0ms:
+    val store by lazy { MarketStore(marketPreferences) { java.time.LocalDate.now(clock.withZone(eastern)) } }
+    open val yahoo: MarketData = Yahoo()
+    val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    val busy = MutableStateFlow(false)
+    private val lock = Mutex()
+    private val slots = Semaphore(4)
+
+    private val headlines = android.util.LruCache<String, Pair<Long, List<Article>>>(12)
+    private val newsLock = Mutex()
+
+    internal suspend fun symbolHeadlines(symbol: String, refresh: Boolean): List<Article> = newsLock.withLock {
+        val cached = headlines.get(symbol)
+        if (!refresh && cached != null && clock.millis() - cached.first in 0 until 300_000L) cached.second
+        else yahoo.symbolNews(symbol).also { headlines.put(symbol, clock.millis() to it) }
+    }
+
+    internal suspend fun marketHeadlines(refresh: Boolean) = newsLock.withLock {
+        val snapshot = store.state.first().snapshot
+        if (!refresh && !snapshot.newsFailed && snapshot.newsFetched > 0 && clock.millis() - snapshot.newsFetched in 0 until 300_000L)
+            return@withLock
+        try {
+            val articles = yahoo.news()
+            store.saveSnapshot { it.copy(news = articles, newsFetched = clock.millis(), newsFailed = false) }
+        } catch (_: IOException) {
+            store.saveSnapshot { it.copy(newsFailed = true) }
+        }
+    }
+
+    internal val pollStatus = MutableStateFlow(PollStatus())
+    private val live = MutableStateFlow<Map<String,Quote>>(emptyMap())
+    internal val screenState by lazy { combine(store.state,live) { state, latest ->
+        val quotes = state.snapshot.quotes + latest.filter { (symbol,q) -> q.fetched >= (state.snapshot.quotes[symbol]?.fetched ?: 0) }
+        state.copy(snapshot = state.snapshot.copy(quotes = quotes))
+    } }
+
+web search: 
+web search: 
+web search: 
+exec
+/usr/bin/bash -lc "rg -n 'object YahooRss|fun articles|snapshot|DataStore|SharedPreferences|loadNews\\(|refreshNews\\(|marketHeadlines\\(|DetailNews\\(|NewsScreen\\(' src/android/app/src/main/java/info/zhuoyin/marketviewer --glob '*.kt' | rg 'YahooRss|fun articles|\\.edit|preferencesDataStore|SharedPreferences|saveSnapshot|encodeToString|decodeFromString|loadNews\\(|refreshNews\\(|marketHeadlines\\(|DetailNews\\(|NewsScreen\\('" in /home/zyin/dev/market_viewer
+ succeeded in 0ms:
+src/android/app/src/main/java/info/zhuoyin/marketviewer/StockDetail.kt:225:                        DetailNews(app,symbol,compact,request)
+src/android/app/src/main/java/info/zhuoyin/marketviewer/MainActivity.kt:278:                    try { app.marketHeadlines(reload > 0) } finally { loading = false }
+src/android/app/src/main/java/info/zhuoyin/marketviewer/MainActivity.kt:280:                NewsScreen(state, loading, { reload++ }, closePage)
+src/android/app/src/main/java/info/zhuoyin/marketviewer/BusinessNews.kt:82:fun NewsScreen(state: MarketState, busy: Boolean, refresh: () -> Unit, close: () -> Unit) {
+src/android/app/src/main/java/info/zhuoyin/marketviewer/BusinessNews.kt:186:@Composable internal fun DetailNews(app: MarketApplication, symbol: String, compact: Boolean, refresh: Int) {
+src/android/app/src/main/java/info/zhuoyin/marketviewer/MarketApplication.kt:33:    internal suspend fun marketHeadlines(refresh: Boolean) = newsLock.withLock {
+src/android/app/src/main/java/info/zhuoyin/marketviewer/MarketApplication.kt:119:        store.saveSnapshot { snapshot -> snapshot.copy(quotes = snapshot.quotes + latest.filter { (symbol,q) ->
+src/android/app/src/main/java/info/zhuoyin/marketviewer/FallbackSources.kt:85:internal object YahooRss {
+src/android/app/src/main/java/info/zhuoyin/marketviewer/FallbackSources.kt:86:    fun articles(xml: String): List<Article> {
+src/android/app/src/main/java/info/zhuoyin/marketviewer/MarketStore.kt:6:import androidx.datastore.preferences.preferencesDataStore
+src/android/app/src/main/java/info/zhuoyin/marketviewer/MarketStore.kt:11:val Context.marketPreferences by preferencesDataStore("market")
+src/android/app/src/main/java/info/zhuoyin/marketviewer/MarketStore.kt:219:                    prefs[cache] = codec.encodeToString(snapshot.copy(quotes = snapshot.quotes + (ticker.symbol to quote)))
+
+web search: 
+web search: 
+web search: 
+web search: 'capital markets'
+web search: 'Market News & Sentiment'
+web search: Tiingo News API free tier news headlines tickers API limits free starter plan power news headlines tiingo.com
+web search: Polymarket live news feed news.polymarket.com API article RSS news Polymarket Signals news terminal feeds underlying stock equity relatedAssets financialMarkets
+web search: 'robot'
+web search: 'Search'
+web search: site:sec.gov website privacy security copyright public domain filings third party materials EDGAR
+web search: 'cashtag'
+web search: "60 API calls/minute" "Company News" Free Finnhub Personal Use site:finnhub.io
+web search: site:reddit.com built stock news dashboard "Finnhub" news RSS watchlist financial news app sources
+web search: 'Ground News Pro Yearly'
+web search: Ground News API ground news data licensing partner developer API public Ground News official enterprise
+web search: 'automated'
+web search: 
+web search: 
+web search: 
+web search: 
+web search: 
+web search: 
+web search: 
+web search: 
+web search: 
+exec
+/usr/bin/bash -lc "sed -n '82,140p' src/android/app/src/main/java/info/zhuoyin/marketviewer/FallbackSources.kt" in /home/zyin/dev/market_viewer
+ succeeded in 0ms:
+    }
+}
+
+internal object YahooRss {
+    fun articles(xml: String): List<Article> {
+        if (xml.contains("<!DOCTYPE", ignoreCase = true)) throw IOException("Unexpected RSS document type")
+        val document = try {
+            DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(InputSource(StringReader(xml)))
+        } catch (_: SAXException) { throw IOException("Invalid Yahoo RSS feed") }
+        if (document.documentElement.tagName != "rss") throw IOException("Missing Yahoo RSS feed")
+        val entries = document.getElementsByTagName("item")
+        return (0 until entries.length).mapNotNull { index ->
+            val item = entries.item(index) as Element
+            fun field(name: String) = item.getElementsByTagName(name).item(0)?.textContent?.trim().orEmpty()
+            val title = field("title").ifEmpty { return@mapNotNull null }
+            val link = webLink(field("link")) ?: return@mapNotNull null
+            val time = try { ZonedDateTime.parse(field("pubDate"), DateTimeFormatter.RFC_1123_DATE_TIME).toEpochSecond() }
+                catch (_: DateTimeParseException) { 0L }
+            Article(title, link, field("source").ifEmpty { "Yahoo Finance RSS" }, time, null)
+        }.distinctBy(Article::link)
+    }
+}
+
+exec
+/usr/bin/bash -lc "sed -n '220,238p' src/android/app/src/main/java/info/zhuoyin/marketviewer/MarketStore.kt" in /home/zyin/dev/market_viewer
+ succeeded in 0ms:
+                }
+            }
+            if (reselect) prefs[selection] = ticker.symbol
+        }
+        request(ticker.symbol)
+    }
+    suspend fun saveSnapshot(transform: (Snapshot) -> Snapshot) {
+        data.edit { it[cache] = codec.encodeToString(transform(it.read(cache, Snapshot())).forList(it.read(watchlist, defaults), it.lotBook().lots.map(Lot::symbol).toSet())) }
+    }
+    private fun Snapshot.forList(tickers: List<Ticker>, held: Set<String>): Snapshot {
+        val symbols = tickers.map(Ticker::symbol).toSet() + held
+        return copy(quotes = quotes.filterKeys(symbols::contains), failed = failed.intersect(symbols))
+    }
+}
+
+web search: 
+web search: site:docs.x.com x-api News Search X News API stories search news headlines pricing News Read trending
+web search: site:marketaux.com terms conditions redistribute display financial news copyrights attribution
+web search: X launches revamped cashtags smart cashtags stock ticker assets financial news search X official 2026
+web search: Tiingo news free tier news API trial subset free headlines free users News API basic version Tiingo official starter news API free limited
+web search: X API "cashtag" operator $ stock symbol search standalone "Enterprise" docs.x.com standard tier search operators $
+web search: "Ground News" "API" Ground News API partnerships data API license Ground.news API enterprise free developers ticker API Ground News
+web search: Finnhub free plan 60 per minute site:finnhub.io 60 calls/minute free API key limits 60 calls/min
+web search: site:docs.x.com recent search last 7 days posts max_results 100 and x-api developer policy delete posts 24 hours stored
+web search: Polymarket free website embed market widget developer official embed event odds Polymarket stock dashboard
+web search: investor relations RSS feeds news releases subscribe official RSS NVIDIA investor relations RSS feeds press releases
+codex
+源码里有一个直接影响体验的细节：首页取的是通用的 `market` 新闻，个股筛选只过滤这批结果。Yahoo 请求失败后，RSS 备用解析还会丢失股票标签。我会把这两点纳入方案，因为单换供应商也可能留下同样的问题。
+web search: 
+web search: 
+web search: 
+web search: 
+web search: 
+web search: 
+web search: 
+web search: 
+web search: 
+web search: 
+web search: 
+web search: 
+web search: 
+web search: 
+web search: 
+web search: 
+web search: 
+web search: 
+web search: 
+web search: 
+web search: 
+web search: 
+web search: 
+web search: 
+web search: 
+web search: https://www.reddit.com/r/groundnews/comments/1ixzj3y/
+web search: 'News'
+web search: Polymarket 2026 news articles Polymarket news "news" market context API stories events articles Polymarket breaking news feed public official
+web search: 'company_tickers_exchange.json'
+web search: '/public-search'
+web search: site:reddit.com/r/ feed built personal stock news dashboard RSS SEC filings watchlist headlines source stock news dashboard
+web search: https://finnhub.io/pricing-stock-api
+web search: Finnhub free tier "60" API calls per minute free license Finnhub pricing free stock API free /pricing-stock-api
+web search: X API "stock" "symbol" cashtag operators recent search "Matches" X API operators list from: cashtag
+web search: NVIDIA RSS Newsroom RSS feeds NVIDIA official news press release feed
+web search: 'deduplication'
+web search: '1 year of historical news'
+web search: https://www.reddit.com/r/options/comments/1j5u91t/appswebsites_for_real_time_news/
+web search: https://docs.x.com/x-api/posts/search/introduction
+web search: Alpha Vantage NEWS_SENTIMENT premium since 2026 paid news price premium $49.99 standard 25
+web search: 'free'
+web search: https://www.reddit.com/r/investing/comments/1l2c7bo/
+web search: https://www.reddit.com/r/canadaland/comments/1kz66r4/
+web search: 'redistribute'
+web search: "Search News" X API GET /2/news search X News API endpoint pay per use X advanced news
+web search: https://docs.x.com/x-api/news/introduction
+web search: https://www.reddit.com/r/PredictionMarkets/comments/1xvhper/buying_a_polymarket_news_move_a_minute_late_lost/
+web search: https://www.reddit.com/r/algotrading/comments/1crgmnp/
+web search: https://docs.x.com/x-api/posts/search/integrate/operators
+web search: X official embedded timeline RSS developer X publish timeline profile oEmbed free timeline list
+web search: 
+web search: 
+web search: 
+web search: 
+web search: 
+web search: 
+web search: 
+web search: 
+web search: 
+web search: 
+web search: 
+web search: 
+web search: 
+web search: 
+web search: 
+web search: 'cashtag'
+web search: 'User-Agent'
+web search: 
+web search: 'RSS' in https://nvidianews.nvidia.com/rss
+web search: 'commercial purpose'
+web search: 'free'
+web search: 'free'
+web search: 
+web search: 'Free Tier: 1 year of historical news'
+web search: 'News: Read'
+web search: 
+web search: 
+web search: 
+web search: '60'
+web search: 'search'
+web search: 
+web search: 
+web search: 
+web search: 
+web search: 
+web search: 
+web search: 
+web search: 
+web search: 
+web search: 
+web search: 
+web search: 
+web search: 
+web search: 
+web search: 
+web search: https://www.tiingo.com/documentation/news
+web search: https://docs.x.com/x-api/news/search-news
+web search: https://api.finnhub.io/docs/api/company-news
+web search: https://docs.x.com/developer-terms/policy
+web search: https://help.ground.news/en/articles/866177
+web search: https://finnhub.io/docs/api/company-news
+web search: https://www.reddit.com/r/canadaland/comments/1kz66r4/ground_news_is_it_worth_it/
+web search: https://gamma-api.polymarket.com/public-search?q=NVIDIA&limit_per_type=1
+web search: https://www.reddit.com/r/investing/comments/1l2c7bo/alternatives_to_yahoo_finance_app_or_how_to/
+web search: https://feeder.co/discover/ae63b59052/news-polymarket-com
+web search: https://docs.polymarket.com/concepts/prices-probabilities
+web search: https://newsapi.org/docs/endpoints/everything
+web search: https://xautopilot.app/blog/x-news-api
+web search: https://docs.polymarket.com/quickstart/overview
+web search: https://data.sec.gov/submissions/CIK0000320193.json
+web search: 
+web search: 
+web search: 
+web search: 
+web search: 
+web search: 
+web search: 
+web search: 
+web search: 
+web search: 
+web search: 
+web search: 
+web search: 
+web search: 
+web search: 
+web search: 
+web search: 
+web search: site:docs.x.com X API rate limits GET /2/news/search GET /2/tweets/search/recent 450 200 news
+web search: 'delay'
+web search: '30 API calls'
+web search: marketaux free 25 requests daily 100 free 3 articles pricing December 2026 API news marketaux free news usage
+web search: 'max_age_hours'
+web search: 'billed annually'
+web search: Finnhub company news free tier US stocks only North American companies news symbol source free 1 year news company-news Finnhub documentation
+web search: site:polymarket.com NVIDIA earnings NVDA event earnings Polymarket stock earnings price official market
+web search: 'authentication'
+web search: EDGAR 8-K 6-K current report SEC press releases investor quarterly annual reports 10-Q
+web search: 'deleted'
+web search: 'Real-Time'
+web search: '10-digit'
+web search: 'simultaneously mention'
+web search: Ground News free plan 5 stories per month bias distribution Ground News free daily limit compare subscription stories per day ground.news
+web search: site:docs.polymarket.com market data public no API key price probability implied probability market data free Gamma API events
+web search: Polymarket developer data APIs free to use free no fees public Gamma Polymarket Institute data research market data API free
+web search: 
+web search: 
+web search: 
+web search: 
+web search: 
+web search: 
+web search: 
+web search: 
+web search: 
+web search: 
+web search: 
+web search: 
+web search: 
+web search: 
+web search: 
+web search: 
+web search: 'non-commercial'
+web search: Substack your RSS feed substack publication /feed support.substack.com RSS feed publication
+web search: site:sec.gov RSS feeds EDGAR company filings Atom latest filings company specific RSS
+web search: site:help.ground.news "Free" "Blindspot" stories per day free Ground News how many free articles follow interests
+web search: "60" "Free" "License" "Finnhub" free pricing Finnhub Pricing free Finnhub API /pricing-data free stock API
+web search: 'full article'
+web search: site:reddit.com "Polymarket" financial dashboard odds alongside news headlines dashboard macro news probabilities context dashboard aggregate news
+web search: 'Vantage Yearly'
+web search: site:docs.polymarket.com "ticker" "slug" market events nvidia event equities stock metadata ticker Polymarket field
+web search: 'Search for News'
+web search: site:docs.polymarket.com "news" stories articles API news feed Polymarket Gamma API link market news
+web search: 'A search query'
+web search: 'scrap'
+web search: 'Blindspot'
+web search: '/2/news/search' in https://docs.x.com/x-api/fundamentals/rate-limits
+web search: site:docs.polymarket.com "market data" "free" public endpoints without authentication
+web search: 
+web search: 
+web search: 
+web search: 
+web search: 
+web search: 
+web search: 
+web search: 
+web search: 
+web search: 
+web search: 
+web search: 
+web search: 
+web search: 
+web search: '/2/tweets/search/recent' in https://docs.x.com/x-api/fundamentals/rate-limits
+web search: 'Query Parameters'
+web search: 'commercial'
+web search: 'full article'
+web search: 'extract'
+web search: '6 Blindspot'
+web search: 'authentication'
+web search: 'personal'
+web search: 'Sample'
+web search: 'News'
+web search: 'link to'
+web search: 'link to'
+web search: 'personal use'
+web search: 'timestamp'
+web search: 
+web search: 
+web search: 
+web search: 
+web search: 
+web search: 
+web search: 
+web search: 
+web search: 
+web search: 
+web search: 
+web search: 
+web search: 
+web search: 
+web search: 
+web search: 
+web search: 
+web search: 
+web search: https://docs.polymarket.com/market-data/overview
+web search: 'ticker'
+web search: https://ground.news/about-bias-ratings
+web search: https://docs.polymarket.com/market-data/fetching-markets
+web search: 'notices'
+web search: 'min_match_score'
+web search: https://ground.news/free-trial-landing
+web search: https://www.reddit.com/r/Trading/comments/1radyqc/what_sources_do_you_use_for_news_and_market_info/
+web search: '49.99' in https://www.alphavantage.co/premium/
+web search: '$ticker'
+web search: https://raw.githubusercontent.com/Finnhub-Stock-API/finnhub-go/master/api/openapi.yaml
+web search: https://www.reddit.com/r/Polymarket/comments/1ref19e/has_anyone_found_a_consistent_edge_on_polymarket/
+web search: https://www.alphavantage.co/premium/
+web search: https://docs.polymarket.com/api-reference/events/get-event-by-slug
+web search: '"tickers"'
+web search: 'dashes'
+web search: 'North American'
+web search: 'banner'
+web search: 
+web search: 
+web search: 
+web search: 
+web search: 
+web search: 
+web search: 
+web search: 
+web search: 
+web search: 
+web search: 
+web search: 
+web search: 
+web search: 
+web search: 'News Releases' in https://nvidianews.nvidia.com/rss
+web search: 'Related stocks and companies'
+web search: 'license'
+web search: '$20'
+web search: 'general'
+web search: '7 days'
+web search: '/2/news/search'
+web search: 'auth'
+web search: '"ticker"'
+web search: 'North American companies'
+web search: 'free'
+web search: 'Free'
+web search: 'article'
+web search: 'Power'
+exec
+/usr/bin/bash -lc "sed -n '25,32p;50,56p' src/android/app/src/main/java/info/zhuoyin/marketviewer/Models.kt" in /home/zyin/dev/market_viewer
+ succeeded in 0ms:
+}
+
+@Serializable
+data class Article(val title: String, val link: String, val publisher: String, val time: Long, val image: String?,
+                   val symbols: List<String> = emptyList())
+
+@Serializable
+enum class Theme(val label: String) { Light("Light"), Dark("Dark"), System("Follow System");
+
+@Serializable
+data class Snapshot(
+    val quotes: Map<String, Quote> = emptyMap(), val news: List<Article> = emptyList(),
+    val failed: Set<String> = emptySet(), val newsFailed: Boolean = false, val attempted: Long = 0, val newsFetched: Long = 0
+)
+fun Snapshot.availableQuote(symbol: String) = quotes[symbol]?.takeIf { it.percent?.isFinite() == true }
+
+exec
+/usr/bin/bash -lc "rg -n 'news_title|news_footer_hint|news_from_yahoo' src/android/app/src/main/res/values/strings.xml" in /home/zyin/dev/market_viewer
+ succeeded in 0ms:
+198:    <string name="news_title">"Business News"</string>
+199:    <string name="news_from_yahoo">"From Yahoo Finance"</string>
+289:    <string name="news_footer_hint">"Tap any headline to open it in your browser"</string>
+311:    <string name="detail_news_title">News</string>
+
+exec
+/usr/bin/bash -lc "rg -n 'NewsHeader\\(|news_from_yahoo|Yahoo Finance|news_footer_hint|detail_news_title' src/android/app/src/main/java/info/zhuoyin/marketviewer --glob '*.kt' | rg -i 'news|yahoo finance' | head -36" in /home/zyin/dev/market_viewer
+ succeeded in 0ms:
+src/android/app/src/main/java/info/zhuoyin/marketviewer/StockDetail.kt:159:            SessionPrint(session,it.price,it.time,"Yahoo Finance") else null
+src/android/app/src/main/java/info/zhuoyin/marketviewer/StockDetail.kt:226:                        val sources = listOfNotNull(quote?.source ?: "Yahoo Finance",print?.source).distinct().joinToString(" · ")
+src/android/app/src/main/java/info/zhuoyin/marketviewer/BusinessNews.kt:29:fun NewsHeader(modifier: Modifier, close: (() -> Unit)?) {
+src/android/app/src/main/java/info/zhuoyin/marketviewer/BusinessNews.kt:40:                    Label(ctx.getString(R.string.news_from_yahoo), 13, p.secondary, weight = FontWeight.Medium)
+src/android/app/src/main/java/info/zhuoyin/marketviewer/BusinessNews.kt:95:                NewsHeader(Modifier.fillMaxWidth().padding(bottom = 12.dp), close)
+src/android/app/src/main/java/info/zhuoyin/marketviewer/BusinessNews.kt:144:                    Label(ctx.getString(R.string.news_footer_hint), 12, p.secondary)
+src/android/app/src/main/java/info/zhuoyin/marketviewer/BusinessNews.kt:209:            Label(ctx.getString(R.string.detail_news_title), 15, p.text, weight = FontWeight.SemiBold)
+src/android/app/src/main/java/info/zhuoyin/marketviewer/BusinessNews.kt:210:            Label(" · Yahoo Finance", 12, p.secondary, Modifier.weight(1f))
+src/android/app/src/main/java/info/zhuoyin/marketviewer/BusinessNews.kt:228:                Label(ctx.getString(R.string.news_footer_hint), 12, p.secondary)
+src/android/app/src/main/java/info/zhuoyin/marketviewer/Models.kt:19:data class Quote(val price: Double, val previous: Double?, val closes: List<Double?>, val fetched: Long, val source: String = "Yahoo Finance",
+src/android/app/src/main/java/info/zhuoyin/marketviewer/SessionQuotes.kt:63:            SessionPrint(schedule.session,value,time,row.str("quoteSourceName").ifBlank { "Yahoo Finance" },
+src/android/app/src/main/java/info/zhuoyin/marketviewer/FallbackSources.kt:100:            Article(title, link, field("source").ifEmpty { "Yahoo Finance RSS" }, time, null)
+
+codex
+价格核对时发现两处容易误判：X 已有能返回股票标签的新闻接口，但它的读取单价没有单列；Alpha Vantage 则把新闻接口标为 Premium。报告会把接口级价格和平台通用免费额度分别写明。
+web search: 
+web search: 
+web search: 
+web search: 
+web search: 
+web search: 
+web search: 
+web search: 
+web search: 
+web search: https://help.polymarket.com/en/articles/13364254-does-polymarket-have-an-api
+web search: https://news.polymarket.com/about
+web search: https://nvidianews.nvidia.com/rss
+web search: https://docs.polymarket.com/api-reference/authentication
+web search: https://polymarket.com/event/what-will-nvidia-say-during-their-next-earnings-call
+web search: https://x.com/en/tos
+web search: https://www.sec.gov/edgar/browse/?CIK=320193&owner=exclude
+web search: https://www.reddit.com/r/SideProject/comments/1xnukr4/i_got_tired_of_opening_12_tabs_before_the_market/
+web search: https://gamma-api.polymarket.com/events/slug/what-will-nvidia-say-during-their-next-earnings-call
+web search: 
+web search: 
+web search: 
+web search: 
+web search: 
+web search: 
+web search: "news/search" X News API price free "free" news lookup search rate pricing X Developers news lookup pricing news stories forum
+web search: X news API 2026 data subscription free news endpoint enterprise December pricing GET news ID 200 15 min listed price developer.x.com pay per use news
+web search: site:help.ground.news free "RSS" feed RSS Ground News API official access RSS
+web search: Tiingo news API free plan returns 403 free plan not available news Tiingo free API news trial latest articles free access
+web search: Polymarket News The Oracle Substack terms of use reuse republication Substack publisher copyright share posts terms RSS
+web search: Finnhub attribution Powered by Finnhub required attribution company news license official data Finnhub do you need attribution personal plan
+web search: 
+web search: 
+web search: 
+web search: 
+web search: site:developer.x.com news read news resource price X API pay per use news story get /2/news/search $0.005
+web search: X official x-api-mcp-guide pricing.md xdevplatform pricing news story $0.005 official X Developer MCP skills pricing story search_news GitHub
+web search: site:polymarket.com/tos robot spider automatic access Features written data restrictions robots
+web search: "get_news" "search_news" "$0.005/story" X api MCP xdevplatform official news cost pricing
+web search: 
+web search: 
+web search: 
+web search: 
+web search: 
+web search: 
+web search: https://raw.githubusercontent.com/cursor/plugins/main/third_party/x/skills/x-api-mcp-guide/references/pricing.md
+web search: https://cursor.com/marketplace/x
+web search: https://finnhub.io/pricing?from=docs
+web search: https://docs.x.com/tools/mcp
+web search: https://github.com/cursor/plugins/pull/231
+web search: https://raw.githubusercontent.com/cursor/plugins/main/third_party/x/skills/x-api-mcp-guide/PRICING.md
+web search: 
+web search: 
+web search: 
+web search: 
+web search: 
+web search: 
+web search: '$0.005/story' in https://github.com/cursor/plugins/blob/main/third_party/x/skills/x-api-mcp-guide/references/pricing.md
+web search: 'source of truth'
+web search: 'Gamma'
+web search: 'endpoint costs'
+web search: 'news'
+web search: '$0.005/story' in https://github.com/cursor/plugins/pull/231/files
+web search: 
+web search: 
+web search: 
+web search: Finnhub company-news free Yahoo Finance source Yahoo Finance finnhub data API company news source yahoo docs related tickers Yahoo
+web search: Polymarket data attribution link logo brand guidelines market data attribution Polymarket source data attribution media guidelines Polymarket attribution embed
+web search: SEC.gov website dissemination attribution credit source SEC seal endorsement public records reuse
+web search: 
+web search: 
+web search: 
+web search: 
+web search: 
+web search: 
+web search: 
+web search: 
+web search: 'Feeds'
+web search: 'Merged'
+web search: 'robot'
+web search: 'credit'
+web search: '10 requests/second'
+web search: 'You may use'
+web search: 'accuracy'
+web search: 'endorsement'
+codex
+# market_viewer 免费股票新闻源调研
+
+调研日期：2026-12-11。价格均为美元。调研只读取了 Android 新闻相关源码和公开网页，未修改、构建、提交或推送仓库，未读取凭据、token 或真实持仓。下文的股票代码均为公开示例。
+
+给 Zhuo 的建议是：个人自用选 **Finnhub 公司新闻 + SEC EDGAR 公司披露**，给重点公司补上其投资者关系网站的 RSS。公开分发的免费 Android 版，则以 **SEC 披露 + 明确允许应用展示的发行方订阅源**为默认内容。X 适合做“去 X 看最新讨论”的外部入口。Polymarket 最值得加入的是独立的“相关预测市场”卡片。Ground News 适合在重大事件后比较各家报道，不适合作为免费个股数据接口。[Finnhub 公司新闻](https://finnhub.io/docs/api/company-news) · [Finnhub 使用条款](https://finnhub.io/terms-of-service) · [SEC 数据与复用说明](https://www.sec.gov/about/webmaster-frequently-asked-questions) · [Polymarket 市场数据](https://docs.polymarket.com/market-data/overview) · [Ground News 官方说明](https://ground.news/frequently-asked-questions)
+
+## 一、X、Polymarket、Ground News 分别能提供什么
+
+| 来源 | 能放进应用的内容 | 免费到什么程度 | 按股票代码定位 |
+|---|---|---|---|
+| X | 个人或机构发的帖子，以及 X 把相关帖子聚合成的新闻故事 | 外部链接不产生应用的 API 读取费。自动拉取帖子按量收费，未查到可长期依赖的免费新闻额度。[价格](https://docs.x.com/x-api/getting-started/pricing) · [新闻接口](https://docs.x.com/x-api/news/introduction) | 帖子原生支持 `$AAPL` 这类股票标签。新闻故事可以返回股票代码，但搜索参数没有单独的 `ticker=`。[帖子运算符](https://docs.x.com/x-api/posts/search/integrate/operators) · [新闻搜索参数](https://docs.x.com/x-api/news/search-news) |
+| Polymarket | 事件问题、市场隐含概率、成交情况；另有免费的编辑通讯 *The Oracle* | 公开市场数据可以免密读取，有明确限流。通讯免费阅读。公开展示及再分发另受条款约束。[API 说明](https://docs.polymarket.com/getting-started/api) · [限流](https://docs.polymarket.com/api-reference/rate-limits) · [通讯](https://news.polymarket.com/about) · [条款](https://polymarket.com/tos) | 有 NVIDIA 财报等具体市场。通用搜索按文本和事件查找，未核实存在按交易所股票代码返回全部相关事件或文章的接口。[搜索文档](https://docs.polymarket.com/api-reference/search/search-markets-events-and-profiles) · [NVIDIA 财报市场示例](https://polymarket.com/predictions/nvidia-earnings) |
+| Ground News | 同一事件的多家报道、报道盲点、媒体立场与所有权 | 消费者可以免费阅读部分内容。未找到给第三方 Android 应用使用的公开免费 API、调用额度或官方输出 RSS 授权。[FAQ](https://ground.news/frequently-asked-questions) · [订阅说明](https://help.ground.news/en/articles/648513) · [条款](https://about.ground.news/terms-and-conditions) | 官方自定义信息流按主题和来源设置。可用公司名找报道，未核实有证券代码过滤或稳定的股票标识。[自定义信息流](https://help.ground.news/en/articles/866177) |
+
+### X：确实有新闻 API，帖子和新闻要分开算
+
+已核实，`GET /2/tweets/search/recent` 查最近 7 天的帖子，每次最多 100 条。按量方案读取他人的公开帖子是每条 **$0.005**。例如，每天读取 1,000 条计费的新帖子，30 天约 **$150**，未计其他资源。官方列出的付费按量上限是每个账期 300 万条帖子读取。首次符合条件的购点可获 $20 赠额，首次自动充值最高另配 $50，均有购买条件。[帖子搜索](https://docs.x.com/x-api/posts/search/introduction) · [调用速率](https://docs.x.com/x-api/fundamentals/rate-limits) · [官方价格和赠额](https://docs.x.com/x-api/getting-started/pricing)
+
+X 还有 `GET /2/news/search` 和 `GET /2/news/{id}`。搜索每次可取 1–100 个故事，默认回看 168 小时，最长 720 小时；搜索限流为每 15 分钟 200 次。结果可包含标题、Grok 摘要、相关帖子和股票标签。官方样例就返回了 `NBIS`。价格证据有一处差异：X 的公开主价目表没有单列新闻 GET；已合并到 Cursor 插件仓库的 X 接入指南列 **$0.005/故事**。可以据此估算预算，实际账单单价本次未核实。主表中同为 $0.005 的 `news.new` 是推送事件，不能拿它证明 GET 的单价。[新闻搜索](https://docs.x.com/x-api/news/search-news) · [含股票标签的官方样例](https://docs.x.com/x-api/news/introduction) · [限流表](https://docs.x.com/x-api/fundamentals/rate-limits) · [接入指南价格表](https://github.com/cursor/plugins/pull/231/files) · [X 主价目表](https://docs.x.com/x-api/getting-started/pricing)
+
+就相关性而言，`$AAPL` 可精确匹配带这个标签的帖子，但会漏掉只写“Apple”的公司公告，也会收进同时罗列多个热门代码的推广帖。新闻故事可以先搜公司名，再核对返回的股票标签。以上是匹配方式的判断，没有实测准确率。Android 零预算版本可以直接打开 X 搜索或选定账号；官方也提供公开账号和列表的网页嵌入，但没有查到官方股票 RSS。若应用自行渲染帖子，需要保留作者身份、正文、时间、原帖链接及规定的交互或“View on X”，并同步删除或编辑。X 条款限制未经书面许可的抓取。[搜索运算符](https://docs.x.com/x-api/posts/search/integrate/operators) · [官方嵌入](https://help.x.com/en/using-x/embed-x-feed) · [展示要求](https://docs.x.com/developer-terms/display-requirements) · [开发者政策](https://docs.x.com/developer-terms/policy) · [X 条款](https://x.com/en/tos)
+
+### Polymarket：事件概率和编辑报道都有，适合不同位置
+
+Gamma 公开接口可用 `GET /public-search?q=公司名` 搜候选，再按事件 ID 或 slug（事件网址中的标识）读取详情。官方给出的每 IP、每 10 秒限额是：搜索 **350 次**、`/events` **500 次**、`/markets` **300 次**。这些是吞吐上限，官方未列按日免费篇数。以 NVIDIA 为例，“下次财报电话会会提到什么”是可跟踪的事件；市场价格表达交易者对结果的预期，不是公司已经作出该声明的证据。[公开访问](https://docs.polymarket.com/getting-started/api) · [搜索](https://docs.polymarket.com/api-reference/search/search-markets-events-and-profiles) · [按事件获取](https://docs.polymarket.com/market-data/discover-markets) · [限流](https://docs.polymarket.com/api-reference/rate-limits) · [实际事件](https://polymarket.com/event/what-will-nvidia-say-during-their-next-earnings-call)
+
+如果 Zhuo 想读的是 Polymarket 写的文章，它确实有免费的 *The Oracle*。官方介绍的是市场动态汇总和单一事件深读，未公布逐股票覆盖或文章 API。Substack 支持出版物 `/feed` 订阅地址；本次抓取未能独立验证 *The Oracle* 的 XML 响应，因此不把它列为已测试的生产源。即使订阅成功，文章仍由作者或出版方持有权利。[The Oracle](https://news.polymarket.com/about) · [Substack RSS 说明](https://support.substack.com/hc/en-us/articles/360038239391-Is-there-an-RSS-feed-for-my-publication) · [Substack 条款](https://substack.com/tos)
+
+Android 可以打开事件原页，网站也有官方嵌入组件。要自行显示概率，建议只收录已确认的“证券 → 事件 ID”，标出概率更新时间，并链接市场规则。不要直接把 Gamma 响应里同名的 `ticker` 字段认作交易所代码。条款禁止用爬虫抽取网页数据，对资本市场专业机构、金融科技公司、市场数据分发商的使用及向其再分发有明确的书面协议要求。个人免密查询不能替公开股票应用解决这个授权问题。[事件结构](https://docs.polymarket.com/api-reference/events/get-event-by-slug) · [官方嵌入](https://embed.polymarket.com/) · [服务条款](https://polymarket.com/tos) · [机构授权说明](https://institutional.polymarket.com/)
+
+### Ground News：适合点开比较报道，抓取风险最明确
+
+免费版可以比较同一事件的报道。美国 App Store 列出的读者价是：Pro **$0.99/月或 $9.99/年**；Premium **$3.99/月**，年价同时列有 **$29.99、$39.99、$44.99、$49.99**；Vantage **$9.99/月**，官网年付 **$99.99**，有 7 天试用。不能从商店列表判断哪个 Premium 年价适用于特定用户，也不能把美国 iOS 价格当成 Android 报价。关于免费阅读额度，12 月 7 日的外部核对列出最多关注 30 个主题或来源、每天 6 条 Blindspot；这是读者功能额度，本次未用账号复核。[美国商店价](https://apps.apple.com/us/app/ground-news/id1324203419) · [官网年价](https://ground.news/free-trial-landing) · [套餐功能](https://help.ground.news/en/articles/648513) · [免费额度的外部核对](https://mindgrow.io/blog/ground-news-review)
+
+官方的 Custom Feeds 是站内功能。网上常见的 Ground News RSS 有第三方 Open RSS 生成的版本；其存在不能证明 Ground 授权第三方 App 再分发。Ground 条款第 6.1 节明确限制用机器人、蜘蛛或其他自动手段访问网站，第 3.2 节限制未经书面许可的非个人用途复制和存储。建议仅放普通外链；如要显示报道聚类、摘要或偏向图，先取得对应许可。其偏向评分针对整家媒体，用它筛选个股报道的准确性也不合适。[官方自定义信息流](https://help.ground.news/en/articles/866177) · [第三方 RSS 的来源](https://openrss.org/blog/ground-news-rss-feeds) · [Ground 条款](https://about.ground.news/terms-and-conditions) · [评分方法](https://ground.news/rating-system)
+
+## 二、Reddit 上的人实际怎样用
+
+这些是帖子作者或评论者的使用经验。它们能说明需求和缺点，不能证明平台整体准确率或传输速度。
+
+| 讨论 | 原帖里值得借鉴的做法或评价 |
+|---|---|
+| 替换 Yahoo Finance | r/investing 的发帖人喜欢 Yahoo 的公司资料和组合功能，却想关掉首页的 “Top Stories for You”，找不到开关才考虑换应用。对 market_viewer 的启示是保留报价和公司页面，单独改善新闻选择。[原帖](https://www.reddit.com/r/investing/comments/1l2c7bo/alternatives_to_yahoo_finance_app_or_how_to/) |
+| 自建股票看板或简报 | r/SideProject 的作者按关注列表合并 SEC、新闻线、Google News、X 等来源，每日盘前盘后各发一次，去重后把诉讼、监管和并购排在前面。作者还提到上游曾长期失效。评论者希望区分“查过，没有新消息”和“来源失败”。这是项目作者自述。[原帖](https://www.reddit.com/r/SideProject/comments/1xnukr4/i_got_tired_of_opening_12_tabs_before_the_market/) |
+| X | r/options 有用户保留 Yahoo 的价格提醒，突发时改搜 `$ticker` 或事件词。r/Trading 有用户挑选固定快讯账号，并把快讯与评论账号分开。两帖支持“关注可信账号、按需看最新动态”的用法，没有证明开放搜索中的每条消息可靠。[r/options](https://www.reddit.com/r/options/comments/1j5u91t/appswebsites_for_real_time_news/) · [r/Trading](https://www.reddit.com/r/Trading/comments/1radyqc/what_sources_do_you_use_for_news_and_market_info/) |
+| Polymarket | 有人关注盘口对新闻的反应速度，也有人观察到没有新事实时价格仍会大幅波动。一位分析工具作者明确承认，他的价格变动检测也会被挂单少或撤单触发。适合提示“这个事件值得点开”，不能由波动自动生成“突发新闻”。[r/Polymarket](https://www.reddit.com/r/Polymarket/comments/1ref19e/has_anyone_found_a_consistent_edge_on_polymarket/) · [作者对检测局限的回复](https://www.reddit.com/r/PredictionMarkets/comments/1xvhper/buying_a_polymarket_news_move_a_minute_late_lost/) |
+| Ground News | 有订户喜欢 Blindspot，因为它能指出某一侧媒体很少报道的事件；另一组用户抱怨点开原文仍遇付费墙，也质疑个别来源的标签。官方同样说明原出版方可能收费。它的社区口碑更贴近“比较报道”，不是“股票快讯”。[正面体验](https://www.reddit.com/r/canadaland/comments/1kz66r4/ground_news_is_it_worth_it/) · [付费墙及标签争议](https://www.reddit.com/r/groundnews/comments/1ixzj3y/new_source_paywall/) · [官方 FAQ](https://ground.news/frequently-asked-questions) |
+
+## 三、其他免费或常被误列为免费的选项
+
+| 来源 | 已核实的能力、额度与限制 | 对 market_viewer 的判断 |
+|---|---|---|
+| Finnhub | `company-news` 接受 `symbol`、`from`、`to`，官方接口定义限定北美公司。免费档含 1 年历史新闻及后续更新。常见的 **60 次/分钟**得到第三方项目交叉印证，本次未从官方动态价格页直接读到该数值。个人计划限制非专业自用，未经书面许可不得向他人分享数据或衍生结果。[文档](https://finnhub.io/docs/api) · [官方接口定义](https://github.com/Finnhub-Stock-API/finnhub-go/blob/master/api/openapi.yaml) · [额度交叉核对](https://signal-lab.qdt.ai/datasets/finnhub) · [条款](https://finnhub.io/terms-of-service) | 个人版首选。供应商负责公司索引，应用仍需筛掉只顺带提到公司的文章。面向公众共用开发者账户供稿需要另行授权。[商业方案](https://api.finnhub.io/pricing-startups-and-enterprise) |
+| SEC EDGAR | 免费、无需密钥。用 ticker 和交易所查公司登记号 CIK，再按 CIK 取 filings；也支持公司订阅。SEC 公平访问上限 **10 请求/秒**，要求标识请求方。SEC 明确说明公开 EDGAR filings 可以免费访问和复用。[数据 API](https://www.sec.gov/search-filings/edgar-application-programming-interfaces) · [映射及访问规则](https://www.sec.gov/search-filings/edgar-search-assistance/accessing-edgar-data) · [复用说明](https://www.sec.gov/about/webmaster-frequently-asked-questions) | 公开版首选。对“谁提交了哪份文件”归属最清楚；覆盖财报和重大事项，不覆盖记者采访、行业传闻或所有海外证券。[公司申报示例](https://www.sec.gov/edgar/browse/?CIK=320193&owner=exclude) |
+| 公司 IR／新闻室 RSS | 一些发行方免费提供 RSS，例如 NVIDIA 的 All News、Corporate 等。可维护“发行人 → 官方 feed”的映射。发布方身份确定，内容代表公司立场。没有跨发行人的统一额度或转载许可。[NVIDIA 官方订阅目录](https://nvidianews.nvidia.com/rss) · [SEC 官方订阅目录](https://www.sec.gov/about/rss-feeds) | 对重点公司很有价值。逐家核对展示权；没有合适授权的公司可以提供新闻室外链。不要因 RSS 带图就默认有权复制图片。 |
+| Marketaux | 当前官方免费价目为 **25 请求/日，每次最多 3 篇**。可按 `symbols`、交易所和实体匹配分数过滤。API 提供短摘和链接。站点条款对商业使用有限制。[价格](https://www.marketaux.com/pricing) · [筛选参数](https://www.marketaux.com/documentation) · [内容范围](https://www.marketaux.com/faq) · [条款](https://www.marketaux.com/tos) | 适合小型个人观察列表。多个股票一起请求能省额度，但三篇结果可能全属于最热门的公司。 |
+| Alpha Vantage | `NEWS_SENTIMENT` 支持原生 `tickers=`，多代码表示文章须同时提及这些标的。官方文档把该端点标为 **Premium**。支持页的 **25 请求/日**适用于多数免费数据集，不能据此认定新闻免费。[新闻接口](https://www.alphavantage.co/documentation/#news-sentiment) · [免费额度说明](https://www.alphavantage.co/support/) | 有股票过滤能力，不列入零成本默认方案。 |
+| Tiingo | 新闻 API 有股票标签。新闻产品页列出 Free **$0**、Power **$30/月**，两者均为内部使用；新闻历史一栏 Free 为 `N/A`、Power 为 3 个月。未核实免费账户能稳定获得可按 ticker 查询的最新新闻。公开展示另有报价。[新闻产品及分档](https://www.tiingo.com/products/news-api) · [新闻字段](https://www.tiingo.com/documentation/news) | 可以评估，不能把普通账户的免费请求额度直接当成新闻授权。 |
+| NewsAPI | Developer 免费 **100 请求/日**，文章延迟 **24 小时**，可查近一个月，仅限开发测试，连内部生产环境也不包括。`/everything` 用 `q` 搜索，没有原生证券代码参数。公开价中 Business 为 **$449/月**。[价格及环境限制](https://newsapi.org/pricing) · [搜索参数](https://newsapi.org/docs/endpoints/everything) | 不适合零成本上线，也不适合个股快讯。普通词或短股票代码尤其容易误配。 |
+
+## 四、market_viewer 目前怎样获取和展示新闻
+
+1. **数据入口。** 全市场新闻由 `Yahoo.news()` 请求 Yahoo Finance 的 `/v1/finance/search`，参数为 `q=market`、`quotesCount=0`、`newsCount=15`。个股走 `symbolNews(symbol)`，查询词为股票代码，要求 10 条。请求发生 I/O 错误后改取 Yahoo RSS；全市场备用查询固定为 `SPY`，个股备用查询才使用该股票代码。[Yahoo.kt 获取逻辑](/home/zyin/dev/market_viewer/src/android/app/src/main/java/info/zhuoyin/marketviewer/Yahoo.kt:265)
+2. **解析。** JSON 解析器读取标题、链接、出版方、发布时间、缩略图和 Yahoo 的 `relatedTickers`，按链接去重。RSS 解析器读取标题、链接、时间及来源，缺来源时填 `Yahoo Finance RSS`；它不写入股票标签，`Article.symbols` 因而为空。即使按某个股票取得了 RSS，标签也没有随结果保存。[JSON 解析](/home/zyin/dev/market_viewer/src/android/app/src/main/java/info/zhuoyin/marketviewer/Yahoo.kt:58) · [RSS 解析](/home/zyin/dev/market_viewer/src/android/app/src/main/java/info/zhuoyin/marketviewer/FallbackSources.kt:85) · [Article 模型](/home/zyin/dev/market_viewer/src/android/app/src/main/java/info/zhuoyin/marketviewer/Models.kt:28)
+3. **存储和刷新。** 全市场新闻连同抓取时间写入 `Snapshot`，再以 JSON 存入 Android Preferences DataStore。5 分钟内可复用；刷新失败保留旧新闻并设置 `newsFailed`。个股新闻另走最多 12 个股票的进程内缓存，有效期也是 5 分钟，手动刷新可以跳过缓存。[缓存逻辑](/home/zyin/dev/market_viewer/src/android/app/src/main/java/info/zhuoyin/marketviewer/MarketApplication.kt:24) · [快照存储](/home/zyin/dev/market_viewer/src/android/app/src/main/java/info/zhuoyin/marketviewer/MarketStore.kt:226)
+4. **UI 与署名。** Business News 弹层的 `All` 和股票按钮只过滤现有 `snapshot.news`；点股票不会重新查询该公司。个股详情页则在展开时取数，最多显示 8 条。行内展示出版方、时间、标题和可选图片，点击后用外部浏览器打开。弹层标题、Yahoo 品牌字样和个股折叠栏都带有固定的 Yahoo 署名。[市场页入口](/home/zyin/dev/market_viewer/src/android/app/src/main/java/info/zhuoyin/marketviewer/MainActivity.kt:278) · [筛选与品牌](/home/zyin/dev/market_viewer/src/android/app/src/main/java/info/zhuoyin/marketviewer/BusinessNews.kt:29) · [文章行与个股入口](/home/zyin/dev/market_viewer/src/android/app/src/main/java/info/zhuoyin/marketviewer/BusinessNews.kt:164)
+
+这解释了一个不用评价 Yahoo 编辑质量就能确认的问题：用户在市场页选某只股票，看到的是它与 15 条通用新闻的交集；走 RSS 备用路径时，这个交集甚至会因没有标签而消失。换供应商时，应一并修正取数粒度。[市场查询](/home/zyin/dev/market_viewer/src/android/app/src/main/java/info/zhuoyin/marketviewer/Yahoo.kt:265) · [市场页过滤](/home/zyin/dev/market_viewer/src/android/app/src/main/java/info/zhuoyin/marketviewer/BusinessNews.kt:87)
+
+## 五、具体落地方案
+
+以下是设计建议，缓存时间和验收指标均为建议值，未实施或实测。
+
+1. **先把两个入口接对。** 市场页保留“大盘”和“我的关注”两个含义：大盘展示明确的市场级内容；“我的关注”合并已获取的个股条目。点某只股票或展开其详情，都读取同一份按股票缓存的结果。个人自用版从 Finnhub `GET /api/v1/company-news?symbol=AAPL&from=…&to=…` 取近期报道，并加入 SEC 披露。公开版默认走 EDGAR 和已获展示许可的 feed。如果某个证券没有可用来源，直接显示覆盖情况。[Finnhub 公司新闻](https://finnhub.io/docs/api/company-news) · [Finnhub 授权边界](https://finnhub.io/terms-of-service) · [现有个股入口](/home/zyin/dev/market_viewer/src/android/app/src/main/java/info/zhuoyin/marketviewer/MarketApplication.kt:27)
+2. **按发行人建立索引。** SEC 用 `company_tickers_exchange.json` 将交易所和代码映射到 CIK，再读 `data.sec.gov/submissions/CIK##########.json`。优先展示 8-K、6-K、10-Q、10-K，并用申报编号去重。IR 使用事先确认的“发行人 → feed”；Finnhub 保留返回的相关代码及查询来源。对只有公司名的结果，用全称、别名和交易所交叉确认；遇到 `CAT`、`ON` 这类普通词，不凭裸词命中。对同一发行人的多类股票，标明“发行人披露”，避免误称为某一类股票独有的新闻。SEC 自己也不保证映射文件完整准确。[SEC 映射与申报编号](https://www.sec.gov/search-filings/edgar-search-assistance/accessing-edgar-data) · [SEC submissions 格式](https://www.sec.gov/search-filings/edgar-application-programming-interfaces) · [Finnhub 字段定义](https://github.com/Finnhub-Stock-API/finnhub-go/blob/master/api/openapi.yaml)
+3. **改新闻数据层，复用现有 UI。** 在 `MarketApplication` 调用 `news()`、`symbolNews()` 的位置接入新闻提供方。给文章补上“内容类型、原出版方、数据提供方、原文 URL、关联股票、关联依据”。常规报道按原文 URL 去重；同一篇同时涉及多家公司时合并标签。全市场和个股页共享同一条记录。旧快照按旧 Yahoo 来源识别，避免升级后把昨日的 Yahoo 缓存署名为 Finnhub。[现有调用位置](/home/zyin/dev/market_viewer/src/android/app/src/main/java/info/zhuoyin/marketviewer/MarketApplication.kt:27) · [现有模型](/home/zyin/dev/market_viewer/src/android/app/src/main/java/info/zhuoyin/marketviewer/Models.kt:28) · [现有快照写入](/home/zyin/dev/market_viewer/src/android/app/src/main/java/info/zhuoyin/marketviewer/MarketStore.kt:226)
+4. **让缓存既省额度，也能说明失败。** 建议按“来源 + 证券”缓存。Finnhub 首次取近 7 天，可见个股 15 分钟内复用；SEC 和 IR 每 30 分钟检查一次；证券映射每日检查一次。只有用户打开页面或主动刷新时才取数，同一个股票的并发请求合并。遇限流退避，遵守 SEC 的请求方标识和总速率限制。页面分别显示“查过，没有新消息”“上次成功更新时间”和“这一来源失败”。Finnhub 缓存只留在获许可的个人使用范围；终止订阅时，其条款要求删除对应数据。[现有缓存与错误状态](/home/zyin/dev/market_viewer/src/android/app/src/main/java/info/zhuoyin/marketviewer/MarketApplication.kt:24) · [SEC 公平访问](https://www.sec.gov/search-filings/edgar-search-assistance/accessing-edgar-data) · [Finnhub 保留与删除条款](https://finnhub.io/terms-of-service)
+5. **把署名放到每条内容上。** 媒体报道显示“原出版方 · 发布时间”，另列“经 Finnhub 获取”；SEC 显示“发行人名称 · 表单类型 · SEC EDGAR”，链接原始文件；IR 显示“公司新闻室 · 公司公告”。沿用外部浏览器打开原文，图片仅在有展示权时使用。市场页和详情页都移除固定 Yahoo 新闻品牌，只在确实展示 Yahoo 条目时标它。若以后增加 Polymarket，单列“预测市场 · 截至某时”，绑定经确认的事件并链接规则；X 和 Ground News 首版只做外部入口。[现有新闻标题](/home/zyin/dev/market_viewer/src/android/app/src/main/java/info/zhuoyin/marketviewer/BusinessNews.kt:40) · [详情页固定署名](/home/zyin/dev/market_viewer/src/android/app/src/main/java/info/zhuoyin/marketviewer/BusinessNews.kt:209) · [SEC 复用说明](https://www.sec.gov/about/webmaster-frequently-asked-questions) · [Polymarket 条款](https://polymarket.com/tos)
+6. **用公开样本判断质量是否真的提高。** 建议选公开的大盘股、小盘股、容易重名的代码、ETF 和多股类公司，连续 7 天与当前 Yahoo 结果对照。人工记录四项：前五条有几条真正以该公司为主、重复几条、重大披露是否漏掉、多久能看到原始出处。本次没有带账户调用付费或受限接口，也没有做这项抽样，所以不能给出可靠的“准确率提高多少”。可以确定的收益是：公司披露能追到原件，个股可以按代码主动取数，用户也能看到每条内容到底来自谁。[现有 Yahoo 基线](/home/zyin/dev/market_viewer/src/android/app/src/main/java/info/zhuoyin/marketviewer/Yahoo.kt:265) · [SEC 原始数据](https://www.sec.gov/search-filings/edgar-application-programming-interfaces) · [Finnhub 公司新闻](https://finnhub.io/docs/api/company-news)
+tokens used
+125,893
+# market_viewer 免费股票新闻源调研
+
+调研日期：2026-12-11。价格均为美元。调研只读取了 Android 新闻相关源码和公开网页，未修改、构建、提交或推送仓库，未读取凭据、token 或真实持仓。下文的股票代码均为公开示例。
+
+给 Zhuo 的建议是：个人自用选 **Finnhub 公司新闻 + SEC EDGAR 公司披露**，给重点公司补上其投资者关系网站的 RSS。公开分发的免费 Android 版，则以 **SEC 披露 + 明确允许应用展示的发行方订阅源**为默认内容。X 适合做“去 X 看最新讨论”的外部入口。Polymarket 最值得加入的是独立的“相关预测市场”卡片。Ground News 适合在重大事件后比较各家报道，不适合作为免费个股数据接口。[Finnhub 公司新闻](https://finnhub.io/docs/api/company-news) · [Finnhub 使用条款](https://finnhub.io/terms-of-service) · [SEC 数据与复用说明](https://www.sec.gov/about/webmaster-frequently-asked-questions) · [Polymarket 市场数据](https://docs.polymarket.com/market-data/overview) · [Ground News 官方说明](https://ground.news/frequently-asked-questions)
+
+## 一、X、Polymarket、Ground News 分别能提供什么
+
+| 来源 | 能放进应用的内容 | 免费到什么程度 | 按股票代码定位 |
+|---|---|---|---|
+| X | 个人或机构发的帖子，以及 X 把相关帖子聚合成的新闻故事 | 外部链接不产生应用的 API 读取费。自动拉取帖子按量收费，未查到可长期依赖的免费新闻额度。[价格](https://docs.x.com/x-api/getting-started/pricing) · [新闻接口](https://docs.x.com/x-api/news/introduction) | 帖子原生支持 `$AAPL` 这类股票标签。新闻故事可以返回股票代码，但搜索参数没有单独的 `ticker=`。[帖子运算符](https://docs.x.com/x-api/posts/search/integrate/operators) · [新闻搜索参数](https://docs.x.com/x-api/news/search-news) |
+| Polymarket | 事件问题、市场隐含概率、成交情况；另有免费的编辑通讯 *The Oracle* | 公开市场数据可以免密读取，有明确限流。通讯免费阅读。公开展示及再分发另受条款约束。[API 说明](https://docs.polymarket.com/getting-started/api) · [限流](https://docs.polymarket.com/api-reference/rate-limits) · [通讯](https://news.polymarket.com/about) · [条款](https://polymarket.com/tos) | 有 NVIDIA 财报等具体市场。通用搜索按文本和事件查找，未核实存在按交易所股票代码返回全部相关事件或文章的接口。[搜索文档](https://docs.polymarket.com/api-reference/search/search-markets-events-and-profiles) · [NVIDIA 财报市场示例](https://polymarket.com/predictions/nvidia-earnings) |
+| Ground News | 同一事件的多家报道、报道盲点、媒体立场与所有权 | 消费者可以免费阅读部分内容。未找到给第三方 Android 应用使用的公开免费 API、调用额度或官方输出 RSS 授权。[FAQ](https://ground.news/frequently-asked-questions) · [订阅说明](https://help.ground.news/en/articles/648513) · [条款](https://about.ground.news/terms-and-conditions) | 官方自定义信息流按主题和来源设置。可用公司名找报道，未核实有证券代码过滤或稳定的股票标识。[自定义信息流](https://help.ground.news/en/articles/866177) |
+
+### X：确实有新闻 API，帖子和新闻要分开算
+
+已核实，`GET /2/tweets/search/recent` 查最近 7 天的帖子，每次最多 100 条。按量方案读取他人的公开帖子是每条 **$0.005**。例如，每天读取 1,000 条计费的新帖子，30 天约 **$150**，未计其他资源。官方列出的付费按量上限是每个账期 300 万条帖子读取。首次符合条件的购点可获 $20 赠额，首次自动充值最高另配 $50，均有购买条件。[帖子搜索](https://docs.x.com/x-api/posts/search/introduction) · [调用速率](https://docs.x.com/x-api/fundamentals/rate-limits) · [官方价格和赠额](https://docs.x.com/x-api/getting-started/pricing)
+
+X 还有 `GET /2/news/search` 和 `GET /2/news/{id}`。搜索每次可取 1–100 个故事，默认回看 168 小时，最长 720 小时；搜索限流为每 15 分钟 200 次。结果可包含标题、Grok 摘要、相关帖子和股票标签。官方样例就返回了 `NBIS`。价格证据有一处差异：X 的公开主价目表没有单列新闻 GET；已合并到 Cursor 插件仓库的 X 接入指南列 **$0.005/故事**。可以据此估算预算，实际账单单价本次未核实。主表中同为 $0.005 的 `news.new` 是推送事件，不能拿它证明 GET 的单价。[新闻搜索](https://docs.x.com/x-api/news/search-news) · [含股票标签的官方样例](https://docs.x.com/x-api/news/introduction) · [限流表](https://docs.x.com/x-api/fundamentals/rate-limits) · [接入指南价格表](https://github.com/cursor/plugins/pull/231/files) · [X 主价目表](https://docs.x.com/x-api/getting-started/pricing)
+
+就相关性而言，`$AAPL` 可精确匹配带这个标签的帖子，但会漏掉只写“Apple”的公司公告，也会收进同时罗列多个热门代码的推广帖。新闻故事可以先搜公司名，再核对返回的股票标签。以上是匹配方式的判断，没有实测准确率。Android 零预算版本可以直接打开 X 搜索或选定账号；官方也提供公开账号和列表的网页嵌入，但没有查到官方股票 RSS。若应用自行渲染帖子，需要保留作者身份、正文、时间、原帖链接及规定的交互或“View on X”，并同步删除或编辑。X 条款限制未经书面许可的抓取。[搜索运算符](https://docs.x.com/x-api/posts/search/integrate/operators) · [官方嵌入](https://help.x.com/en/using-x/embed-x-feed) · [展示要求](https://docs.x.com/developer-terms/display-requirements) · [开发者政策](https://docs.x.com/developer-terms/policy) · [X 条款](https://x.com/en/tos)
+
+### Polymarket：事件概率和编辑报道都有，适合不同位置
+
+Gamma 公开接口可用 `GET /public-search?q=公司名` 搜候选，再按事件 ID 或 slug（事件网址中的标识）读取详情。官方给出的每 IP、每 10 秒限额是：搜索 **350 次**、`/events` **500 次**、`/markets` **300 次**。这些是吞吐上限，官方未列按日免费篇数。以 NVIDIA 为例，“下次财报电话会会提到什么”是可跟踪的事件；市场价格表达交易者对结果的预期，不是公司已经作出该声明的证据。[公开访问](https://docs.polymarket.com/getting-started/api) · [搜索](https://docs.polymarket.com/api-reference/search/search-markets-events-and-profiles) · [按事件获取](https://docs.polymarket.com/market-data/discover-markets) · [限流](https://docs.polymarket.com/api-reference/rate-limits) · [实际事件](https://polymarket.com/event/what-will-nvidia-say-during-their-next-earnings-call)
+
+如果 Zhuo 想读的是 Polymarket 写的文章，它确实有免费的 *The Oracle*。官方介绍的是市场动态汇总和单一事件深读，未公布逐股票覆盖或文章 API。Substack 支持出版物 `/feed` 订阅地址；本次抓取未能独立验证 *The Oracle* 的 XML 响应，因此不把它列为已测试的生产源。即使订阅成功，文章仍由作者或出版方持有权利。[The Oracle](https://news.polymarket.com/about) · [Substack RSS 说明](https://support.substack.com/hc/en-us/articles/360038239391-Is-there-an-RSS-feed-for-my-publication) · [Substack 条款](https://substack.com/tos)
+
+Android 可以打开事件原页，网站也有官方嵌入组件。要自行显示概率，建议只收录已确认的“证券 → 事件 ID”，标出概率更新时间，并链接市场规则。不要直接把 Gamma 响应里同名的 `ticker` 字段认作交易所代码。条款禁止用爬虫抽取网页数据，对资本市场专业机构、金融科技公司、市场数据分发商的使用及向其再分发有明确的书面协议要求。个人免密查询不能替公开股票应用解决这个授权问题。[事件结构](https://docs.polymarket.com/api-reference/events/get-event-by-slug) · [官方嵌入](https://embed.polymarket.com/) · [服务条款](https://polymarket.com/tos) · [机构授权说明](https://institutional.polymarket.com/)
+
+### Ground News：适合点开比较报道，抓取风险最明确
+
+免费版可以比较同一事件的报道。美国 App Store 列出的读者价是：Pro **$0.99/月或 $9.99/年**；Premium **$3.99/月**，年价同时列有 **$29.99、$39.99、$44.99、$49.99**；Vantage **$9.99/月**，官网年付 **$99.99**，有 7 天试用。不能从商店列表判断哪个 Premium 年价适用于特定用户，也不能把美国 iOS 价格当成 Android 报价。关于免费阅读额度，12 月 7 日的外部核对列出最多关注 30 个主题或来源、每天 6 条 Blindspot；这是读者功能额度，本次未用账号复核。[美国商店价](https://apps.apple.com/us/app/ground-news/id1324203419) · [官网年价](https://ground.news/free-trial-landing) · [套餐功能](https://help.ground.news/en/articles/648513) · [免费额度的外部核对](https://mindgrow.io/blog/ground-news-review)
+
+官方的 Custom Feeds 是站内功能。网上常见的 Ground News RSS 有第三方 Open RSS 生成的版本；其存在不能证明 Ground 授权第三方 App 再分发。Ground 条款第 6.1 节明确限制用机器人、蜘蛛或其他自动手段访问网站，第 3.2 节限制未经书面许可的非个人用途复制和存储。建议仅放普通外链；如要显示报道聚类、摘要或偏向图，先取得对应许可。其偏向评分针对整家媒体，用它筛选个股报道的准确性也不合适。[官方自定义信息流](https://help.ground.news/en/articles/866177) · [第三方 RSS 的来源](https://openrss.org/blog/ground-news-rss-feeds) · [Ground 条款](https://about.ground.news/terms-and-conditions) · [评分方法](https://ground.news/rating-system)
+
+## 二、Reddit 上的人实际怎样用
+
+这些是帖子作者或评论者的使用经验。它们能说明需求和缺点，不能证明平台整体准确率或传输速度。
+
+| 讨论 | 原帖里值得借鉴的做法或评价 |
+|---|---|
+| 替换 Yahoo Finance | r/investing 的发帖人喜欢 Yahoo 的公司资料和组合功能，却想关掉首页的 “Top Stories for You”，找不到开关才考虑换应用。对 market_viewer 的启示是保留报价和公司页面，单独改善新闻选择。[原帖](https://www.reddit.com/r/investing/comments/1l2c7bo/alternatives_to_yahoo_finance_app_or_how_to/) |
+| 自建股票看板或简报 | r/SideProject 的作者按关注列表合并 SEC、新闻线、Google News、X 等来源，每日盘前盘后各发一次，去重后把诉讼、监管和并购排在前面。作者还提到上游曾长期失效。评论者希望区分“查过，没有新消息”和“来源失败”。这是项目作者自述。[原帖](https://www.reddit.com/r/SideProject/comments/1xnukr4/i_got_tired_of_opening_12_tabs_before_the_market/) |
+| X | r/options 有用户保留 Yahoo 的价格提醒，突发时改搜 `$ticker` 或事件词。r/Trading 有用户挑选固定快讯账号，并把快讯与评论账号分开。两帖支持“关注可信账号、按需看最新动态”的用法，没有证明开放搜索中的每条消息可靠。[r/options](https://www.reddit.com/r/options/comments/1j5u91t/appswebsites_for_real_time_news/) · [r/Trading](https://www.reddit.com/r/Trading/comments/1radyqc/what_sources_do_you_use_for_news_and_market_info/) |
+| Polymarket | 有人关注盘口对新闻的反应速度，也有人观察到没有新事实时价格仍会大幅波动。一位分析工具作者明确承认，他的价格变动检测也会被挂单少或撤单触发。适合提示“这个事件值得点开”，不能由波动自动生成“突发新闻”。[r/Polymarket](https://www.reddit.com/r/Polymarket/comments/1ref19e/has_anyone_found_a_consistent_edge_on_polymarket/) · [作者对检测局限的回复](https://www.reddit.com/r/PredictionMarkets/comments/1xvhper/buying_a_polymarket_news_move_a_minute_late_lost/) |
+| Ground News | 有订户喜欢 Blindspot，因为它能指出某一侧媒体很少报道的事件；另一组用户抱怨点开原文仍遇付费墙，也质疑个别来源的标签。官方同样说明原出版方可能收费。它的社区口碑更贴近“比较报道”，不是“股票快讯”。[正面体验](https://www.reddit.com/r/canadaland/comments/1kz66r4/ground_news_is_it_worth_it/) · [付费墙及标签争议](https://www.reddit.com/r/groundnews/comments/1ixzj3y/new_source_paywall/) · [官方 FAQ](https://ground.news/frequently-asked-questions) |
+
+## 三、其他免费或常被误列为免费的选项
+
+| 来源 | 已核实的能力、额度与限制 | 对 market_viewer 的判断 |
+|---|---|---|
+| Finnhub | `company-news` 接受 `symbol`、`from`、`to`，官方接口定义限定北美公司。免费档含 1 年历史新闻及后续更新。常见的 **60 次/分钟**得到第三方项目交叉印证，本次未从官方动态价格页直接读到该数值。个人计划限制非专业自用，未经书面许可不得向他人分享数据或衍生结果。[文档](https://finnhub.io/docs/api) · [官方接口定义](https://github.com/Finnhub-Stock-API/finnhub-go/blob/master/api/openapi.yaml) · [额度交叉核对](https://signal-lab.qdt.ai/datasets/finnhub) · [条款](https://finnhub.io/terms-of-service) | 个人版首选。供应商负责公司索引，应用仍需筛掉只顺带提到公司的文章。面向公众共用开发者账户供稿需要另行授权。[商业方案](https://api.finnhub.io/pricing-startups-and-enterprise) |
+| SEC EDGAR | 免费、无需密钥。用 ticker 和交易所查公司登记号 CIK，再按 CIK 取 filings；也支持公司订阅。SEC 公平访问上限 **10 请求/秒**，要求标识请求方。SEC 明确说明公开 EDGAR filings 可以免费访问和复用。[数据 API](https://www.sec.gov/search-filings/edgar-application-programming-interfaces) · [映射及访问规则](https://www.sec.gov/search-filings/edgar-search-assistance/accessing-edgar-data) · [复用说明](https://www.sec.gov/about/webmaster-frequently-asked-questions) | 公开版首选。对“谁提交了哪份文件”归属最清楚；覆盖财报和重大事项，不覆盖记者采访、行业传闻或所有海外证券。[公司申报示例](https://www.sec.gov/edgar/browse/?CIK=320193&owner=exclude) |
+| 公司 IR／新闻室 RSS | 一些发行方免费提供 RSS，例如 NVIDIA 的 All News、Corporate 等。可维护“发行人 → 官方 feed”的映射。发布方身份确定，内容代表公司立场。没有跨发行人的统一额度或转载许可。[NVIDIA 官方订阅目录](https://nvidianews.nvidia.com/rss) · [SEC 官方订阅目录](https://www.sec.gov/about/rss-feeds) | 对重点公司很有价值。逐家核对展示权；没有合适授权的公司可以提供新闻室外链。不要因 RSS 带图就默认有权复制图片。 |
+| Marketaux | 当前官方免费价目为 **25 请求/日，每次最多 3 篇**。可按 `symbols`、交易所和实体匹配分数过滤。API 提供短摘和链接。站点条款对商业使用有限制。[价格](https://www.marketaux.com/pricing) · [筛选参数](https://www.marketaux.com/documentation) · [内容范围](https://www.marketaux.com/faq) · [条款](https://www.marketaux.com/tos) | 适合小型个人观察列表。多个股票一起请求能省额度，但三篇结果可能全属于最热门的公司。 |
+| Alpha Vantage | `NEWS_SENTIMENT` 支持原生 `tickers=`，多代码表示文章须同时提及这些标的。官方文档把该端点标为 **Premium**。支持页的 **25 请求/日**适用于多数免费数据集，不能据此认定新闻免费。[新闻接口](https://www.alphavantage.co/documentation/#news-sentiment) · [免费额度说明](https://www.alphavantage.co/support/) | 有股票过滤能力，不列入零成本默认方案。 |
+| Tiingo | 新闻 API 有股票标签。新闻产品页列出 Free **$0**、Power **$30/月**，两者均为内部使用；新闻历史一栏 Free 为 `N/A`、Power 为 3 个月。未核实免费账户能稳定获得可按 ticker 查询的最新新闻。公开展示另有报价。[新闻产品及分档](https://www.tiingo.com/products/news-api) · [新闻字段](https://www.tiingo.com/documentation/news) | 可以评估，不能把普通账户的免费请求额度直接当成新闻授权。 |
+| NewsAPI | Developer 免费 **100 请求/日**，文章延迟 **24 小时**，可查近一个月，仅限开发测试，连内部生产环境也不包括。`/everything` 用 `q` 搜索，没有原生证券代码参数。公开价中 Business 为 **$449/月**。[价格及环境限制](https://newsapi.org/pricing) · [搜索参数](https://newsapi.org/docs/endpoints/everything) | 不适合零成本上线，也不适合个股快讯。普通词或短股票代码尤其容易误配。 |
+
+## 四、market_viewer 目前怎样获取和展示新闻
+
+1. **数据入口。** 全市场新闻由 `Yahoo.news()` 请求 Yahoo Finance 的 `/v1/finance/search`，参数为 `q=market`、`quotesCount=0`、`newsCount=15`。个股走 `symbolNews(symbol)`，查询词为股票代码，要求 10 条。请求发生 I/O 错误后改取 Yahoo RSS；全市场备用查询固定为 `SPY`，个股备用查询才使用该股票代码。[Yahoo.kt 获取逻辑](/home/zyin/dev/market_viewer/src/android/app/src/main/java/info/zhuoyin/marketviewer/Yahoo.kt:265)
+2. **解析。** JSON 解析器读取标题、链接、出版方、发布时间、缩略图和 Yahoo 的 `relatedTickers`，按链接去重。RSS 解析器读取标题、链接、时间及来源，缺来源时填 `Yahoo Finance RSS`；它不写入股票标签，`Article.symbols` 因而为空。即使按某个股票取得了 RSS，标签也没有随结果保存。[JSON 解析](/home/zyin/dev/market_viewer/src/android/app/src/main/java/info/zhuoyin/marketviewer/Yahoo.kt:58) · [RSS 解析](/home/zyin/dev/market_viewer/src/android/app/src/main/java/info/zhuoyin/marketviewer/FallbackSources.kt:85) · [Article 模型](/home/zyin/dev/market_viewer/src/android/app/src/main/java/info/zhuoyin/marketviewer/Models.kt:28)
+3. **存储和刷新。** 全市场新闻连同抓取时间写入 `Snapshot`，再以 JSON 存入 Android Preferences DataStore。5 分钟内可复用；刷新失败保留旧新闻并设置 `newsFailed`。个股新闻另走最多 12 个股票的进程内缓存，有效期也是 5 分钟，手动刷新可以跳过缓存。[缓存逻辑](/home/zyin/dev/market_viewer/src/android/app/src/main/java/info/zhuoyin/marketviewer/MarketApplication.kt:24) · [快照存储](/home/zyin/dev/market_viewer/src/android/app/src/main/java/info/zhuoyin/marketviewer/MarketStore.kt:226)
+4. **UI 与署名。** Business News 弹层的 `All` 和股票按钮只过滤现有 `snapshot.news`；点股票不会重新查询该公司。个股详情页则在展开时取数，最多显示 8 条。行内展示出版方、时间、标题和可选图片，点击后用外部浏览器打开。弹层标题、Yahoo 品牌字样和个股折叠栏都带有固定的 Yahoo 署名。[市场页入口](/home/zyin/dev/market_viewer/src/android/app/src/main/java/info/zhuoyin/marketviewer/MainActivity.kt:278) · [筛选与品牌](/home/zyin/dev/market_viewer/src/android/app/src/main/java/info/zhuoyin/marketviewer/BusinessNews.kt:29) · [文章行与个股入口](/home/zyin/dev/market_viewer/src/android/app/src/main/java/info/zhuoyin/marketviewer/BusinessNews.kt:164)
+
+这解释了一个不用评价 Yahoo 编辑质量就能确认的问题：用户在市场页选某只股票，看到的是它与 15 条通用新闻的交集；走 RSS 备用路径时，这个交集甚至会因没有标签而消失。换供应商时，应一并修正取数粒度。[市场查询](/home/zyin/dev/market_viewer/src/android/app/src/main/java/info/zhuoyin/marketviewer/Yahoo.kt:265) · [市场页过滤](/home/zyin/dev/market_viewer/src/android/app/src/main/java/info/zhuoyin/marketviewer/BusinessNews.kt:87)
+
+## 五、具体落地方案
+
+以下是设计建议，缓存时间和验收指标均为建议值，未实施或实测。
+
+1. **先把两个入口接对。** 市场页保留“大盘”和“我的关注”两个含义：大盘展示明确的市场级内容；“我的关注”合并已获取的个股条目。点某只股票或展开其详情，都读取同一份按股票缓存的结果。个人自用版从 Finnhub `GET /api/v1/company-news?symbol=AAPL&from=…&to=…` 取近期报道，并加入 SEC 披露。公开版默认走 EDGAR 和已获展示许可的 feed。如果某个证券没有可用来源，直接显示覆盖情况。[Finnhub 公司新闻](https://finnhub.io/docs/api/company-news) · [Finnhub 授权边界](https://finnhub.io/terms-of-service) · [现有个股入口](/home/zyin/dev/market_viewer/src/android/app/src/main/java/info/zhuoyin/marketviewer/MarketApplication.kt:27)
+2. **按发行人建立索引。** SEC 用 `company_tickers_exchange.json` 将交易所和代码映射到 CIK，再读 `data.sec.gov/submissions/CIK##########.json`。优先展示 8-K、6-K、10-Q、10-K，并用申报编号去重。IR 使用事先确认的“发行人 → feed”；Finnhub 保留返回的相关代码及查询来源。对只有公司名的结果，用全称、别名和交易所交叉确认；遇到 `CAT`、`ON` 这类普通词，不凭裸词命中。对同一发行人的多类股票，标明“发行人披露”，避免误称为某一类股票独有的新闻。SEC 自己也不保证映射文件完整准确。[SEC 映射与申报编号](https://www.sec.gov/search-filings/edgar-search-assistance/accessing-edgar-data) · [SEC submissions 格式](https://www.sec.gov/search-filings/edgar-application-programming-interfaces) · [Finnhub 字段定义](https://github.com/Finnhub-Stock-API/finnhub-go/blob/master/api/openapi.yaml)
+3. **改新闻数据层，复用现有 UI。** 在 `MarketApplication` 调用 `news()`、`symbolNews()` 的位置接入新闻提供方。给文章补上“内容类型、原出版方、数据提供方、原文 URL、关联股票、关联依据”。常规报道按原文 URL 去重；同一篇同时涉及多家公司时合并标签。全市场和个股页共享同一条记录。旧快照按旧 Yahoo 来源识别，避免升级后把昨日的 Yahoo 缓存署名为 Finnhub。[现有调用位置](/home/zyin/dev/market_viewer/src/android/app/src/main/java/info/zhuoyin/marketviewer/MarketApplication.kt:27) · [现有模型](/home/zyin/dev/market_viewer/src/android/app/src/main/java/info/zhuoyin/marketviewer/Models.kt:28) · [现有快照写入](/home/zyin/dev/market_viewer/src/android/app/src/main/java/info/zhuoyin/marketviewer/MarketStore.kt:226)
+4. **让缓存既省额度，也能说明失败。** 建议按“来源 + 证券”缓存。Finnhub 首次取近 7 天，可见个股 15 分钟内复用；SEC 和 IR 每 30 分钟检查一次；证券映射每日检查一次。只有用户打开页面或主动刷新时才取数，同一个股票的并发请求合并。遇限流退避，遵守 SEC 的请求方标识和总速率限制。页面分别显示“查过，没有新消息”“上次成功更新时间”和“这一来源失败”。Finnhub 缓存只留在获许可的个人使用范围；终止订阅时，其条款要求删除对应数据。[现有缓存与错误状态](/home/zyin/dev/market_viewer/src/android/app/src/main/java/info/zhuoyin/marketviewer/MarketApplication.kt:24) · [SEC 公平访问](https://www.sec.gov/search-filings/edgar-search-assistance/accessing-edgar-data) · [Finnhub 保留与删除条款](https://finnhub.io/terms-of-service)
+5. **把署名放到每条内容上。** 媒体报道显示“原出版方 · 发布时间”，另列“经 Finnhub 获取”；SEC 显示“发行人名称 · 表单类型 · SEC EDGAR”，链接原始文件；IR 显示“公司新闻室 · 公司公告”。沿用外部浏览器打开原文，图片仅在有展示权时使用。市场页和详情页都移除固定 Yahoo 新闻品牌，只在确实展示 Yahoo 条目时标它。若以后增加 Polymarket，单列“预测市场 · 截至某时”，绑定经确认的事件并链接规则；X 和 Ground News 首版只做外部入口。[现有新闻标题](/home/zyin/dev/market_viewer/src/android/app/src/main/java/info/zhuoyin/marketviewer/BusinessNews.kt:40) · [详情页固定署名](/home/zyin/dev/market_viewer/src/android/app/src/main/java/info/zhuoyin/marketviewer/BusinessNews.kt:209) · [SEC 复用说明](https://www.sec.gov/about/webmaster-frequently-asked-questions) · [Polymarket 条款](https://polymarket.com/tos)
+6. **用公开样本判断质量是否真的提高。** 建议选公开的大盘股、小盘股、容易重名的代码、ETF 和多股类公司，连续 7 天与当前 Yahoo 结果对照。人工记录四项：前五条有几条真正以该公司为主、重复几条、重大披露是否漏掉、多久能看到原始出处。本次没有带账户调用付费或受限接口，也没有做这项抽样，所以不能给出可靠的“准确率提高多少”。可以确定的收益是：公司披露能追到原件，个股可以按代码主动取数，用户也能看到每条内容到底来自谁。[现有 Yahoo 基线](/home/zyin/dev/market_viewer/src/android/app/src/main/java/info/zhuoyin/marketviewer/Yahoo.kt:265) · [SEC 原始数据](https://www.sec.gov/search-filings/edgar-application-programming-interfaces) · [Finnhub 公司新闻](https://finnhub.io/docs/api/company-news)

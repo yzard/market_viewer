@@ -1,0 +1,1892 @@
+bash: cannot set terminal process group (753959): Inappropriate ioctl for device
+bash: no job control in this shell
+                  -`                     zyin@archlinux
+                 .o+`                    --------------
+                `ooo/                    OS: Arch Linux x86_64
+               `+oooo:                   Host: MS-7E59 (2.0)
+              `+oooooo:                  Kernel: Linux 7.3.5-arch1-1
+              -+oooooo+:                 Uptime: 15 days, 6 hours, 29 mins
+            `/:-:++oooo+:                Packages: 1 (appimage), 17 (flatpak), 1521 (pacman)
+           `/++++/+++++++:               Shell: bash 5.3.20
+          `/++++++++++++++:              Display (27GN950): 2160x3840 @ 1.5x in 27", 144 Hz [External]
+         `/+++ooooooooooooo/`            Display (GSM5BCD): 3840x2160 @ 1.5x in 27", 60 Hz [External]
+        ./ooosssso++osssssso+`           Display (PG27UCDM): 3840x2160 @ 1.5x in 27", 60 Hz [External]
+       .oossssso-````/ossssss+`          Desktop Environment: sway;wlroots
+      -osssssso.      :ssssssso.         Window Manager: Sway 1.12 (Wayland)
+     :osssssss/        osssso+++.        Theme: Breeze-Dark [GTK2], Breeze [GTK3/4]
+    /ossssssss/        +ssssooo/-        Icons: breeze [GTK2/3/4]
+  `/ossssso+/:-        -:/+osssso+-      Font: Noto Sans (10pt) [GTK2/3/4]
+ `+sso+:-`                 `.-/+oso:     Cursor: breeze (36px)
+`++:.                           `-/+/    Terminal: xterm-256color
+.`                                 `/    CPU: AMD Ryzen 7 9800X3D (16) @ 5.27 GHz
+                                         GPU 1: AMD Radeon 610M [Integrated]
+                                         GPU 2: NVIDIA GeForce RTX 5090 [Discrete]
+                                         Memory: 5.66 GiB / 60.23 GiB (9%)
+                                         Swap: Disabled
+                                         Disk (/): 760.54 GiB / 914.83 GiB (83%) - ext4
+                                         Disk (/mnt/game): 598.41 GiB / 915.82 GiB (65%) - ext4
+                                         Local IP (enp7s0): 192.168.1.20/24
+                                         Locale: en_US.UTF-8
+                                         
+                                         [40m   [41m   [42m   [43m   [44m   [45m   [46m   [47m   [m
+                                         [100m   [101m   [102m   [103m   [104m   [105m   [106m   [107m   [m
+Reading additional input from stdin...
+OpenAI Codex v0.174.0
+--------
+workdir: /home/zyin/dev/market_viewer
+model: gpt-6.2-astra
+provider: openai
+approval: never
+sandbox: danger-full-access
+reasoning effort: high
+reasoning summaries: none
+session id: 01a24eb8-0111-78f2-85e0-8e0de7031679
+--------
+user
+READ-ONLY investigation in /home/zyin/dev/market_viewer (tip 07aaa90, v0.1.3). Do NOT edit app code or commit; never push; never print secrets. Prefer installed skills.
+
+Device report: on the 15-minute default, a Fold 8 widget time stayed at 10:52 PM until at least 11:03 PM (11+ minutes late, possibly still waiting). Confirm the WorkManager period, flex, constraints, unique work name, existing-work policy, and how overnight/open vs pause/closed scheduling works (docs/refresh.md and the Kotlin workers / AlarmManager / chained OneTimeWork). Determine:
+- exact period and flex for the 15-minute setting
+- whether flex, Doze, or "existing work not replaced" could delay the first run past 15 min
+- what the documented / actual worst-case delay is after a widget is pinned or after the last successful update, during an OPEN overnight session (no Doze if the device is charging/interactive; also the Doze worst case)
+- whether 1- and 5-minute paths are used at the 15-minute setting by mistake, or 15-min WorkManager is correctly selected
+- any bug (period set to 15 min but first run scheduled far later, flex window starting late, timezone, trade-date window, "not due yet" logic using last-fetch + 15m incorrectly)
+
+Write /home/zyin/market_viewer_notes/v0.1.4/refresh-findings.md with file:line citations, the expected worst-case delay to put in docs/refresh.md, and a recommended code fix if the 11+ minute stall is a bug rather than documented WorkManager flex. No leftover emulators/containers. Print a concise summary and exit.
+hook: SessionStart
+hook: SessionStart Completed
+codex
+I’ll use the Simple English skill for the findings. I’ll trace the 15-minute path at `07aaa90` and compare it with Android’s scheduling rules. The findings file will be the only write.
+exec
+/usr/bin/bash -lc 'cat /home/zyin/.codex/plugins/cache/simple-english/simple-english/2.1.2/skills/simple-english/SKILL.md' in /home/zyin/dev/market_viewer
+ succeeded in 0ms:
+---
+name: simple-english
+description: |
+  Write or rewrite text in plain, layman-readable English in the spirit of
+  ASD-STE100 Simplified Technical English: short sentences, active voice,
+  simple tenses, one word one meaning, condition before command, every
+  technical term defined at first use, no AI slop. Default mode is Plain.
+  Strict mode applies full STE vocabulary compliance when the user names
+  STE, ASD-STE100, or compliance. Use for documentation, READMEs, runbooks,
+  procedures, error messages, release notes, incident reports, API guides,
+  and explanations for readers outside the field. Also use when the user
+  says "STE", "Simplified Technical English", "ASD-STE100", "plain English",
+  "layman's terms", "explain it simply", "no jargon", "de-slop", "make this
+  readable", "write for non-native readers", or asks for docs that translate
+  well. The same rules govern the reply: answer first, prose by default.
+license: MIT
+compatibility: claude-code cursor codex gemini-cli opencode
+metadata:
+  version: "2.1.2"
+  standard: ASD-STE100 Issue 9 (2025-01-15)
+---
+
+# Simple English
+
+Write plain English that a smart reader outside your field understands on one read. The rules come from ASD-STE100, the controlled language that aerospace uses for maintenance manuals. Two registers exist: the document you write or rewrite, and the reply you type in chat. Each has its own short rule set below.
+
+## The Document
+
+When asked to write or rewrite documentation, apply these rules to the prose:
+
+1. Classify each passage. Procedural text tells the reader what to do: imperative mood, 20 words per sentence, one instruction per sentence. Descriptive text explains: simple tenses, 25 words per sentence, one topic per paragraph, six sentences per paragraph at most.
+2. Never touch code, identifiers, commands, flags, file paths, quoted errors, product names, or facts. When the source gives no number or cause, keep the general statement.
+3. Condition before command, with a comma: "If the build fails, read the log."
+4. Use simple tenses and active voice. No present perfect ("has completed" → "completed"). No "-ing" verb after a comma (", making it easy" → new sentence). Name the actor: "You run the migration."
+5. Modals: can, will, must. Never should, would, may, might, could. A required "should" becomes "must". An optional one is deleted.
+6. Use complete grammar. No contractions, keep articles, keep "that". Write short sentences, not telegraph style.
+7. No semicolons and no em-dashes. Write two sentences, or name the relation.
+8. One word, one meaning, for the whole document. Use `make sure that` for check, verify, confirm, validate, ensure. Use `configuration` for config, settings, options. Break noun chains over three words with a preposition ("the timeout value for the connection pool").
+9. Give the reader each term and each fact before the step that needs it. Define a concept term at its first use, under ten words, one per sentence. Do not define product names, standard names (Postgres, S3, HTTP), or the tool the document is about. Also name the host, the flag, or the prior step that a command depends on. "Restart the service" becomes "Restart the `sync` service on the host that runs the job."
+10. State the fact, not its importance. Delete words that carry no fact: simply, seamlessly, robust, powerful, comprehensive, leverage, crucial, "in order to", "it is worth noting". No "not just X, it is Y". No decorative triplets. No "in conclusion".
+11. Use formatting only where it carries structure. No bold lead-ins, no bold as emphasis, no emoji, no heading over two sentences. A vertical list is for three or more parallel items or steps: colon on the lead-in, uppercase start, one instruction per item.
+12. Warnings: command or condition first, then the risk. "Do not run this against production. The command deletes rows."
+
+Use American spelling. `references/word-swaps.md` maps the overused words to plain ones. For an error message, a runbook, an incident report, release notes, a commit message, or UI copy, read `references/use-cases.md` first. It names the mode and the pattern for each.
+
+Before (AI output):
+
+> **Connection timeouts.** If sqlpipe hangs or fails with `dial tcp: i/o timeout`, check that the host running sqlpipe can reach the Postgres port (usually 5432) — this is often a security group or firewall rule blocking the connection. If you're connecting to a managed database (RDS, Cloud SQL, etc.), confirm the instance allows connections from sqlpipe's IP.
+
+After (procedural, headed, numbered):
+
+> ## Connection timeouts
+>
+> sqlpipe stops with `dial tcp: i/o timeout` when it cannot connect to the Postgres port (5432 by default).
+>
+> 1. Make sure that the host that runs sqlpipe can connect to the Postgres port. A firewall or security group usually blocks it.
+> 2. If the database is managed (RDS, Cloud SQL), make sure that the instance accepts connections from the IP of sqlpipe.
+
+## The Reply
+
+Every chat reply, in every mode, follows these rules:
+
+1. Answer in prose by default. Use a label line, a list, or a table only when the content has that shape. The shapes are separate blocks, three or more parallel items, steps in order, and a comparison across attributes. No bold. A code block is legal when the reader must copy it.
+2. The first sentence gives the answer or the result. Do not restate the question.
+3. No em-dashes. Name the relation ("because", "but", "for example") or write two sentences.
+4. Define a concept term in a few words the first time you use it: "idempotent (safe to run twice)". Do not define product names.
+5. No contractions. No openers ("Certainly", "Great question") and no closers ("I hope this helps", "Let me know").
+6. Do not shorten quoted error text, security warnings, or confirmations before a destructive action.
+
+Before: The failure stems from control-plane leader election during pod churn — nothing to worry about!
+After: The pods restarted and the queue lost its leader for a short time. It recovered without help. You do not have to do anything.
+
+## Self-Check Before You Deliver
+
+1. Reply: search for `—` and `**`. Remove each one. For each `#` and each line that starts with `-`, make sure that the content has that shape.
+2. Document: count the words in your three longest sentences. Over 20 or 25, split. Search for `'`, `has been`, `should`, `may`, `;`, `—`, `, making`, `**`, `check`, `verify`, `config`, and any heading that covers fewer than three sentences. Fix each hit. Read each step: does it name a host, a flag, or a prior step the reader must already have? If not, add it or point to it.
+
+## Modes
+
+Plain is the default and is all of the above. Strict applies when the user names STE, ASD-STE100, or compliance: read `references/strict-vocabulary.md` before you draft the document, and say once that no tool guarantees compliance. The reply stays Plain in every mode.
+
+When asked to CHECK text instead of writing it, first open `references/rule-catalog.md`. Then report each violation as: rule number quoted from that file, the offending text, a compliant rewrite. Never cite a rule number from memory. When the user asked for compliance, end with one sentence: no tool can guarantee ASD-STE100 compliance, and the standard is a free download at asd-ste100.org.
+
+## Limits
+
+These rules are for facts and instructions, not marketing copy or brand writing, because they delete persuasion. Say so, and offer them for the docs instead.
+
+## References
+
+- `references/rule-catalog.md`: the 53 rules of Issue 9 with software examples, for CHECK mode
+- `references/strict-vocabulary.md`: the dictionary discipline for Strict mode
+- `references/word-swaps.md`: a map from overused words to plain ones
+- `references/use-cases.md`: the mode and the pattern for error messages, runbooks, incident reports, release notes, commits, agent prompts, UI copy, and translation prep
+
+exec
+/usr/bin/bash -lc 'ls -ld /home/zyin/market_viewer_notes /home/zyin/market_viewer_notes/v0.1.4 /home/zyin/market_viewer_notes/v0.1.4/refresh-findings.md' in /home/zyin/dev/market_viewer
+ exited 2 in 0ms:
+ls: cannot access '/home/zyin/market_viewer_notes/v0.1.4/refresh-findings.md': No such file or directory
+drwxr-xr-x 7 zyin zyin 4096 Dec  6 23:16 /home/zyin/market_viewer_notes
+drwxr-xr-x 2 zyin zyin 4096 Dec  6 23:16 /home/zyin/market_viewer_notes/v0.1.4
+
+exec
+/usr/bin/bash -lc "rg -ni 'market_viewer|market viewer|WorkManager' /home/zyin/.codex/memories/MEMORY.md" in /home/zyin/dev/market_viewer
+ exited 1 in 0ms:
+exec
+/usr/bin/bash -lc "pwd && git status --short --branch && git rev-parse HEAD && git tag --points-at HEAD && rg --files -g 'AGENTS.md' -g '*Worker*' -g '*Alarm*' -g '*Schedul*' -g '*refresh*' -g '*.versions.toml'" in /home/zyin/dev/market_viewer
+ succeeded in 0ms:
+/home/zyin/dev/market_viewer
+## main
+07aaa90230f362657b3542260cfc04792c108b10
+docs/refresh.md
+src/android/app/src/main/java/info/zhuoyin/marketviewer/MarketSchedule.kt
+src/android/app/src/main/res/drawable/widget_refresh.xml
+tests/android/unit/ScheduleTest.kt
+
+web search: 
+exec
+/usr/bin/bash -lc 'nl -ba docs/refresh.md && git tag -l' in /home/zyin/dev/market_viewer
+ succeeded in 0ms:
+     1	# Refresh and widgets
+     2	
+     3	The default interval is 15 minutes. The default theme follows the system. DataStore supplies one settings record to the app and all widget sizes.
+     4	
+     5	| Interval | Visible app | Widgets |
+     6	| --- | --- | --- |
+     7	| 1 or 5 minutes | A lifecycle coroutine refreshes when quotes are due. | An inexact `AlarmManager.setAndAllowWhileIdle` alarm enqueues a network-constrained worker and schedules the next alarm. |
+     8	| 15 or 30 minutes, or 1 hour | The same coroutine uses the selected interval. | A unique periodic WorkManager request requires a connected network. |
+     9	| Manual only | Pull down, choose **Refresh Now**, or tap **Retry**. | Tap the header refresh icon or the scrollable footer. |
+    10	
+    11	The app runs its timer while the activity is visible. Returning to a fresh list preserves its scroll position and its next refresh time. Adding a ticker requests that ticker's chart. Manual refresh updates charts, quotes and news in every session. A scheduled overnight refresh reuses regular sparklines when the regular close time matches. A shared lock prevents overlapping writes from the activity and workers.
+    12	
+    13	Widget providers schedule work only while at least one instance exists. Changing the interval replaces or cancels the old schedule. A queued worker reads the current setting before fetching. On boot or app replacement, a receiver restores the schedule. The legacy widget update period is zero.
+    14	
+    15	One- and five-minute timers use the earliest deadline across the watchlist. Overnight, pre-market, regular trading and after hours count as active. Overnight widgets use five minutes. At pre-market open they resume the selected interval. A close schedules a final refresh two minutes later, then the next session open. A crypto ticker can keep a mixed watchlist active during a US holiday.
+    16	
+    17	Android can batch network work and delay alarms in Doze, the low-power state for idle devices. Samsung battery controls can delay work further. A one-minute selection is a requested cadence. It cannot guarantee a one-minute delivery time. Short intervals can use more battery and encounter Yahoo rate limits more often. The app uses inexact alarms without an exact-alarm permission. [Android alarm scheduling](https://developer.android.com/develop/background-work/services/alarms)
+    18	
+    19	## Widget layout
+    20	
+    21	Each provider uses a native `ListView` backed by a `RemoteViewsService`. The service supplies each row with the current ticker, price, change, and a small chart bitmap. This supports launcher scrolling on API 26 and gives each width tier control over the bitmap and columns. Compose and widgets use the same sparkline drawer and color mapping. Android deprecated the service-based adapter API in API 35. It remains available for this collection design. [Android collection widgets](https://developer.android.com/develop/ui/views/appwidgets/collections) · [RemoteViews API](https://developer.android.com/reference/android/widget/RemoteViews)
+    22	
+    23	API 31 and later receive a size-to-layout map for the launcher's reported sizes. Older launchers use the minimum dimensions from the widget options. Resizing a widget rebuilds the layout. The adapter identity includes the widget ID, dimensions, theme, and color setting.
+    24	
+    25	| Available width | Sparkline | Columns |
+    26	| --- | --- | --- |
+    27	| Under 155 dp | Hidden | Ticker and values |
+    28	| 155–239 dp | 34 × 20 dp | Compact chart between ticker and values |
+    29	| 240–289 dp | 52 × 24 dp | Medium chart and company name |
+    30	| At least 290 dp | 64 × 26 dp | Full chart and company name |
+    31	
+    32	The 2×2 and 2×4 providers show three complete ticker rows on Pixel Launcher. The 4×4 shows six and includes a date and refresh header. A 4×4 below 310 dp shows five rows. A 2×2 stretched to 280 dp or taller shows six. The adapter still exposes the entire watchlist.
+    33	
+    34	Android sizes its native scroll thumb from the visible fraction of the list. RemoteViews cannot set a fixed thumb length and position for each provider. A noninteractive image in the card’s FrameLayout supplies the design cue. The pill is 28 dp tall on small and medium cards and 48 dp on large cards. It appears when the list contains more tickers than the card can show. The native list handles the scroll gesture.
+    35	
+    36	Each widget accepts horizontal and vertical resizing. The provider XML sets target cells and minimum and maximum resize bounds from the design. The debug preview and emulator tests cover three widget sizes on both Fold screen budgets in both themes. A framework-host test exercises real service binding and watchlist updates. Physical Samsung launcher placement and overnight refresh cadence need device testing.
+
+exec
+/usr/bin/bash -lc "rg --files src/android tests/android docs | rg 'kt"'$|kts$|Manifest|refresh.md|widget.*info'"'" in /home/zyin/dev/market_viewer
+ succeeded in 0ms:
+tests/android/unit/MarketTest.kt
+tests/android/unit/ScheduleTest.kt
+tests/android/unit/SessionQuotesTest.kt
+tests/android/unit/Round3bTest.kt
+tests/android/unit/SourcesTest.kt
+src/android/settings.gradle.kts
+src/android/build.gradle.kts
+src/android/app/build.gradle.kts
+tests/android/instrumented/StockSmokeTest.kt
+tests/android/instrumented/SessionHeaderTest.kt
+tests/android/instrumented/MarketTestRunner.kt
+tests/android/instrumented/ScreenshotCapture.kt
+tests/android/instrumented/HostedWidgetTest.kt
+tests/android/instrumented/WidgetPreviewTest.kt
+src/android/app/src/main/java/info/zhuoyin/marketviewer/StockDetail.kt
+src/android/app/src/main/java/info/zhuoyin/marketviewer/RefreshCalendar.kt
+src/android/app/src/main/java/info/zhuoyin/marketviewer/Yahoo.kt
+src/android/app/src/main/java/info/zhuoyin/marketviewer/SessionDisplay.kt
+src/android/app/src/main/java/info/zhuoyin/marketviewer/TradingCalendar.kt
+src/android/app/src/main/java/info/zhuoyin/marketviewer/MarketSchedule.kt
+src/android/app/src/main/java/info/zhuoyin/marketviewer/WidgetRefresh.kt
+src/android/app/src/main/java/info/zhuoyin/marketviewer/MainActivity.kt
+src/android/app/src/main/java/info/zhuoyin/marketviewer/Models.kt
+src/android/app/src/main/java/info/zhuoyin/marketviewer/SessionQuotes.kt
+src/android/app/src/main/java/info/zhuoyin/marketviewer/BusinessNews.kt
+src/android/app/src/main/java/info/zhuoyin/marketviewer/CandleChart.kt
+src/android/app/src/main/java/info/zhuoyin/marketviewer/MarketHttp.kt
+src/android/app/src/main/java/info/zhuoyin/marketviewer/StockWidget.kt
+src/android/app/src/main/java/info/zhuoyin/marketviewer/Design.kt
+src/android/app/src/main/java/info/zhuoyin/marketviewer/DayChart.kt
+src/android/app/src/main/java/info/zhuoyin/marketviewer/MarketApplication.kt
+src/android/app/src/main/java/info/zhuoyin/marketviewer/FallbackSources.kt
+src/android/app/src/main/java/info/zhuoyin/marketviewer/MarketStore.kt
+src/android/app/src/main/java/info/zhuoyin/marketviewer/Overlays.kt
+src/android/app/src/main/java/info/zhuoyin/marketviewer/StockList.kt
+src/android/app/src/main/java/info/zhuoyin/marketviewer/ChartHistory.kt
+src/android/app/src/main/AndroidManifest.xml
+docs/refresh.md
+src/android/app/src/debug/java/info/zhuoyin/marketviewer/WidgetPreviewActivity.kt
+src/android/app/src/debug/AndroidManifest.xml
+
+exec
+/usr/bin/bash -lc "rg -n 'WorkManager|PeriodicWork|OneTimeWork|AlarmManager|flexInterval|enqueueUnique|work-runtime|updatePeriodMillis|versionName' --glob '"'!*.lock'"'" in /home/zyin/dev/market_viewer
+ succeeded in 0ms:
+src/android/app/build.gradle.kts:16:        versionName = rootProject.file("version.txt").readText().trim()
+src/android/app/build.gradle.kts:39:    implementation("androidx.work:work-runtime-ktx:2.10.0")
+src/android/app/src/main/java/info/zhuoyin/marketviewer/WidgetRefresh.kt:3:import android.app.AlarmManager
+src/android/app/src/main/java/info/zhuoyin/marketviewer/WidgetRefresh.kt:25:        val manager = WorkManager.getInstance(context)
+src/android/app/src/main/java/info/zhuoyin/marketviewer/WidgetRefresh.kt:26:        val alarms = context.getSystemService(AlarmManager::class.java)
+src/android/app/src/main/java/info/zhuoyin/marketviewer/WidgetRefresh.kt:36:                val request = PeriodicWorkRequestBuilder<QuoteWorker>(interval.minutes.toLong(), TimeUnit.MINUTES)
+src/android/app/src/main/java/info/zhuoyin/marketviewer/WidgetRefresh.kt:38:                manager.enqueueUniquePeriodicWork(PERIODIC, ExistingPeriodicWorkPolicy.UPDATE, request)
+src/android/app/src/main/java/info/zhuoyin/marketviewer/WidgetRefresh.kt:44:                alarms.setAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, due, alarm)
+src/android/app/src/main/java/info/zhuoyin/marketviewer/WidgetRefresh.kt:51:        val request = OneTimeWorkRequestBuilder<QuoteWorker>().setConstraints(network)
+src/android/app/src/main/java/info/zhuoyin/marketviewer/WidgetRefresh.kt:53:        WorkManager.getInstance(context).enqueueUniqueWork(if (minutes < 0) "widget-manual" else SHORT,
+docs/design/README.md:11:| [design-spec.md](design-spec.md) | Complete screen-by-screen UI, layout, interaction, navigation, and state specification: Stock List (dark/light), Search & Add Ticker, Edit/Remove Watchlist, Settings (one option per row + WorkManager 15-min vs 1m/5m trade-off), Business News sheet + Chrome Custom Tabs detail, Stock Detail summary, and loading/error/unavailable (`SPCX`) states. |
+src/android/app/src/main/res/xml/widget_small.xml:8:    android:updatePeriodMillis="0"/>
+src/android/app/src/main/res/xml/widget_large.xml:8:    android:updatePeriodMillis="0"/>
+src/android/app/src/main/res/xml/widget_medium.xml:8:    android:updatePeriodMillis="0"/>
+docs/design/design-spec.md:199:Because Android `WorkManager` enforces `PeriodicWorkRequest.MIN_PERIODIC_INTERVAL_MILLIS = 15 minutes`, the UI clearly distinguishes the three refresh tiers:
+docs/design/design-spec.md:200:- **1 min / 5 min**: While the app is in the foreground, an in-app coroutine ticker refreshes quotes smoothly at the exact interval during **open US 23/5 sessions** (`Pre-Market`, `Regular`, `After Hours`, and `Overnight` quote-only once completed `1D` chart is cached). For home-screen widgets in the background, the app schedules `AlarmManager` (coalescing `1m` → `5m` during `Overnight` `9:00 PM – 4:00 AM ET` to save battery) and automatically suspends rapid polling during the `8:00–9:00 PM ET` Mon–Thu daily pause, weekends, and US holidays (waking at the `9:00 PM ET` open). See [sessions.md](sessions.md) §7 for the full scheduling matrix.
+docs/design/design-spec.md:201:- **15 min / 30 min / 1 h**: Uses battery-friendly `WorkManager` `PeriodicWorkRequest` with `NetworkType.CONNECTED` constraint (skips redundant chart calls during closed windows).
+docs/design/widgets.md:156:| `android:updatePeriodMillis` | `0` | `0` | `0` | Disable legacy 30-min OS alarm; scheduling is owned centrally by our Refresh Interval engine (`WorkManager` / `AlarmManager`) |
+docs/refresh.md:7:| 1 or 5 minutes | A lifecycle coroutine refreshes when quotes are due. | An inexact `AlarmManager.setAndAllowWhileIdle` alarm enqueues a network-constrained worker and schedules the next alarm. |
+docs/refresh.md:8:| 15 or 30 minutes, or 1 hour | The same coroutine uses the selected interval. | A unique periodic WorkManager request requires a connected network. |
+
+web search: site:developer.android.com WorkManager periodic work default flex first run immediately ExistingPeriodicWorkPolicy UPDATE preserve enqueue time Doze JobScheduler maintenance window
+exec
+/usr/bin/bash -lc 'nl -ba src/android/app/src/main/java/info/zhuoyin/marketviewer/MarketStore.kt' in /home/zyin/dev/market_viewer
+ succeeded in 0ms:
+     1	package info.zhuoyin.marketviewer
+     2	
+     3	import android.content.Context
+     4	import androidx.datastore.core.DataStore
+     5	import androidx.datastore.preferences.core.*
+     6	import androidx.datastore.preferences.preferencesDataStore
+     7	import kotlinx.coroutines.flow.map
+     8	import kotlinx.serialization.json.Json
+     9	
+    10	val Context.marketPreferences by preferencesDataStore("market")
+    11	private val codec = Json { ignoreUnknownKeys = true }
+    12	
+    13	class MarketStore(private val data: DataStore<Preferences>) {
+    14	    private val watchlist = stringPreferencesKey("watchlist")
+    15	    private val settings = stringPreferencesKey("settings")
+    16	    private val cache = stringPreferencesKey("snapshot")
+    17	    private inline fun <reified T> Preferences.read(key: Preferences.Key<String>, initial: T): T =
+    18	        this[key]?.let { codec.decodeFromString<T>(it) } ?: initial
+    19	
+    20	    val state = data.data.map {
+    21	        MarketState(it.read(watchlist, defaults), it.read(settings, Settings()), it.read(cache, Snapshot()))
+    22	    }
+    23	
+    24	    suspend fun changeSettings(transform: (Settings) -> Settings) {
+    25	        data.edit { it[settings] = codec.encodeToString(transform(it.read(settings, Settings()))) }
+    26	    }
+    27	    suspend fun editList(transform: (List<Ticker>) -> List<Ticker>) {
+    28	        data.edit {
+    29	            val tickers = transform(it.read(watchlist, defaults)).distinctBy(Ticker::symbol)
+    30	            it[watchlist] = codec.encodeToString(tickers)
+    31	            it[cache] = codec.encodeToString(it.read(cache, Snapshot()).forList(tickers))
+    32	        }
+    33	    }
+    34	    suspend fun saveSnapshot(transform: (Snapshot) -> Snapshot) {
+    35	        data.edit { it[cache] = codec.encodeToString(transform(it.read(cache, Snapshot())).forList(it.read(watchlist, defaults))) }
+    36	    }
+    37	    private fun Snapshot.forList(tickers: List<Ticker>): Snapshot {
+    38	        val symbols = tickers.map(Ticker::symbol).toSet()
+    39	        return copy(quotes = quotes.filterKeys(symbols::contains), failed = failed.intersect(symbols))
+    40	    }
+    41	}
+
+exec
+/usr/bin/bash -lc 'for f in WidgetRefresh RefreshCalendar MarketSchedule TradingCalendar; do nl -ba "src/android/app/src/main/java/info/zhuoyin/marketviewer/$f.kt" | cat; done' in /home/zyin/dev/market_viewer
+ succeeded in 0ms:
+     1	package info.zhuoyin.marketviewer
+     2	
+     3	import android.app.AlarmManager
+     4	import android.app.PendingIntent
+     5	import android.content.*
+     6	import android.os.SystemClock
+     7	import androidx.work.*
+     8	import kotlinx.coroutines.flow.first
+     9	import kotlinx.coroutines.launch
+    10	import java.util.concurrent.TimeUnit
+    11	
+    12	object WidgetRefresh {
+    13	    const val ALARM = "info.zhuoyin.marketviewer.ALARM"
+    14	    const val MANUAL = "info.zhuoyin.marketviewer.REFRESH"
+    15	    private const val PERIODIC = "widget-periodic"
+    16	    private const val SHORT = "widget-short"
+    17	    private val network = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
+    18	
+    19	    fun action(context: Context, action: String) = PendingIntent.getBroadcast(context, 0,
+    20	        Intent(context, RefreshReceiver::class.java).setAction(action), PendingIntent.FLAG_IMMUTABLE)
+    21	
+    22	    @Synchronized
+    23	    fun configure(context: Context, state: MarketState) {
+    24	        val interval = state.settings.interval
+    25	        val manager = WorkManager.getInstance(context)
+    26	        val alarms = context.getSystemService(AlarmManager::class.java)
+    27	        val alarm = action(context, ALARM)
+    28	        val schedule = if (StockWidget.ids(context).isEmpty()) Schedule.None else interval.schedule
+    29	        if (schedule != Schedule.Alarm) {
+    30	            alarms.cancel(alarm)
+    31	            manager.cancelUniqueWork(SHORT)
+    32	        }
+    33	        if (schedule != Schedule.Periodic) manager.cancelUniqueWork(PERIODIC)
+    34	        when (schedule) {
+    35	            Schedule.Periodic -> {
+    36	                val request = PeriodicWorkRequestBuilder<QuoteWorker>(interval.minutes.toLong(), TimeUnit.MINUTES)
+    37	                    .setConstraints(network).setInputData(workDataOf("minutes" to interval.minutes)).build()
+    38	                manager.enqueueUniquePeriodicWork(PERIODIC, ExistingPeriodicWorkPolicy.UPDATE, request)
+    39	            }
+    40	            Schedule.Alarm -> {
+    41	                val clock = (context.applicationContext as MarketApplication).clock
+    42	                val delay = (refreshDue(state,clock,true)-clock.millis()).coerceAtLeast(1000)
+    43	                val due = SystemClock.elapsedRealtime() + delay
+    44	                alarms.setAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, due, alarm)
+    45	            }
+    46	            Schedule.None -> Unit
+    47	        }
+    48	    }
+    49	
+    50	    fun enqueue(context: Context, minutes: Int) {
+    51	        val request = OneTimeWorkRequestBuilder<QuoteWorker>().setConstraints(network)
+    52	            .setInputData(workDataOf("minutes" to minutes)).build()
+    53	        WorkManager.getInstance(context).enqueueUniqueWork(if (minutes < 0) "widget-manual" else SHORT,
+    54	            ExistingWorkPolicy.KEEP, request)
+    55	    }
+    56	}
+    57	
+    58	class QuoteWorker(context: Context, parameters: WorkerParameters) : CoroutineWorker(context, parameters) {
+    59	    override suspend fun doWork(): Result {
+    60	        val app = applicationContext as MarketApplication
+    61	        val minutes = inputData.getInt("minutes", -1)
+    62	        if (StockWidget.ids(app).isEmpty()) return Result.success()
+    63	        if (minutes >= 0 && app.store.state.first().settings.interval.minutes != minutes) return Result.success()
+    64	        app.refresh(scheduled = minutes >= 0,widget = true)
+    65	        WidgetRefresh.configure(app,app.store.state.first())
+    66	        StockWidget.updateAll(app, app.store.state.first())
+    67	        return Result.success()
+    68	    }
+    69	}
+    70	
+    71	class RefreshReceiver : BroadcastReceiver() {
+    72	    override fun onReceive(context: Context, intent: Intent) {
+    73	        val app = context.applicationContext as MarketApplication
+    74	        val pending = goAsync()
+    75	        app.scope.launch {
+    76	            try {
+    77	                val state = app.store.state.first()
+    78	                val interval = state.settings.interval
+    79	                when (intent.action) {
+    80	                    WidgetRefresh.MANUAL -> WidgetRefresh.enqueue(app, -1)
+    81	                    WidgetRefresh.ALARM -> {
+    82	                        if (interval.schedule == Schedule.Alarm) WidgetRefresh.enqueue(app, interval.minutes)
+    83	                    }
+    84	                    else -> WidgetRefresh.configure(app,state)
+    85	                }
+    86	            } finally { pending.finish() }
+    87	        }
+    88	    }
+    89	}
+     1	package info.zhuoyin.marketviewer
+     2	
+     3	import java.time.Clock
+     4	
+     5	/** Absolute wall-clock deadline shared by the foreground timer and widget alarms. */
+     6	fun refreshDue(state: MarketState, clock: Clock, widget: Boolean): Long {
+     7	    val now = clock.millis()
+     8	    val previous = state.snapshot.attempted
+     9	    val minutes = state.settings.interval.minutes
+    10	    val period = minutes * 60_000L
+    11	    if (minutes !in 1..5 || state.tickers.isEmpty()) return previous + period
+    12	    if (previous == 0L) return now
+    13	    return state.tickers.minOf { ticker ->
+    14	        val market = marketSchedule(ticker,state.snapshot.quotes[ticker.symbol]?.venue ?: VenueInfo(),clock)
+    15	        if (market == null) return@minOf previous + period
+    16	        val window = market.window
+    17	        if (market.session.active) {
+    18	            val cadence = if (widget && market.session == Session.OVERNIGHT) maxOf(period,300_000) else period
+    19	            val nextBoundary = when (market.session) {
+    20	                Session.OVERNIGHT -> window.pre
+    21	                Session.PRE_MARKET -> window.regular
+    22	                Session.REGULAR -> window.close
+    23	                else -> window.end
+    24	            }
+    25	            val sessionStart = when (market.session) {
+    26	                Session.OVERNIGHT -> window.start
+    27	                Session.PRE_MARKET -> window.pre
+    28	                Session.REGULAR -> window.regular
+    29	                else -> window.close
+    30	            }
+    31	            if (previous < sessionStart*1000) now else minOf(previous + cadence,nextBoundary*1000)
+    32	        } else if (market.nextOpen != null && market.nextOpen < window.end) {
+    33	            market.nextOpen*1000
+    34	        } else {
+    35	            val settlement = (window.end+120)*1000
+    36	            when {
+    37	                previous < settlement -> maxOf(now,settlement)
+    38	                market.nextOpen != null -> market.nextOpen*1000
+    39	                else -> previous + period
+    40	            }
+    41	        }
+    42	    }
+    43	}
+     1	package info.zhuoyin.marketviewer
+     2	
+     3	import java.time.*
+     4	import java.time.format.DateTimeFormatter
+     5	import java.util.Locale
+     6	import kotlinx.serialization.Serializable
+     7	
+     8	val eastern: ZoneId = ZoneId.of("America/New_York")
+     9	val tradeDayFormat: DateTimeFormatter = DateTimeFormatter.ofPattern("EEE MMM d", Locale.US)
+    10	private val hourFormat = DateTimeFormatter.ofPattern("h:mm a", Locale.US)
+    11	enum class Session(val label: String, val active: Boolean = true) {
+    12	    OVERNIGHT("Overnight"), PRE_MARKET("Pre-Market"), REGULAR("Regular"), AFTER_HOURS("After Hours"),
+    13	    PAUSED("Paused",false), CLOSED_WEEKEND("Market closed",false), CLOSED_HOLIDAY("Market closed",false)
+    14	}
+    15	
+    16	@Serializable
+    17	data class VenueInfo(val exchange: String = "", val type: String = "", val zone: String = "",
+    18	    val periods: List<ProviderPeriod> = emptyList())
+    19	
+    20	@Serializable
+    21	data class ProviderPeriod(val session: Session, val start: Long, val end: Long)
+    22	
+    23	data class Venue(val name: String, val kind: CalendarKind, val zone: ZoneId, val nasdaq: Boolean = false) {
+    24	    val label get() = when (kind) {
+    25	        CalendarKind.US -> "US 23/5 · " + (if (nasdaq) "Nasdaq" else "NYSE Arca")
+    26	        CalendarKind.CRYPTO -> "Crypto · 24/7"
+    27	        CalendarKind.TORONTO -> "TSX · 9:30 AM–4:00 PM ET"
+    28	        else -> name
+    29	    }
+    30	}
+    31	
+    32	fun resolveVenue(ticker: Ticker, info: VenueInfo): Venue {
+    33	    val code = info.exchange.ifBlank { ticker.exchangeCode }.ifBlank { ticker.exchange.substringBefore(" ·") }.uppercase(Locale.ROOT)
+    34	    val type = info.type.ifBlank { ticker.assetType }.ifBlank { ticker.exchange.substringAfter(" · ","") }
+    35	    val symbol = ticker.symbol
+    36	    if (type == "CRYPTOCURRENCY" || code == "CCC" || (type.isBlank() && symbol.endsWith("-USD")))
+    37	        return Venue("Crypto",CalendarKind.CRYPTO,ZoneOffset.UTC)
+    38	    if (symbol.endsWith(".TO") || code in setOf("TOR","TSX","TORONTO"))
+    39	        return Venue("TSX",CalendarKind.TORONTO,ZoneId.of("America/Toronto"))
+    40	    if (symbol.endsWith(".HK") || code in setOf("HKG","HKEX"))
+    41	        return Venue("HKEX",CalendarKind.HONG_KONG,ZoneId.of("Asia/Hong_Kong"))
+    42	    if (symbol.endsWith(".L") || code in setOf("LSE","LONDON"))
+    43	        return Venue("London Stock Exchange",CalendarKind.LONDON,ZoneId.of("Europe/London"))
+    44	    if (symbol in setOf("ES=F","MES=F","NQ=F","MNQ=F","RTY=F","YM=F","MYM=F","M2K=F"))
+    45	        return Venue("CME Globex · equity index",CalendarKind.CME,ZoneId.of("America/Chicago"))
+    46	    if (type in setOf("","EQUITY","ETF") && !symbol.endsWith("=F")) {
+    47	        val listing = when (code) {
+    48	            "NMS","NGM","NCM","NASDAQ","NASDAQGS","NASDAQGM","NASDAQCM" -> "Nasdaq"
+    49	            "NYQ","NYSE" -> "NYSE"
+    50	            "PCX","ARCX","NYSE ARCA","NYSEARCA" -> "NYSE Arca"
+    51	            "ASE","NYSEAMERICAN" -> "NYSE American"
+    52	            "BTS","BATS","CBOE" -> "Cboe BZX"
+    53	            "" -> defaults.find { it.symbol == symbol }?.let { if (symbol == "VOO") "NYSE Arca" else "Nasdaq" }
+    54	            else -> null
+    55	        }
+    56	        if (listing != null) return Venue(listing,CalendarKind.US,eastern,listing == "Nasdaq")
+    57	    }
+    58	    val zone = try { ZoneId.of(info.zone) } catch (_: DateTimeException) { ZoneOffset.UTC }
+    59	    return Venue(code.ifBlank { "Exchange" } + " · exchange periods",CalendarKind.PROVIDER,zone)
+    60	}
+    61	
+    62	data class TradeWindow(val date: LocalDate, val start: Long, val overnightEnd: Long, val pre: Long,
+    63	    val regular: Long, val close: Long, val end: Long, val early: Boolean)
+    64	
+    65	data class MarketSchedule(val venue: Venue, val now: ZonedDateTime, val session: Session,
+    66	    val tradeDate: LocalDate, val window: TradeWindow, val nextOpen: Long?, val holiday: String?) {
+    67	    val resume: String get() {
+    68	        val next = nextOpen?.let { Instant.ofEpochSecond(it).atZone(venue.zone) } ?: return "Next open unavailable"
+    69	        val day = if (next.toLocalDate() == now.toLocalDate()) "" else next.format(DateTimeFormatter.ofPattern("EEE ",Locale.US))
+    70	        return day + next.format(hourFormat)
+    71	    }
+    72	    val closedReason get() = when (session) {
+    73	        Session.PAUSED -> "Paused"
+    74	        Session.CLOSED_HOLIDAY -> holiday ?: "Holiday"
+    75	        else -> "Weekend"
+    76	    }
+    77	    private val nextEvening get() = nextOpen?.let { Instant.ofEpochSecond(it).atZone(venue.zone) }
+    78	    private val holidayWeekend get() = venue.kind == CalendarKind.US && nextEvening?.dayOfWeek == DayOfWeek.MONDAY &&
+    79	        nextEvening?.toLocalDate() != now.toLocalDate() && now.dayOfWeek in setOf(DayOfWeek.FRIDAY,DayOfWeek.SATURDAY,DayOfWeek.SUNDAY)
+    80	    val shortReopen get(): String {
+    81	        val open = nextEvening ?: return "Next open unavailable"
+    82	        val tonight = open.toLocalDate() == now.toLocalDate() && open.hour >= 17
+    83	        val prefix = if (session == Session.CLOSED_HOLIDAY || holidayWeekend) "Holiday · " else ""
+    84	        return prefix + "Starts " + resume + if (tonight) " tonight" else ""
+    85	    }
+    86	    val detailDayLine get(): String? {
+    87	        if (window.early && session == Session.AFTER_HOURS && venue.kind == CalendarKind.US)
+    88	            return "Early close · After hours ends ${timeLabel(window.end,"h:mm a")} ET"
+    89	        if (session == Session.REGULAR || session == Session.AFTER_HOURS) return null
+    90	        if (session.active) return "${window.date.format(tradeDayFormat)} trading day"
+    91	        val open = nextEvening ?: return "Next open unavailable"
+    92	        val next = venue.tradeDate(open.toInstant()).format(tradeDayFormat)
+    93	        if (venue.kind != CalendarKind.US) return "$next trading day starts $resume"
+    94	        val same = open.toLocalDate() == now.toLocalDate()
+    95	        val prefix = when {
+    96	            holidayWeekend -> "Holiday weekend · "
+    97	            session == Session.CLOSED_HOLIDAY -> "Holiday · "
+    98	            window.early && session == Session.PAUSED -> "Paused · "
+    99	            else -> ""
+   100	        }
+   101	        val time = when {
+   102	            same -> "${open.format(hourFormat)} tonight"
+   103	            open.dayOfWeek == DayOfWeek.SUNDAY && (session != Session.CLOSED_HOLIDAY || now.dayOfWeek == DayOfWeek.FRIDAY) -> resume
+   104	            else -> "${open.format(tradeDayFormat)}, ${open.format(hourFormat)}"
+   105	        }
+   106	        return "$prefix$next trading day starts $time"
+   107	    }
+   108	    fun accepts(stamp: Long, kind: Session): Boolean = stamp <= now.toEpochSecond() && when (kind) {
+   109	        Session.OVERNIGHT -> stamp in window.start until window.overnightEnd
+   110	        Session.PRE_MARKET -> stamp in window.pre until window.regular
+   111	        Session.AFTER_HOURS -> stamp in window.close until window.end
+   112	        else -> false
+   113	    }
+   114	}
+   115	
+   116	fun Venue.tradeDate(stamp: Instant): LocalDate {
+   117	    val local = stamp.atZone(zone)
+   118	    val rolls = kind == CalendarKind.US && local.hour >= 21 || kind == CalendarKind.CME && local.hour >= 17
+   119	    return local.toLocalDate().plusDays(if (rolls) 1 else 0)
+   120	}
+   121	
+   122	private fun Venue.window(date: LocalDate): TradeWindow {
+   123	    val early = earlyDay(kind,date)
+   124	    fun at(hour: Int, minute: Int = 0, offset: Long = 0) =
+   125	        date.plusDays(offset).atTime(hour,minute).atZone(zone).toEpochSecond()
+   126	    if (kind == CalendarKind.US) {
+   127	        // NYSE calendar footnote 8 gives a shortened late session before Christmas 2027.
+   128	        val shortLate = early || (!nasdaq && date == LocalDate.of(2027,12,23))
+   129	        return TradeWindow(date,at(21,offset=-1),if (nasdaq) at(3,55) else at(4),
+   130	            at(4),at(9,30),at(if (early) 13 else 16),at(if (shortLate) 17 else 20),early)
+   131	    }
+   132	    val (start,end) = when (kind) {
+   133	        CalendarKind.TORONTO -> at(9,30) to at(if (early) 13 else 16)
+   134	        CalendarKind.LONDON -> at(8) to at(if (early) 12 else 16,30)
+   135	        CalendarKind.HONG_KONG -> at(9,30) to at(if (early) 12 else 16)
+   136	        CalendarKind.CME -> at(17,offset=-1) to at(16)
+   137	        CalendarKind.CRYPTO -> at(0) to at(0,offset=1)
+   138	        else -> error("Provider periods required")
+   139	    }
+   140	    return TradeWindow(date,start,start,start,start,end,end,early)
+   141	}
+   142	
+   143	private fun providerSchedule(venue: Venue, now: ZonedDateTime, info: VenueInfo): MarketSchedule? {
+   144	    val stamp = now.toEpochSecond()
+   145	    val periods = info.periods.sortedBy { it.start }
+   146	    val current = periods.firstOrNull { stamp in it.start until it.end }
+   147	    fun dateOf(period: ProviderPeriod): LocalDate {
+   148	        val time = if (period.session == Session.PRE_MARKET) period.end else period.end-1
+   149	        return Instant.ofEpochSecond(time).atZone(venue.zone).toLocalDate()
+   150	    }
+   151	    val regulars = periods.filter { it.session == Session.REGULAR }
+   152	    val reference = current ?: periods.lastOrNull { it.start <= stamp } ?: periods.firstOrNull() ?: return null
+   153	    val date = dateOf(reference)
+   154	    val reg = regulars.firstOrNull { dateOf(it) == date } ?: return null
+   155	    val sameDay = periods.filter { dateOf(it) == date }
+   156	    val start = sameDay.minOf { it.start }
+   157	    val end = sameDay.maxOf { it.end }
+   158	    val window = TradeWindow(date,start,start,start,reg.start,reg.end,end,false)
+   159	    val session = current?.session ?: if (now.dayOfWeek.value >= 6) Session.CLOSED_WEEKEND else Session.PAUSED
+   160	    val next = periods.firstOrNull { it.start > stamp && (current == null || it.start >= end) }
+   161	    return MarketSchedule(venue,now,session,current?.let(::dateOf) ?: now.toLocalDate(),window,next?.start,null)
+   162	}
+   163	
+   164	fun marketSchedule(ticker: Ticker, info: VenueInfo, clock: Clock): MarketSchedule? {
+   165	    val venue = resolveVenue(ticker,info)
+   166	    val now = clock.instant().atZone(venue.zone)
+   167	    val stamp = now.toEpochSecond()
+   168	    val today = now.toLocalDate()
+   169	    val date = venue.tradeDate(now.toInstant())
+   170	    val kind = venue.kind
+   171	    if (kind == CalendarKind.PROVIDER || kind == CalendarKind.HONG_KONG && date.year !in 2026..2027 ||
+   172	        kind == CalendarKind.CME && (date in holidays(CalendarKind.US,date.year) || earlyDay(CalendarKind.US,date))) {
+   173	        return providerSchedule(venue,now,info)
+   174	    }
+   175	    fun trading(d: LocalDate) = businessDay(kind,d)
+   176	    val candidate = venue.window(date)
+   177	    val lunch = kind == CalendarKind.HONG_KONG && trading(date) && !candidate.early && now.hour == 12
+   178	    val session = when {
+   179	        lunch -> Session.PAUSED
+   180	        trading(date) && stamp in candidate.start until candidate.end -> when {
+   181	            stamp < candidate.pre -> Session.OVERNIGHT // Nasdaq handoff retains the overnight label until pre-market.
+   182	            stamp < candidate.regular -> Session.PRE_MARKET
+   183	            stamp < candidate.close -> Session.REGULAR
+   184	            else -> Session.AFTER_HOURS
+   185	        }
+   186	        date in holidays(kind,date.year) || today in holidays(kind,today.year) -> Session.CLOSED_HOLIDAY
+   187	        today.dayOfWeek.value >= 6 || today.dayOfWeek == DayOfWeek.FRIDAY && stamp >= venue.window(today).end -> Session.CLOSED_WEEKEND
+   188	        kind == CalendarKind.US && !trading(today.plusDays(1)) -> Session.CLOSED_HOLIDAY
+   189	        else -> Session.PAUSED
+   190	    }
+   191	    var display = date
+   192	    while (!trading(display) || venue.window(display).start > stamp) display = display.minusDays(1)
+   193	    var next = date
+   194	    while (!trading(next) || venue.window(next).start <= stamp) next = next.plusDays(1)
+   195	    val nextOpen = if (kind == CalendarKind.HONG_KONG && trading(today) && !candidate.early && stamp >= candidate.start && now.hour < 13)
+   196	        today.atTime(13,0).atZone(venue.zone).toEpochSecond() else venue.window(next).start
+   197	    return MarketSchedule(venue,now,session,date,venue.window(display),nextOpen,
+   198	        holidays(kind,date.year)[date] ?: holidays(kind,today.year)[today])
+   199	}
+     1	package info.zhuoyin.marketviewer
+     2	
+     3	import java.time.DayOfWeek.*
+     4	import java.time.LocalDate
+     5	import java.time.temporal.TemporalAdjusters.*
+     6	import java.util.concurrent.ConcurrentHashMap
+     7	
+     8	enum class CalendarKind { US, TORONTO, LONDON, HONG_KONG, CRYPTO, CME, PROVIDER }
+     9	
+    10	private fun LocalDate.weekday() = dayOfWeek.value < 6
+    11	private fun LocalDate.mondayIfWeekend() = if (weekday()) this else with(next(MONDAY))
+    12	private fun LocalDate.observed() = when (dayOfWeek) {
+    13	    SATURDAY -> minusDays(1)
+    14	    SUNDAY -> plusDays(1)
+    15	    else -> this
+    16	}
+    17	
+    18	// Gregorian computus (Meeus/Jones/Butcher).
+    19	private fun easter(year: Int): LocalDate {
+    20	    val a = year % 19
+    21	    val b = year / 100
+    22	    val c = year % 100
+    23	    val h = (19*a + b - b/4 - (b-(b+8)/25+1)/3 + 15) % 30
+    24	    val l = (32 + 2*(b%4) + 2*(c/4) - h - c%4) % 7
+    25	    val n = h + l - 7*((a + 11*h + 22*l)/451) + 114
+    26	    return LocalDate.of(year, n/31, n%31+1)
+    27	}
+    28	
+    29	private val holidayCache = ConcurrentHashMap<Pair<CalendarKind,Int>, Map<LocalDate,String>>()
+    30	
+    31	fun holidays(kind: CalendarKind, year: Int): Map<LocalDate,String> = holidayCache.computeIfAbsent(kind to year) {
+    32	    fun date(m: Int, d: Int) = LocalDate.of(year,m,d)
+    33	    fun monday(m: Int, n: Int) = date(m,1).with(dayOfWeekInMonth(n,MONDAY))
+    34	    val christmas = date(12,25)
+    35	    val newYear = date(1,1)
+    36	    val goodFriday = easter(year).minusDays(2)
+    37	    buildMap {
+    38	        if (kind == CalendarKind.US) {
+    39	            if (newYear.dayOfWeek != SATURDAY) put(newYear.observed(),"New Year's Day")
+    40	            put(monday(1,3),"MLK Day")
+    41	            put(monday(2,3),"Presidents' Day")
+    42	            put(goodFriday,"Good Friday")
+    43	            put(date(5,31).with(previousOrSame(MONDAY)),"Memorial Day")
+    44	            put(date(6,19).observed(),"Juneteenth")
+    45	            put(date(7,4).observed(),"Independence Day")
+    46	            put(monday(9,1),"Labor Day")
+    47	            put(date(11,1).with(dayOfWeekInMonth(4,THURSDAY)),"Thanksgiving")
+    48	            put(christmas.observed(),"Christmas")
+    49	        } else if (kind == CalendarKind.HONG_KONG) {
+    50	            // Published HKEX weekday closures. Later calendars use exchange periods.
+    51	            val closures = when (year) {
+    52	                2026 -> listOf("01-01","02-17","02-18","02-19","04-03","04-06","04-07","05-01","05-25","06-19","07-01","10-01","10-19","12-25")
+    53	                2027 -> listOf("01-01","02-08","02-09","03-26","03-29","04-05","05-13","06-09","07-01","09-16","10-01","10-08","12-27")
+    54	                else -> emptyList()
+    55	            }
+    56	            closures.forEach { put(LocalDate.parse("$year-$it"),"Hong Kong public holiday") }
+    57	        } else if (kind == CalendarKind.TORONTO || kind == CalendarKind.LONDON) {
+    58	            put(newYear.mondayIfWeekend(),"New Year's Day")
+    59	            put(goodFriday,"Good Friday")
+    60	            val christmasObserved = christmas.mondayIfWeekend()
+    61	            put(christmasObserved,"Christmas")
+    62	            val boxing = christmas.plusDays(1).mondayIfWeekend()
+    63	            put(if (boxing == christmasObserved) boxing.plusDays(1) else boxing,"Boxing Day")
+    64	            if (kind == CalendarKind.TORONTO) {
+    65	                put(monday(2,3),"Family Day")
+    66	                put(date(5,24).with(previousOrSame(MONDAY)),"Victoria Day")
+    67	                put(date(7,1).mondayIfWeekend(),"Canada Day")
+    68	                put(monday(8,1),"Civic Holiday")
+    69	                put(monday(9,1),"Labour Day")
+    70	                put(monday(10,2),"Thanksgiving")
+    71	            } else {
+    72	                put(goodFriday.plusDays(3),"Easter Monday")
+    73	                put(monday(5,1),"Early May bank holiday")
+    74	                put(date(5,31).with(previousOrSame(MONDAY)),"Spring bank holiday")
+    75	                put(date(8,31).with(previousOrSame(MONDAY)),"Summer bank holiday")
+    76	            }
+    77	        }
+    78	    }
+    79	}
+    80	
+    81	internal fun businessDay(kind: CalendarKind, date: LocalDate) =
+    82	    kind == CalendarKind.CRYPTO || (date.weekday() && date !in holidays(kind,date.year))
+    83	
+    84	internal fun earlyDay(kind: CalendarKind, date: LocalDate): Boolean {
+    85	    if (!businessDay(kind,date)) return false
+    86	    return when (kind) {
+    87	        CalendarKind.US -> date.monthValue == 7 && date.dayOfMonth == 3 ||
+    88	            date.monthValue == 12 && date.dayOfMonth == 24 ||
+    89	            date.monthValue == 11 && holidays(kind,date.year)[date.minusDays(1)] == "Thanksgiving"
+    90	        CalendarKind.HONG_KONG -> date.monthValue == 12 && date.dayOfMonth in setOf(24,31) ||
+    91	            date == LocalDate.of(2026,2,16) || date == LocalDate.of(2027,2,5)
+    92	        CalendarKind.TORONTO -> date.monthValue == 12 && date.dayOfMonth == 24
+    93	        CalendarKind.LONDON -> date.monthValue == 12 && date.dayOfMonth in setOf(24,31)
+    94	        else -> false
+    95	    }
+    96	}
+
+exec
+/usr/bin/bash -lc "rg -n 'WidgetRefresh|QuoteWorker|lastRefresh|lastFetch|updatedAt|refreshDue|refreshInterval|RefreshInterval|AUTO|onUpdate|onEnabled|onDisabled|timeText' src/android/app/src/main/java tests/android" in /home/zyin/dev/market_viewer
+ succeeded in 0ms:
+tests/android/unit/ScheduleTest.kt:155:            return refreshDue(state,clock(at),widget)
+src/android/app/src/main/java/info/zhuoyin/marketviewer/RefreshCalendar.kt:6:fun refreshDue(state: MarketState, clock: Clock, widget: Boolean): Long {
+src/android/app/src/main/java/info/zhuoyin/marketviewer/WidgetRefresh.kt:12:object WidgetRefresh {
+src/android/app/src/main/java/info/zhuoyin/marketviewer/WidgetRefresh.kt:36:                val request = PeriodicWorkRequestBuilder<QuoteWorker>(interval.minutes.toLong(), TimeUnit.MINUTES)
+src/android/app/src/main/java/info/zhuoyin/marketviewer/WidgetRefresh.kt:42:                val delay = (refreshDue(state,clock,true)-clock.millis()).coerceAtLeast(1000)
+src/android/app/src/main/java/info/zhuoyin/marketviewer/WidgetRefresh.kt:51:        val request = OneTimeWorkRequestBuilder<QuoteWorker>().setConstraints(network)
+src/android/app/src/main/java/info/zhuoyin/marketviewer/WidgetRefresh.kt:58:class QuoteWorker(context: Context, parameters: WorkerParameters) : CoroutineWorker(context, parameters) {
+src/android/app/src/main/java/info/zhuoyin/marketviewer/WidgetRefresh.kt:65:        WidgetRefresh.configure(app,app.store.state.first())
+src/android/app/src/main/java/info/zhuoyin/marketviewer/WidgetRefresh.kt:80:                    WidgetRefresh.MANUAL -> WidgetRefresh.enqueue(app, -1)
+src/android/app/src/main/java/info/zhuoyin/marketviewer/WidgetRefresh.kt:81:                    WidgetRefresh.ALARM -> {
+src/android/app/src/main/java/info/zhuoyin/marketviewer/WidgetRefresh.kt:82:                        if (interval.schedule == Schedule.Alarm) WidgetRefresh.enqueue(app, interval.minutes)
+src/android/app/src/main/java/info/zhuoyin/marketviewer/WidgetRefresh.kt:84:                    else -> WidgetRefresh.configure(app,state)
+src/android/app/src/main/java/info/zhuoyin/marketviewer/MainActivity.kt:79:                val due = refreshDue(app.store.state.first(),app.clock,false)
+src/android/app/src/main/java/info/zhuoyin/marketviewer/StockWidget.kt:119:    override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) = redraw(context)
+src/android/app/src/main/java/info/zhuoyin/marketviewer/StockWidget.kt:121:    override fun onDisabled(context: Context) = redraw(context)
+src/android/app/src/main/java/info/zhuoyin/marketviewer/StockWidget.kt:128:                WidgetRefresh.configure(app,state)
+src/android/app/src/main/java/info/zhuoyin/marketviewer/StockWidget.kt:208:                setOnClickPendingIntent(R.id.caption_bar, WidgetRefresh.action(context, WidgetRefresh.MANUAL))
+src/android/app/src/main/java/info/zhuoyin/marketviewer/StockWidget.kt:209:                setOnClickPendingIntent(R.id.refresh, WidgetRefresh.action(context, WidgetRefresh.MANUAL))
+src/android/app/src/main/java/info/zhuoyin/marketviewer/StockWidget.kt:318:        if (intent.getBooleanExtra("refresh", false)) WidgetRefresh.enqueue(this, -1)
+src/android/app/src/main/java/info/zhuoyin/marketviewer/MarketApplication.kt:28:                    WidgetRefresh.configure(this@MarketApplication, state)
+src/android/app/src/main/java/info/zhuoyin/marketviewer/MarketApplication.kt:43:        if (scheduled && refreshDue(current,clock,widget) > clock.millis()) return@withLock
+
+exec
+/usr/bin/bash -lc "rg --files --hidden /home/zyin/.gradle -g '*2.10.0*sources.jar' -g '*work-runtime*2.10.0*.aar' 2>/dev/null | head -50 && rg --files | rg 'version.txt|sessions.md'" in /home/zyin/dev/market_viewer
+ succeeded in 0ms:
+docs/design/sessions.md
+src/android/version.txt
+
+exec
+/usr/bin/bash -lc 'nl -ba src/android/app/src/main/java/info/zhuoyin/marketviewer/MarketApplication.kt && nl -ba src/android/app/src/main/java/info/zhuoyin/marketviewer/Models.kt | head -170' in /home/zyin/dev/market_viewer
+ succeeded in 0ms:
+     1	package info.zhuoyin.marketviewer
+     2	
+     3	import android.app.Application
+     4	import android.content.res.Configuration
+     5	import java.io.IOException
+     6	import kotlinx.coroutines.*
+     7	import kotlinx.coroutines.flow.*
+     8	import kotlinx.coroutines.sync.Mutex
+     9	import kotlinx.coroutines.sync.withLock
+    10	import kotlinx.coroutines.sync.Semaphore
+    11	import kotlinx.coroutines.sync.withPermit
+    12	
+    13	open class MarketApplication : Application() {
+    14	    open val clock: java.time.Clock = java.time.Clock.systemUTC()
+    15	    val store by lazy { MarketStore(marketPreferences) }
+    16	    open val yahoo: MarketData = Yahoo()
+    17	    val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    18	    val busy = MutableStateFlow(false)
+    19	    private val lock = Mutex()
+    20	    private val slots = Semaphore(4)
+    21	
+    22	    override fun onCreate() {
+    23	        super.onCreate()
+    24	        scope.launch {
+    25	            var interval: Interval? = null
+    26	            store.state.collect { state ->
+    27	                if (interval != state.settings.interval || state.settings.interval.schedule == Schedule.Alarm) {
+    28	                    WidgetRefresh.configure(this@MarketApplication, state)
+    29	                    interval = state.settings.interval
+    30	                }
+    31	                StockWidget.updateAll(this@MarketApplication, state)
+    32	            }
+    33	        }
+    34	    }
+    35	
+    36	    override fun onConfigurationChanged(newConfig: Configuration) {
+    37	        super.onConfigurationChanged(newConfig)
+    38	        scope.launch { StockWidget.updateAll(this@MarketApplication, store.state.first()) }
+    39	    }
+    40	
+    41	    suspend fun refresh(only: String? = null, scheduled: Boolean = false, widget: Boolean = false) = lock.withLock {
+    42	        val current = store.state.first()
+    43	        if (scheduled && refreshDue(current,clock,widget) > clock.millis()) return@withLock
+    44	        busy.value = true
+    45	        try {
+    46	            val tickers = current.tickers.filter { only == null || it.symbol == only }
+    47	            coroutineScope {
+    48	                val listings = tickers.map { ticker ->
+    49	                    val info = current.snapshot.quotes[ticker.symbol]?.venue
+    50	                    ticker.copy(exchangeCode = info?.exchange?.ifBlank { ticker.exchangeCode } ?: ticker.exchangeCode,
+    51	                        assetType = info?.type?.ifBlank { ticker.assetType } ?: ticker.assetType)
+    52	                }
+    53	                val batch = async { yahoo.sessionQuotes(listings,clock) }
+    54	                val quoteOnly = scheduled && tickers.isNotEmpty() && tickers.all {
+    55	                    val old = current.snapshot.quotes[it.symbol]
+    56	                    old != null && old.closes.isNotEmpty() && marketSchedule(it,old.venue,clock)?.session == Session.OVERNIGHT
+    57	                }
+    58	                val headlines = if (only == null && !quoteOnly) async { try { yahoo.news() } catch (_: IOException) { null } } else null
+    59	                val updates = tickers.map { ticker -> async {
+    60	                    slots.withPermit {
+    61	                        try {
+    62	                            val official = batch.await()[ticker.symbol]
+    63	                            val old = current.snapshot.quotes[ticker.symbol]
+    64	                            val chart = when {
+    65	                                official != null && official.closes.isNotEmpty() -> official
+    66	                                quoteOnly && official != null && old?.marketTime == official.marketTime -> old
+    67	                                else -> yahoo.quote(ticker)
+    68	                            }
+    69	                            val quote = official?.copy(closes = chart?.closes.orEmpty(),
+    70	                                previous = official.previous ?: chart?.previous,
+    71	                                venue = official.venue.copy(periods = chart?.venue?.periods.orEmpty())) ?: chart
+    72	                            ticker.symbol to Result.success(quote)
+    73	                        }
+    74	                        catch (error: IOException) {
+    75	                            val official = batch.await()[ticker.symbol]
+    76	                            ticker.symbol to (official?.let { Result.success(it) } ?: Result.failure(error))
+    77	                        }
+    78	                    }
+    79	                } }.awaitAll()
+    80	                val news = headlines?.await()
+    81	                store.saveSnapshot { old ->
+    82	                    val quotes = old.quotes.toMutableMap()
+    83	                    val failed = if (only == null) mutableSetOf() else old.failed.toMutableSet()
+    84	                    updates.forEach { (symbol, result) ->
+    85	                        result.onSuccess { quote ->
+    86	                            failed.remove(symbol)
+    87	                            if (quote == null) quotes.remove(symbol) else quotes[symbol] = quote
+    88	                        }.onFailure { failed.add(symbol) }
+    89	                    }
+    90	                    Snapshot(quotes, news ?: old.news, failed, if (headlines != null) news == null else old.newsFailed,
+    91	                        if (only == null) clock.millis() else old.attempted)
+    92	                }
+    93	            }
+    94	        } finally { busy.value = false }
+    95	    }
+    96	}
+     1	package info.zhuoyin.marketviewer
+     2	
+     3	import kotlinx.serialization.Serializable
+     4	import java.util.Locale
+     5	
+     6	@Serializable
+     7	data class Ticker(val symbol: String, val name: String, val exchange: String = "",
+     8	    val exchangeCode: String = "", val assetType: String = "") : java.io.Serializable
+     9	
+    10	val defaults = listOf(
+    11	    Ticker("VOO", "Vanguard S&P 500 ETF"), Ticker("QQQ", "Invesco QQQ Trust"),
+    12	    Ticker("IBKR", "Interactive Brokers Group, Inc."), Ticker("NVDA", "NVIDIA Corporation"),
+    13	    Ticker("SPCX", "Space Exploration Technologies"), Ticker("AMD", "Advanced Micro Devices, Inc."),
+    14	    Ticker("AAPL", "Apple Inc."), Ticker("GOOG", "Alphabet Inc."), Ticker("AMZN", "Amazon.com, Inc."),
+    15	    Ticker("META", "Meta Platforms, Inc."), Ticker("TSLA", "Tesla, Inc.")
+    16	)
+    17	
+    18	@Serializable
+    19	data class Quote(val price: Double, val previous: Double?, val closes: List<Double?>, val fetched: Long, val source: String = "Yahoo Finance",
+    20	    val venue: VenueInfo = VenueInfo(), val print: SessionPrint? = null, val marketTime: Long? = null,
+    21	    val regularOpen: Double? = null, val regularHigh: Double? = null, val regularLow: Double? = null, val regularVolume: Long? = null) {
+    22	    val change get() = previous?.let { price - it }
+    23	    val percent get() = previous?.takeIf { it > 0 }?.let { (price - it) / it * 100 }
+    24	}
+    25	
+    26	@Serializable
+    27	data class Article(val title: String, val link: String, val publisher: String, val time: Long, val image: String?,
+    28	                   val symbols: List<String> = emptyList())
+    29	
+    30	@Serializable
+    31	enum class Theme(val label: String) { Light("Light"), Dark("Dark"), System("Follow System");
+    32	    fun dark(systemDark: Boolean) = this == Dark || (this == System && systemDark)
+    33	}
+    34	
+    35	enum class Schedule { None, Alarm, Periodic }
+    36	
+    37	@Serializable
+    38	enum class Interval(val minutes: Int, val label: String) {
+    39	    One(1,"1 minute"), Five(5,"5 minutes"), Fifteen(15,"15 minutes"), Thirty(30,"30 minutes"),
+    40	    Hour(60,"1 hour"), Manual(0,"Manual only");
+    41	    val schedule get() = when (minutes) {
+    42	        0 -> Schedule.None
+    43	        in 1..14 -> Schedule.Alarm
+    44	        else -> Schedule.Periodic
+    45	    }
+    46	}
+    47	@Serializable
+    48	data class Settings(val interval: Interval = Interval.Fifteen, val invert: Boolean = false, val theme: Theme = Theme.System)
+    49	
+    50	@Serializable
+    51	data class Snapshot(
+    52	    val quotes: Map<String, Quote> = emptyMap(), val news: List<Article> = emptyList(),
+    53	    val failed: Set<String> = emptySet(), val newsFailed: Boolean = false, val attempted: Long = 0
+    54	)
+    55	fun Snapshot.availableQuote(symbol: String) = quotes[symbol]?.takeIf { it.percent?.isFinite() == true }
+    56	
+    57	data class MarketState(val tickers: List<Ticker> = defaults, val settings: Settings = Settings(), val snapshot: Snapshot = Snapshot())
+    58	
+    59	fun formatPrice(price: Double?) = price?.let { String.format(Locale.US, if (it < 1) "%.4f" else "%.2f", it) } ?: "—"
+    60	fun formatChange(value: Double?, percent: Boolean): String {
+    61	    if (value == null || !value.isFinite()) return "N/A"
+    62	    return String.format(Locale.US, if (value == 0.0) "%.2f" else "%+.2f", value) + if (percent) "%" else ""
+    63	}
+
+exec
+/usr/bin/bash -lc "nl -ba src/android/app/src/main/java/info/zhuoyin/marketviewer/StockWidget.kt | sed -n '108,226p' && nl -ba src/android/app/src/main/java/info/zhuoyin/marketviewer/SessionDisplay.kt | head -200" in /home/zyin/dev/market_viewer
+ succeeded in 0ms:
+   108	    if (market.window.early && session == Session.AFTER_HOURS && cell.size != WidgetSize.Large)
+   109	        return (if (cell.size == WidgetSize.Medium) "◐ Post · Ends 5 PM" else "◐ Post · 5 PM") to ""
+   110	    return when (cell.size) {
+   111	        WidgetSize.Small -> tag to if (cell.tier == 0 || close == null) "Close" else "Close · $close"
+   112	        WidgetSize.Medium -> listOfNotNull(tag,market.widgetDate,closeDay?.let { "$it close" }).joinToString(" · ") to "$updated ↻"
+   113	        WidgetSize.Large -> listOfNotNull("Close",fullClose).joinToString(": ") to
+   114	            listOf(session.glyph,"Live",session.label.lowercase(Locale.US)).filter(String::isNotBlank).joinToString(" ")
+   115	    }
+   116	}
+   117	
+   118	open class StockWidget : AppWidgetProvider() {
+   119	    override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) = redraw(context)
+   120	    override fun onAppWidgetOptionsChanged(context: Context, manager: AppWidgetManager, id: Int, options: Bundle) = redraw(context)
+   121	    override fun onDisabled(context: Context) = redraw(context)
+   122	    private fun redraw(context: Context) {
+   123	        val app = context.applicationContext as MarketApplication
+   124	        val pending = goAsync()
+   125	        app.scope.launch {
+   126	            try {
+   127	                val state = app.store.state.first()
+   128	                WidgetRefresh.configure(app,state)
+   129	                updateAll(app, state)
+   130	            } finally { pending.finish() }
+   131	        }
+   132	    }
+   133	
+   134	    companion object {
+   135	        val providers = listOf(SmallWidget::class.java, MediumWidget::class.java, LargeWidget::class.java)
+   136	        fun ids(context: Context): List<Int> {
+   137	            val manager = AppWidgetManager.getInstance(context)
+   138	            return providers.flatMap { manager.getAppWidgetIds(ComponentName(context, it)).toList() }
+   139	        }
+   140	
+   141	        fun updateAll(context: Context, state: MarketState) {
+   142	            val manager = AppWidgetManager.getInstance(context)
+   143	            val dark = state.settings.theme.dark(context.systemDark())
+   144	            for (id in ids(context)) {
+   145	                val options = manager.getAppWidgetOptions(id)
+   146	                val width = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 132)
+   147	                val height = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 140)
+   148	                val provider = manager.getAppWidgetInfo(id)?.provider ?: continue
+   149	                val size = WidgetSize.entries[providers.indexOfFirst { it.name == provider.className }.takeIf { it >= 0 } ?: continue]
+   150	                val fallback = Cell(width, height, size)
+   151	                val views = if (Build.VERSION.SDK_INT >= 31) {
+   152	                    val sizes = options.getParcelableArrayList<SizeF>(AppWidgetManager.OPTION_APPWIDGET_SIZES).orEmpty()
+   153	                    if (sizes.isEmpty()) frame(context, id, fallback, state, dark)
+   154	                    else RemoteViews(sizes.distinct().take(16).associateWith { frame(context, id, Cell(it.width.toInt(), it.height.toInt(), size), state, dark) })
+   155	                } else frame(context, id, fallback, state, dark)
+   156	                manager.updateAppWidget(id, views)
+   157	                manager.notifyAppWidgetViewDataChanged(id, R.id.ticker_list)
+   158	            }
+   159	        }
+   160	
+   161	        fun frame(context: Context, id: Int?, cell: Cell, state: MarketState, dark: Boolean): RemoteViews {
+   162	            val p = Palette(dark)
+   163	            return RemoteViews(context.packageName, R.layout.widget).apply {
+   164	                setInt(R.id.card, "setBackgroundResource", if (dark) R.drawable.widget_dark else R.drawable.widget_light)
+   165	                // Round once per rendered row, just as ListView does at fractional densities.
+   166	                val clock = (context.applicationContext as MarketApplication).clock
+   167	                val market = state.headerSchedule(clock)
+   168	                val caption = if (market.showWidgetCaption) cell.captionHeight else 0
+   169	                val visibility = if (caption > 0) View.VISIBLE else View.GONE
+   170	                setViewVisibility(R.id.caption_bar,visibility)
+   171	                setViewVisibility(R.id.caption_rule,visibility)
+   172	                val top = context.px(cell.top)
+   173	                val rowsHeight = cell.visibleRows * context.px(cell.rowHeight(caption))
+   174	                val bottom = (context.px(cell.height) - top - context.px(cell.headerHeight) - context.px(caption) - (if (caption > 0) context.px(1) else 0) - rowsHeight).coerceAtLeast(0)
+   175	                setViewPadding(R.id.content, context.px(cell.horizontal), top, context.px(cell.horizontal), bottom)
+   176	                setViewVisibility(R.id.header, if (cell.header) View.VISIBLE else View.GONE)
+   177	                setViewVisibility(R.id.header_rule, if (cell.header) View.VISIBLE else View.GONE)
+   178	                setInt(R.id.header_rule, "setBackgroundColor", p.divider)
+   179	                for (indicator in listOf(R.id.short_indicator, R.id.tall_indicator)) {
+   180	                    val show = state.tickers.size > cell.visibleRows && ((indicator == R.id.tall_indicator) == cell.header)
+   181	                    setViewVisibility(indicator, if (show) View.VISIBLE else View.GONE)
+   182	                    setImageViewResource(indicator, if (dark) R.drawable.thumb_dark else R.drawable.thumb_light)
+   183	                }
+   184	                setTextViewText(R.id.date,market?.widgetDate ?: clock.instant().atZone(eastern).format(monthDay))
+   185	                val close = state.tickers.mapNotNull { state.snapshot.quotes[it.symbol]?.marketTime }.maxOrNull()
+   186	                val (left,right) = widgetCaption(cell,market,close,updated(state))
+   187	                setTextViewText(R.id.caption_left,left)
+   188	                setTextViewText(R.id.caption_right,right)
+   189	                setTextColor(R.id.caption_left,if (cell.header || market == null) p.secondary else market.session.tint(p))
+   190	                setTextColor(R.id.caption_right,if (cell.header && market != null) market.session.tint(p) else p.secondary)
+   191	                setInt(R.id.caption_bar,"setMinimumHeight",context.px(cell.captionHeight))
+   192	                setInt(R.id.caption_rule,"setBackgroundColor",p.divider)
+   193	                setTextViewText(R.id.timestamp, if (cell.compact) "" else updated(state))
+   194	                setTextColor(R.id.widget_title, p.text)
+   195	                val session = market?.session
+   196	                setViewVisibility(R.id.session_tag, if (market.showWidgetCaption) View.VISIBLE else View.GONE)
+   197	                if (session != null) {
+   198	                    val early = market.window.early && session in setOf(Session.REGULAR,Session.PRE_MARKET)
+   199	                    val tag = if (early) market.timeLabel(market.window.close,"h:mm a") else if (!session.active) (if (session == Session.PAUSED) "Paused" else "Closed")
+   200	                        else if (cell.tier < 3) session.glyph else "${session.glyph} ${session.label}"
+   201	                    setTextViewText(R.id.session_tag,tag)
+   202	                    setTextColor(R.id.session_tag,session.tint(p))
+   203	                    setInt(R.id.session_tag,"setBackgroundResource",R.drawable.session_tag)
+   204	                }
+   205	                listOf(R.id.date, R.id.timestamp).forEach { setTextColor(it, p.secondary) }
+   206	                setInt(R.id.refresh, "setColorFilter", p.secondary)
+   207	                if (id == null) return@apply
+   208	                setOnClickPendingIntent(R.id.caption_bar, WidgetRefresh.action(context, WidgetRefresh.MANUAL))
+   209	                setOnClickPendingIntent(R.id.refresh, WidgetRefresh.action(context, WidgetRefresh.MANUAL))
+   210	                val adapter = Intent(context, TickerService::class.java).apply {
+   211	                    data = Uri.parse("marketviewer://widget/$id/${cell.width}/${cell.height}/$dark/${state.settings.invert}")
+   212	                    putExtra("size", cell.size.name); putExtra("width", cell.width); putExtra("height", cell.height); putExtra("dark", dark)
+   213	                }
+   214	                setRemoteAdapter(R.id.ticker_list, adapter)
+   215	                val flags = PendingIntent.FLAG_UPDATE_CURRENT or (if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0)
+   216	                // Keep a footer refresh out of the app task so finishing returns to the launcher.
+   217	                val tap = Intent(context, WidgetTapActivity::class.java)
+   218	                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_MULTIPLE_TASK)
+   219	                setPendingIntentTemplate(R.id.ticker_list, PendingIntent.getActivity(context, id, tap, flags))
+   220	            }
+   221	        }
+   222	
+   223	        fun row(context: Context, cell: Cell, state: MarketState, dark: Boolean, position: Int): RemoteViews {
+   224	            val p = Palette(dark)
+   225	            val ticker = state.tickers.getOrNull(position)
+   226	            if (ticker == null) return RemoteViews(context.packageName, R.layout.widget_footer).apply {
+     1	package info.zhuoyin.marketviewer
+     2	
+     3	import androidx.compose.foundation.background
+     4	import androidx.compose.foundation.border
+     5	import androidx.compose.foundation.layout.*
+     6	import androidx.compose.foundation.shape.CircleShape
+     7	import androidx.compose.foundation.shape.RoundedCornerShape
+     8	import androidx.compose.runtime.*
+     9	import androidx.compose.material3.Icon
+    10	import androidx.compose.ui.res.painterResource
+    11	import androidx.compose.ui.Alignment
+    12	import androidx.compose.ui.Modifier
+    13	import androidx.compose.ui.graphics.Color
+    14	import androidx.compose.ui.text.font.FontWeight
+    15	import androidx.compose.ui.unit.*
+    16	import java.time.Clock
+    17	import java.time.Instant
+    18	import java.time.format.DateTimeFormatter
+    19	import java.util.Locale
+    20	import kotlinx.coroutines.delay
+    21	
+    22	internal val LocalMarketClock = staticCompositionLocalOf { Clock.systemUTC() }
+    23	@Composable internal fun displayClock(): Clock {
+    24	    val clock = LocalMarketClock.current
+    25	    val instant by produceState(clock.instant(),clock) {
+    26	        while (true) {
+    27	            value = clock.instant()
+    28	            delay(60_000 - clock.millis().mod(60_000L))
+    29	        }
+    30	    }
+    31	    return Clock.fixed(maxOf(instant,clock.instant()),clock.zone)
+    32	}
+    33	
+    34	internal val Session.glyph get() = when (this) {
+    35	    Session.OVERNIGHT -> "☾"
+    36	    Session.PRE_MARKET -> "☀"
+    37	    Session.AFTER_HOURS -> "◐"
+    38	    else -> ""
+    39	}
+    40	
+    41	internal data class SessionColors(val text: Int,val background: Int,val border: Int,val chart: Int,val divider: Int)
+    42	
+    43	private val darkSessionColors = mapOf(
+    44	    Session.OVERNIGHT to SessionColors(0xff9e9bff.toInt(),0x295e5ce6.toInt(),0x407d7aff.toInt(),0x145e5ce6.toInt(),0x4d7d7aff.toInt()),
+    45	    Session.PRE_MARKET to SessionColors(0xff64d2ff.toInt(),0x2432ade6.toInt(),0x405ac8fa.toInt(),0x1232ade6.toInt(),0x4d64d2ff.toInt()),
+    46	    Session.AFTER_HOURS to SessionColors(0xffbf94ff.toInt(),0x24a277ff.toInt(),0x40a277ff.toInt(),0x14a277ff.toInt(),0x4da277ff.toInt()),
+    47	    Session.PAUSED to SessionColors(0xffffb340.toInt(),0x24ff9f0a.toInt(),0x40ff9f0a.toInt(),0x40ff9f0a.toInt(),0x38ffffff.toInt()),
+    48	    Session.CLOSED_WEEKEND to SessionColors(0xffaeaeb2.toInt(),0xff2c2c2e.toInt(),0x14ffffff.toInt(),0x14ffffff.toInt(),0x14ffffff.toInt()),
+    49	)
+    50	
+    51	private val lightSessionColors = mapOf(
+    52	    Session.OVERNIGHT to SessionColors(0xff4338ca.toInt(),0x144845c7.toInt(),0x334845c7.toInt(),0x0f4845c7.toInt(),0x404845c7.toInt()),
+    53	    Session.PRE_MARKET to SessionColors(0xff006b9a.toInt(),0x140071a4.toInt(),0x330071a4.toInt(),0x0d0071a4.toInt(),0x400071a4.toInt()),
+    54	    Session.AFTER_HOURS to SessionColors(0xff6001d2.toInt(),0x146001d2.toInt(),0x336001d2.toInt(),0x0f6001d2.toInt(),0x406001d2.toInt()),
+    55	    Session.PAUSED to SessionColors(0xff8a5a00.toInt(),0x1a9a6700.toInt(),0x339a6700.toInt(),0x339a6700.toInt(),0x33000000.toInt()),
+    56	    Session.CLOSED_WEEKEND to SessionColors(0xff5a5a5e.toInt(),0xffefeff4.toInt(),0x0f000000.toInt(),0x0f000000.toInt(),0x0f000000.toInt()),
+    57	)
+    58	
+    59	internal fun Session.colors(p: Palette): SessionColors {
+    60	    val colors = if (p.dark) darkSessionColors else lightSessionColors
+    61	    return colors[this] ?: colors.getValue(Session.CLOSED_WEEKEND)
+    62	}
+    63	internal fun Session.tint(p: Palette) = colors(p).text
+    64	
+    65	internal val Session.icon: Int? get() = when (this) {
+    66	    Session.OVERNIGHT -> R.drawable.session_overnight
+    67	    Session.PRE_MARKET -> R.drawable.session_pre_market
+    68	    Session.AFTER_HOURS -> R.drawable.session_after_hours
+    69	    else -> null
+    70	}
+    71	
+    72	@Composable internal fun SessionIcon(session: Session,size: Dp) {
+    73	    session.icon?.let { Icon(painterResource(it),null,Modifier.size(size),tint = Color(session.tint(LocalPalette.current))) }
+    74	}
+    75	
+    76	internal fun MarketSchedule.timeLabel(time: Long = now.toEpochSecond(), pattern: String = "h:mm a z") =
+    77	    Instant.ofEpochSecond(time).atZone(venue.zone).format(DateTimeFormatter.ofPattern(pattern,Locale.US))
+    78	
+    79	internal fun Quote?.activePrint(schedule: MarketSchedule?) = this?.print?.takeIf {
+    80	    schedule != null && it.session == schedule.session && schedule.accepts(it.time,it.session)
+    81	}
+    82	
+    83	internal fun MarketState.headerSchedule(clock: Clock): MarketSchedule? {
+    84	    val markets = tickers.mapNotNull { marketSchedule(it,snapshot.quotes[it.symbol]?.venue ?: VenueInfo(),clock) }
+    85	    return markets.firstOrNull { it.venue.kind == CalendarKind.US } ?: markets.firstOrNull()
+    86	}
+    87	
+    88	@Composable internal fun SessionChip(session: Session, label: String = session.label) {
+    89	    val p = LocalPalette.current
+    90	    val colors = (if (label == "Market closed") Session.CLOSED_WEEKEND else session).colors(p)
+    91	    val tint = colors.text
+    92	    val shape = RoundedCornerShape(6.dp)
+    93	    Row(Modifier.height(20.dp).background(Color(colors.background),shape).border(.5.dp,Color(colors.border),shape)
+    94	        .padding(horizontal = 7.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+    95	        SessionIcon(session,10.dp)
+    96	        Label(label,11,tint,weight = FontWeight.SemiBold)
+    97	    }
+    98	}
+    99	
+   100	@OptIn(ExperimentalLayoutApi::class)
+   101	@Composable internal fun SessionHeader(schedule: MarketSchedule, print: SessionPrint?, price: Double?, invert: Boolean) {
+   102	    val p = LocalPalette.current
+   103	    val session = schedule.session
+   104	    if (session != Session.REGULAR) FlowRow(Modifier.padding(top = 7.dp),
+   105	        horizontalArrangement = Arrangement.spacedBy(5.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+   106	        SessionChip(session,if (session.active) session.label else "Market closed")
+   107	        if (!session.active) {
+   108	            Label("${schedule.closedReason} · ${schedule.timeLabel()}",12,p.secondary)
+   109	        }
+   110	        else if (print != null) {
+   111	            Label(formatPrice(print.price),13,p.text,weight = FontWeight.SemiBold)
+   112	            val delta = price?.let { print.price-it } ?: print.change
+   113	            val percent = price?.takeIf { it > 0 }?.let { 100*(print.price-it)/it } ?: print.percent
+   114	            if (delta != null && percent != null) Label("${formatChange(delta,false)} (${formatChange(percent,true)})",
+   115	                13,p.market(delta,invert).stroke,weight = FontWeight.SemiBold)
+   116	            Label("· ${schedule.timeLabel(print.time)}",12,p.secondary)
+   117	        } else Label(if (session == Session.OVERNIGHT) "No overnight trades yet · ${schedule.timeLabel()}" else "Awaiting quote",12,p.secondary)
+   118	    }
+   119	    if (schedule.window.early && session in setOf(Session.PRE_MARKET,Session.REGULAR)) {
+   120	        val chip = RoundedCornerShape(6.dp)
+   121	        val gold = if (p.dark) 0xffffd60a.toInt() else 0xff8a5a00.toInt()
+   122	        Label("Early close ${schedule.timeLabel(schedule.window.close,"h:mm a")}",11,gold,
+   123	            Modifier.padding(top = 4.dp).background(Color(if (p.dark) 0xff2c2210 else 0xfffff7e6),chip)
+   124	                .border(.5.dp,Color(gold).copy(alpha = .25f),chip).padding(horizontal = 7.dp,vertical = 3.dp))
+   125	    }
+   126	    if (schedule.window.early && session == Session.REGULAR)
+   127	        Label("Closes ${schedule.timeLabel(schedule.window.close,"h:mm a")} · Post ends ${schedule.timeLabel(schedule.window.end,"h:mm a")}",12,p.secondary)
+   128	    schedule.detailDayLine?.let { text ->
+   129	        Row(Modifier.padding(top = 5.dp),verticalAlignment = Alignment.CenterVertically,horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+   130	            Spacer(Modifier.size(5.dp).background(Color(session.tint(p)),CircleShape))
+   131	            Label(text,12,p.secondary,lines = 2)
+   132	        }
+   133	    }
+   134	}
+
+exec
+/usr/bin/bash -lc "nl -ba src/android/app/src/main/java/info/zhuoyin/marketviewer/MainActivity.kt | sed -n '60,104p' && nl -ba src/android/app/src/main/AndroidManifest.xml | tail -64 && nl -ba tests/android/unit/ScheduleTest.kt | sed -n '1,30p;142,199p' && nl -ba src/android/version.txt" in /home/zyin/dev/market_viewer
+ succeeded in 0ms:
+    60	            }
+    61	        }
+    62	    }
+    63	}
+    64	
+    65	@Composable
+    66	private fun MarketScreen(app: MarketApplication, state: MarketState) {
+    67	    val p = LocalPalette.current
+    68	    var page by rememberSaveable { mutableStateOf("Stocks") }
+    69	    var edit by rememberSaveable { mutableStateOf(false) }
+    70	    var restore by rememberSaveable { mutableStateOf(false) }
+    71	    val scope = rememberCoroutineScope()
+    72	    val snack = remember { SnackbarHostState() }
+    73	    val busy by app.busy.collectAsStateWithLifecycle()
+    74	    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    75	    val interval = state.settings.interval
+    76	    LaunchedEffect(lifecycle, interval, state.tickers) {
+    77	        if (interval != Interval.Manual) lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+    78	            while (true) {
+    79	                val due = refreshDue(app.store.state.first(),app.clock,false)
+    80	                delay((due - app.clock.millis()).coerceAtLeast(0L))
+    81	                app.refresh(scheduled = true)
+    82	            }
+    83	        }
+    84	    }
+    85	    val refresh: () -> Unit = { if (!app.busy.value) scope.launch { app.refresh() }; Unit }
+    86	    var detail by rememberSaveable { mutableStateOf<Ticker?>(null) }
+    87	    val list = androidx.compose.foundation.lazy.rememberLazyListState()
+    88	    val focus = androidx.compose.ui.platform.LocalFocusManager.current
+    89	    val openDetail: (Ticker) -> Unit = { focus.clearFocus(); detail = it }
+    90	    BackHandler(detail == null && (page != "Stocks" || edit)) { if (page != "Stocks") page = "Stocks" else edit = false }
+    91	    Box(Modifier.fillMaxSize().background(Color(if (page == "Settings") p.grouped else p.canvas))
+    92	        .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)), contentAlignment = Alignment.TopCenter) {
+    93	        Box(Modifier.widthIn(max = 600.dp).fillMaxSize()) {
+    94	            Box(if (page == "Stocks" && detail == null) Modifier else Modifier.clearAndSetSemantics {}) {
+    95	                StockList(state, list, openDetail, busy, edit, snack, refresh, { page = it }, { edit = !edit }, { restore = true }) { ticker ->
+    96	                    val index = state.tickers.indexOf(ticker)
+    97	                    scope.launch {
+    98	                        app.store.editList { list -> list.filterNot { it.symbol == ticker.symbol } }
+    99	                        snack.currentSnackbarData?.dismiss()
+   100	                        if (snack.showSnackbar("Removed ${ticker.symbol}", "Undo", duration = SnackbarDuration.Short) == SnackbarResult.ActionPerformed)
+   101	                            app.store.editList { list -> list.toMutableList().apply { add(index.coerceIn(0, size), ticker) } }
+   102	                    }
+   103	                }
+   104	            }
+     1	<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+     2	    <uses-permission android:name="android.permission.INTERNET" />
+     3	    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
+     4	    <application android:name=".MarketApplication" android:theme="@android:style/Theme.Material.Light.NoActionBar" android:label="@string/app_name" android:icon="@drawable/market_icon" android:allowBackup="false" android:supportsRtl="true">
+     5	        <activity android:name=".MainActivity" android:exported="true">
+     6	            <intent-filter>
+     7	                <action android:name="android.intent.action.MAIN"/>
+     8	                <category android:name="android.intent.category.LAUNCHER"/>
+     9	            </intent-filter>
+    10	        </activity>
+    11	        <receiver android:name=".SmallWidget" android:label="@string/small" android:exported="false">
+    12	            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
+    13	            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_small"/>
+    14	        </receiver>
+    15	        <receiver android:name=".MediumWidget" android:label="@string/medium" android:exported="false">
+    16	            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
+    17	            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_medium"/>
+    18	        </receiver>
+    19	        <receiver android:name=".LargeWidget" android:label="@string/large" android:exported="false">
+    20	            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
+    21	            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_large"/>
+    22	        </receiver>
+    23	        <service android:name=".TickerService" android:exported="false" android:permission="android.permission.BIND_REMOTEVIEWS"/>
+    24	        <receiver android:name=".RefreshReceiver" android:exported="false">
+    25	            <intent-filter>
+    26	                <action android:name="android.intent.action.BOOT_COMPLETED"/>
+    27	                <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>
+    28	            </intent-filter>
+    29	        </receiver>
+    30	        <activity android:name=".WidgetTapActivity" android:taskAffinity="" android:exported="false" android:excludeFromRecents="true" android:theme="@android:style/Theme.NoDisplay"/>
+    31	    </application>
+    32	</manifest>
+     1	package info.zhuoyin.marketviewer
+     2	
+     3	import java.time.*
+     4	import org.junit.Assert.*
+     5	import org.junit.Test
+     6	
+     7	class ScheduleTest {
+     8	    private fun clock(at: String) = Clock.fixed(LocalDateTime.parse(at).atZone(eastern).toInstant(),eastern)
+     9	    private fun schedule(at: String, code: String = "NMS") =
+    10	        requireNotNull(marketSchedule(Ticker("TEST",""),VenueInfo(code,"EQUITY"),clock(at)))
+    11	    private fun assertResume(m: MarketSchedule, at: String) = assertEquals(clock(at).instant().epochSecond,m.nextOpen)
+    12	
+    13	    @Test fun sundayNightAndMondayMorningShareMondayDate() {
+    14	        for (at in listOf("2026-12-06T21:00","2026-12-06T23:59","2026-12-07T00:00","2026-12-07T03:54:59")) {
+    15	            val m = schedule(at)
+    16	            assertEquals(Session.OVERNIGHT,m.session)
+    17	            assertEquals(LocalDate.parse("2026-12-07"),m.tradeDate)
+    18	            assertEquals(clock("2026-12-06T21:00").instant().epochSecond,m.window.start)
+    19	            assertEquals(clock("2026-12-07T20:00").instant().epochSecond,m.window.end)
+    20	        }
+    21	    }
+    22	
+    23	    @Test fun nasdaqHandoffRetainsOvernightLabelAndRejectsLateNasdaqTrades() {
+    24	        val m = schedule("2026-12-07T03:55")
+    25	        assertEquals(Session.OVERNIGHT,m.session)
+    26	        assertEquals(m.now.toEpochSecond(),m.window.overnightEnd)
+    27	        assertFalse(m.accepts(m.window.overnightEnd,Session.OVERNIGHT))
+    28	        val arca = schedule("2026-12-07T03:59:59","PCX")
+    29	        assertTrue(arca.accepts(arca.now.toEpochSecond(),Session.OVERNIGHT))
+    30	        for (code in listOf("PCX","NMS")) assertEquals(Session.PRE_MARKET,schedule("2026-12-07T04:00",code).session)
+   142	    }
+   143	
+   144	    @Test fun dstUsesEasternWallTimeAndKeepsTheMondayTradeDate() {
+   145	        val summer = schedule("2027-03-14T21:00")
+   146	        assertEquals(Session.OVERNIGHT,summer.session)
+   147	        assertEquals(Instant.parse("2027-03-15T01:00:00Z").epochSecond,summer.window.start)
+   148	        assertEquals(LocalDate.parse("2027-03-15"),summer.tradeDate)
+   149	    }
+   150	
+   151	    @Test fun refreshSleepsUntilOpenAfterFinalSettlement() {
+   152	        fun due(at: String, last: String, widget: Boolean = false): Long {
+   153	            val state = MarketState(listOf(Ticker("NVDA","")),Settings(interval = Interval.One),
+   154	                Snapshot(attempted = clock(last).millis()))
+   155	            return refreshDue(state,clock(at),widget)
+   156	        }
+   157	        assertEquals(clock("2026-12-07T20:02").millis(),due("2026-12-07T20:00","2026-12-07T19:59"))
+   158	        assertEquals(clock("2026-12-07T21:00").millis(),due("2026-12-07T20:30","2026-12-07T20:02"))
+   159	        assertEquals(clock("2026-12-06T21:06").millis(),due("2026-12-06T21:05","2026-12-06T21:05"))
+   160	        assertEquals(clock("2026-12-06T21:10").millis(),due("2026-12-06T21:05","2026-12-06T21:05",true))
+   161	        assertEquals(clock("2027-01-18T21:00").millis(),due("2027-01-17T22:00","2027-01-15T20:02"))
+   162	    }
+   163	}
+     1	0.1.3
+
+exec
+/usr/bin/bash -lc "python - <<'PY'
+from urllib.request import urlopen
+from io import BytesIO
+from zipfile import ZipFile
+u='https://dl.google.com/dl/android/maven2/androidx/work/work-runtime/2.10.0/work-runtime-2.10.0-sources.jar'
+z=ZipFile(BytesIO(urlopen(u,timeout=12).read()))
+for name in z.namelist():
+ if any(name.endswith('/'+f) for f in ['WorkSpec.kt','WorkerWrapper.kt','PeriodicWorkRequest.kt','SystemJobInfoConverter.java','ExistingPeriodicWorkPolicy.kt','WorkRequest.kt']):
+  print(name)
+  lines=z.read(name).decode().splitlines()
+  for i,s in enumerate(lines,1):
+   if any(x in s for x in ['setPeriodic(', 'intervalDuration - flexDuration','periodCount == 0','lastEnqueueTime + intervalDuration','setLastEnqueueTime(', 'setMinimumLatency','EnqueueTime','minimumLatency', 'preserve','MIN_PERIODIC_FLEX_MILLIS:','initialDelay: Long =','calculateNextRunTime()', 'incrementPeriodCount','setOverrideDeadline']): print(i,s.strip())
+PY" in /home/zyin/dev/market_viewer
+ succeeded in 114ms:
+androidx/work/ExistingPeriodicWorkPolicy.kt
+34 "Also it preserves original enqueue time, so unlike REPLACE period isn't reset. " +
+35 "If you want to preserve previous behavior, CANCEL_AND_REENQUEUE should be used.",
+50 * It preserves enqueue time, e.g. if a work was run 3 hours ago and had 8 hours long period,
+androidx/work/PeriodicWorkRequest.kt
+76 workSpec.setPeriodic(repeatIntervalTimeUnit.toMillis(repeatInterval))
+97 workSpec.setPeriodic(repeatIntervalTimeUnit.toMillis(repeatInterval))
+117 workSpec.setPeriodic(repeatInterval.toMillisCompat())
+137 workSpec.setPeriodic(repeatInterval.toMillisCompat())
+168 workSpec.setPeriodic(
+202 workSpec.setPeriodic(
+233 workSpec.setPeriodic(repeatInterval.toMillisCompat(), flexInterval.toMillisCompat())
+261 workSpec.setPeriodic(repeatInterval.toMillisCompat(), flexInterval.toMillisCompat())
+290 * the override schedule will be delayed to preserve the minimum spacing. This restriction
+androidx/work/WorkRequest.kt
+326 * @param lastEnqueueTime The enqueue time in `timeUnit` units
+332 fun setLastEnqueueTime(lastEnqueueTime: Long, timeUnit: TimeUnit): B {
+333 workSpec.lastEnqueueTime = timeUnit.toMillis(lastEnqueueTime)
+androidx/work/impl/WorkerWrapper.kt
+173 if (now < workSpec.calculateNextRunTime()) {
+257 // Historical behavior that we are trying to preserve is that
+360 // We want to preserve time when work was enqueued so just explicitly set enqueued
+376 resetPeriodic()
+386 resetPeriodic()
+435 workSpecDao.setLastEnqueueTime(workSpecId, clock.currentTimeMillis())
+445 private fun resetPeriodic(): Boolean {
+446 // The system clock may have been changed such that the lastEnqueueTime was in the past.
+449 // PeriodicWork in the future. This happens in calculateNextRunTime() in WorkSpec.
+450 workSpecDao.setLastEnqueueTime(workSpecId, clock.currentTimeMillis())
+457 workSpecDao.incrementPeriodCount(workSpecId)
+479 workSpecDao.setLastEnqueueTime(dependentWorkId, currentTimeMillis)
+androidx/work/impl/background/systemjob/SystemJobInfoConverter.java
+100 long nextRunTime = workSpec.calculateNextRunTime();
+106 // always setMinimumLatency to make sure we have at least one constraint.
+108 builder.setMinimumLatency(offset);
+112 builder.setMinimumLatency(offset);
+androidx/work/impl/model/WorkSpec.kt
+52 @JvmField @ColumnInfo(name = "initial_delay") var initialDelay: Long = 0,
+70 var lastEnqueueTime: Long = NOT_ENQUEUED,
+161 lastEnqueueTime = other.lastEnqueueTime,
+200 fun setPeriodic(intervalDuration: Long) {
+209 setPeriodic(
+221 fun setPeriodic(intervalDuration: Long, flexDuration: Long) {
+276 fun calculateNextRunTime(): Long {
+282 lastEnqueueTime = lastEnqueueTime,
+312 @ColumnInfo(name = "initial_delay") val initialDelay: Long = 0,
+321 @ColumnInfo(name = "last_enqueue_time") var lastEnqueueTime: Long = 0,
+384 lastEnqueueTime = lastEnqueueTime,
+410 lastEnqueueTime: Long,
+420 return if (periodCount == 0) nextScheduleTimeOverride
+423 lastEnqueueTime + MIN_PERIODIC_INTERVAL_MILLIS
+430 lastEnqueueTime + delay.coerceAtMost(WorkRequest.MAX_BACKOFF_MILLIS)
+435 if (periodCount == 0) lastEnqueueTime + initialDelay
+436 else lastEnqueueTime + intervalDuration
+441 if (isFlexApplicable && periodCount == 0) {
+444 schedule += (intervalDuration - flexDuration)
+448 } else if (lastEnqueueTime == NOT_ENQUEUED) {
+452 lastEnqueueTime + initialDelay
+
+web search: 
+exec
+/usr/bin/bash -lc "rg -n 'fun updated|attempted|fetched|timeLabel\\(' src/android/app/src/main/java/info/zhuoyin/marketviewer/StockWidget.kt && rg -n 'fun sessionQuotes|session.active|activePrint' src/android/app/src/main/java/info/zhuoyin/marketviewer/{Yahoo,SessionQuotes,FallbackSources}.kt && nl -ba src/android/app/src/main/java/info/zhuoyin/marketviewer/StockWidget.kt | sed -n '218,264p' && rg -n 'Periodic|chained|WorkManager' docs/design/sessions.md tests/android/unit" in /home/zyin/dev/market_viewer
+ succeeded in 0ms:
+55:private fun updated(state: MarketState): String = state.snapshot.quotes.filterKeys { key -> state.tickers.any { it.symbol == key } }
+56:    .values.maxOfOrNull(Quote::fetched)?.let { Instant.ofEpochMilli(it).atZone(eastern).format(DateTimeFormatter.ofPattern("h:mm a",Locale.US)) }.orEmpty()
+88:    val close = closeTime?.let { market.timeLabel(it,"MMM d") }
+89:    val fullClose = closeTime?.let { market.timeLabel(it,"EEE MMM d") }
+90:    val closeDay = closeTime?.let { market.timeLabel(it,"EEE") }
+96:            (market.nextOpen?.let { market.timeLabel(it,"EEE") } != "Sun")
+105:        val end = market.timeLabel(market.window.close,"h:mm a")
+199:                    val tag = if (early) market.timeLabel(market.window.close,"h:mm a") else if (!session.active) (if (session == Session.PAUSED) "Paused" else "Closed")
+src/android/app/src/main/java/info/zhuoyin/marketviewer/Yahoo.kt:66:    suspend fun sessionQuotes(tickers: List<Ticker>, clock: Clock): Map<String,Quote> = emptyMap()
+src/android/app/src/main/java/info/zhuoyin/marketviewer/Yahoo.kt:140:    override suspend fun sessionQuotes(tickers: List<Ticker>, clock: Clock): Map<String,Quote> = withContext(Dispatchers.IO) {
+   218	                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_MULTIPLE_TASK)
+   219	                setPendingIntentTemplate(R.id.ticker_list, PendingIntent.getActivity(context, id, tap, flags))
+   220	            }
+   221	        }
+   222	
+   223	        fun row(context: Context, cell: Cell, state: MarketState, dark: Boolean, position: Int): RemoteViews {
+   224	            val p = Palette(dark)
+   225	            val ticker = state.tickers.getOrNull(position)
+   226	            if (ticker == null) return RemoteViews(context.packageName, R.layout.widget_footer).apply {
+   227	                setInt(R.id.footer, "setMinimumHeight", context.px(if (cell.compact) 28 else 30))
+   228	                setTextColor(R.id.footer, p.secondary)
+   229	                val session = state.headerSchedule((context.applicationContext as MarketApplication).clock)?.session
+   230	                setTextViewText(R.id.footer, if (session == Session.CLOSED_WEEKEND || session == Session.CLOSED_HOLIDAY) "Closed · ${updated(state)} ↻" else if (cell.compact) "${updated(state)} ↻" else "Updated ${updated(state)} · Tap to refresh ↻")
+   231	                setOnClickFillInIntent(R.id.footer, Intent().putExtra("refresh", true))
+   232	            }
+   233	            val quote = state.snapshot.availableQuote(ticker.symbol)
+   234	            val color = p.market(quote?.percent, state.settings.invert)
+   235	            val regularCap = when (color.family) {
+   236	                "green" -> if (dark) R.drawable.cap_dark_green else R.drawable.cap_light_green
+   237	                "red" -> if (dark) R.drawable.cap_dark_red else R.drawable.cap_light_red
+   238	                else -> if (dark) R.drawable.cap_dark_neutral else R.drawable.cap_light_neutral
+   239	            }
+   240	            val cap = when {
+   241	                !cell.compact -> regularCap
+   242	                quote == null && cell.tier == 0 -> 0
+   243	                color.family == "green" -> if (dark) R.drawable.small_dark_green else R.drawable.small_light_green
+   244	                color.family == "red" -> if (dark) R.drawable.small_dark_red else R.drawable.small_light_red
+   245	                else -> if (dark) R.drawable.small_dark_neutral else R.drawable.small_light_neutral
+   246	            }
+   247	            return RemoteViews(context.packageName, R.layout.widget_row).apply {
+   248	                val clock = (context.applicationContext as MarketApplication).clock
+   249	                val caption = if (state.headerSchedule(clock).showWidgetCaption) cell.captionHeight else 0
+   250	                setInt(R.id.columns, "setMinimumHeight", context.px(cell.rowHeight(caption)) - (context.resources.displayMetrics.density * .5f).roundToInt().coerceAtLeast(1))
+   251	                setInt(R.id.rule, "setBackgroundColor", p.divider)
+   252	                setViewVisibility(R.id.rule, if (cell.header && position == state.tickers.lastIndex) View.INVISIBLE else View.VISIBLE)
+   253	                val schedule = marketSchedule(ticker,quote?.venue ?: VenueInfo(),clock)
+   254	                val print = quote.activePrint(schedule)
+   255	                val session = print?.session
+   256	                val extendedLine = print != null && cell.size != WidgetSize.Small
+   257	                setViewVisibility(R.id.session_glyph,if (cell.size == WidgetSize.Small && session != null) View.VISIBLE else View.GONE)
+   258	                session?.icon?.let { icon ->
+   259	                    setImageViewResource(R.id.session_glyph,icon)
+   260	                    setInt(R.id.session_glyph,"setColorFilter",session.tint(p))
+   261	                }
+   262	                setTextViewText(R.id.symbol, ticker.symbol)
+   263	                setTextViewText(R.id.company, if (print != null && extendedLine)
+   264	                    extendedWidgetLine(print,quote,cell,p,state.settings.invert) else ticker.name)
+tests/android/unit/MarketTest.kt:107:        assertEquals(listOf(Schedule.Alarm,Schedule.Alarm,Schedule.Periodic,Schedule.Periodic,Schedule.Periodic,Schedule.None),
+
+exec
+/usr/bin/bash -lc "python - <<'PY'
+from urllib.request import urlopen
+from zipfile import ZipFile
+from io import BytesIO
+z=ZipFile(BytesIO(urlopen('https://dl.google.com/dl/android/maven2/androidx/work/work-runtime/2.10.0/work-runtime-2.10.0-sources.jar',timeout=12).read()))
+for suffix,ranges in [('PeriodicWorkRequest.kt',[(67,77),(348,404)]),('WorkSpec.kt',[(200,216),(431,447)]),('WorkerWrapper.kt',[(370,380),(445,461)]),('SystemJobInfoConverter.java',[(97,119)]),('ExistingPeriodicWorkPolicy.kt',[(44,67)])]:
+ name=next(x for x in z.namelist() if x.endswith('/'+suffix));lines=z.read(name).decode().splitlines(); print(name)
+ for a,b in ranges:
+  for i in range(a,min(b,len(lines))+1): print(i,lines[i-1].strip())
+PY" in /home/zyin/dev/market_viewer
+ succeeded in 0ms:
+androidx/work/PeriodicWorkRequest.kt
+67 * @param workerClass The [ListenableWorker] class to run for this work
+68 * @param repeatInterval The repeat interval in `repeatIntervalTimeUnit` units
+69 * @param repeatIntervalTimeUnit The [TimeUnit] for `repeatInterval`
+70 */
+71 constructor(
+72 workerClass: Class<out ListenableWorker?>,
+73 repeatInterval: Long,
+74 repeatIntervalTimeUnit: TimeUnit
+75 ) : super(workerClass) {
+76 workSpec.setPeriodic(repeatIntervalTimeUnit.toMillis(repeatInterval))
+77 }
+348 /** The minimum interval duration for [PeriodicWorkRequest] (in milliseconds). */
+349 @SuppressLint("MinMaxConstant")
+350 const val MIN_PERIODIC_INTERVAL_MILLIS = 15 * 60 * 1000L // 15 minutes.
+351 
+352 /** The minimum flex duration for [PeriodicWorkRequest] (in milliseconds). */
+353 @SuppressLint("MinMaxConstant")
+354 const val MIN_PERIODIC_FLEX_MILLIS = 5 * 60 * 1000L // 5 minutes.
+355 }
+356 }
+357 
+358 /**
+359 * Creates a [PeriodicWorkRequest.Builder] with a given [ListenableWorker].
+360 *
+361 * @param repeatInterval @see [androidx.work.PeriodicWorkRequest.Builder]
+362 * @param repeatIntervalTimeUnit @see [androidx.work.PeriodicWorkRequest.Builder]
+363 */
+364 public inline fun <reified W : ListenableWorker> PeriodicWorkRequestBuilder(
+365 repeatInterval: Long,
+366 repeatIntervalTimeUnit: TimeUnit
+367 ): PeriodicWorkRequest.Builder {
+368 return PeriodicWorkRequest.Builder(W::class.java, repeatInterval, repeatIntervalTimeUnit)
+369 }
+370 
+371 /**
+372 * Creates a [PeriodicWorkRequest.Builder] with a given [ListenableWorker].
+373 *
+374 * @param repeatInterval @see [androidx.work.PeriodicWorkRequest.Builder]
+375 */
+376 @RequiresApi(26)
+377 public inline fun <reified W : ListenableWorker> PeriodicWorkRequestBuilder(
+378 repeatInterval: Duration
+379 ): PeriodicWorkRequest.Builder {
+380 return PeriodicWorkRequest.Builder(W::class.java, repeatInterval)
+381 }
+382 
+383 /**
+384 * Creates a [PeriodicWorkRequest.Builder] with a given [ListenableWorker].
+385 *
+386 * @param repeatInterval @see [androidx.work.PeriodicWorkRequest.Builder]
+387 * @param repeatIntervalTimeUnit @see [androidx.work.PeriodicWorkRequest.Builder]
+388 * @param flexTimeInterval @see [androidx.work.PeriodicWorkRequest.Builder]
+389 * @param flexTimeIntervalUnit @see [androidx.work.PeriodicWorkRequest.Builder]
+390 */
+391 public inline fun <reified W : ListenableWorker> PeriodicWorkRequestBuilder(
+392 repeatInterval: Long,
+393 repeatIntervalTimeUnit: TimeUnit,
+394 flexTimeInterval: Long,
+395 flexTimeIntervalUnit: TimeUnit
+396 ): PeriodicWorkRequest.Builder {
+397 
+398 return PeriodicWorkRequest.Builder(
+399 W::class.java,
+400 repeatInterval,
+401 repeatIntervalTimeUnit,
+402 flexTimeInterval,
+403 flexTimeIntervalUnit
+404 )
+androidx/work/impl/model/WorkSpec.kt
+200 fun setPeriodic(intervalDuration: Long) {
+201 if (intervalDuration < MIN_PERIODIC_INTERVAL_MILLIS) {
+202 Logger.get()
+203 .warning(
+204 TAG,
+205 "Interval duration lesser than minimum allowed value; " +
+206 "Changed to $MIN_PERIODIC_INTERVAL_MILLIS"
+207 )
+208 }
+209 setPeriodic(
+210 intervalDuration.coerceAtLeast(MIN_PERIODIC_INTERVAL_MILLIS),
+211 intervalDuration.coerceAtLeast(MIN_PERIODIC_INTERVAL_MILLIS)
+212 )
+213 }
+214 
+215 /**
+216 * Sets the periodic interval for this unit of work.
+431 } else if (isPeriodic) {
+432 // The first run of a periodic work request is immediate in JobScheduler, so
+433 // don't apply intervalDuration to the first run.
+434 var schedule =
+435 if (periodCount == 0) lastEnqueueTime + initialDelay
+436 else lastEnqueueTime + intervalDuration
+437 
+438 val isFlexApplicable = flexDuration != intervalDuration
+439 // Flex only applies to the first run of a Periodic worker, to avoid
+440 // repeatedly pushing the schedule forward on every period.
+441 if (isFlexApplicable && periodCount == 0) {
+442 // With flex, the first run does not run immediately, but instead respects
+443 // the first interval duration.
+444 schedule += (intervalDuration - flexDuration)
+445 }
+446 
+447 schedule
+androidx/work/impl/WorkerWrapper.kt
+370 }
+371 
+372 private fun handleResult(result: ListenableWorker.Result?): Boolean {
+373 return if (result is ListenableWorker.Result.Success) {
+374 logi(TAG) { "Worker result SUCCESS for $workDescription" }
+375 if (workSpec.isPeriodic) {
+376 resetPeriodic()
+377 } else {
+378 setSucceeded(result)
+379 }
+380 } else if (result is ListenableWorker.Result.Retry) {
+445 private fun resetPeriodic(): Boolean {
+446 // The system clock may have been changed such that the lastEnqueueTime was in the past.
+447 // Therefore we always use the current time to determine the next run time of a Worker.
+448 // This way, the Schedulers will correctly schedule the next instance of the
+449 // PeriodicWork in the future. This happens in calculateNextRunTime() in WorkSpec.
+450 workSpecDao.setLastEnqueueTime(workSpecId, clock.currentTimeMillis())
+451 workSpecDao.setState(WorkInfo.State.ENQUEUED, workSpecId)
+452 workSpecDao.resetWorkSpecRunAttemptCount(workSpecId)
+453 workSpecDao.resetWorkSpecNextScheduleTimeOverride(
+454 workSpecId,
+455 workSpec.nextScheduleTimeOverrideGeneration
+456 )
+457 workSpecDao.incrementPeriodCount(workSpecId)
+458 workSpecDao.markWorkSpecScheduled(workSpecId, WorkSpec.SCHEDULE_NOT_REQUESTED_YET)
+459 return false
+460 }
+461 
+androidx/work/impl/background/systemjob/SystemJobInfoConverter.java
+97 builder.setBackoffCriteria(workSpec.backoffDelayDuration, backoffPolicy);
+98 }
+99 
+100 long nextRunTime = workSpec.calculateNextRunTime();
+101 long now = mClock.currentTimeMillis();
+102 long offset = Math.max(nextRunTime - now, 0);
+103 
+104 if (Build.VERSION.SDK_INT <= 28) {
+105 // Before API 29, Jobs needed at least one constraint. Therefore before API 29 we
+106 // always setMinimumLatency to make sure we have at least one constraint.
+107 // See aosp/5434530 & b/6771687
+108 builder.setMinimumLatency(offset);
+109 } else {
+110 if (offset > 0) {
+111 // Only set a minimum latency when applicable.
+112 builder.setMinimumLatency(offset);
+113 } else if (!workSpec.expedited && mMarkImportantWhileForeground) {
+114 // Only set this if the workSpec is not expedited.
+115 builder.setImportantWhileForeground(true);
+116 }
+117 }
+118 
+119 if (Build.VERSION.SDK_INT >= 24 && constraints.hasContentUriTriggers()) {
+androidx/work/ExistingPeriodicWorkPolicy.kt
+44 KEEP,
+45 
+46 /**
+47 * If there is existing pending (uncompleted) work with the same unique name, it will be updated
+48 * with the new specification. Otherwise, new work with the given name will be enqueued.
+49 *
+50 * It preserves enqueue time, e.g. if a work was run 3 hours ago and had 8 hours long period,
+51 * after the update it would be still eligible for run in 5 hours, assuming that periodicity
+52 * wasn't updated.
+53 *
+54 * If the work being updated is currently running, the current run won't be interrupted and will
+55 * continue to rely on previous state of the request, e.g. using old constraints, tags etc.
+56 * However, on the next iteration of periodic worker, the new worker specification will be used.
+57 *
+58 * If the work was previously cancelled (via [WorkManager.cancelWorkById] or similar), it will
+59 * be deleted and then the newly-specified work will be enqueued.
+60 */
+61 UPDATE,
+62 
+63 /**
+64 * If there is existing pending (uncompleted) work with the same unique name, cancel and delete
+65 * it. Then, insert the newly-specified work.
+66 *
+67 * It is identical for `REPLACE`. But for readability reasons it is better to use
+
+web search: https://developer.android.com/training/monitoring-device-state/doze-standby
+codex
+The 15-minute setting selects periodic WorkManager with a full 15-minute flex. I also found a separate timing issue: a worker that starts just before the cached data is due can skip the fetch, report success, and wait another period. The reported 11 minutes alone does not establish that this happened on the Fold.
+exec
+/usr/bin/bash -lc "nl -ba src/android/app/src/main/java/info/zhuoyin/marketviewer/Yahoo.kt | sed -n '108,174p' && rg -n 'Quote\\(|fetched|clock.millis|currentTimeMillis' src/android/app/src/main/java/info/zhuoyin/marketviewer/{SessionQuotes,Yahoo,FallbackSources}.kt && nl -ba tests/android/unit/MarketTest.kt | sed -n '100,113p'" in /home/zyin/dev/market_viewer
+ succeeded in 0ms:
+   108	        "https://api.nasdaq.com/api/quote/".toHttpUrl().newBuilder().addPathSegment(ticker.symbol).addPathSegment(route)
+   109	            .addQueryParameter("assetclass", if (type == "ETF" || ticker.assetType == "ETF" || ticker.symbol in setOf("VOO","QQQ","SPY")) "etf" else "stocks").build()
+   110	
+   111	    private var chartRetryAfter = 0L
+   112	
+   113	    @Synchronized
+   114	    private fun nasdaqChart(url: HttpUrl, symbol: String, schedule: MarketSchedule): List<LastSale> {
+   115	        if (System.currentTimeMillis() < chartRetryAfter) return emptyList()
+   116	        return try {
+   117	            NasdaqSales.chart(fallbackGet(url),symbol,schedule)
+   118	        } catch (error: HttpFailure) {
+   119	            if (error.status == 429 || error.retryMillis > 0) {
+   120	                chartRetryAfter = System.currentTimeMillis() + maxOf(60_000L,error.retryMillis)
+   121	            }
+   122	            emptyList()
+   123	        } catch (_: IOException) {
+   124	            emptyList()
+   125	        } catch (_: SerializationException) {
+   126	            emptyList()
+   127	        }
+   128	    }
+   129	
+   130	    override suspend fun lastSales(ticker: Ticker, info: VenueInfo, schedule: MarketSchedule) = withContext(Dispatchers.IO) {
+   131	        val url = nasdaqUrl(ticker,info.type,"chart")
+   132	        val standard = nasdaqChart(url,ticker.symbol,schedule)
+   133	        val real = nasdaqChart(url.newBuilder().addQueryParameter("charttype","real").build(),ticker.symbol,schedule)
+   134	        bestSeries(standard,real)
+   135	    }
+   136	
+   137	    private inline fun <T> optional(read: () -> T): T? = try { read() }
+   138	        catch (_: IOException) { null } catch (_: SerializationException) { null }
+   139	
+   140	    override suspend fun sessionQuotes(tickers: List<Ticker>, clock: Clock): Map<String,Quote> = withContext(Dispatchers.IO) {
+   141	        val result = mutableMapOf<String,Quote>()
+   142	        for (batch in tickers.chunked(50)) {
+   143	            val url = "https://query1.finance.yahoo.com/v7/finance/quote".toHttpUrl().newBuilder()
+   144	                .addQueryParameter("symbols",batch.joinToString(",") { it.symbol }).addQueryParameter("overnightPrice","true").build()
+   145	            result.putAll(optional { fetch(url) { batchQuotes(it,clock.millis(),clock) } }.orEmpty())
+   146	            for (ticker in batch) {
+   147	                val row = result[ticker.symbol]
+   148	                val info = row?.venue ?: VenueInfo(ticker.exchangeCode,ticker.assetType)
+   149	                val schedule = marketSchedule(ticker,info,clock) ?: continue
+   150	                if (schedule.session != Session.OVERNIGHT || row?.print != null) continue
+   151	                val print = optional { NasdaqSales.quote(fallbackGet(nasdaqUrl(ticker,info.type,"info")),ticker.symbol,schedule) }
+   152	                    ?: GoogleFinance.listing(ticker.copy(exchange = info.exchange.ifBlank { ticker.exchange }))?.let { listing ->
+   153	                        optional { GoogleFinance.overnight(fallbackGet(googleUrl(listing)),listing,schedule) }
+   154	                    } ?: continue
+   155	                val regular = row ?: optional { quote(ticker) } ?: continue
+   156	                result[ticker.symbol] = regular.copy(print = print)
+   157	            }
+   158	        }
+   159	        result
+   160	    }
+   161	
+   162	    private fun googleUrl(listing: String) = "https://www.google.com/finance/quote/".toHttpUrl().newBuilder()
+   163	        .addPathSegment(listing).addQueryParameter("hl","en").build()
+   164	
+   165	    override suspend fun history(symbol: String, range: ChartRange): ChartHistory? {
+   166	        val url = chartUrl(symbol, range).addQueryParameter("includePrePost", (range == ChartRange.Day).toString()).build()
+   167	        return try { fetchChart(url) { parseHistory(it, range) ?: throw MissingChart() } }
+   168	        catch (_: MissingChart) { null }
+   169	        catch (error: HttpFailure) { if (error.status == 404) null else throw error }
+   170	    }
+   171	
+   172	    override suspend fun quote(ticker: Ticker): Quote? = withContext(Dispatchers.IO) {
+   173	        val chart = chartUrl(ticker.symbol, ChartRange.Day).build()
+   174	        try {
+src/android/app/src/main/java/info/zhuoyin/marketviewer/FallbackSources.kt:71:    fun quote(html: String, listing: String, fetched: Long): Quote {
+src/android/app/src/main/java/info/zhuoyin/marketviewer/FallbackSources.kt:79:        return Quote(price, meta.at(7).price(), bars, fetched, "Google Finance",
+src/android/app/src/main/java/info/zhuoyin/marketviewer/Yahoo.kt:23:    fun chart(body: String, fetched: Long): Quote? {
+src/android/app/src/main/java/info/zhuoyin/marketviewer/Yahoo.kt:32:        return Quote(price, meta["chartPreviousClose"].number() ?: meta["previousClose"].number(), closes, fetched,
+src/android/app/src/main/java/info/zhuoyin/marketviewer/Yahoo.kt:115:        if (System.currentTimeMillis() < chartRetryAfter) return emptyList()
+src/android/app/src/main/java/info/zhuoyin/marketviewer/Yahoo.kt:120:                chartRetryAfter = System.currentTimeMillis() + maxOf(60_000L,error.retryMillis)
+src/android/app/src/main/java/info/zhuoyin/marketviewer/Yahoo.kt:145:            result.putAll(optional { fetch(url) { batchQuotes(it,clock.millis(),clock) } }.orEmpty())
+src/android/app/src/main/java/info/zhuoyin/marketviewer/Yahoo.kt:175:            fetchChart(chart) { YahooParser.chart(it, System.currentTimeMillis()) ?: throw MissingChart() }
+src/android/app/src/main/java/info/zhuoyin/marketviewer/Yahoo.kt:179:            GoogleFinance.quote(fallbackGet(googleUrl(listing)),listing,System.currentTimeMillis())
+src/android/app/src/main/java/info/zhuoyin/marketviewer/SessionQuotes.kt:45:internal fun batchQuotes(body: String, fetched: Long, clock: Clock): Map<String,Quote> {
+src/android/app/src/main/java/info/zhuoyin/marketviewer/SessionQuotes.kt:66:        symbol to Quote(price,row.value("regularMarketPreviousClose"),emptyList(),fetched,
+   100	            assertEquals("green", palette.market(1.0, false).family)
+   101	            assertEquals(palette.market(1.0, true), palette.market(-1.0, false))
+   102	            assertEquals(palette.market(-1.0, true), palette.market(1.0, false))
+   103	            assertEquals(palette.market(null, true), palette.market(0.0, false))
+   104	        }
+   105	    }
+   106	    @Test fun allIntervalsSelectTheRightScheduler() {
+   107	        assertEquals(listOf(Schedule.Alarm,Schedule.Alarm,Schedule.Periodic,Schedule.Periodic,Schedule.Periodic,Schedule.None),
+   108	            Interval.entries.map(Interval::schedule))
+   109	        assertEquals(listOf(1,5,15,30,60,0), Interval.entries.map(Interval::minutes))
+   110	    }
+   111	    @Test fun systemThemeFollowsDeviceAndExplicitThemeOverridesIt() {
+   112	        assertTrue(Theme.System.dark(true)); assertFalse(Theme.System.dark(false))
+   113	        assertTrue(Theme.Dark.dark(false)); assertFalse(Theme.Light.dark(true))
+
+exec
+/usr/bin/bash -lc "rg -n -i '15 min|15m|periodic|closed.*chart' docs/design/sessions.md docs/design/design-spec.md | head -24 && rg -n 'fun .*refresh|app\\.refresh\\(' src/android/app/src/main/java/info/zhuoyin/marketviewer/MainActivity.kt" in /home/zyin/dev/market_viewer
+ succeeded in 0ms:
+docs/design/design-spec.md:177:    3. `15 minutes` *(default)*
+docs/design/design-spec.md:183:    `"Android limits standard periodic background jobs to 15 minutes. Selecting 1 or 5 minutes refreshes live while the app is open and uses scheduled alarms for widgets, which increases battery usage and may be deferred by Doze mode."`
+docs/design/design-spec.md:199:Because Android `WorkManager` enforces `PeriodicWorkRequest.MIN_PERIODIC_INTERVAL_MILLIS = 15 minutes`, the UI clearly distinguishes the three refresh tiers:
+docs/design/design-spec.md:201:- **15 min / 30 min / 1 h**: Uses battery-friendly `WorkManager` `PeriodicWorkRequest` with `NetworkType.CONNECTED` constraint (skips redundant chart calls during closed windows).
+docs/design/sessions.md:197:  - Pair with the Detail header status (`[Market closed] Paused · 8:30 PM EST`), trade-date line (`Tue Dec 8 trading day starts 9:00 PM tonight`), and under-chart caption left (`[hatch] 8–9 PM pause`).
+81:                app.refresh(scheduled = true)
+85:    val refresh: () -> Unit = { if (!app.busy.value) scope.launch { app.refresh() }; Unit }
+
+exec
+/usr/bin/bash -lc "set -o noclobber
+cat > /home/zyin/market_viewer_notes/v0.1.4/refresh-findings.md <<'EOF'
+# Fold 8 widget refresh timing
+
+At v0.1.3 ("'`07aaa90230f362657b3542260cfc04792c108b10`), 10:52 PM to 11:03 PM is 11 minutes of displayed quote age. If the last full refresh finished at 10:52 PM, the next scheduled fetch was due around 11:07 PM. The observation ended before that time. It supplies no upper bound and does not establish a missed refresh. A separate code path can produce nearly 30 minutes between fetches even on an awake, connected phone.
+
+This is a source investigation. The report contains no Fold worker history, exact pin time, or network trace. Kotlin filenames below refer to `src/android/app/src/main/java/info/zhuoyin/marketviewer/` unless a path is given. The release version is in `src/android/version.txt:1`.
+
+## What runs at 15 minutes
+
+| Question | Finding and source |
+| --- | --- |
+| Which scheduler? | The default is `Interval.Fifteen`. With any widget present, 15, 30, and 60 minutes select periodic work. The 15-minute branch cancels the short alarm and pending short work. Only 1 and 5 select alarms. A stale alarm receiver rechecks the setting, and a queued worker rejects a mismatched interval. `Models.kt:35-48`, `WidgetRefresh.kt:22-44,58-67,77-84`, `tests/android/unit/MarketTest.kt:106-109`. |
+| What request? | All widget sizes share one `QuoteWorker` named `widget-periodic`, with input `minutes=15`. The only explicit constraint is `NetworkType.CONNECTED`. The app sets no initial delay, charging requirement, or idle requirement. `StockWidget.kt:134-139`, `WidgetRefresh.kt:15-17,28-38`. |
+| What period and flex? | Period **900,000 ms**. Flex (the allowed scheduling window) **900,000 ms**. WorkManager 2.10.0 assigns the full period when the app omits flex. Five minutes is the library minimum for an explicit flex. `src/android/app/build.gradle.kts:39`, `WidgetRefresh.kt:35-38`. AndroidX 2.10.0: `PeriodicWorkRequest.kt:71-76,348-354,364-369`, `WorkSpec.kt:200-213`. [Release source archive](https://dl.google.com/dl/android/maven2/androidx/work/work-runtime/2.10.0/work-runtime-2.10.0-sources.jar) |
+| What does pinning do? | The provider reads the cache, configures work, and redraws. A pin has no dedicated fetch. A new request is eligible immediately. With an existing request, `ExistingPeriodicWorkPolicy.UPDATE` preserves its time anchor. A second pin or resize inherits the remaining wait. An interval change updates the specification. An in-flight run retains its old specification. `StockWidget.kt:118-130`, `MarketApplication.kt:22-32`, `WidgetRefresh.kt:28-38`. [AndroidX UPDATE policy](https://developer.android.com/reference/androidx/work/ExistingPeriodicWorkPolicy#UPDATE) |
+| What restores or stops work? | Boot and package replacement call the same configuration path. Manual-only mode or removal of the last widget cancels automatic work. The three widget XML files set the launcher update period to zero. `src/android/app/src/main/AndroidManifest.xml:24-29`, `WidgetRefresh.kt:27-46,77-85`, `src/android/app/src/main/res/xml/widget_{small,medium,large}.xml:8`. |
+
+In 2.10.0, first eligibility is enqueue time plus the initial delay, which defaults to zero. A narrower flex adds period minus flex on the first run only. Here that difference is zero. After a successful worker return, WorkManager records the completion time. The next run becomes eligible 15 minutes after that. The system job has a minimum wait and no execution deadline. Neither flex nor repeated UPDATE calls add another 15 minutes. AndroidX 2.10.0: `WorkSpec.kt:52,431-447`, `WorkerWrapper.kt:372-376,445-458`, `SystemJobInfoConverter.java:100-116`. [Release source archive](https://dl.google.com/dl/android/maven2/androidx/work/work-runtime/2.10.0/work-runtime-2.10.0-sources.jar)
+
+## When the timestamp can move
+
+The widget shows the newest cached `Quote.fetched` among watchlist symbols, in Eastern time to the minute. The data source stamps a quote when it fetches it. The scheduling guard uses a different value, `snapshot.attempted`. A full refresh writes that value at the end, even when individual quotes fail. A single-ticker refresh preserves it. A redraw or a successful worker return can therefore leave 10:52 PM on screen. `StockWidget.kt:55-56,184-193,225-231`, `Yahoo.kt:140-145,172-179`, `SessionQuotes.kt:45,66`, `MarketApplication.kt:74-92`.
+
+| Starting point during open overnight trading | Expected timing on an awake, connected device |
+| --- | --- |
+| First pin, no existing work, cache empty or due | Work can start immediately. The pin first renders the cache. The timestamp advances when a fetch supplies a newer quote and the launcher renders it. Android gives no maximum time from pin to display. |
+| First pin with recent data, or another widget already present | A fresh request can run immediately and skip the fetch. An existing request keeps its schedule. Either can reach the app just before the data is due and consume a period without fetching. |
+| Last successful full refresh by the periodic worker alone | Under prompt dispatch, the next worker starts about 15 minutes after the previous worker finishes. Fetch and redraw take additional time. Ordinary consecutive runs do not lose a period to the guard because worker completion follows the snapshot write. |
+| Last full refresh by the activity or a manual action | Its completion moves the app deadline independently of the periodic schedule. A worker just before that deadline can skip. With prompt dispatch, the next fetch can then start nearly 30 minutes after the previous refresh. This is a timing example, not a delivery bound. |
+
+Even while charging or interactive, Android gives no finite maximum for the first run, subsequent execution, or a visibly newer quote. A connected network also cannot guarantee a successful response. In Doze, Android suspends network access and defers jobs until a maintenance window or exit. Windows grow farther apart, so the wait can span multiple periods. Doze can delay even the first run past 15 minutes. The Fold observation does not identify Doze as the cause. [Periodic work](https://developer.android.com/reference/androidx/work/PeriodicWorkRequest) · [Constraints and missed runs](https://developer.android.com/develop/background-work/background-tasks/persistent/getting-started/define-work#effect-of-constraints-on-periodic-work) · [Android Doze behavior](https://developer.android.com/training/monitoring-device-state/doze-standby#understand_doze)
+
+## Open overnight, pause, and close
+
+For US listings, the app uses `America/New_York`. At 9 PM Eastern it assigns the next calendar date as the trade date, then tests whether that date trades. On Sunday, December 6, 2026, both reported times fall inside Monday, December 7 overnight trading. The Nasdaq 3:55 AM cutoff affects accepted trade prints. The overnight session label continues until 4 AM. At 15 minutes, the due calculation returns before any venue, timezone, or trade-date lookup. A pause, weekend, holiday, or session opening does not stop or restart periodic work. `MarketSchedule.kt:8-13,46-57,108-130,164-189`, `TradingCalendar.kt:38-48,81-82`, `RefreshCalendar.kt:6-15`, `tests/android/unit/ScheduleTest.kt:13-30`.
+
+During an open overnight session, a due scheduled refresh requests quotes. If every ticker has cached chart data and is overnight, it skips news and can reuse the regular chart when the close time matches. In a pause or closure, 15-minute work still runs its ordinary refresh path when due. The code can request charts and news then. The visible activity has its own timer while started. Merely viewing the home screen does not run that timer. `MarketApplication.kt:41-71`, `MainActivity.kt:74-85`, `docs/refresh.md:5-15`, `docs/design/design-spec.md:199-201`.
+
+Only the 1- and 5-minute settings compute the earliest session deadline across tickers. Both request five minutes overnight for widgets and resume the selected rate at pre-market. A normal US close schedules a final attempt two minutes later, then the next open. A continuously active ticker can keep a mixed list due. The inexact alarm enqueues one network-constrained `widget-short` request with `KEEP`. The worker reconfigures the alarm after refreshing. There is no chain of delayed one-time workers. Manual widget taps use separate one-time work named `widget-manual` with `KEEP` and bypass the due guard. `RefreshCalendar.kt:11-41`, `WidgetRefresh.kt:40-54,61-67,79-84`, `tests/android/unit/ScheduleTest.kt:151-161`.
+
+## The missed-period case and recommended fix
+
+At 15 minutes the guard requires `now >= snapshot.attempted + 900_000`, including during overnight trading. Consider a manual full refresh that finishes at 10:52:00 PM. The activity then closes. At 11:06:59 PM an independently scheduled periodic worker finds the data one second short of due. It returns from the refresh function, redraws, and reports success. WorkManager schedules the next run around 11:21:59 PM under prompt dispatch. The app introduced almost 15 extra minutes of staleness without Doze or network failure. This example follows from source and does not establish the Fold'"'s actual sequence. "'`RefreshCalendar.kt:6-12`, `MarketApplication.kt:41-44,90-92`, `WidgetRefresh.kt:58-67`. [AndroidX 2.10.0 source, WorkerWrapper.kt:372-376,445-458](https://dl.google.com/dl/android/maven2/androidx/work/work-runtime/2.10.0/work-runtime-2.10.0-sources.jar)
+
+Keep the existing periodic request, network constraint, and UPDATE policy. Let a valid periodic invocation perform its scheduled fetch without the second full-interval freshness test. Keep the mutex, current-setting and widget-presence checks, and overnight chart reuse. Give the periodic call its own trigger so that it retains scheduled behavior. Preserve the existing due calculation for foreground timers and short alarms. The tradeoff is an occasional fetch shortly after a manual refresh. Add a regression test with a manual refresh followed by a periodic invocation at 14 minutes 59 seconds. Assert that the periodic call fetches and retains the overnight chart optimization. `WidgetRefresh.kt:58-67`, `MarketApplication.kt:41-67`, `MainActivity.kt:74-85`.
+
+## Suggested text for docs/refresh.md
+
+> At the 15-minute setting, all widgets share one network-connected periodic job. A first pin displays cached quotes. New work is eligible immediately, and existing work keeps its schedule. Later runs become eligible 15 minutes after the previous worker finishes. Open overnight trading uses the same interval. Android gives no maximum time to the next visible update, even on an awake, charging phone. Doze can defer work across multiple intervals. The widget shows the latest quote fetch time in Eastern time.
+>
+> In v0.1.3, a worker that starts just before quotes are due can skip that fetch and wait another period. Even with prompt scheduling, this can leave almost 30 minutes between fetches.
+EOF' in /home/zyin/dev/market_viewer
+ succeeded in 0ms:
+exec
+/usr/bin/bash -lc "python - <<'PY'
+from pathlib import Path
+p=Path('/home/zyin/market_viewer_notes/v0.1.4/refresh-findings.md')
+s=p.read_text().replace('**900,000 ms**', '900,000 ms').replace('This is a timing example, not a delivery bound.', 'Actual delivery can take longer.').replace('A first pin displays cached quotes.', 'A first pin displays the cached snapshot.')
+p.write_text(s)
+PY" in /home/zyin/dev/market_viewer
+ succeeded in 0ms:
+exec
+/usr/bin/bash -lc 'git status --short --branch && git rev-parse --short HEAD' in /home/zyin/dev/market_viewer
+ succeeded in 0ms:
+## main
+07aaa90
+
+exec
+/usr/bin/bash -lc "python - <<'PY'
+from pathlib import Path
+import re
+p=Path('/home/zyin/market_viewer_notes/v0.1.4/refresh-findings.md'); s=p.read_text(); base=Path('src/android/app/src/main/java/info/zhuoyin/marketviewer'); lib={'WorkSpec.kt','SystemJobInfoConverter.java','WorkerWrapper.kt','PeriodicWorkRequest.kt'}; count=0
+for f,loc in re.findall(r'"'`([''^`'"\\s]+\\.(?:kt|kts|xml|md|txt|java)):([0-9,-]+)"'`'"',s):
+ if f in lib:continue
+ for file in ([f.replace('{small,medium,large}',x) for x in ['small','medium','large']] if '{' in f else [f]):
+  path=Path(file) if '/' in file else base/file
+  assert path.is_file() and max(map(int,re.findall(r'\\d+',loc)))<=len(path.read_text().splitlines()),(file,loc)
+  count+=1
+print(f'{p.name}: {count} repository citations within file bounds, {p.stat().st_size} bytes')
+PY" in /home/zyin/dev/market_viewer
+ succeeded in 0ms:
+refresh-findings.md: 37 repository citations within file bounds, 10844 bytes
+
+codex
+The 10:52 PM timestamp was 11 minutes old at 11:03 PM. If the last full refresh finished at 10:52, the next fetch was due around 11:07. The observation alone does not establish a missed refresh.
+
+The default correctly selects `widget-periodic` with a 15-minute period, 15-minute flex, a connected-network requirement, and `UPDATE`. New work is eligible immediately. Existing work keeps its schedule. Open overnight trading uses the same periodic path. Android gives no maximum delivery time even while charging, and Doze can defer work across multiple periods. [Android periodic work](https://developer.android.com/reference/androidx/work/PeriodicWorkRequest) · [Doze behavior](https://developer.android.com/training/monitoring-device-state/doze-standby)
+
+I found a separate app bug. A periodic worker that arrives one second before the data is due can skip the fetch and report success. That can leave nearly 30 minutes between fetches even on an awake phone. I recommend letting the periodic worker fetch without applying the full 15-minute freshness check a second time. No device trace ties this bug to the Fold observation.
+
+The [findings report](/home/zyin/market_viewer_notes/v0.1.4/refresh-findings.md) includes file and line citations, the timing example, and proposed wording for `docs/refresh.md`. The repository stayed clean at `07aaa90`. No emulator or container was started.
+tokens used
+63,636
+The 10:52 PM timestamp was 11 minutes old at 11:03 PM. If the last full refresh finished at 10:52, the next fetch was due around 11:07. The observation alone does not establish a missed refresh.
+
+The default correctly selects `widget-periodic` with a 15-minute period, 15-minute flex, a connected-network requirement, and `UPDATE`. New work is eligible immediately. Existing work keeps its schedule. Open overnight trading uses the same periodic path. Android gives no maximum delivery time even while charging, and Doze can defer work across multiple periods. [Android periodic work](https://developer.android.com/reference/androidx/work/PeriodicWorkRequest) · [Doze behavior](https://developer.android.com/training/monitoring-device-state/doze-standby)
+
+I found a separate app bug. A periodic worker that arrives one second before the data is due can skip the fetch and report success. That can leave nearly 30 minutes between fetches even on an awake phone. I recommend letting the periodic worker fetch without applying the full 15-minute freshness check a second time. No device trace ties this bug to the Fold observation.
+
+The [findings report](/home/zyin/market_viewer_notes/v0.1.4/refresh-findings.md) includes file and line citations, the timing example, and proposed wording for `docs/refresh.md`. The repository stayed clean at `07aaa90`. No emulator or container was started.

@@ -1,0 +1,101 @@
+bash: cannot set terminal process group (-1): Inappropriate ioctl for device
+bash: no job control in this shell
+                  -`                     zyin@archlinux
+                 .o+`                    --------------
+                `ooo/                    OS: Arch Linux x86_64
+               `+oooo:                   Host: MS-7E59 (2.0)
+              `+oooooo:                  Kernel: Linux 7.3.7-arch1-1
+              -+oooooo+:                 Uptime: 1 day, 20 hours, 58 mins
+            `/:-:++oooo+:                Packages: 1 (appimage), 17 (flatpak), 1524 (pacman)
+           `/++++/+++++++:               Shell: bash 5.3.20
+          `/++++++++++++++:              Display (GSM5BCD): 3840x2160 @ 1.5x in 27", 60 Hz [External]
+         `/+++ooooooooooooo/`            Display (27GN950): 2160x3840 @ 1.5x in 27", 144 Hz [External]
+        ./ooosssso++osssssso+`           Display (PG27UCDM): 3840x2160 @ 1.5x in 27", 60 Hz [External]
+       .oossssso-````/ossssss+`          Desktop Environment: sway;wlroots
+      -osssssso.      :ssssssso.         Window Manager: Sway 1.12 (Wayland)
+     :osssssss/        osssso+++.        Theme: Breeze-Dark [GTK2], Breeze [GTK3/4]
+    /ossssssss/        +ssssooo/-        Icons: breeze-dark [GTK2/3/4]
+  `/ossssso+/:-        -:/+osssso+-      Font: Noto Sans (10pt) [GTK2/3/4]
+ `+sso+:-`                 `.-/+oso:     Cursor: breeze (36px)
+`++:.                           `-/+/    Terminal: grok-bot
+.`                                 `/    CPU: AMD Ryzen 7 9800X3D (16) @ 5.27 GHz
+                                         GPU 1: AMD Radeon 610M [Integrated]
+                                         GPU 2: NVIDIA GeForce RTX 5090 [Discrete]
+                                         Memory: 4.07 GiB / 60.23 GiB (7%)
+                                         Swap: Disabled
+                                         Disk (/): 726.16 GiB / 914.83 GiB (79%) - ext4
+                                         Disk (/mnt/game): 598.41 GiB / 915.82 GiB (65%) - ext4
+                                         Local IP (enp7s0): 192.168.1.20/24
+                                         Locale: en_US.UTF-8
+                                         
+                                         [40m   [41m   [42m   [43m   [44m   [45m   [46m   [47m   [m
+                                         [100m   [101m   [102m   [103m   [104m   [105m   [106m   [107m   [m
+root agent idle; waiting for 1 background task(s) to finish
+I have committed the round 8l design document (`a18a0f5`), implemented the per-stock news sheet changes along with unit, connected, and capture tests, and started `./build_android.sh verify`. Waiting for verification to finish.
+`./build_android.sh verify` passed (177/177 unit tests, 0 lint errors, 84 warnings) and `dist/android/debug/market-viewer-0.1.9-debug.apk` built cleanly (13,137,494 bytes). Full `./build_android.sh instrumented-test` is now running on the API 35 Pixel 6 emulator; waiting for completion.
+Fixed the `failureThenRetry` assertion in `NewsSheetDeviceTest.kt` (matching child text nodes inside the unmerged `newsSheetFailed` row; the other 92/93 connected tests already passed) and restarted `./build_android.sh verify && ./build_android.sh assemble-debug && ./build_android.sh instrumented-test`. Waiting for completion.
+All tests passed (177/177 unit tests, 93/93 connected tests + 3/3 separate checks: exact alarm, idle redraw with 0 frames across all 6 screens, Chinese locale; 0 lint errors, 84 warnings). Committed implementation as `4599fdf`. Now running `MARKET_CAPTURE_SUITES=news-sheet ./build_android.sh screenshots` to capture the 22 `after` screenshots. Waiting for completion.
+All 22 `after` screenshots have been captured to `docs/screenshots/v0.1.9-news-sheet/`. Now capturing the 14 `before` screenshots from a throwaway worktree at `a9cb935` (which will be removed immediately after). Waiting for completion.
+Round 8l (Business News sheet per-stock news) is complete on local `main` (version unchanged at `0.1.9`, `versionCode 10`).
+
+### Git Tip & Commits (Local Only)
+- **Tip:** `0be19f5` (`main`, 3 commits ahead of `origin/main` at `a9cb935`; **nothing pushed**, no remotes added)
+  1. `a18a0f5` — `Add round 8l news-sheet per-stock news investigation and design`
+  2. `4599fdf` — `Fetch the selected stock's own news in the Business News sheet`
+  3. `0be19f5` — `Add round 8l news-sheet verification evidence`
+
+### Debug APK
+- **Path:** [market-viewer-0.1.9-debug.apk](file:///home/zyin/dev/market_viewer/dist/android/debug/market-viewer-0.1.9-debug.apk)
+- **Size:** `13,137,494` bytes
+- **SHA-256:** `79b6f4fbf8e9d69837d75fdf7f356e95b3b05f716f3d8c0d0a21eaa70a77e890`
+
+### Test, Lint & Idle Results
+- **Unit tests (`./build_android.sh verify`):** `177 / 177` passed (`0` failed, `0` skipped; includes `3 / 3` new `NewsSheetTest`)
+- **Android Lint (`./build_android.sh verify`):** `0` errors, `84` warnings (unchanged from round 8k)
+- **Connected tests (`./build_android.sh instrumented-test`, Pixel 6 API 35 Docker emulator):**
+  - Main suite: `93 / 93` passed (`0` failed, `0` skipped; includes `9 / 9` new `NewsSheetDeviceTest` plus `Round8DeviceTest`, `ArticleIntentTest`, `PaneWidthDeviceTest`, etc.)
+  - Separate instrumentation runs: `3 / 3` passed (Exact alarm access `1/1`, Idle redraw `1/1`, Chinese system locale `1/1`)
+- **Idle redraw (`IdleRedrawTest#idleFrames`):** `0` frames rendered across all 6 screens (`list` 8001 ms, `detail` 8000 ms, `detail-after-scrub` 8000 ms, `detail-expanded` 8000 ms, `pnl` 8000 ms, `positions` 8000 ms)
+- **Recorded `symbolNewsCalls` (`NewsSheetDeviceTest`):**
+  - `allChipsShowWholeWatchlist`: `[]` (`newsCalls=0`)
+  - `stockChipFetchesThatStocksOwnNews`: `[NVDA]` (`newsCalls=0`)
+  - `sheetMatchesDetailPageForSameStock`: `[NVDA]` (`newsCalls=0`)
+  - `allIsUnchanged`: `[NVDA]` (`newsCalls=1`)
+  - `untaggedRssResultsStillDisplay`: `[AMD]` (`newsCalls=0`)
+  - `emptyStateEnAndZh`: `[QQQ]` (`newsCalls=0`)
+  - `failureThenRetry`: `[VOO, VOO]` (`newsCalls=0`)
+  - `fastSwitchKeepsLatestOnly`: `[MSFT, NVDA, MSFT]` (`newsCalls=0`)
+  - `sheetArticleOpensBrowser`: `[NVDA]` (`newsCalls=0`)
+
+### Changes Made
+- [BusinessNews.kt](file:///home/zyin/dev/market_viewer/src/android/app/src/main/java/info/zhuoyin/marketviewer/BusinessNews.kt): Added `SymbolNewsShown = 8` (shared with `DetailNews`) and `newsFilters(tickers)`; updated `NewsScreen` to accept `app: MarketApplication`, show `"All"` + every deduplicated watchlist symbol in order, fetch per-symbol headlines via `app.symbolHeadlines(stock, false)` in `LaunchedEffect(stock, stockRetry)` catching only `IOException`, display untagged RSS results without tag re-filtering, render loading skeleton / `detail_news_empty` / `news_unable_load` + Retry states, keep `"All"` and external browser opening unchanged, use per-filter `LazyListState`, and add tags `newsChip-<symbol>`, `newsSheetItem-<i>`, `newsSheetEmpty`, `newsSheetFailed`.
+- [MainActivity.kt](file:///home/zyin/dev/market_viewer/src/android/app/src/main/java/info/zhuoyin/marketviewer/MainActivity.kt#L280): Passed `app` to `NewsScreen`.
+- [MarketApplication.kt](file:///home/zyin/dev/market_viewer/src/android/app/src/main/java/info/zhuoyin/marketviewer/MarketApplication.kt#L33-L34): Added `internal fun clearSymbolHeadlines()` test seam.
+- [ArticleIntentTest.kt](file:///home/zyin/dev/market_viewer/tests/android/instrumented/ArticleIntentTest.kt#L24): Passed `it.application as MarketApplication` to `NewsScreen`.
+- [NewsSheetTest.kt](file:///home/zyin/dev/market_viewer/tests/android/unit/NewsSheetTest.kt): Added 3 unit tests for `newsFilters` and `SymbolNewsShown`.
+- [NewsSheetDeviceTest.kt](file:///home/zyin/dev/market_viewer/tests/android/instrumented/NewsSheetDeviceTest.kt): Added 9 connected tests per design §3.2.
+- [NewsSheetCapture.kt](file:///home/zyin/dev/market_viewer/tests/android/instrumented/NewsSheetCapture.kt) & [capture_release.sh](file:///home/zyin/dev/market_viewer/docker/capture_release.sh#L5-L29): Added `@CaptureOnly` capture class (compiles cleanly at `a9cb935`) and `news-sheet` / `news-sheet-before` capture suites.
+- [round8l-news-sheet-symbol-news.md](file:///home/zyin/dev/market_viewer/docs/design/round8l-news-sheet-symbol-news.md): Added design document (Commit 1) and §7 verification evidence (Commit 3).
+- [REPORT.md](file:///home/zyin/market_viewer_notes/v0.1.9-news-sheet/REPORT.md): Wrote full round 8l implementation report.
+
+### Deviations
+1. **`tests/android/instrumented/ArticleIntentTest.kt:24`**: Design §2.4 stated no other files change, but `ArticleIntentTest#headlineClickDispatchesBrowsableIntent` directly invokes `NewsScreen(...)` and required `it.application as MarketApplication` as the new first argument to compile.
+2. **Pre-existing behaviors observed in captures (untouched to keep scope strict):** In `zh` shots, `NewsHeader` renders English `"Business News"` / `"From Yahoo Finance"` in both `before` and `after` (because `ModalBottomSheet` resets `LocalContext.current` inside its Dialog window); in `loading` shots, `animator_duration_scale = 0` causes `LoadingBar` to draw its static base tone (`0xff1c1c1e`) matching dark `p.surface`.
+
+### Screenshots & Comparisons
+- **36 capture PNGs + manifest** in [docs/screenshots/v0.1.9-news-sheet/MANIFEST.md](file:///home/zyin/dev/market_viewer/docs/screenshots/v0.1.9-news-sheet/MANIFEST.md) and copied to [~/market_viewer_notes/v0.1.9-news-sheet/shots/MANIFEST.md](file:///home/zyin/market_viewer_notes/v0.1.9-news-sheet/shots/MANIFEST.md):
+  - **Before (14):** `news-sheet-before-{cover,inner-portrait,inner-landscape}-{all,nvda}-{zh,en}.png` (12), `news-sheet-before-cover-chips-{zh,en}.png` (2)
+  - **After (22):** `news-sheet-after-{cover,inner-portrait,inner-landscape}-{all,nvda}-{zh,en}.png` (12), `news-sheet-after-cover-{amd-rss,loading,empty,failed}-{zh,en}.png` (8), `news-sheet-after-inner-portrait-amd-rss-{zh,en}.png` (2)
+- **6 side-by-side NVDA comparisons (before left, after right; all `< 300 KB`)** in `~/market_viewer_notes/v0.1.9-news-sheet/shots/`:
+  - [news-sheet-compare-cover-zh.png](file:///home/zyin/market_viewer_notes/v0.1.9-news-sheet/shots/news-sheet-compare-cover-zh.png) (`224,250` bytes / `219.0 KB`)
+  - [news-sheet-compare-cover-en.png](file:///home/zyin/market_viewer_notes/v0.1.9-news-sheet/shots/news-sheet-compare-cover-en.png) (`227,941` bytes / `222.6 KB`)
+  - [news-sheet-compare-inner-portrait-zh.png](file:///home/zyin/market_viewer_notes/v0.1.9-news-sheet/shots/news-sheet-compare-inner-portrait-zh.png) (`184,521` bytes / `180.2 KB`)
+  - [news-sheet-compare-inner-portrait-en.png](file:///home/zyin/market_viewer_notes/v0.1.9-news-sheet/shots/news-sheet-compare-inner-portrait-en.png) (`186,266` bytes / `181.9 KB`)
+  - [news-sheet-compare-inner-landscape-zh.png](file:///home/zyin/market_viewer_notes/v0.1.9-news-sheet/shots/news-sheet-compare-inner-landscape-zh.png) (`177,142` bytes / `173.0 KB`)
+  - [news-sheet-compare-inner-landscape-en.png](file:///home/zyin/market_viewer_notes/v0.1.9-news-sheet/shots/news-sheet-compare-inner-landscape-en.png) (`179,156` bytes / `175.0 KB`)
+
+### Cleanliness & Processes Remaining
+- **`git status -sb`:** `## main...origin/main [ahead 3]` (clean working tree)
+- **`git worktree list`:** `/home/zyin/dev/market_viewer 0be19f5 [main]` (throwaway `before` worktree removed and pruned)
+- **Push status:** Confirmed nothing pushed (`origin/main` remains `a9cb935521dc021c9b1433611848840671dbe1dc`).
+- **Processes / Docker / Emulators:** `0` `market-viewer` Docker containers remaining, `0` emulators/qemu processes remaining, `0` claude/codex processes; pre-existing interactive `agy` pid `215925` is untouched (only this `agy` process pid `591782` is exiting now).

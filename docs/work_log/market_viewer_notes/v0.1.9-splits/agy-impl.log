@@ -1,0 +1,140 @@
+bash: cannot set terminal process group (412235): Inappropriate ioctl for device
+bash: no job control in this shell
+                  -`                     zyin@archlinux
+                 .o+`                    --------------
+                `ooo/                    OS: Arch Linux x86_64
+               `+oooo:                   Host: MS-7E59 (2.0)
+              `+oooooo:                  Kernel: Linux 7.3.7-arch1-1
+              -+oooooo+:                 Uptime: 1 day, 4 hours, 41 mins
+            `/:-:++oooo+:                Packages: 1 (appimage), 17 (flatpak), 1524 (pacman)
+           `/++++/+++++++:               Shell: bash 5.3.20
+          `/++++++++++++++:              Display (GSM5BCD): 3840x2160 @ 1.5x in 27", 60 Hz [External]
+         `/+++ooooooooooooo/`            Display (27GN950): 2160x3840 @ 1.5x in 27", 144 Hz [External]
+        ./ooosssso++osssssso+`           Display (PG27UCDM): 3840x2160 @ 1.5x in 27", 60 Hz [External]
+       .oossssso-````/ossssss+`          Desktop Environment: sway;wlroots
+      -osssssso.      :ssssssso.         Window Manager: Sway 1.12 (Wayland)
+     :osssssss/        osssso+++.        Theme: Breeze-Dark [GTK2], Breeze [GTK3/4]
+    /ossssssss/        +ssssooo/-        Icons: breeze-dark [GTK2/3/4]
+  `/ossssso+/:-        -:/+osssso+-      Font: Noto Sans (10pt) [GTK2/3/4]
+ `+sso+:-`                 `.-/+oso:     Cursor: breeze (36px)
+`++:.                           `-/+/    Terminal: xterm-256color
+.`                                 `/    CPU: AMD Ryzen 7 9800X3D (16) @ 5.27 GHz
+                                         GPU 1: AMD Radeon 610M [Integrated]
+                                         GPU 2: NVIDIA GeForce RTX 5090 [Discrete]
+                                         Memory: 4.01 GiB / 60.23 GiB (7%)
+                                         Swap: Disabled
+                                         Disk (/): 726.93 GiB / 914.83 GiB (79%) - ext4
+                                         Disk (/mnt/game): 598.41 GiB / 915.82 GiB (65%) - ext4
+                                         Local IP (enp7s0): 192.168.1.20/24
+                                         Locale: en_US.UTF-8
+                                         
+                                         [40m   [41m   [42m   [43m   [44m   [45m   [46m   [47m   [m
+                                         [100m   [101m   [102m   [103m   [104m   [105m   [106m   [107m   [m
+root agent idle; waiting for 1 background task(s) to finish
+I have committed the round 8i design spec (`d09d672`), implemented `Lot.basisDate` and the updated split cutoff/entry/redate behavior with §5 doc fixes, and added unit tests T1–T15 and instrumented tests I1–I4. Running `./build_android.sh verify` now; waiting for it to finish.
+Verification (`168/168` unit tests, `0` lint errors / `84` warnings) and debug APK assembly (`13,119,607` bytes) succeeded. Now running the round 8i screenshot capture suite on the API 35 Docker emulator; waiting for completion.
+Round 8i screenshots captured cleanly (all 14 PNGs, 65–98 KB each; I1 and I4 passed via the real Material 3 DatePicker text-input path). Visual inspection caught a pre-existing locale bug in the Chinese split-history dialog (`SplitHistory` inside `AlertDialog` reads the non-localized dialog context). Waiting for the full `./build_android.sh instrumented-test` run to complete, then I will apply the one-line `CompositionLocalProvider` fix in `LotTable.kt` and re-verify.
+Full instrumented suite passed (`73/73` connected tests + `3/3` separate checks). Applied the `CompositionLocalProvider(LocalContext provides ctx)` fix for the Chinese split-history dialog in `LotTable.kt` and now re-running `verify`, `assemble-debug`, and round 8i screenshot capture.
+Re-verified `lots-r8i-split-history-cover-zh.png` — the Chinese split-history dialog now renders `拆股记录 · NVDA` / `拆股调整记录` / `2026年12月8日（2:1）：20 股 @ $180.00 → 40 股 @ $90.00`. Waiting for the final full `./build_android.sh instrumented-test` run to finish.
+Hit a transient emulator timing flake in untouched `ChartCrosshairAndSwipeTest#crosshairHidesReferenceAndNowWhileScrubbing` (all 72 other tests, including all split/lot tests, passed). Re-running `./build_android.sh instrumented-test` for a clean green final pass.
+`ChartCrosshairAndSwipeTest` passed on retry, while untouched `HostedWidgetTest#smallWidgetScrollFitsPageOneExactly` hit a transient emulator timing flake. Re-running `./build_android.sh instrumented-test` for a clean 73/73 + 3/3 green pass.
+Round 8i (stock split handling) is implemented, verified, and committed locally on `main` with version unchanged at `0.1.9` (`versionCode = 10`, `LotBook.VERSION = 2`).
+
+### Tip and commits (local only)
+
+- **Local tip:** `378c080` (`main...origin/main [ahead 29]`, clean working tree)
+- **Commits on base `52f9dfd`:**
+  1. `d09d672` — `Specify round 8i stock split handling` ([round8i-split-handling.md](file:///home/zyin/dev/market_viewer/docs/design/round8i-split-handling.md))
+  2. `a333678` — `Save typed lot quantities verbatim and adjust only for later splits` (implementation, unit/instrumented tests, §5 doc fixes, `round8i` capture suite)
+  3. `378c080` — `Add round 8i stock split handling verification evidence` ([MANIFEST.md](file:///home/zyin/dev/market_viewer/docs/screenshots/v0.1.9-splits/MANIFEST.md) + 14 PNGs)
+- **`git status -sb`:** `## main...origin/main [ahead 29]` (nothing staged or untracked)
+- **Push/remotes:** Nothing pushed; no remotes added (`origin` untouched).
+
+### Debug APK
+
+- **File:** [market-viewer-0.1.9-debug.apk](file:///home/zyin/dev/market_viewer/dist/android/debug/market-viewer-0.1.9-debug.apk)
+- **Size:** `13,120,131` bytes
+- **SHA-256:** `bee2ebf32ea9ce46c080ebc6de34cc81310e722ec516df649cd539cf94378a4e`
+
+### Build, tests, lint, and idle frames
+
+- **`./build_android.sh verify`:** GREEN
+  - **Unit tests:** `168 / 168` passed (`0` failed, `0` skipped; `LotsTest` expanded from 28 to 41 tests covering T1–T15)
+  - **Android Lint:** `0` errors, `84` warnings
+- **`./build_android.sh assemble-debug`:** GREEN
+- **`./build_android.sh instrumented-test` (Pixel 6 API 35 Docker emulator, `America/New_York`):** GREEN
+  - **Connected Android tests:** `73 / 73` passed (`0` failed, `0` skipped; includes updated `PositionFlowTest` and I1–I4 in `LotTableDeviceTest`)
+  - **Separate instrumentation checks:** `3 / 3` passed (Exact alarm access `1/1`, Idle redraw `1/1`, Chinese system locale `1/1`)
+- **Idle frames (`build/android/v019/instrumented-idle.tsv`):**
+  - `list`: `0` frames / `8000 ms`
+  - `detail`: `0` frames / `8000 ms`
+  - `detail-after-scrub`: `0` frames / `8000 ms`
+  - `detail-expanded`: `0` frames / `8000 ms`
+  - `pnl`: `0` frames / `8001 ms`
+  - `positions`: `0` frames / `8000 ms`
+
+### Summary of code changes (`file:line`)
+
+- [Positions.kt](file:///home/zyin/dev/market_viewer/src/android/app/src/main/java/info/zhuoyin/marketviewer/Positions.kt#L38): Added nullable `basisDate: String? = null` as the last field on `Lot` (`LotBook.VERSION` remains `2`).
+- [Positions.kt](file:///home/zyin/dev/market_viewer/src/android/app/src/main/java/info/zhuoyin/marketviewer/Positions.kt#L160-L188): Added `splitTradeDate`, `Lot.splitCutoff`, `Lot.entered`, and `Lot.redated`; updated `Lot.adjust` lower bound to `event.date <= splitCutoff` while preserving `totalCost` and `basisDate`.
+- [MarketApplication.kt](file:///home/zyin/dev/market_viewer/src/android/app/src/main/java/info/zhuoyin/marketviewer/MarketApplication.kt#L233-L238): Updated `checkSplits` to compute `date` via `splitTradeDate(state, symbol, clock)` and compute `due` and `earliest` via `Lot.splitCutoff`.
+- [MarketStore.kt](file:///home/zyin/dev/market_viewer/src/android/app/src/main/java/info/zhuoyin/marketviewer/MarketStore.kt#L166-L170): Compatibility shim `position()` preserves `basisDate = group.singleOrNull()?.basisDate` (A7).
+- [LotTable.kt](file:///home/zyin/dev/market_viewer/src/android/app/src/main/java/info/zhuoyin/marketviewer/LotTable.kt#L54): Imported `kotlinx.coroutines.flow.first`.
+- [LotTable.kt](file:///home/zyin/dev/market_viewer/src/android/app/src/main/java/info/zhuoyin/marketviewer/LotTable.kt#L234-L245): U5 on-dispose flush fetches current `MarketState` and stamps `cur.entered(s, c, basis)` via `splitTradeDate(..., app.clock)`.
+- [LotTable.kt](file:///home/zyin/dev/market_viewer/src/android/app/src/main/java/info/zhuoyin/marketviewer/LotTable.kt#L321-L370): U3 (`commitLotCost`), U4 (`commitLotShares`), U1 (`tryCommitDraft`), and U2 (`tryCommitFixedEntry`) stamp `basisDate` via `splitTradeDate(state, ..., app.clock)` and remove the 2 immediate `app.checkSplits()` calls.
+- [LotTable.kt](file:///home/zyin/dev/market_viewer/src/android/app/src/main/java/info/zhuoyin/marketviewer/LotTable.kt#L1057-L1061): U6 (`DateTarget.ForLot`) calls `it.redated(iso, basis)` and removes the 3rd immediate `app.checkSplits()` call.
+- [LotTable.kt](file:///home/zyin/dev/market_viewer/src/android/app/src/main/java/info/zhuoyin/marketviewer/LotTable.kt#L1093-L1097): Wrapped `SplitHistory` inside the split-history `AlertDialog` with `CompositionLocalProvider(LocalContext provides ctx)` so the dialog body honors the in-app Chinese locale.
+- [LotsTest.kt](file:///home/zyin/dev/market_viewer/tests/android/unit/LotsTest.kt#L197) & [LotsTest.kt](file:///home/zyin/dev/market_viewer/tests/android/unit/LotsTest.kt#L493-L746): Added T1–T15 (extending `migratesEachPositionToOneLotPreservingEverything` for T14, preserving `splitAdjustsOnlyLotsOlderThanTheSplit` for T8, adding 13 new unit tests).
+- [PositionFlowTest.kt](file:///home/zyin/dev/market_viewer/tests/android/instrumented/PositionFlowTest.kt#L47): Updated store seed to set `basisDate = "2024-06-05"` so the pre-split lot triggers the 10:1 banner.
+- [LotTableDeviceTest.kt](file:///home/zyin/dev/market_viewer/tests/android/instrumented/LotTableDeviceTest.kt#L56-L109) & [LotTableDeviceTest.kt](file:///home/zyin/dev/market_viewer/tests/android/instrumented/LotTableDeviceTest.kt#L453-L660): Generalized `shot(name, round = "r8g")`, added fake split source and Material 3 `DatePickerDialog` text-input helper, and added I1–I4.
+- [capture_release.sh](file:///home/zyin/dev/market_viewer/docker/capture_release.sh#L5-L21): Added `MARKET_CAPTURE_SUITES=round8i` suite pulling `files/round8i/*.png` to `/screenshots/v0.1.9-splits`.
+- §5 doc fixes: [language.md](file:///home/zyin/dev/market_viewer/docs/design/language.md#L400), [data-sources.md](file:///home/zyin/dev/market_viewer/docs/data-sources.md#L100), [round8g-lots-edit-table.md](file:///home/zyin/dev/market_viewer/docs/design/round8g-lots-edit-table.md#L638).
+
+### I1 date-picker path used
+
+- **Real Material 3 `DatePickerDialog` text-input path** (no store fallback used).
+- In `LotTableDeviceTest.pickDateViaTextInput`, switching the dialog to text-input mode and calling `performTextReplacement("06032024")` (and `"02102026"` in I4) sets `selectedDateMillis` cleanly because Material 3 `DateInputTextField` filters on digits-only (`MMddyyyy`). On the draft row in I1/I4, cost is typed first, the date is picked via `lotDraftDate_` before typing shares (avoiding premature focus-loss auto-commit when the dialog opens), and shares + IME action then commit the draft verbatim via `tryCommitDraft`.
+
+### Screenshots and evidence
+
+Written identically (SHA-256 verified) to both [docs/screenshots/v0.1.9-splits/](file:///home/zyin/dev/market_viewer/docs/screenshots/v0.1.9-splits/MANIFEST.md) and [~/market_viewer_notes/v0.1.9-splits/](file:///home/zyin/market_viewer_notes/v0.1.9-splits/MANIFEST.md) with `MANIFEST.md` in each. All 14 PNGs are `65,255`–`97,585` bytes (each `< 300 KB`).
+
+**Store-asserted totals:**
+- **I1:** NVDA `10 @ 1184.00`, `date = 2024-06-03`, `basisDate = 2026-12-09`, `totalCost = 11,840.00`, `history = []` after `checkSplits()` with active fake NVDA 10:1 (`2024-06-10`).
+- **I4 before (`2026-12-07`, `basisDate = 2026-12-07`):** NVDA `20 @ 180.00` (`totalCost = 3,600.00`), AAPL `40 @ 210.40` (`totalCost = 8,416.00`), `history = []`.
+- **I4 after (`2026-12-09`, fake `2026-12-08` NVDA 2:1 & AAPL 1:4):** NVDA `40 @ 90.00` (`totalCost = 3,600.00`, unchanged), AAPL `10 @ 841.60` (`totalCost = 8,416.00`, unchanged), both `basisDate = 2026-12-07`, `history.size = 1`, idempotent on re-run.
+
+| File | Bytes | Shows |
+|---|---:|---|
+| [lots-r8i-typed-cover-zh.png](file:///home/zyin/dev/market_viewer/docs/screenshots/v0.1.9-splits/lots-r8i-typed-cover-zh.png) | 65,255 | Cover zh 编辑持仓: NVDA `1184.00` / `10` / `24/06/03`, no split marker, after `checkSplits()` with 10:1 split active |
+| [lots-r8i-typed-cover-en.png](file:///home/zyin/dev/market_viewer/docs/screenshots/v0.1.9-splits/lots-r8i-typed-cover-en.png) | 72,988 | Cover en Positions: NVDA `1184.00` / `10` / `6/3/24`, no split marker |
+| [lots-r8i-typed-inner-zh.png](file:///home/zyin/dev/market_viewer/docs/screenshots/v0.1.9-splits/lots-r8i-typed-inner-zh.png) | 76,365 | Inner zh two-pane 编辑持仓: NVDA `1184.00` / `10` / `2024/06/03`, no split marker |
+| [lots-r8i-typed-inner-en.png](file:///home/zyin/dev/market_viewer/docs/screenshots/v0.1.9-splits/lots-r8i-typed-inner-en.png) | 82,454 | Inner en two-pane Positions: NVDA `1184.00` / `10` / `Jun 3, 2024`, no split marker |
+| [lots-r8i-split-before-cover-zh.png](file:///home/zyin/dev/market_viewer/docs/screenshots/v0.1.9-splits/lots-r8i-split-before-cover-zh.png) | 75,681 | Cover zh before splits (`2026-12-07`): NVDA `180.00` / `20`, AAPL `210.40` / `40`, `26/02/10`, no markers |
+| [lots-r8i-split-before-cover-en.png](file:///home/zyin/dev/market_viewer/docs/screenshots/v0.1.9-splits/lots-r8i-split-before-cover-en.png) | 84,353 | Cover en before splits (`2026-12-07`): NVDA `180.00` / `20`, AAPL `210.40` / `40`, `2/10/26`, no markers |
+| [lots-r8i-split-before-inner-zh.png](file:///home/zyin/dev/market_viewer/docs/screenshots/v0.1.9-splits/lots-r8i-split-before-inner-zh.png) | 86,075 | Inner zh before splits (12月7日): NVDA `180.00` / `20`, AAPL `210.40` / `40`, `2026/02/10` |
+| [lots-r8i-split-before-inner-en.png](file:///home/zyin/dev/market_viewer/docs/screenshots/v0.1.9-splits/lots-r8i-split-before-inner-en.png) | 91,303 | Inner en before splits (December 7): NVDA `180.00` / `20`, AAPL `210.40` / `40`, `Feb 10, 2026` |
+| [lots-r8i-split-after-cover-zh.png](file:///home/zyin/dev/market_viewer/docs/screenshots/v0.1.9-splits/lots-r8i-split-after-cover-zh.png) | 75,509 | Cover zh after splits (`2026-12-09`): NVDA `90.00` / `40`, AAPL `841.60` / `10`, blue split markers on both dates |
+| [lots-r8i-split-after-cover-en.png](file:///home/zyin/dev/market_viewer/docs/screenshots/v0.1.9-splits/lots-r8i-split-after-cover-en.png) | 84,454 | Cover en after splits (`2026-12-09`): NVDA `90.00` / `40`, AAPL `841.60` / `10`, blue split markers on both dates |
+| [lots-r8i-split-after-inner-zh.png](file:///home/zyin/dev/market_viewer/docs/screenshots/v0.1.9-splits/lots-r8i-split-after-inner-zh.png) | 86,696 | Inner zh after splits (12月9日): NVDA `90.00` / `40`, AAPL `841.60` / `10`, blue split markers |
+| [lots-r8i-split-after-inner-en.png](file:///home/zyin/dev/market_viewer/docs/screenshots/v0.1.9-splits/lots-r8i-split-after-inner-en.png) | 91,876 | Inner en after splits (December 9): NVDA `90.00` / `40`, AAPL `841.60` / `10`, blue split markers |
+| [lots-r8i-split-history-cover-zh.png](file:///home/zyin/dev/market_viewer/docs/screenshots/v0.1.9-splits/lots-r8i-split-history-cover-zh.png) | 89,125 | Cover zh long-press NVDA date → `拆股记录 · NVDA` dialog: `拆股调整记录`, `2026年12月8日（2:1）：20 股 @ $180.00 → 40 股 @ $90.00` |
+| [lots-r8i-split-history-cover-en.png](file:///home/zyin/dev/market_viewer/docs/screenshots/v0.1.9-splits/lots-r8i-split-history-cover-en.png) | 97,585 | Cover en long-press NVDA date → `Split history · NVDA` dialog: `Split adjustments`, `Dec 8, 2026 (2:1): 20 @ $180.00 → 40 @ $90.00` |
+
+### Deviations from design
+
+1. **Split-history dialog locale fix ([LotTable.kt:1093-1097](file:///home/zyin/dev/market_viewer/src/android/app/src/main/java/info/zhuoyin/marketviewer/LotTable.kt#L1093-L1097)):** Visual inspection of `lots-r8i-split-history-cover-zh.png` caught a pre-existing bug where `SplitHistory` inside `AlertDialog` read the non-localized Android dialog `LocalContext` (showing English `Split adjustments` inside the Chinese dialog). Wrapped `SplitHistory` in `CompositionLocalProvider(LocalContext provides ctx)` so the dialog renders localized strings properly.
+2. **T13 day-1 `checkedDate` detail ([LotsTest.kt:691-735](file:///home/zyin/dev/market_viewer/tests/android/unit/LotsTest.kt#L691-L735)):** Per design §2.2 (`due` requires `splitCutoff < date`), a lot with `basisDate = 2026-12-07` is not due on day 1 (`2026-12-07`), so `checkedDate` stays `null` on day 1 and is stamped `2026-12-09` on day 2. To test both behaviors explicitly, T13 tests a prior-basis lot (`basisDate = 2026-12-06`, due on day 1 → future event ignored and `checkedDate = 2026-12-07` → adjusted on day 2) alongside a day-1 lot (`basisDate = 2026-12-07`, skipped on day 1 → adjusted on day 2).
+3. **`capture_release.sh` ([capture_release.sh:5-21](file:///home/zyin/dev/market_viewer/docker/capture_release.sh#L5-L21)):** Added the `round8i` capture branch following the existing `round8g` pattern so `MARKET_CAPTURE_SUITES=round8i ./build_android.sh screenshots` is reproducible.
+4. **Custom action label in I1/I4:** `LotTable` uses `R.string.lot_split_history` (`"Split history"` / `"拆股记录"`, whereas `R.string.pos_split_history_title` is `"Split adjustments"`). I1 asserts neither label is present on `lotRow_<id>`, and I4 asserts `"Split history"` is present on both adjusted rows.
+
+### Caveats and open questions
+
+- All defaults marked "pending confirmation" in design §11 (M1 migration rule for legacy `basisDate == null` lots, strict `<` same-day ex-date rule including the 21:00 ET venue rollover, single-field edit stamping a new basis, no revert of historically auto-adjusted lots, no caption in 编辑持仓, foreground-only adjustment) are implemented verbatim as specified.
+- As noted in design §6 (and visible in the watchlist pane of `lots-r8i-typed-inner-{en|zh}.png`), entering pre-split quantities for a past split keeps them verbatim while live quotes remain post-split (`10 sh · $1,400`, `-$10,440.00 (-88.18%)`). Users who enter current post-split holdings avoid this discrepancy (design Q1).
+- Unrelated emulator timing flakes were observed once each in untouched `ChartCrosshairAndSwipeTest#crosshairHidesReferenceAndNowWhileScrubbing` and `HostedWidgetTest#smallWidgetScrollFitsPageOneExactly` under software rendering; the final `./build_android.sh instrumented-test` run passed cleanly (`73/73` + `3/3`).
+
+### Processes
+
+- **Docker containers / emulators / adb started by me:** None remaining (`docker ps -a --filter name=market-viewer` empty; no `emulator`, `qemu`, `adb`, `claude`, or `codex` processes running).
+- **Pre-existing interactive `agy` pid `215925`:** Confirmed still running and untouched (`215925 215870 agy`).

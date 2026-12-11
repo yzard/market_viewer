@@ -1,0 +1,74 @@
+bash: cannot set terminal process group (774855): Inappropriate ioctl for device
+bash: no job control in this shell
+                  -`                     zyin@archlinux
+                 .o+`                    --------------
+                `ooo/                    OS: Arch Linux x86_64
+               `+oooo:                   Host: MS-7E59 (2.0)
+              `+oooooo:                  Kernel: Linux 7.3.5-arch1-1
+              -+oooooo+:                 Uptime: 15 days, 7 hours, 31 mins
+            `/:-:++oooo+:                Packages: 1 (appimage), 17 (flatpak), 1521 (pacman)
+           `/++++/+++++++:               Shell: bash 5.3.20
+          `/++++++++++++++:              Display (27GN950): 2160x3840 @ 1.5x in 27", 144 Hz [External]
+         `/+++ooooooooooooo/`            Display (GSM5BCD): 3840x2160 @ 1.5x in 27", 60 Hz [External]
+        ./ooosssso++osssssso+`           Display (PG27UCDM): 3840x2160 @ 1.5x in 27", 60 Hz [External]
+       .oossssso-````/ossssss+`          Desktop Environment: sway;wlroots
+      -osssssso.      :ssssssso.         Window Manager: Sway 1.12 (Wayland)
+     :osssssss/        osssso+++.        Theme: Breeze-Dark [GTK2], Breeze [GTK3/4]
+    /ossssssss/        +ssssooo/-        Icons: breeze [GTK2/3/4]
+  `/ossssso+/:-        -:/+osssso+-      Font: Noto Sans (10pt) [GTK2/3/4]
+ `+sso+:-`                 `.-/+oso:     Cursor: breeze (36px)
+`++:.                           `-/+/    Terminal: xterm-256color
+.`                                 `/    CPU: AMD Ryzen 7 9800X3D (16) @ 5.27 GHz
+                                         GPU 1: AMD Radeon 610M [Integrated]
+                                         GPU 2: NVIDIA GeForce RTX 5090 [Discrete]
+                                         Memory: 5.66 GiB / 60.23 GiB (9%)
+                                         Swap: Disabled
+                                         Disk (/): 758.93 GiB / 914.83 GiB (83%) - ext4
+                                         Disk (/mnt/game): 598.41 GiB / 915.82 GiB (65%) - ext4
+                                         Local IP (enp7s0): 192.168.1.20/24
+                                         Locale: en_US.UTF-8
+                                         
+                                         [40m   [41m   [42m   [43m   [44m   [45m   [46m   [47m   [m
+                                         [100m   [101m   [102m   [103m   [104m   [105m   [106m   [107m   [m
+Completed the **v0.1.5** design updates strictly under `docs/design/` (no Kotlin/XML, build, commit, or push).
+
+---
+
+### 1. Chosen Denser Widget Row Heights & Visible Counts
+
+Tightened vertical padding, row heights, and widget type/capsule heights ~20–28% across all three widget sizes while preserving iOS Finance visual hierarchy, vertical scrolling, and zero inner-row clipping (details in [widgets.md](file:///home/zyin/dev/market_viewer/docs/design/widgets.md), [tokens.json](file:///home/zyin/dev/market_viewer/docs/design/tokens.json), [tokens.md](file:///home/zyin/dev/market_viewer/docs/design/tokens.md), and [round4-conformance.md](file:///home/zyin/dev/market_viewer/docs/design/round4-conformance.md)):
+
+| Widget Size | New Row Height (Overnight / Regular) | Container Pad (`T / B / H`) | Reference Canvas (`dp`) — Overnight / Regular | Z Fold Cover `5×6` Min — Overnight / Regular | Z Fold Cover `4×5` | Z Fold Inner Portrait | Z Fold Inner Landscape |
+|---|---|---|---|---|---|---|---|
+| **`2×2` Small** | **`33dp` / `35dp`** *(H1 `<152dp`: **`32dp`**)* | `6 / 5 / 10 dp` *(H1/W1: `5/5/9`)* | `168×162` → **`4` / `4`** | `132×140` → **`3+peek` / `4`** | `152×180` → **`4+peek` / `5`** | `168×200` → **`5` / `5+peek`** | `196×156` → **`3+peek` / `4`** |
+| **`2×4` Medium** | **`33dp` / `35dp`** *(H1 `<152dp`: **`32dp`**)* | `6 / 5 / 12 dp` *(H1/W3: `5/5/10`)* | `336×162` → **`4` / `4`** | `268×140` → **`3+peek` / `4`** | `312×180` → **`4+peek` / `5`** | `344×200` → **`5` / `5+peek`** | `396×156` → **`3+peek` / `4`** |
+| **`4×4` Large** | **`37dp`** *(unified Regular & Overnight)* | `7 / 6 / 12 dp` *(H3-Compact: `6/5/10`)* | `336×346` → **`7+peek` / `8`** | `268×292` → **`6` / `6+peek`** | `312×368` → **`8` / `8+peek`** | `344×408` → **`9` / `9+peek`** | `396×320` → **`7` / `7+peek`** |
+
+- **Type & chrome tightening**:
+  - `2×2`: Ticker `12.5sp` (`LH 14dp`), company `9.5sp` (`LH 11.5dp`), price `11.5sp` (`LH 13dp`), capsule `46×15dp` (`r=4dp`, `9.5sp`), sparkline `30×17dp` (hidden on `W1 < 155dp`).
+  - `2×4` / `4×4`: Ticker `13.5sp` (`LH 15dp`), company `10.5sp` (`LH 12.5dp`) or extended line `9.5sp` (`LH 12dp`), price `12.5sp` (`LH 13.5–14dp`), capsule `60×15.5dp` (`2×4`) / `60×16dp` (`4×4`, `r=4.5dp`, `10sp`), sparkline `56×20dp` (`2×4`) / `58×21dp` (`4×4`).
+  - `4×4` compact header tightened to `25dp` (`27.5dp` incl. divider/margin); fixed extended footer tightened to `15.5dp` (`16.5dp` incl. margin).
+- **Re-rendered all 12 widget HTML + `@2x` PNG mockups** (dark + light, overnight + regular):
+  - `2×2`: [widget-2x2-overnight-dark.html](file:///home/zyin/dev/market_viewer/docs/design/mockups/widget-2x2-overnight-dark.html) · [widget-2x2-overnight-light.html](file:///home/zyin/dev/market_viewer/docs/design/mockups/widget-2x2-overnight-light.html) · [widget-2x2-dark.html](file:///home/zyin/dev/market_viewer/docs/design/mockups/widget-2x2-dark.html) · [widget-2x2-light.html](file:///home/zyin/dev/market_viewer/docs/design/mockups/widget-2x2-light.html)
+  - `2×4`: [widget-2x4-overnight-dark.html](file:///home/zyin/dev/market_viewer/docs/design/mockups/widget-2x4-overnight-dark.html) · [widget-2x4-overnight-light.html](file:///home/zyin/dev/market_viewer/docs/design/mockups/widget-2x4-overnight-light.html) · [widget-2x4-dark.html](file:///home/zyin/dev/market_viewer/docs/design/mockups/widget-2x4-dark.html) · [widget-2x4-light.html](file:///home/zyin/dev/market_viewer/docs/design/mockups/widget-2x4-light.html)
+  - `4×4`: [widget-4x4-overnight-dark.html](file:///home/zyin/dev/market_viewer/docs/design/mockups/widget-4x4-overnight-dark.html) · [widget-4x4-overnight-light.html](file:///home/zyin/dev/market_viewer/docs/design/mockups/widget-4x4-overnight-light.html) · [widget-4x4-dark.html](file:///home/zyin/dev/market_viewer/docs/design/mockups/widget-4x4-dark.html) · [widget-4x4-light.html](file:///home/zyin/dev/market_viewer/docs/design/mockups/widget-4x4-light.html) (and matching PNGs under `docs/design/mockups/png/`).
+
+---
+
+### 2. Watchlist Reorder Interaction Summary
+
+Specified in [design-spec.md](file:///home/zyin/dev/market_viewer/docs/design/design-spec.md) §4 and [round4-conformance.md](file:///home/zyin/dev/market_viewer/docs/design/round4-conformance.md) §2:
+
+- **Entry**: Primary entry via top-right **`•••` → `Edit Watchlist`** (anchored `216dp`-wide menu, `radius = 14dp`), plus optional power-user **long-press (`>= 400ms`)** on any Stock List row. Transitions the Stock List **in-place** (no route reload; preserves scroll offset; slides the docked `"Business News"` sheet out `220ms` for full-height dragging).
+- **Top Bar & Exit**: `"Edit Watchlist"` (`20sp Bold`) + `"Drag to reorder · Tap − to remove"` (`12sp` secondary) on left; primary **`Done`** pill on right (`34dp` visual height inside `48dp` target, `minWidth = 68dp`, `radius = 17dp`, `#0A84FF` dark / `#007AFF` light). Drops and removals **live-commit** immediately; tapping **`Done`** (or system Back) returns directly to viewing mode.
+- **Edit Row Geometry (`58dp` height, `52dp`-inset `0.5dp` dividers)**:
+  - **Leading**: Solid red minus-circle `−` (`22dp` circle inside `48×48dp` touch target) → instant remove (`220ms` collapse) + `4s` Undo snackbar.
+  - **Center**: Bold Ticker (`17sp`) + Company Name (`13sp`); sparkline, price, and `%` capsule hidden to remove clutter during drag.
+  - **Trailing**: Classic 3-bar `≡` drag handle (**`20dp × 14dp`** visual, three `18×2dp` bars at `5dp` pitch, inside **`48×48dp`** touch target). Touch-down on `≡` drags immediately; long-press (`>= 300ms`) on row body also drags.
+- **Mid-Drag & Auto-Scroll**: Lifted row elevates (`elevation = 8dp`, `radius = 12dp`, `8dp` inset, `1.015×` lift scale, active bright `≡` handle) with haptic pickup/swap/drop ticks, smooth `180ms` slot shift, `56dp` edge auto-scroll, and TalkBack custom actions (`Move up`, `Move down`, `Move to top`, `Remove`).
+- **Existing Flows & Synced Persistence**: Swipe-to-delete remains active in viewing mode; adding tickers remains via Search (appends to end); `"Restore Default List"` sits in the Edit footer (with confirmation dialog). Watchlist persists in **DataStore strictly as an ordered list of symbols** driving both the app Stock List and all `2×2`, `2×4`, and `4×4` widgets synchronously via immediate widget update broadcasts.
+- **New Edit Mode Mockups (HTML + `@2x` PNG)**:
+  - [list-edit-dark.html](file:///home/zyin/dev/market_viewer/docs/design/mockups/list-edit-dark.html) / [list-edit-dark.png](file:///home/zyin/dev/market_viewer/docs/design/mockups/png/list-edit-dark.png)
+  - [list-edit-light.html](file:///home/zyin/dev/market_viewer/docs/design/mockups/list-edit-light.html) / [list-edit-light.png](file:///home/zyin/dev/market_viewer/docs/design/mockups/png/list-edit-light.png)
+  - [list-edit-menu.html](file:///home/zyin/dev/market_viewer/docs/design/mockups/list-edit-menu.html) / [list-edit-menu.png](file:///home/zyin/dev/market_viewer/docs/design/mockups/png/list-edit-menu.png)
+- **Index updated**: [README.md](file:///home/zyin/dev/market_viewer/docs/design/README.md).

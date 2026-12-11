@@ -1,0 +1,68 @@
+bash: cannot set terminal process group (177561): Inappropriate ioctl for device
+bash: no job control in this shell
+                  -`                     zyin@archlinux
+                 .o+`                    --------------
+                `ooo/                    OS: Arch Linux x86_64
+               `+oooo:                   Host: MS-7E59 (2.0)
+              `+oooooo:                  Kernel: Linux 7.3.7-arch1-1
+              -+oooooo+:                 Uptime: 19 hours, 56 mins
+            `/:-:++oooo+:                Packages: 1 (appimage), 17 (flatpak), 1524 (pacman)
+           `/++++/+++++++:               Shell: bash 5.3.20
+          `/++++++++++++++:              Display (27GN950): 2160x3840 @ 1.5x in 27", 144 Hz [External]
+         `/+++ooooooooooooo/`            Display (GSM5BCD): 3840x2160 @ 1.5x in 27", 60 Hz [External]
+        ./ooosssso++osssssso+`           Display (PG27UCDM): 3840x2160 @ 1.5x in 27", 60 Hz [External]
+       .oossssso-````/ossssss+`          Desktop Environment: sway;wlroots
+      -osssssso.      :ssssssso.         Window Manager: Sway 1.12 (Wayland)
+     :osssssss/        osssso+++.        Theme: Breeze-Dark [GTK2], Breeze [GTK3/4]
+    /ossssssss/        +ssssooo/-        Icons: breeze-dark [GTK2/3/4]
+  `/ossssso+/:-        -:/+osssso+-      Font: Noto Sans (10pt) [GTK2/3/4]
+ `+sso+:-`                 `.-/+oso:     Cursor: breeze (36px)
+`++:.                           `-/+/    Terminal: grok-bot
+.`                                 `/    CPU: AMD Ryzen 7 9800X3D (16) @ 5.27 GHz
+                                         GPU 1: AMD Radeon 610M [Integrated]
+                                         GPU 2: NVIDIA GeForce RTX 5090 [Discrete]
+                                         Memory: 4.95 GiB / 60.23 GiB (8%)
+                                         Swap: Disabled
+                                         Disk (/): 724.65 GiB / 914.83 GiB (79%) - ext4
+                                         Disk (/mnt/game): 598.41 GiB / 915.82 GiB (65%) - ext4
+                                         Local IP (enp7s0): 192.168.1.20/24
+                                         Locale: en_US.UTF-8
+                                         
+                                         [40m   [41m   [42m   [43m   [44m   [45m   [46m   [47m   [m
+                                         [100m   [101m   [102m   [103m   [104m   [105m   [106m   [107m   [m
+Spec and companion docs are written; 10 of 15 mockups are rendered. The last batch (two-pane header, landscape position forms, prior-day chart) is still running, and I'll write the summary when it lands.
+
+The design pass for the remaining v0.1.9 items is written: specs, companion doc updates and all 15 mockups. Everything is docs-only and uncommitted, with no push and no remote changes. The summary is in `~/market_viewer_notes/v0.1.9/claude-rest-summary.md`.
+
+**Docs**
+- `docs/design/round8-v019.md` now covers N1–N3 and items 1–9, plus the new strings, a conformance checklist (C1–C13) and open questions. The P&L section is kept.
+- Also updated: `widgets.md` (new §3.6), `language.md` (new §4.10), `two-pane.md`, `pnl.md` (menu label), the design `README.md`, `docs/refresh.md` and `docs/data-sources.md`.
+
+**Mockups:** all 15 you listed exist as HTML plus @2x PNG, each 77–209 KB. One cosmetic flaw: in `two-pane-header-zh-dark`, an annotation label slightly overlaps the detail pane's big price.
+
+**Key decisions**
+- **N1:** the narrow sidebar header wraps to a second line that always shows the zone: `Sun 10:48 PM EST/EDT` or `周日 22:48 美东时间`. It fits unclipped at 264 dp, even at 1.3× font size.
+- **N2/N3:** Remove moves into the sticky footer as `[Remove][Save Position]`. Both buttons must stay at least 8 dp above the keyboard; instrumented bounds tests cover both hosts in landscape.
+- **Item 1, widgets:**
+  - Each row is one line: symbol, session quote, sparkline, price block. Fonts are 1–1.5 sp larger and row counts don't change.
+  - When a row is too narrow, it drops the session %, then the sparkline, then the glyph. The choice is made once per widget so rows stay aligned.
+  - 2×2 and 2×4 never show the company name. **4×4 keeps it, always on line 2.**
+- **Item 2, screen-on:**
+  - Android only delivers screen-on to a listener registered while the app is running, so it's registered at app start. It redraws widgets from cache, then runs at most one quote fetch per minute.
+  - This is best effort, and `refresh.md` says so: Android 14+ delays the event while the app is idle in the background, and nothing fires if the process is dead. The existing periodic schedule remains the guarantee.
+- **Item 3:** the news dock and every path to it are removed, including a saved "News" page restored on launch. News is no longer fetched.
+- **Item 4:** every app open runs a full refresh. The yellow banner shows only when the newest quote is at least 2 h old and a refresh attempt has finished.
+- **Item 5, chart paging:**
+  - Swipe right goes back up to 5 trading days. Each page spans 9 PM the day before to 8 PM.
+  - % = (currentPrice − that day's close) / that day's close. currentPrice is the live price in the header: the extended-hours trade if one is accepted, otherwise the regular price.
+  - Yahoo has no overnight bars for past days, so that band is labelled "No overnight data" rather than filled in.
+- **Items 6–8:** Refresh Now is removed. The menu is `P&L · Edit Watchlist · Edit Positions · Settings`, consistent with pnl.md P1; I set item 3's label to `Edit Positions` / `编辑持仓`. Removing a ticker from the watchlist keeps its position and cached quote, so re-adding it restores P&L immediately.
+- **Item 9, news crash:** `openNews(url)` accepts only http/https, opens them with a plain view intent from the Activity, never throws, and drops Custom Tabs. Without a stack trace, the cause is a hypothesis: the fallback may have run on a non-Activity context, and only "browser not found" was caught. The fix covers each likely path.
+
+**Questions for you**
+1. On the 132 dp Fold cover 2×2, symbol and session quote can't share a line at the larger fonts, so it falls back to stacking them. Is that OK?
+2. Should 4×4 keep the company name (my call), or drop it to gain about one row on the cover screen?
+3. Is 5 prior trading days enough? Yahoo keeps 5-minute bars for about 60 days.
+4. Should screen-on refresh also run when the widget interval is "Manual only"? It currently does, capped at once a minute.
+
+Sources: [Android 14 behavior changes](https://developer.android.com/about/versions/14/behavior-changes-all) · [Broadcasts overview](https://developer.android.com/guide/components/broadcasts)
