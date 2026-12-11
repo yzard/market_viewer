@@ -222,7 +222,7 @@ One image per (width, locale) that shows the 3 NVDA lots in 编辑持仓 / Posit
 Output: `lots-r8h-merged-evidence-{cover|inner}-{zh|en}.png`, 4 files, **each < 300 KB**, in `~/market_viewer_notes/v0.1.9-crosshair2/` and `docs/screenshots/v0.1.9-crosshair2/`.
 
 A reference implementation and reference outputs (made from the 8g shots) are in `docs/design/mockups/round8h/`:
-- `compose_merged_evidence.py`. Run with `python3 -I docs/design/mockups/round8h/compose_merged_evidence.py <shots dir> <out dir> [--prefix lots-r8g]`.
+- `compose_merged_evidence.py`. Run with `python3 -I work/compose_merged_evidence.py <shots dir> <out dir> [--prefix lots-r8g]`.
 - `lots-r8h-merged-evidence-{cover,inner}-{zh,en}.png` (about 50–65 KB each).
 
 ### 2.2 Sources
