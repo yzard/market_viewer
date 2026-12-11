@@ -342,3 +342,30 @@ Total: 36 files.
   - `news-sheet-after-inner-portrait-amd-rss-{zh,en}`
   - `news-sheet-before-cover-chips-{zh,en}`
   - Suites `MARKET_CAPTURE_SUITES=news-sheet` / `news-sheet-before`. Output to `docs/screenshots/v0.1.9-news-sheet/` and `~/market_viewer_notes/v0.1.9-news-sheet/shots/`.
+
+---
+
+## 7. Verification evidence
+
+- **Commits:** design `a18a0f5`, implementation `4599fdf` (base `a9cb935`, version `0.1.9` / `versionCode 10`).
+- **Deviation from §2.4:** updated existing caller `tests/android/instrumented/ArticleIntentTest.kt:24` to pass `it.application as MarketApplication` to the new `NewsScreen(app, ...)` signature.
+- **Debug APK:** `dist/android/debug/market-viewer-0.1.9-debug.apk` — `13,137,494` bytes, SHA-256 `79b6f4fbf8e9d69837d75fdf7f356e95b3b05f716f3d8c0d0a21eaa70a77e890`.
+- **Unit tests (`./build_android.sh verify`):** `177 / 177` passed (`0` failed, `0` skipped; includes 3 new `NewsSheetTest` tests).
+- **Android Lint (`./build_android.sh verify`):** `0` errors, `84` warnings (unchanged from round 8k).
+- **Connected tests (`./build_android.sh instrumented-test`, Pixel 6 API 35 Docker emulator):** `93 / 93` passed (`0` failed, `0` skipped; includes 9 new `NewsSheetDeviceTest` tests, plus `Round8DeviceTest`, `ArticleIntentTest`, etc.) + `3 / 3` separate instrumentation runs (Exact alarm access `1/1`, Idle redraw `1/1`, Chinese system locale `1/1`).
+- **Idle redraw (`IdleRedrawTest#idleFrames`):** `0` frames across all 6 screens (`list` 8001 ms, `detail` 8000 ms, `detail-after-scrub` 8000 ms, `detail-expanded` 8000 ms, `pnl` 8000 ms, `positions` 8000 ms).
+- **Screenshots:** `36` PNGs in `docs/screenshots/v0.1.9-news-sheet/` (`14` before captured in a throwaway worktree at `a9cb935`, `22` after captured on `4599fdf`), indexed in `docs/screenshots/v0.1.9-news-sheet/MANIFEST.md`.
+
+### Recorded `symbolNewsCalls` logs (`NewsSheetDeviceTest`)
+
+| Test method | `symbolNewsCalls` | `newsCalls` |
+|---|---|---:|
+| `allChipsShowWholeWatchlist` | `[]` | 0 |
+| `stockChipFetchesThatStocksOwnNews` | `[NVDA]` | 0 |
+| `sheetMatchesDetailPageForSameStock` | `[NVDA]` | 0 |
+| `allIsUnchanged` | `[NVDA]` | 1 |
+| `untaggedRssResultsStillDisplay` | `[AMD]` | 0 |
+| `emptyStateEnAndZh` | `[QQQ]` | 0 |
+| `failureThenRetry` | `[VOO, VOO]` | 0 |
+| `fastSwitchKeepsLatestOnly` | `[MSFT, NVDA, MSFT]` | 0 |
+| `sheetArticleOpensBrowser` | `[NVDA]` | 0 |
