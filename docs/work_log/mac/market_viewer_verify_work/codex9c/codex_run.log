@@ -1,0 +1,1051 @@
+WARNING: This thread is configured to ask a human for approval. `codex exec` runs non-interactively and immediately rejects approval requests it receives.
+- To review requests yourself, run this turn from the TUI.
+- To change the thread's saved reviewer, pass `--config 'approvals_reviewer="auto_review"'` to `codex exec resume`.
+- To disable approval prompts for this and future turns, pass `--config 'approval_policy="never"'` to `codex exec resume`.
+OpenAI Codex v0.174.0
+--------
+workdir: /Users/zyin/dev/market_viewer_verify_work
+model: gpt-6-astra
+provider: openai
+approval: on-request
+sandbox: danger-full-access
+reasoning effort: low
+reasoning summaries: none
+session id: 01a25ebf-0969-7ba0-ab0e-5a190ecfd2c3
+--------
+user
+# Codex brief: market_viewer 0.1.9b device verification, Round 9c REMAINDER (Galaxy Z Fold 8)
+
+You drive adb yourself. adb = `/opt/homebrew/bin/adb -s RFGL80ME0WA`. Helpers in ~/dev/market_viewer_verify_work/: `a.sh` (adb wrapper), `shot.sh NAME` (screencap of active display -> PNG+JPG in shots folder), `ui.sh` (uiautomator dump, prints `[bounds] 'text' 'desc'`), `idle.sh` (NOTE: it writes to the 0.1.8 folder; copy it and change D= to the 0.1.9b folder before use).
+Shots/logs folder: /Users/zyin/dev/market_viewer_verify_0.1.9b_shots/  (already contains shots 01–62 from earlier work; do NOT delete them; number your new files 70+).
+Inner display id 4630947004648141459 (2448x1848), cover 4630947123231501204. Package info.zhuoyin.marketviewer. Report times in America/New_York (phone clock is UTC+8; use `TZ=America/New_York date`).
+
+## Installed build (already done, do not reinstall)
+APK ~/dev/market_viewer_verify_work/market-viewer-0.1.9b-debug.apk, 12,867,193 bytes, sha256 0cfbf05a83e6fb42b1612de86f9ef3d9b651eaed82f22d618aa8fc837ced1772. Installed; pulled base.apk matched. Just re-confirm with `pm path` + pull + shasum at the end.
+
+## HARD RULES
+- NEVER enter the phone PIN. If the keyguard/PIN pad appears, stop device work, restore settings you can, and report "locked".
+- No repo changes, no git push. Don't touch any eBay/Amazon folder. Don't contact anyone.
+- Zhuo's REAL data: watchlist order must stay exactly `QQQ,IBKR,NVDA,SPCX,TSLA,BTC-USD,AMD,GOOG,AAPL,AMZN,META,VOO,ANT`. Positions IBKR 16744 sh (avg $11.58) and NVDA 6400 sh (avg $5.29) must NOT be edited or removed. Do not remove/reorder any watchlist ticker.
+- The ONLY throwaway data is an AAPL position of 1 share @ $350 (added by the previous tester). You must remove that position at the end (menu 更多 → 编辑持仓 → tap AAPL row → 移除). Keep AAPL in the watchlist (it was there before).
+- Keep screen awake during testing: `svc power stayon true`. At the end restore: `settings put system screen_off_timeout 30000`, `svc power stayon false` then `settings put global stay_on_while_plugged_in 2`, `settings put system accelerometer_rotation 0`, `cmd device_state state reset` (no override left).
+- Text input: the Gboard IME may be in Pinyin; if `input text` produces Chinese, long-press spacebar and pick English (US). Do not change system IME settings permanently beyond that.
+
+## Current state when you start
+App may be open on the 编辑持仓 · AAPL form (keyboard possibly up). Press BACK to dismiss without saving, return to main list.
+
+## REMAINING WORK
+A. Item 8 idle CPU/frames: with app foreground, untouched, run ~60 s windows on (1) main list (two-pane list+detail), (2) detail chart view of NVDA, (3) P&L page (更多 → 盈亏). For each: `dumpsys gfxinfo <pkg> reset`, wait 60 s untouched, read Total frames rendered + janky; /proc/<pid>/stat utime+stime delta / CLK_TCK / seconds -> % of one core. Save idle_list.txt, idle_detail.txt, idle_pnl.txt + gfxinfo dumps, and one shot each (70-, 71-, 72-).
+B. Item 2 exact alarm: `appops get info.zhuoyin.marketviewer SCHEDULE_EXACT_ALARM`; `dumpsys alarm | grep -A8 marketviewer` (record type, window, whenElapsed/maxWhenElapsed); `dumpsys alarm` history lines for `info.zhuoyin.marketviewer.ALARM`. Then, with screen on and app in background on the home screen, watch `logcat` for ~6 min for `updateAppWidgetView`/`AppWidget` lines for id 54 and alarm deliveries, and record scheduled vs actual fire times (ET). Save exact_alarm_followup.txt.
+C. Item 4 banner: just confirm no yellow offline/stale banner on a normal open (force-stop + launch, shot 73-). Do NOT turn on airplane mode.
+D. Item 3 news: search the detail pane / menus once more for a news panel or article list (新闻/News). If found, tap one article, confirm default browser opens and `logcat -d | grep FATAL` has nothing for the package; BACK to app. If not found, say "news not present in UI".
+E. Cleanup: remove the AAPL throwaway POSITION only (shot 74- of 编辑持仓 showing only IBKR+NVDA). Settings (更多 → 设置): Theme = 跟随系统 / Follow System, Language = 跟随系统 / Follow System, Invert (颜色反转) off, widget refresh interval 15 分钟. Shot 75- of settings. Verify watchlist order is still exactly the list above (scroll list, read content-desc "TICKER, name, price, %").
+F. Restore screen settings as above, reset device_state, confirm `settings get` values and `dumpsys device_state` has mOverrideState=Optional.empty. Pull base.apk and confirm sha256.
+G. Write /Users/zyin/dev/market_viewer_verify_0.1.9b_shots/CODEX_REPORT.md with: per-task results + numbers, exact-alarm findings, idle fps/CPU numbers, final watchlist order, final positions list, final settings values, sha256, any bugs, and the list of files you created. Be factual; every claim must cite a file in the folder.
+
+codex
+I’ll check the phone state, run the remaining measurements, then remove the throwaway position and restore settings. I’ll stop device work if the keyguard appears.
+
+exec
+/bin/zsh -lc 'pwd && ls -l a.sh shot.sh ui.sh idle.sh && cat a.sh shot.sh ui.sh idle.sh' in /Users/zyin/dev/market_viewer_verify_work
+ succeeded in 0ms:
+/Users/zyin/dev/market_viewer_verify_work
+-rwxr-xr-x@ 1 zyin  staff    59 Dec  7 11:47 a.sh
+-rwxr-xr-x@ 1 zyin  staff  1195 Dec  7 18:04 idle.sh
+-rwxr-xr-x@ 1 zyin  staff   484 Dec 10 14:21 shot.sh
+-rwxr-xr-x@ 1 zyin  staff   545 Dec  7 16:21 ui.sh
+#!/bin/bash
+exec /opt/homebrew/bin/adb -s RFGL80ME0WA "$@"
+#!/bin/bash
+# usage: shot.sh name -> captures active display (cover when CLOSED, inner otherwise)
+D=~/dev/market_viewer_verify_0.1.9b_shots
+ADB="/opt/homebrew/bin/adb -s RFGL80ME0WA"
+if $ADB shell dumpsys device_state | grep -q "mCommittedState=.*name='CLOSED'"; then ID=4630947123231501204; else ID=4630947004648141459; fi
+$ADB exec-out screencap -d $ID -p > "$D/$1.png" && sips -s format jpeg -s formatOptions 70 -Z 1600 "$D/$1.png" --out "$D/$1.jpg" >/dev/null && echo "$D/$1.jpg"
+#!/bin/bash
+ADB="/opt/homebrew/bin/adb -s RFGL80ME0WA"
+$ADB shell rm -f /sdcard/ui.xml; $ADB shell uiautomator dump /sdcard/ui.xml >/dev/null; $ADB shell cat /sdcard/ui.xml | python3 -c "
+import sys,re
+x=sys.stdin.read()
+for m in re.finditer(r'<node [^>]*>',x):
+  n=m.group(0); t=re.search(r' text=\"([^\"]*)\"',n).group(1); d=re.search(r'content-desc=\"([^\"]*)\"',n).group(1); b=re.search(r'bounds=\"([^\"]*)\"',n).group(1); c='C' if 'clickable=\"true\"' in n else ' '
+  if t or d or (c=='C' and '${1:-}'=='all'): print(c,b,repr(t),repr(d))
+"
+#!/bin/bash
+# usage: idle.sh LABEL SECONDS
+A="/opt/homebrew/bin/adb -s RFGL80ME0WA"
+D=~/dev/market_viewer_verify_0.1.8_shots
+L=$1; N=$2
+PID=$($A shell pidof info.zhuoyin.marketviewer|tr -d '\r')
+$A shell dumpsys gfxinfo info.zhuoyin.marketviewer reset >/dev/null
+c1=$($A shell cat /proc/$PID/stat | awk '{print $14+$15}'); t1=$(date +%s)
+{
+echo "== $L pid=$PID start $(TZ=America/New_York date +%T) ET window=${N}s"
+for i in $(seq 1 $((N/5))); do
+  sleep 5
+  f=$($A shell dumpsys gfxinfo info.zhuoyin.marketviewer | grep -m1 "Total frames rendered" | awk '{print $4}')
+  echo "$(TZ=America/New_York date +%T) total_frames_since_reset=$f"
+done
+} > $D/idle_$L.txt
+c2=$($A shell cat /proc/$PID/stat | awk '{print $14+$15}'); t2=$(date +%s)
+tck=$($A shell getconf CLK_TCK 2>/dev/null || echo 100)
+{
+echo "cpu_ticks=$((c2-c1)) over $((t2-t1))s clk_tck=$tck  => cpu_pct_of_one_core=$(python3 -c "print(round(($c2-$c1)/$tck/($t2-$t1)*100,1))")"
+$A shell dumpsys gfxinfo info.zhuoyin.marketviewer | grep -E "Total frames|Janky|50th|90th"
+$A shell top -b -n1 -p $PID | tail -2
+} | tee -a $D/idle_$L.txt
+$A shell dumpsys gfxinfo info.zhuoyin.marketviewer > $D/gfxinfo_$L.txt
+cat $D/idle_$L.txt | head -14
+
+exec
+/bin/zsh -lc "./a.sh shell svc power stayon true && ./a.sh shell dumpsys window | rg 'mCurrentFocus|mShowingLockscreen' && ./ui.sh" in /Users/zyin/dev/market_viewer_verify_work
+ succeeded in 3139ms:
+  mCurrentFocus=null
+  mCurrentFocus=Window{71fba61 u0 info.zhuoyin.marketviewer/info.zhuoyin.marketviewer.MainActivity}
+  [0,105][851,275] '' 'TSLA, Tesla, Inc., 349.02, -4.30%'
+  [79,252][585,274] '夜盘' ''
+  [596,252][695,270] '351.48' ''
+  [706,252][809,270] '+0.70%' ''
+  [0,275][851,448] '' 'BTC-USD, Bitcoin USD, 48778.79, -3.27%'
+  [42,310][239,366] 'BTC-USD' ''
+  [42,371][234,414] 'Bitcoin USD' ''
+  [621,298][809,351] '48778.79' ''
+  [678,372][793,415] '-3.27%' ''
+  [0,448][851,642] '' 'AMD, Advanced Micro Devices, Inc., 437.85, +4.51%'
+  [42,472][146,528] 'AMD' ''
+  [42,533][420,576] 'Advanced Micro Devices, Inc.' ''
+  [671,461][809,494] '437.85' ''
+  [672,535][793,578] '+4.51%' ''
+  [79,596][591,641] '夜盘' ''
+  [602,600][701,637] '429.50' ''
+  [712,600][809,637] '-1.91%' ''
+  [0,642][851,836] '' 'GOOG, Alphabet Inc., 278.59, -0.52%'
+  [42,666][170,722] 'GOOG' ''
+  [42,727][257,770] 'Alphabet Inc.' ''
+  [671,655][809,688] '278.59' ''
+  [678,729][793,772] '-0.52%' ''
+  [79,790][591,835] '夜盘' ''
+  [602,794][701,831] '277.57' ''
+  [712,794][809,831] '-0.37%' ''
+  [0,836][851,1030] '' 'AAPL, Apple Inc., 352.27, -0.50%'
+  [42,860][161,916] 'AAPL' ''
+  [187,868][230,908] '1股' ''
+  [42,921][205,964] 'Apple Inc.' ''
+  [671,849][809,882] '352.27' ''
+  [678,923][793,966] '-0.50%' ''
+  [79,984][591,1029] '夜盘' ''
+  [602,988][701,1025] '348.09' ''
+  [712,988][809,1025] '-1.19%' ''
+  [0,1030][851,1224] '' 'AMZN, Amazon.com, Inc., 257.55, -0.72%'
+  [42,1054][177,1110] 'AMZN' ''
+  [42,1115][334,1158] 'Amazon.com, Inc.' ''
+  [671,1043][809,1076] '257.55' ''
+  [678,1117][793,1160] '-0.72%' ''
+  [79,1178][591,1223] '夜盘' ''
+  [602,1182][701,1219] '255.29' ''
+  [712,1182][809,1219] '-0.88%' ''
+  [0,1224][851,1418] '' 'META, Meta Platforms, Inc., 651.17, -1.43%'
+  [42,1248][168,1304] 'META' ''
+  [42,1309][372,1352] 'Meta Platforms, Inc.' ''
+  [671,1237][809,1270] '651.17' ''
+  [678,1311][793,1354] '-1.43%' ''
+  [79,1372][591,1417] '夜盘' ''
+  [602,1376][701,1413] '646.70' ''
+  [712,1376][809,1413] '-0.69%' ''
+  [0,1418][851,1612] '' 'VOO, Vanguard S&amp;P 500 ETF, 666.08, +0.03%'
+  [42,1442][137,1498] 'VOO' ''
+  [42,1503][420,1546] 'Vanguard S&amp;P 500 ETF' ''
+  [671,1431][809,1464] '666.08' ''
+  [672,1505][793,1548] '+0.03%' ''
+  [79,1566][591,1611] '夜盘' ''
+  [602,1570][701,1607] '663.14' ''
+  [712,1570][809,1607] '-0.44%' ''
+  [0,1612][851,1806] '' 'ANT, Anthropic, PBC, 118.47, +1.43%'
+  [42,1636][136,1692] 'ANT' ''
+  [42,1697][287,1740] 'Anthropic, PBC' ''
+  [671,1625][809,1658] '118.47' ''
+  [672,1699][793,1742] '+1.43%' ''
+  [79,1760][585,1805] '夜盘' ''
+  [596,1764][695,1801] '119.39' ''
+  [706,1764][809,1801] '+0.78%' ''
+  [42,144][132,213] '股市' ''
+  [618,158][671,211] '' '更多'
+  [731,161][778,208] '' '搜索'
+  [895,114][1094,201] 'MSFT' ''
+  [1115,151][1365,191] 'NasdaqGS · USD' ''
+  [2187,105][2406,210] '' '将 MSFT 添加到自选股'
+  [2269,131][2374,185] '自选股' ''
+  [895,215][1290,262] 'Microsoft Corporation' ''
+  [895,270][1341,319] '交易时段：美股 23/5 · Nasdaq' ''
+  [895,352][1185,463] '457.89' ''
+  [1206,401][1497,450] '-18.99 (-3.98%)' ''
+  [1518,397][1828,451] '收盘 · 12月9日 周三' ''
+  [950,485][1008,530] '夜盘' ''
+  [1039,481][1155,524] '454.93' ''
+  [1168,481][1406,524] '-2.96 (-0.65%)' ''
+  [921,547][1546,596] '12月10日 周四交易日 · 周四 01:56 美东时间' ''
+  [930,636][986,690] '1日' ''
+  [1207,636][1263,690] '1周' ''
+  [1484,636][1540,690] '1月' ''
+  [1761,636][1817,690] '3月' ''
+  [2038,636][2094,690] '1年' ''
+  [2315,636][2371,690] '5年' ''
+  [895,724][1394,769] '开 —  高 470.88  低 453.55  收 457.89' ''
+  [2091,724][2406,769] '常规时段 · 12月9日 周三' ''
+  [895,775][2406,1297] '' 'MSFT 1日K线图，12月10日 周四，0 根K线，284 笔纳斯达克成交'
+  [895,1309][1297,1354] 'Nasdaq 逐笔成交 · 截至 01:58' ''
+  [2158,1312][2212,1352] '夜盘' ''
+  [2255,1312][2309,1352] '盘前' ''
+  [2352,1312][2406,1352] '盘后' ''
+  [895,1355][2406,1481] '' '今日，第 1 页，共 6 页'
+  [1514,1383][1532,1454] '‹' '更早交易日'
+  [1619,1388][1683,1437] '今日' ''
+  [1771,1383][1789,1454] '›' '较晚交易日'
+  [895,1507][1011,1552] '核心指标' ''
+  [2060,1505][2406,1554] '常规时段 · 12月9日 周三' ''
+  [895,1570][965,1624] '今开' ''
+  [1596,1575][1624,1618] '—' ''
+  [1677,1570][1747,1624] '昨收' ''
+  [2290,1575][2406,1618] '476.88' ''
+  [895,1650][965,1704] '最高' ''
+  [1508,1655][1624,1698] '470.88' ''
+  [1677,1650][1747,1704] '最低' ''
+  [2290,1655][2406,1698] '453.55' ''
+  [895,1730][1042,1784] '52周最高' ''
+  [1508,1735][1624,1778] '559.15' ''
+  [1677,1730][1824,1784] '52周最低' ''
+  [2290,1735][2406,1778] '349.20' ''
+  [895,1810][1000,1848] '成交量' ''
+  [1473,1810][1624,1848] '2598.5万' ''
+  [1677,1810][1747,1848] '收盘' ''
+  [2290,1815][2406,1848] '457.89' ''
+
+exec
+/bin/zsh -lc "sed 's/market_viewer_verify_0.1.8_shots/market_viewer_verify_0.1.9b_shots/' idle.sh > idle_019b.sh
+./a.sh shell input swipe 400 450 400 1600 450
+./shot.sh 70-idle-list
+bash idle_019b.sh list 60" in /Users/zyin/dev/market_viewer_verify_work
+exec
+/bin/zsh -lc './a.sh shell appops get info.zhuoyin.marketviewer SCHEDULE_EXACT_ALARM > /Users/zyin/dev/market_viewer_verify_0.1.9b_shots/alarm_appops.txt
+./a.sh shell dumpsys alarm > /Users/zyin/dev/market_viewer_verify_0.1.9b_shots/alarm_before.txt
+TZ=America/New_York date' in /Users/zyin/dev/market_viewer_verify_work
+ succeeded in 69ms:
+Thu Dec 10 01:59:00 EST 2026
+
+exec
+/bin/zsh -lc "rg -n -A8 -B2 'marketviewer' /Users/zyin/dev/market_viewer_verify_0.1.9b_shots/alarm_before.txt" in /Users/zyin/dev/market_viewer_verify_work
+ succeeded in 0ms:
+165-      whenElapsed=+59s903ms maxWhenElapsed=+59s903ms
+166-      listener=com.android.server.alarm.AlarmManagerService$2@fe316fd
+167:    ELAPSED_WAKEUP #6: Alarm{a34d560 type 2 origWhen 3009303032 whenElapsed 3009303032 info.zhuoyin.marketviewer}
+168:      tag=*walarm*:info.zhuoyin.marketviewer.ALARM
+169-      type=ELAPSED_WAKEUP origWhen=+1m15s521ms window=+3m1s356ms repeatInterval=0 count=0 flags=0x20
+170-      policyWhenElapsed: requester=+1m15s521ms app_standby=-2m46s287ms device_idle=-- battery_saver=-2m46s287ms gms_manager=--
+171-      whenElapsed=+1m15s521ms maxWhenElapsed=+4m16s877ms
+172:      operation=PendingIntent{9c24a19: PendingIntentRecord{17fff73 info.zhuoyin.marketviewer broadcastIntent}}
+173-      idle-options=Bundle[{android.pendingIntent.backgroundActivityAllowed=2, android:broadcast.temporaryAppAllowlistReasonCode=-1, android:broadcast.temporaryAppAllowlistDuration=10000, android:broadcast.temporaryAppAllowlistReason=, android:broadcast.temporaryAppAllowlistType=1, android:broadcast.flags=8}]
+174-    ELAPSED #7: Alarm{2a35ade type 3 origWhen 3009355645 whenElapsed 3009355645 android}
+175-      tag=*alarm*:*job.cleanup*
+176-      type=ELAPSED origWhen=+2m8s134ms window=+7m25s904ms repeatInterval=0 count=0 flags=0x8
+177-      policyWhenElapsed: requester=+2m8s134ms app_standby=-7m46s405ms device_idle=-- battery_saver=-- gms_manager=--
+178-      whenElapsed=+2m8s134ms maxWhenElapsed=+9m34s38ms
+179-      listener=android.app.AlarmManager$ListenerWrapper@f72e7a2
+180-    ELAPSED #8: Alarm{af184bf type 3 origWhen 3009391022 whenElapsed 3009391022 android}
+--
+1246-    com.alibaba.intl.android.apps.poseidon, u0: -32d11h56m12s709ms, 
+1247-    com.facebook.services, u0: -10m29s907ms, -24m10s663ms, -36m47s954ms, -48m26s736ms, -1h0m23s180ms, 
+1248:    info.zhuoyin.marketviewer, u0: -10m29s907ms, 
+1249-    com.twitter.android, u0: -16h54m9s5ms, -16h58m13s222ms, 
+1250-    com.devexperts.tdmobile.platform.android.thinkorswim, u0: -3h35m41s848ms, 
+1251-    com.samsung.accessory.budsunitemgr, u0: -12h22m56s565ms, 
+1252-    com.google.android.gms, u0: -2m3s831ms, -3m3s853ms, -7m46s409ms, -12m13s805ms, -14m48s149ms, -16m27s741ms, -24m37s612ms, -25m46s12ms, -28m44s576ms, -32m19s19ms, -32m59s682ms, -35m56s205ms, -36m47s954ms, -37m11s409ms, -44m12s414ms, -48m26s736ms, -49m25s38ms, -52m38s347ms, -53m17s543ms, -58m34s645ms, -59m29s501ms, 
+1253-    com.google.android.gms, u150: -15m37s352ms, -32m19s19ms, -58m34s645ms, 
+1254-    ai.x.grok, u0: -1d22h23m59s986ms, 
+1255-    com.google.android.apps.photos, u0: -9d9h30m38s938ms, 
+1256-    com.google.android.calendar, u0: -5h59m45s800ms, 
+--
+1311-    com.tencent.mm, u0: -3d17h4m35s969ms, 
+1312-    com.facebook.services, u0: -10m29s907ms, -24m10s663ms, -36m47s954ms, -48m26s736ms, -1h0m23s180ms, 
+1313:    info.zhuoyin.marketviewer, u0: -10m29s907ms, 
+1314-    com.samsung.accessory.budsunitemgr, u0: -12h22m56s565ms, 
+1315-    com.google.android.gms, u0: -25m46s12ms, -35m56s205ms, -52m38s347ms, 
+1316-    com.google.android.gms, u150: -21d1h58m56s849ms, 
+1317-    com.Qunar, u0: -4d3h38m2s663ms, -4d4h38m2s663ms, 
+1318-    info.zhuoyin.calendarwidget, u0: -14h52m58s209ms, 
+1319-  
+1320-  Allow while idle listener history:
+1321-    com.google.android.gms, u0: -3m21s34ms, -13m21s42ms, -23m21s52ms, -33m21s185ms, -35m22s302ms, -37m23s445ms, -39m24s616ms, -41m25s752ms, -44m23s605ms, -46m24s740ms, 
+--
+2871-      #1: H=PI:629e553 Reason=pi_cancelled elapsed=3008109012 -18m38s499ms rtc=2026-12-10 14:40:21.598
+2872-        Snapshot:
+2873:          type=ELAPSED_WAKEUP tag=*walarm*:info.zhuoyin.marketviewer.ALARM 
+2874-          policyWhenElapsed: requester=-13m43s860ms app_standby=-18m40s924ms device_idle=-- battery_saver=-18m38s511ms gms_manager=--
+2875-      #2: H=PI:2b4945e Reason=pi_cancelled elapsed=3007286537 -32m20s974ms rtc=2026-12-10 14:26:39.123
+2876-        Snapshot:
+2877:          type=ELAPSED_WAKEUP tag=*walarm*:info.zhuoyin.marketviewer.ALARM 
+2878-          policyWhenElapsed: requester=-31m40s227ms app_standby=-32m32s840ms device_idle=-- battery_saver=-32m20s980ms gms_manager=--
+2879-      #3: H=PI:96b0b0d Reason=alarm_cancelled elapsed=2758345952 -2d21h41m21s559ms rtc=2026-12-07 17:17:38.095
+2880-        Snapshot:
+2881:          type=ELAPSED_WAKEUP tag=*walarm*:info.zhuoyin.marketviewer.ALARM 
+2882-          policyWhenElapsed: requester=-2d21h42m6s468ms app_standby=-2d21h43m6s446ms device_idle=-- battery_saver=-2d21h43m6s446ms gms_manager=--
+2883-      #4: H=PI:22d6884 Reason=alarm_cancelled elapsed=2744810131 -3d1h26m57s380ms rtc=2026-12-07 13:32:02.274
+2884-        Snapshot:
+2885:          type=ELAPSED_WAKEUP tag=*walarm*:info.zhuoyin.marketviewer.ALARM 
+2886-          policyWhenElapsed: requester=-3d1h23m16s963ms app_standby=-3d1h28m16s938ms device_idle=-- battery_saver=-3d1h28m16s938ms gms_manager=--
+2887-      #5: H=PI:22d6884 Reason=alarm_cancelled elapsed=2744072016 -3d1h39m15s495ms rtc=2026-12-07 13:19:44.159
+2888-        Snapshot:
+2889:          type=ELAPSED_WAKEUP tag=*walarm*:info.zhuoyin.marketviewer.ALARM 
+2890-          policyWhenElapsed: requester=-3d1h34m39s772ms app_standby=-3d1h39m39s731ms device_idle=-- battery_saver=-3d1h39m39s731ms gms_manager=--
+2891-    u150s1000:
+2892-      #1: H=PI:65443ef Reason=alarm_cancelled elapsed=2794619049 -2d11h36m48s462ms rtc=2026-12-08 03:22:11.410
+2893-        Snapshot:
+2894-          type=RTC_WAKEUP tag=*walarm*:com.samsung.android.forest.common.util.alarm.WALARM_EXPIRED 
+2895-          policyWhenElapsed: requester=-1d14h58m49s873ms app_standby=-2d11h36m48s464ms device_idle=-2d11h36m48s464ms battery_saver=-- gms_manager=--
+2896-      #2: H=PI:65443ef Reason=alarm_cancelled elapsed=2794619035 -2d11h36m48s476ms rtc=2026-12-08 03:22:11.396
+2897-        Snapshot:
+--
+3796-      [tag=*walarm*:AlarmTaskSchedule.com.Qunar T=RTC_WAKEUP F=32 AC=false H=PI:e48d400 OW=2026-12-06 10:26:54.022 WL=267854 elapsed=2646944869 rtc=2026-12-06 10:20:56.883]
+3797-    u0a524:
+3798:      [tag=*walarm*:info.zhuoyin.marketviewer.ALARM T=ELAPSED_WAKEUP F=32 AC=false H=PI:629e553 OW=3008403651 WL=222798 elapsed=3008106587 rtc=2026-12-10 14:40:19.173]
+3799:      [tag=*walarm*:info.zhuoyin.marketviewer.ALARM T=ELAPSED_WAKEUP F=32 AC=false H=PI:17fff73 OW=3008403651 WL=220038 elapsed=3008110267 rtc=2026-12-10 14:40:22.853]
+3800:      [tag=*walarm*:info.zhuoyin.marketviewer.ALARM T=ELAPSED_WAKEUP F=32 AC=false H=PI:17fff73 OW=3008403651 WL=220030 elapsed=3008110277 rtc=2026-12-10 14:40:22.863]
+3801:      [tag=*walarm*:info.zhuoyin.marketviewer.ALARM T=ELAPSED_WAKEUP F=32 AC=false H=PI:17fff73 OW=3008403651 WL=219627 elapsed=3008110815 rtc=2026-12-10 14:40:23.401]
+3802:      [tag=*walarm*:info.zhuoyin.marketviewer.ALARM T=ELAPSED_WAKEUP F=32 AC=false H=PI:17fff73 OW=3008593603 elapsed=3008592604 rtc=2026-12-10 14:48:25.190]
+3803:      [tag=*walarm*:info.zhuoyin.marketviewer.ALARM T=ELAPSED_WAKEUP F=32 AC=false H=PI:17fff73 OW=3008903973 WL=224987 elapsed=3008603990 rtc=2026-12-10 14:48:36.576]
+3804:      [tag=*walarm*:info.zhuoyin.marketviewer.ALARM T=ELAPSED_WAKEUP F=32 AC=false H=PI:17fff73 OW=3008903973 WL=83949 elapsed=3008792041 rtc=2026-12-10 14:51:44.627]
+3805:      [tag=*walarm*:info.zhuoyin.marketviewer.ALARM T=ELAPSED_WAKEUP F=32 AC=false H=PI:17fff73 OW=3009145374 WL=215632 elapsed=3008857865 rtc=2026-12-10 14:52:50.451]
+3806:      [tag=*walarm*:info.zhuoyin.marketviewer.ALARM T=ELAPSED_WAKEUP F=32 AC=false H=PI:17fff73 OW=3009245177 WL=190639 elapsed=3008990991 rtc=2026-12-10 14:55:03.577]
+3807:      [tag=*walarm*:info.zhuoyin.marketviewer.ALARM T=ELAPSED_WAKEUP F=32 AC=false H=PI:17fff73 OW=3009303032 WL=181356 elapsed=3009061224 rtc=2026-12-10 14:56:13.810]
+3808-    u150s1000:
+3809-      [tag=*walarm*:com.samsung.intent.action.gppm.DRAFT_RECOVERY_ALARM_TRIGGERED T=RTC_WAKEUP F=8 AC=false H=PI:4e911c8 OW=2026-12-07 19:08:18.590 WL=64800000 RI=86400000 elapsed=2678814711 rtc=2026-12-06 19:12:06.854]
+3810-      [tag=*walarm*:com.samsung.android.forest.common.util.alarm.WALARM_EXPIRED T=RTC_WAKEUP F=9 AC=false H=PI:65443ef OW=2026-12-08 00:00:10.000 elapsed=2696098215 rtc=2026-12-07 00:00:10.358]
+3811-      [tag=*walarm*:com.samsung.intent.action.gppm.DRAFT_RECOVERY_ALARM_TRIGGERED T=RTC_WAKEUP F=8 AC=false H=PI:4e911c8 OW=2026-12-08 19:08:18.590 WL=64800000 RI=86400000 elapsed=2765615793 rtc=2026-12-07 19:18:47.936]
+3812-      [tag=*walarm*:com.samsung.android.forest.common.util.alarm.WALARM_EXPIRED T=RTC_WAKEUP F=9 AC=false H=PI:65443ef OW=2026-12-09 00:00:10.000 elapsed=2782498076 rtc=2026-12-08 00:00:10.219]
+3813-      [tag=*walarm*:com.samsung.android.forest.common.util.alarm.WALARM_EXPIRED T=RTC_WAKEUP F=9 AC=false H=PI:65443ef OW=2026-12-09 00:00:10.000 elapsed=2794619047 rtc=2026-12-08 03:22:11.408]
+3814-      [tag=*walarm*:com.samsung.android.forest.common.util.alarm.WALARM_EXPIRED T=RTC_WAKEUP F=9 AC=false H=PI:65443ef OW=2026-12-09 00:00:10.000 elapsed=2794619051 rtc=2026-12-08 03:22:11.413]
+3815-      [tag=*walarm*:com.samsung.intent.action.gppm.DRAFT_RECOVERY_ALARM_TRIGGERED T=RTC_WAKEUP F=8 AC=false H=PI:4e911c8 OW=2026-12-09 19:08:18.590 WL=64800000 RI=86400000 elapsed=2851387994 rtc=2026-12-08 19:08:20.355]
+--
+4517-      [tag=*walarm*:AlarmTaskSchedule.com.Qunar origWhen=1796524014022 H=PI:e48d400 elapsed=2650544849 rtc=2026-12-06 11:20:56.862]
+4518-    u0a524:
+4519:      [tag=*walarm*:info.zhuoyin.marketviewer.ALARM origWhen=3000927700 H=PI:194ea25 elapsed=3001152692 rtc=2026-12-10 12:44:25.278]
+4520:      [tag=*walarm*:info.zhuoyin.marketviewer.ALARM origWhen=3001457760 H=PI:194ea25 elapsed=3001682751 rtc=2026-12-10 12:53:15.337]
+4521:      [tag=*walarm*:info.zhuoyin.marketviewer.ALARM origWhen=3001987836 H=PI:194ea25 elapsed=3004805463 rtc=2026-12-10 13:45:18.049]
+4522:      [tag=*walarm*:info.zhuoyin.marketviewer.ALARM origWhen=3004817816 H=PI:2b4945e elapsed=3004821820 rtc=2026-12-10 13:45:34.406]
+4523:      [tag=*walarm*:info.zhuoyin.marketviewer.ALARM origWhen=3005487885 H=PI:2b4945e elapsed=3006501768 rtc=2026-12-10 14:13:34.354]
+4524:      [tag=*walarm*:info.zhuoyin.marketviewer.ALARM origWhen=3007015557 H=PI:2b4945e elapsed=3007019560 rtc=2026-12-10 14:22:12.146]
+4525:      [tag=*walarm*:info.zhuoyin.marketviewer.ALARM origWhen=3007327284 H=PI:629e553 elapsed=3007356994 rtc=2026-12-10 14:27:49.580]
+4526:      [tag=*walarm*:info.zhuoyin.marketviewer.ALARM origWhen=3007596947 H=PI:629e553 elapsed=3007776850 rtc=2026-12-10 14:34:49.436]
+4527:      [tag=*walarm*:info.zhuoyin.marketviewer.ALARM origWhen=3008081986 H=PI:629e553 elapsed=3008094396 rtc=2026-12-10 14:40:06.982]
+4528:      [tag=*walarm*:info.zhuoyin.marketviewer.ALARM origWhen=3008593603 H=PI:17fff73 elapsed=3008597613 rtc=2026-12-10 14:48:30.199]
+4529-    u150s1000:
+4530-      [tag=*walarm*:com.samsung.intent.action.gppm.DRAFT_RECOVERY_ALARM_TRIGGERED origWhen=1796468898590 H=PI:4e911c8 elapsed=2592240508 rtc=2026-12-05 19:09:12.281]
+4531-      [tag=*walarm*:com.samsung.android.forest.common.util.alarm.WALARM_EXPIRED origWhen=1796486410000 H=PI:65443ef elapsed=2609698227 rtc=2026-12-06 00:00:10.241]
+4532-      [tag=*walarm*:com.samsung.intent.action.gppm.DRAFT_RECOVERY_ALARM_TRIGGERED origWhen=1796555298590 H=PI:4e911c8 elapsed=2678814713 rtc=2026-12-06 19:12:06.856]
+4533-      [tag=*walarm*:com.samsung.android.forest.common.util.alarm.WALARM_EXPIRED origWhen=1796572810000 H=PI:65443ef elapsed=2696097986 rtc=2026-12-07 00:00:10.129]
+4534-      [tag=*walarm*:com.samsung.intent.action.gppm.DRAFT_RECOVERY_ALARM_TRIGGERED origWhen=1796641698590 H=PI:4e911c8 elapsed=2765615803 rtc=2026-12-07 19:18:47.946]
+4535-      [tag=*walarm*:com.samsung.android.forest.common.util.alarm.WALARM_EXPIRED origWhen=1796659210000 H=PI:65443ef elapsed=2782497863 rtc=2026-12-08 00:00:10.006]
+4536-      [tag=*walarm*:com.samsung.intent.action.gppm.DRAFT_RECOVERY_ALARM_TRIGGERED origWhen=1796728098590 H=PI:4e911c8 elapsed=2851387998 rtc=2026-12-08 19:08:20.360]
+--
+6263-      [Add] [tag=*walarm*:AlarmTaskSchedule.com.Qunar T=RTC_WAKEUP H=PI:e48d400 rtc=2026-12-05 19:26:37.413]
+6264-    [10524] 
+6265:      [Add] [tag=*walarm*:info.zhuoyin.marketviewer.ALARM T=ELAPSED_WAKEUP H=PI:17fff73 rtc=2026-12-10 14:56:13.810]
+6266:      [Add] [tag=*walarm*:info.zhuoyin.marketviewer.ALARM T=ELAPSED_WAKEUP H=PI:17fff73 rtc=2026-12-10 14:55:03.577]
+6267:      [Add] [tag=*walarm*:info.zhuoyin.marketviewer.ALARM T=ELAPSED_WAKEUP H=PI:17fff73 rtc=2026-12-10 14:52:50.451]
+6268:      [Add] [tag=*walarm*:info.zhuoyin.marketviewer.ALARM T=ELAPSED_WAKEUP H=PI:17fff73 rtc=2026-12-10 14:51:44.627]
+6269:      [Add] [tag=*walarm*:info.zhuoyin.marketviewer.ALARM T=ELAPSED_WAKEUP H=PI:17fff73 rtc=2026-12-10 14:48:36.576]
+6270:      [Deliver] [tag=*walarm*:info.zhuoyin.marketviewer.ALARM H=PI:17fff73 rtc=2026-12-10 14:48:30.199]
+6271:      [Add] [tag=*walarm*:info.zhuoyin.marketviewer.ALARM T=ELAPSED_WAKEUP H=PI:17fff73 rtc=2026-12-10 14:48:25.190]
+6272:      [Add] [tag=*walarm*:info.zhuoyin.marketviewer.ALARM T=ELAPSED_WAKEUP H=PI:17fff73 rtc=2026-12-10 14:40:23.401]
+6273:      [Add] [tag=*walarm*:info.zhuoyin.marketviewer.ALARM T=ELAPSED_WAKEUP H=PI:17fff73 rtc=2026-12-10 14:40:22.863]
+6274:      [Add] [tag=*walarm*:info.zhuoyin.marketviewer.ALARM T=ELAPSED_WAKEUP H=PI:17fff73 rtc=2026-12-10 14:40:22.853]
+6275:      [Remove] [tag=*walarm*:info.zhuoyin.marketviewer.ALARM T=ELAPSED_WAKEUP H=PI:629e553 Reason=pi_cancelled rtc=2026-12-10 14:40:21.598]
+6276:      [Add] [tag=*walarm*:info.zhuoyin.marketviewer.ALARM T=ELAPSED_WAKEUP H=PI:629e553 rtc=2026-12-10 14:40:19.173]
+6277:      [Deliver] [tag=*walarm*:info.zhuoyin.marketviewer.ALARM H=PI:629e553 rtc=2026-12-10 14:40:06.982]
+6278:      [Deliver] [tag=*walarm*:info.zhuoyin.marketviewer.ALARM H=PI:629e553 rtc=2026-12-10 14:34:49.436]
+6279:      [Deliver] [tag=*walarm*:info.zhuoyin.marketviewer.ALARM H=PI:629e553 rtc=2026-12-10 14:27:49.580]
+6280:      [Remove] [tag=*walarm*:info.zhuoyin.marketviewer.ALARM T=ELAPSED_WAKEUP H=PI:2b4945e Reason=pi_cancelled rtc=2026-12-10 14:26:39.123]
+6281:      [Deliver] [tag=*walarm*:info.zhuoyin.marketviewer.ALARM H=PI:2b4945e rtc=2026-12-10 14:22:12.146]
+6282:      [Deliver] [tag=*walarm*:info.zhuoyin.marketviewer.ALARM H=PI:2b4945e rtc=2026-12-10 14:13:34.354]
+6283:      [Deliver] [tag=*walarm*:info.zhuoyin.marketviewer.ALARM H=PI:2b4945e rtc=2026-12-10 13:45:34.406]
+6284:      [Deliver] [tag=*walarm*:info.zhuoyin.marketviewer.ALARM H=PI:194ea25 rtc=2026-12-10 13:45:18.049]
+6285:      [Deliver] [tag=*walarm*:info.zhuoyin.marketviewer.ALARM H=PI:194ea25 rtc=2026-12-10 12:53:15.337]
+6286:      [Deliver] [tag=*walarm*:info.zhuoyin.marketviewer.ALARM H=PI:194ea25 rtc=2026-12-10 12:44:25.278]
+6287:      [Remove] [tag=*walarm*:info.zhuoyin.marketviewer.ALARM T=ELAPSED_WAKEUP H=PI:96b0b0d Reason=alarm_cancelled rtc=2026-12-07 17:17:38.095]
+6288:      [Remove] [tag=*walarm*:info.zhuoyin.marketviewer.ALARM T=ELAPSED_WAKEUP H=PI:22d6884 Reason=alarm_cancelled rtc=2026-12-07 13:32:02.274]
+6289:      [Remove] [tag=*walarm*:info.zhuoyin.marketviewer.ALARM T=ELAPSED_WAKEUP H=PI:22d6884 Reason=alarm_cancelled rtc=2026-12-07 13:19:44.159]
+6290-    [15001000] 
+6291-      [Add] [tag=*walarm*:com.samsung.android.forest.common.util.alarm.WALARM_EXPIRED T=RTC_WAKEUP H=PI:65443ef rtc=2026-12-10 00:00:10.216]
+6292-      [Deliver] [tag=*walarm*:com.samsung.android.forest.common.util.alarm.WALARM_EXPIRED H=PI:65443ef rtc=2026-12-10 00:00:10.006]
+6293-      [Deliver] [tag=*walarm*:com.samsung.intent.action.gppm.DRAFT_RECOVERY_ALARM_TRIGGERED H=PI:4e911c8 rtc=2026-12-09 19:28:10.993]
+6294-      [Add] [tag=*walarm*:com.samsung.intent.action.gppm.DRAFT_RECOVERY_ALARM_TRIGGERED T=RTC_WAKEUP H=PI:4e911c8 rtc=2026-12-09 19:28:10.967]
+6295-      [Add] [tag=*walarm*:com.samsung.android.forest.common.util.alarm.WALARM_EXPIRED T=RTC_WAKEUP H=PI:65443ef rtc=2026-12-09 00:00:10.289]
+6296-      [Deliver] [tag=*walarm*:com.samsung.android.forest.common.util.alarm.WALARM_EXPIRED H=PI:65443ef rtc=2026-12-09 00:00:10.124]
+6297-      [Deliver] [tag=*walarm*:com.samsung.intent.action.gppm.DRAFT_RECOVERY_ALARM_TRIGGERED H=PI:4e911c8 rtc=2026-12-08 19:08:20.360]
+--
+6573-    rtc=2026-12-10 08:29:36.701 uid=10319 tag=*walarm*:GCM_CONN_ALARM 
+6574-    rtc=2026-12-10 08:34:04.693 uid=1000 tag=*walarm*:com.sec.internal.ims.imsservice.alarmmanager 
+6575:    rtc=2026-12-10 08:35:46.497 uid=10524 tag=*walarm*:info.zhuoyin.marketviewer.ALARM 
+6576-    rtc=2026-12-10 08:36:46.078 uid=10319 tag=*walarm*:GCM_CONN_ALARM 
+6577-    rtc=2026-12-10 08:36:54.749 uid=1000 tag=*walarm*:DeviceIdleController.light 
+6578-    rtc=2026-12-10 08:37:41.402 uid=10055 tag=*walarm*:com.android.internal.policy.impl.PhoneWindowManager.DELAYED_KEYGUARD 
+6579-    rtc=2026-12-10 08:38:18.448 uid=10319 tag=*walarm*:GCM_CONN_ALARM 
+6580-    rtc=2026-12-10 08:44:29.560 uid=10319 tag=*walarm*:GCM_CONN_ALARM 
+6581-    rtc=2026-12-10 08:44:31.627 uid=1000 tag=*walarm*:android.appwidget.action.APPWIDGET_UPDATE 
+6582-    rtc=2026-12-10 08:51:45.093 uid=1000 tag=*walarm*:GeofenceLocationFilter_2987192614 
+6583-    rtc=2026-12-10 08:51:48.871 uid=10319 tag=*walarm*:GCM_CONN_ALARM 
+--
+6710-    rtc=2026-12-10 11:47:30.769 uid=1000 tag=*walarm*:DeviceIdleController.deep.progression 
+6711-    rtc=2026-12-10 11:47:30.770 uid=1000 tag=*walarm*:DeviceIdleController.light 
+6712:    rtc=2026-12-10 11:47:30.770 uid=10524 tag=*walarm*:info.zhuoyin.marketviewer.ALARM 
+6713-    rtc=2026-12-10 11:48:52.119 uid=10319 tag=*walarm*:GCM_CONN_ALARM 
+6714-    rtc=2026-12-10 11:52:30.179 uid=10319 tag=*walarm*:GCM_CONN_ALARM 
+6715-    rtc=2026-12-10 11:56:15.565 uid=1000 tag=*walarm*:com.sec.internal.ims.imsservice.alarmmanager 
+6716-    rtc=2026-12-10 11:56:15.897 uid=1000 tag=*walarm*:android.appwidget.action.APPWIDGET_UPDATE 
+6717-    rtc=2026-12-10 11:56:15.898 uid=1000 tag=*walarm*:DeviceIdleController.deep.progression 
+6718-    rtc=2026-12-10 11:56:15.898 uid=1000 tag=*walarm*:DeviceIdleController.light 
+6719-    rtc=2026-12-10 11:56:30.218 uid=10319 tag=*walarm*:GCM_CONN_ALARM 
+6720-    rtc=2026-12-10 11:58:34.207 uid=10319 tag=*walarm*:GCM_CONN_ALARM 
+--
+6751-    rtc=2026-12-10 14:22:12.143 uid=1000 tag=*walarm*:android.appwidget.action.APPWIDGET_UPDATE 
+6752-    rtc=2026-12-10 14:22:12.144 uid=1002 tag=*walarm*:com.samsung.ble.SCREEN_OFF_TIMEOUT 
+6753:    rtc=2026-12-10 14:22:12.146 uid=10524 tag=*walarm*:info.zhuoyin.marketviewer.ALARM 
+6754-  
+6755-  Top Alarms:
+6756-    +3m44s742ms running, 4028 wakeups, 4028 alarms: 1000:android
+6757-      *walarm*:android.appwidget.action.APPWIDGET_UPDATE
+6758-    +3m13s387ms running, 0 wakeups, 39058 alarms: 1000:android
+6759-      *alarm*:TIME_TICK
+6760-    +2m45s454ms running, 1324 wakeups, 1324 alarms: u0a372:com.tencent.mm
+6761-      *walarm*:ALARM_ACTION(10000)
+--
+14435-    +45ms 4 wakes 4 alarms, last -4d3h38m2s663ms:
+14436-      *walarm*:AlarmTaskSchedule.com.Qunar
+14437:  u0a524:info.zhuoyin.marketviewer +24ms running, 1 wakeups:
+14438-    +24ms 1 wakes 1 alarms, last -10m29s907ms:
+14439:      *walarm*:info.zhuoyin.marketviewer.ALARM
+14440-  u150s1000:com.samsung.android.globalpostprocmgr +19s743ms running, 35 wakeups:
+14441-    +19s743ms 35 wakes 35 alarms, last -19h30m49s66ms:
+14442-      *walarm*:com.samsung.intent.action.gppm.DRAFT_RECOVERY_ALARM_TRIGGERED
+14443-  u150s1000:com.samsung.android.forest +293ms running, 34 wakeups:
+14444-    +293ms 34 wakes 34 alarms, last -14h58m49s988ms:
+14445-      *walarm*:com.samsung.android.forest.common.util.alarm.WALARM_EXPIRED
+14446-  u150s5009:com.samsung.android.scpm +86ms running, 0 wakeups:
+14447-    +86ms 0 wakes 3 alarms, last -16d4h39m31s829ms:
+
+exec
+/bin/zsh -lc 'head -25 /Users/zyin/dev/market_viewer_verify_0.1.9b_shots/alarm_before.txt && cat /Users/zyin/dev/market_viewer_verify_0.1.9b_shots/alarm_appops.txt' in /Users/zyin/dev/market_viewer_verify_work
+ succeeded in 0ms:
+Current Alarm Manager state:
+  Settings:
+    version=1 
+    min_futurity=+5s0ms
+    min_interval=+1m0s0ms
+    max_interval=+365d0h0m0s0ms
+    min_window=+10m0s0ms
+    listener_timeout=+5s0ms
+    allow_while_idle_quota=72 
+    allow_while_idle_window=+1h0m0s0ms
+    allow_while_idle_compat_quota=7 
+    allow_while_idle_compat_window=+1h0m0s0ms
+    allow_while_idle_listener_quota=72 
+    allow_while_idle_listener_window=+1h0m0s0ms
+    allow_while_idle_whitelist_duration=+10s0ms
+    max_alarms_per_uid=500 
+    app_standby_window=+1h0m0s0ms
+    standby_quota_active=720 
+    standby_quota_working=10 
+    standby_quota_frequent=2 
+    standby_quota_rare=1 
+    standby_quota_never=0 
+    standby_quota_restricted=1 
+    app_standby_restricted_window=+1d0h0m0s0ms
+    time_tick_allowed_while_idle=true 
+No operations.
+Default mode: default
+
+codex
+The phone is unlocked and the app is in its two-pane view. The pending app alarm has a nonzero delivery window; I’ll compare its requested time with actual delivery during the home-screen observation.
+
+exec
+/bin/zsh -lc './ui.sh > /Users/zyin/dev/market_viewer_verify_0.1.9b_shots/70-list-ui.txt
+head -35 /Users/zyin/dev/market_viewer_verify_0.1.9b_shots/70-list-ui.txt' in /Users/zyin/dev/market_viewer_verify_work
+ succeeded in 2306ms:
+  [42,126][174,221] '股市' ''
+  [42,221][286,306] '12月10日' ''
+  [97,335][155,380] '夜盘' ''
+  [189,311][423,356] '12/10 周四交易日' ''
+  [189,359][809,404] '周四 01:59 美东时间' ''
+  [42,404][280,444] '收盘 · 12月9日 周三' ''
+  [691,404][809,441] '01:59:42' ''
+  [0,477][851,671] '' 'QQQ, Invesco QQQ Trust, 653.69, +0.61%'
+  [42,501][138,557] 'QQQ' ''
+  [42,562][347,605] 'Invesco QQQ Trust' ''
+  [671,490][809,523] '653.69' ''
+  [672,564][793,607] '+0.61%' ''
+  [79,625][591,670] '夜盘' ''
+  [602,629][701,666] '648.76' ''
+  [712,629][809,666] '-0.75%' ''
+  [0,671][851,865] '' 'IBKR, Interactive Brokers Group, Inc., 79.73, +2.24%'
+  [42,695][146,751] 'IBKR' ''
+  [172,703][279,743] '16744股' ''
+  [42,756][420,799] 'Interactive Brokers Group, Inc.' ''
+  [696,684][809,717] '79.73' ''
+  [672,758][793,801] '+2.24%' ''
+  [79,819][609,864] '夜盘' ''
+  [620,823][701,860] '79.07' ''
+  [712,823][809,860] '-0.83%' ''
+  [0,865][851,1059] '' 'NVDA, NVIDIA Corporation, 132.82, +2.28%'
+  [42,889][168,945] 'NVDA' ''
+  [194,897][285,937] '6400股' ''
+  [42,950][364,993] 'NVIDIA Corporation' ''
+  [671,878][809,911] '132.82' ''
+  [672,952][793,995] '+2.28%' ''
+  [79,1013][585,1058] '夜盘' ''
+  [596,1017][695,1054] '133.78' ''
+  [706,1017][809,1054] '+0.72%' ''
+  [0,1059][851,1253] '' 'SPCX, Space Exploration Technologies, 137.98, +2.11%'
+  [42,1083][162,1139] 'SPCX' ''
+
+ succeeded in 62865ms:
+/Users/zyin/dev/market_viewer_verify_0.1.9b_shots/70-idle-list.jpg
+cpu_ticks=67 over 61s clk_tck=100  => cpu_pct_of_one_core=1.1
+Total frames rendered: 10
+Janky frames: 9 (90.00%)
+Janky frames (legacy): 7 (70.00%)
+50th percentile: 38ms
+90th percentile: 48ms
+50th gpu percentile: 8ms
+90th gpu percentile: 10ms
+  PID USER         PR  NI VIRT  RES  SHR S[%CPU] %MEM     TIME+ ARGS
+21918 u0_a524      10 -10  18G 222M 121M S  0.0   1.9   1:36.22 info.zhuoyin.marketviewer
+== list pid=21918 start 01:58:50 ET window=60s
+01:58:55 total_frames_since_reset=0
+01:59:00 total_frames_since_reset=2
+01:59:05 total_frames_since_reset=2
+01:59:11 total_frames_since_reset=3
+01:59:16 total_frames_since_reset=4
+01:59:21 total_frames_since_reset=4
+01:59:26 total_frames_since_reset=4
+01:59:31 total_frames_since_reset=5
+01:59:36 total_frames_since_reset=5
+01:59:41 total_frames_since_reset=6
+01:59:46 total_frames_since_reset=10
+01:59:51 total_frames_since_reset=10
+cpu_ticks=67 over 61s clk_tck=100  => cpu_pct_of_one_core=1.1
+
+exec
+/bin/zsh -lc './a.sh shell input tap 350 944
+./shot.sh 71-idle-nvda-detail
+./ui.sh > /Users/zyin/dev/market_viewer_verify_0.1.9b_shots/71-detail-ui.txt
+bash idle_019b.sh detail 60' in /Users/zyin/dev/market_viewer_verify_work
+exec
+/bin/zsh -lc "rg 'K线|成交|更多' /Users/zyin/dev/market_viewer_verify_0.1.9b_shots/71-detail-ui.txt" in /Users/zyin/dev/market_viewer_verify_work
+ succeeded in 0ms:
+  [618,168][671,221] '' '更多'
+  [895,775][2406,1297] '' 'NVDA 1日K线图，12月10日 周四，0 根K线，300 笔纳斯达克成交'
+  [895,1309][1297,1354] 'Nasdaq 逐笔成交 · 截至 01:59' ''
+  [895,1810][1000,1848] '成交量' ''
+
+codex
+The main-list window rendered 10 frames over 61 seconds, using 1.1% of one CPU core. Android marked 9 of those 10 frames as janky. The NVDA chart window is nearly complete; P&L is next.
+
+ succeeded in 65690ms:
+/Users/zyin/dev/market_viewer_verify_0.1.9b_shots/71-idle-nvda-detail.jpg
+cpu_ticks=80 over 61s clk_tck=100  => cpu_pct_of_one_core=1.3
+Total frames rendered: 11
+Janky frames: 11 (100.00%)
+Janky frames (legacy): 9 (81.82%)
+50th percentile: 46ms
+90th percentile: 53ms
+50th gpu percentile: 8ms
+90th gpu percentile: 10ms
+  PID USER         PR  NI VIRT  RES  SHR S[%CPU] %MEM     TIME+ ARGS
+21918 u0_a524      10 -10  18G 219M 121M S  0.0   1.9   1:37.73 info.zhuoyin.marketviewer
+== detail pid=21918 start 02:00:05 ET window=60s
+02:00:10 total_frames_since_reset=1
+02:00:16 total_frames_since_reset=3
+02:00:21 total_frames_since_reset=3
+02:00:26 total_frames_since_reset=3
+02:00:31 total_frames_since_reset=4
+02:00:36 total_frames_since_reset=4
+02:00:41 total_frames_since_reset=4
+02:00:46 total_frames_since_reset=7
+02:00:51 total_frames_since_reset=7
+02:00:56 total_frames_since_reset=7
+02:01:01 total_frames_since_reset=9
+02:01:06 total_frames_since_reset=11
+cpu_ticks=80 over 61s clk_tck=100  => cpu_pct_of_one_core=1.3
+
+exec
+/bin/zsh -lc './shot.sh 71-idle-nvda-detail-settled
+./a.sh shell input tap 645 190
+./ui.sh' in /Users/zyin/dev/market_viewer_verify_work
+ succeeded in 2609ms:
+/Users/zyin/dev/market_viewer_verify_0.1.9b_shots/71-idle-nvda-detail-settled.jpg
+  [716,312][794,370] '盈亏' ''
+  [716,438][909,496] '编辑自选股' ''
+  [716,564][870,622] '编辑持仓' ''
+  [716,691][794,749] '设置' ''
+
+exec
+/bin/zsh -lc './a.sh shell input tap 758 342
+./ui.sh > /Users/zyin/dev/market_viewer_verify_0.1.9b_shots/72-pnl-ui.txt
+./shot.sh 72-idle-pnl
+bash idle_019b.sh pnl 60' in /Users/zyin/dev/market_viewer_verify_work
+exec
+/bin/zsh -lc 'cat /Users/zyin/dev/market_viewer_verify_0.1.9b_shots/72-pnl-ui.txt' in /Users/zyin/dev/market_viewer_verify_work
+ succeeded in 0ms:
+  [42,126][174,221] '股市' ''
+  [42,221][286,306] '12月10日' ''
+  [97,335][155,380] '夜盘' ''
+  [189,311][423,356] '12/10 周四交易日' ''
+  [189,359][809,404] '周四 02:01 美东时间' ''
+  [42,404][280,444] '收盘 · 12月9日 周三' ''
+  [691,404][809,441] '02:01:15' ''
+  [0,477][851,671] '' 'QQQ, Invesco QQQ Trust, 653.69, +0.61%'
+  [42,501][138,557] 'QQQ' ''
+  [42,562][347,605] 'Invesco QQQ Trust' ''
+  [671,490][809,523] '653.69' ''
+  [672,564][793,607] '+0.61%' ''
+  [79,625][591,670] '夜盘' ''
+  [602,629][701,666] '647.99' ''
+  [712,629][809,666] '-0.87%' ''
+  [0,671][851,865] '' 'IBKR, Interactive Brokers Group, Inc., 79.73, +2.24%'
+  [42,695][146,751] 'IBKR' ''
+  [172,703][279,743] '16744股' ''
+  [42,756][420,799] 'Interactive Brokers Group, Inc.' ''
+  [696,684][809,717] '79.73' ''
+  [672,758][793,801] '+2.24%' ''
+  [79,819][609,864] '夜盘' ''
+  [620,823][701,860] '79.07' ''
+  [712,823][809,860] '-0.83%' ''
+  [0,865][851,1059] '' 'NVDA, NVIDIA Corporation, 132.82, +2.28%'
+  [42,889][168,945] 'NVDA' ''
+  [194,897][285,937] '6400股' ''
+  [42,950][364,993] 'NVIDIA Corporation' ''
+  [671,878][809,911] '132.82' ''
+  [672,952][793,995] '+2.28%' ''
+  [79,1013][585,1058] '夜盘' ''
+  [596,1017][695,1054] '133.65' ''
+  [706,1017][809,1054] '+0.62%' ''
+  [0,1059][851,1253] '' 'SPCX, Space Exploration Technologies, 137.98, +2.11%'
+  [42,1083][162,1139] 'SPCX' ''
+  [42,1144][420,1187] 'Space Exploration Technologies' ''
+  [671,1072][809,1105] '137.98' ''
+  [672,1146][793,1189] '+2.11%' ''
+  [79,1207][585,1252] '夜盘' ''
+  [596,1211][695,1248] '138.40' ''
+  [706,1211][809,1248] '+0.30%' ''
+  [0,1253][851,1447] '' 'TSLA, Tesla, Inc., 349.02, -4.30%'
+  [42,1277][157,1333] 'TSLA' ''
+  [42,1338][206,1381] 'Tesla, Inc.' ''
+  [671,1266][809,1299] '349.02' ''
+  [678,1340][793,1383] '-4.30%' ''
+  [79,1401][585,1446] '夜盘' ''
+  [596,1405][695,1442] '351.35' ''
+  [706,1405][809,1442] '+0.67%' ''
+  [0,1447][851,1620] '' 'BTC-USD, Bitcoin USD, 48779.75, -3.27%'
+  [42,1482][239,1538] 'BTC-USD' ''
+  [42,1543][234,1586] 'Bitcoin USD' ''
+  [621,1470][809,1523] '48779.75' ''
+  [678,1544][793,1587] '-3.27%' ''
+  [0,1620][851,1814] '' 'AMD, Advanced Micro Devices, Inc., 437.85, +4.51%'
+  [42,1644][146,1700] 'AMD' ''
+  [42,1705][420,1748] 'Advanced Micro Devices, Inc.' ''
+  [671,1633][809,1666] '437.85' ''
+  [672,1707][793,1750] '+4.51%' ''
+  [79,1768][591,1813] '夜盘' ''
+  [602,1772][701,1809] '429.49' ''
+  [712,1772][809,1809] '-1.91%' ''
+  [0,1814][851,1848] '' 'GOOG, Alphabet Inc., 278.59, -0.52%'
+  [42,1838][170,1848] 'GOOG' ''
+  [671,1827][809,1848] '278.59' ''
+  [618,168][671,221] '' '更多'
+  [731,171][778,218] '' '搜索'
+  [895,118][2123,218] '盈亏' ''
+  [2160,140][2238,198] '排序' ''
+  [2340,140][2362,198] '×' '关闭盈亏'
+  [895,258][2262,303] '持仓组合 · 3 个持仓' ''
+  [2288,262][2406,299] '02:01:15' ''
+  [895,319][1040,364] '含夜盘报价' ''
+  [895,380][1000,434] '总市值' ''
+  [895,434][1403,526] '$2,179,656.24' ''
+  [895,526][1215,580] '总成本 $228,101.52' ''
+  [1470,414][1528,459] '当日' ''
+  [1470,459][1666,546] '' '亏损 $5,740.88, -0.26%'
+  [1470,459][1666,506] '-$5,740.88' ''
+  [1470,506][1570,546] '-0.26%' ''
+  [1774,414][1890,459] '年初至今' ''
+  [1774,459][2055,546] '' '盈利 $1,951,554.72, +855.56%'
+  [1774,459][2055,506] '+$1,951,554.72' ''
+  [1774,506][1922,546] '+855.56%' ''
+  [2077,414][2193,459] '开仓以来' ''
+  [2077,459][2358,546] '' '盈利 $1,951,554.72, +855.56%'
+  [2077,459][2358,506] '+$1,951,554.72' ''
+  [2077,506][2225,546] '+855.56%' ''
+  [895,596][1690,641] '12月10日 周四交易日 · 年初至今对比 2025年12月31日收盘价' ''
+  [895,688][1023,729] '持仓明细' ''
+C [895,729][1226,846] '代码' ''
+C [1226,729][1462,846] '价格' ''
+C [1462,729][1698,846] '持仓市值 ▾' ''
+C [1698,729][1934,846] '当日盈亏' ''
+C [1934,729][2170,846] '年初至今盈亏' ''
+C [2170,729][2406,846] '开仓以来盈亏' ''
+  [895,862][999,918] 'IBKR' ''
+  [895,918][1226,1008] '16744 股 · 均价 $11.58' ''
+  [895,1008][1167,1053] '2026年12月8日 开仓' ''
+  [1226,936][1462,979] '$79.07' ''
+  [1462,936][1698,979] '$1,323,948.08' ''
+  [1698,914][1917,1001] '' '亏损 $11,051.04, -0.83%'
+  [1698,914][1917,961] '-$11,051.04' ''
+  [1698,961][1798,1001] '-0.83%' ''
+  [1934,909][2143,1007] '' '盈利 $1,130,052.56, +582.82%'
+  [1934,909][2143,967] '+$113.01万' ''
+  [1934,967][2082,1007] '+582.82%' ''
+  [2170,909][2379,1007] '' '盈利 $1,130,052.56, +582.82%'
+  [2170,909][2379,967] '+$113.01万' ''
+  [2170,967][2318,1007] '+582.82%' ''
+  [895,1107][1022,1163] 'NVDA' ''
+  [895,1163][1193,1212] '6400 股 · 均价 $5.29' ''
+  [895,1212][1167,1257] '2026年12月8日 开仓' ''
+  [1226,1161][1462,1204] '$133.65' ''
+  [1462,1161][1698,1204] '$855,360.00' ''
+  [1698,1139][1901,1226] '' '盈利 $5,312.00, +0.62%'
+  [1698,1139][1901,1186] '+$5,312.00' ''
+  [1698,1186][1808,1226] '+0.62%' ''
+  [1934,1133][2120,1231] '' '盈利 $821,504.00, +2,426%'
+  [1934,1133][2120,1191] '+$82.15万' ''
+  [1934,1191][2061,1231] '+2,426%' ''
+  [2170,1133][2356,1231] '' '盈利 $821,504.00, +2,426%'
+  [2170,1133][2356,1191] '+$82.15万' ''
+  [2170,1191][2297,1231] '+2,426%' ''
+  [895,1311][1014,1367] 'AAPL' ''
+  [895,1367][1174,1416] '1 股 · 均价 $350.00' ''
+  [895,1416][1011,1461] '今日开仓' ''
+  [1226,1365][1462,1408] '$348.16' ''
+  [1462,1365][1698,1408] '$348.16' ''
+  [1698,1343][1816,1430] '' '亏损 $1.84, -0.53%'
+  [1698,1343][1816,1390] '-$1.84' ''
+  [1698,1390][1798,1430] '-0.53%' ''
+  [1934,1343][2052,1430] '' '亏损 $1.84, -0.53%'
+  [1934,1343][2052,1390] '-$1.84' ''
+  [1934,1390][2034,1430] '-0.53%' ''
+  [2170,1343][2288,1430] '' '亏损 $1.84, -0.53%'
+  [2170,1343][2288,1390] '-$1.84' ''
+  [2170,1390][2270,1430] '-0.53%' ''
+  [895,1499][2406,1582] '当日按交易日计算。年初至今对比上年末收盘价，今年开仓则对比成本。开仓以来使用拆股调整后的成本。盈亏不含分红与已平仓交易。' ''
+
+ succeeded in 64553ms:
+/Users/zyin/dev/market_viewer_verify_0.1.9b_shots/72-idle-pnl.jpg
+cpu_ticks=87 over 61s clk_tck=100  => cpu_pct_of_one_core=1.4
+Total frames rendered: 9
+Janky frames: 7 (77.78%)
+Janky frames (legacy): 7 (77.78%)
+50th percentile: 53ms
+90th percentile: 81ms
+50th gpu percentile: 5ms
+90th gpu percentile: 11ms
+  PID USER         PR  NI VIRT  RES  SHR S[%CPU] %MEM     TIME+ ARGS
+21918 u0_a524      10 -10  18G 229M 121M S  0.0   2.0   1:39.36 info.zhuoyin.marketviewer
+== pnl pid=21918 start 02:01:18 ET window=60s
+02:01:23 total_frames_since_reset=0
+02:01:29 total_frames_since_reset=0
+02:01:34 total_frames_since_reset=1
+02:01:39 total_frames_since_reset=2
+02:01:44 total_frames_since_reset=4
+02:01:49 total_frames_since_reset=5
+02:01:54 total_frames_since_reset=5
+02:01:59 total_frames_since_reset=5
+02:02:04 total_frames_since_reset=7
+02:02:09 total_frames_since_reset=7
+02:02:14 total_frames_since_reset=8
+02:02:19 total_frames_since_reset=9
+cpu_ticks=87 over 61s clk_tck=100  => cpu_pct_of_one_core=1.4
+
+codex
+The NVDA detail window rendered 11 frames over 61 seconds and used 1.3% of one core. The P&L page shows the two protected positions and the AAPL throwaway position with the expected quantities and cost bases.
+
+exec
+/bin/zsh -lc "./a.sh shell input keyevent KEYCODE_HOME
+./a.sh shell dumpsys alarm > /Users/zyin/dev/market_viewer_verify_0.1.9b_shots/alarm_home_start.txt
+./a.sh shell dumpsys window > /Users/zyin/dev/market_viewer_verify_0.1.9b_shots/home_window.txt
+python3 - <<'PY'
+import subprocess,time,datetime,zoneinfo,pathlib
+D=pathlib.Path('/Users/zyin/dev/market_viewer_verify_0.1.9b_shots')
+a=['/opt/homebrew/bin/adb','-s','RFGL80ME0WA']
+et=zoneinfo.ZoneInfo('America/New_York')
+with (D/'alarm_logcat_raw.txt').open('w') as f, (D/'alarm_observation_times.txt').open('w') as t:
+ t.write('Start ET '+str(datetime.datetime.now(et))+'\\n');t.flush()
+ p=subprocess.Popen(a+['logcat','-v','threadtime','-T','1'],stdout=f,stderr=subprocess.STDOUT)
+ for i in range(6):
+  time.sleep(60)
+  print('Completed observation minute',i+1,flush=True)
+ p.terminate();p.wait()
+ t.write('End ET '+str(datetime.datetime.now(et))+'\\n')
+subprocess.run(a+['shell','dumpsys','alarm'],stdout=(D/'alarm_home_end.txt').open('w'))
+PY" in /Users/zyin/dev/market_viewer_verify_work
+exec
+/bin/zsh -lc "rg -n 'nowRTC|nowELAPSED|marketviewer|mCurrentFocus' /Users/zyin/dev/market_viewer_verify_0.1.9b_shots/alarm_home_start.txt /Users/zyin/dev/market_viewer_verify_0.1.9b_shots/home_window.txt | head -45" in /Users/zyin/dev/market_viewer_verify_work
+ succeeded in 0ms:
+/Users/zyin/dev/market_viewer_verify_0.1.9b_shots/home_window.txt:127:      Window #18: WindowStateAnimator{2c9834a info.zhuoyin.marketviewer/info.zhuoyin.marketviewer.MainActivity}
+/Users/zyin/dev/market_viewer_verify_0.1.9b_shots/home_window.txt:203:    numWindow=1 mCanAddInternalSystemWindow=false mAlertWindows={} mClientDead=false    mPackageName=info.zhuoyin.marketviewer
+/Users/zyin/dev/market_viewer_verify_0.1.9b_shots/home_window.txt:241:  mCurrentFocus=null
+/Users/zyin/dev/market_viewer_verify_0.1.9b_shots/home_window.txt:480:  mImeInputTarget=Window{71fba61 u0 info.zhuoyin.marketviewer/info.zhuoyin.marketviewer.MainActivity}
+/Users/zyin/dev/market_viewer_verify_0.1.9b_shots/home_window.txt:481:  mImeControlTarget=Window{71fba61 u0 info.zhuoyin.marketviewer/info.zhuoyin.marketviewer.MainActivity}
+/Users/zyin/dev/market_viewer_verify_0.1.9b_shots/home_window.txt:485:  mImeParent=ActivityRecord{47033450 u0 info.zhuoyin.marketviewer/.MainActivity t4208}
+/Users/zyin/dev/market_viewer_verify_0.1.9b_shots/home_window.txt:487:  mCurrentFocus=Window{1cc428e u0 com.sec.android.app.launcher/com.sec.android.app.launcher.activities.LauncherActivity}
+/Users/zyin/dev/market_viewer_verify_0.1.9b_shots/home_window.txt:492:  mObscuringWindow=Window{71fba61 u0 info.zhuoyin.marketviewer/info.zhuoyin.marketviewer.MainActivity}
+/Users/zyin/dev/market_viewer_verify_0.1.9b_shots/home_window.txt:571:      * Task{5122536 #4208 type=standard A=10524:info.zhuoyin.marketviewer U=0 visible=false visibleRequested=false mode=fullscreen translucent=true sz=1}
+/Users/zyin/dev/market_viewer_verify_0.1.9b_shots/home_window.txt:573:        * ActivityRecord{47033450 u0 info.zhuoyin.marketviewer/.MainActivity t4208}
+/Users/zyin/dev/market_viewer_verify_0.1.9b_shots/home_window.txt:750:    mTopFullscreenOpaqueWindowState=Window{71fba61 u0 info.zhuoyin.marketviewer/info.zhuoyin.marketviewer.MainActivity}
+/Users/zyin/dev/market_viewer_verify_0.1.9b_shots/home_window.txt:752:    mSystemBarColorApps={ActivityRecord{47033450 u0 info.zhuoyin.marketviewer/.MainActivity t4208}}
+/Users/zyin/dev/market_viewer_verify_0.1.9b_shots/home_window.txt:757:      Window{71fba61 u0 info.zhuoyin.marketviewer/info.zhuoyin.marketviewer.MainActivity}
+/Users/zyin/dev/market_viewer_verify_0.1.9b_shots/home_window.txt:1028:      Window{71fba61 u0 info.zhuoyin.marketviewer/info.zhuoyin.marketviewer.MainActivity}:
+/Users/zyin/dev/market_viewer_verify_0.1.9b_shots/home_window.txt:1062:        mControlTarget=Window{71fba61 u0 info.zhuoyin.marketviewer/info.zhuoyin.marketviewer.MainActivity}
+/Users/zyin/dev/market_viewer_verify_0.1.9b_shots/home_window.txt:1183:  ActivityRecord{47033450 u0 info.zhuoyin.marketviewer/.MainActivity t4208}
+/Users/zyin/dev/market_viewer_verify_0.1.9b_shots/home_window.txt:1705:  Window #16 Window{71fba61 u0 info.zhuoyin.marketviewer/info.zhuoyin.marketviewer.MainActivity}:
+/Users/zyin/dev/market_viewer_verify_0.1.9b_shots/home_window.txt:1707:    mOwnerUid=10524 showForAllUsers=false package=info.zhuoyin.marketviewer appop=NONE
+/Users/zyin/dev/market_viewer_verify_0.1.9b_shots/home_window.txt:1719:    WindowStateAnimator{2c9834a info.zhuoyin.marketviewer/info.zhuoyin.marketviewer.MainActivity}:
+/Users/zyin/dev/market_viewer_verify_0.1.9b_shots/home_window.txt:2131:  imeSurfaceParent in display# 0 Surface(name=ActivityRecord{47033450 u0 info.zhuoyin.marketviewer/.MainActivity t4208}#678018)/@0x99f036  Minimum task size of display#0 220
+/Users/zyin/dev/market_viewer_verify_0.1.9b_shots/alarm_home_start.txt:93:  nowRTC=1796886150900=2026-12-10 15:02:30.900 nowELAPSED=3009438314
+/Users/zyin/dev/market_viewer_verify_0.1.9b_shots/alarm_home_start.txt:136:    ELAPSED_WAKEUP #1: Alarm{a34d560 type 2 origWhen 3009303032 whenElapsed 3009303032 info.zhuoyin.marketviewer}
+/Users/zyin/dev/market_viewer_verify_0.1.9b_shots/alarm_home_start.txt:137:      tag=*walarm*:info.zhuoyin.marketviewer.ALARM
+/Users/zyin/dev/market_viewer_verify_0.1.9b_shots/alarm_home_start.txt:141:      operation=PendingIntent{9c24a19: PendingIntentRecord{17fff73 info.zhuoyin.marketviewer broadcastIntent}}
+/Users/zyin/dev/market_viewer_verify_0.1.9b_shots/alarm_home_start.txt:1248:    info.zhuoyin.marketviewer, u0: -14m0s710ms, 
+/Users/zyin/dev/market_viewer_verify_0.1.9b_shots/alarm_home_start.txt:1313:    info.zhuoyin.marketviewer, u0: -14m0s710ms, 
+/Users/zyin/dev/market_viewer_verify_0.1.9b_shots/alarm_home_start.txt:2873:          type=ELAPSED_WAKEUP tag=*walarm*:info.zhuoyin.marketviewer.ALARM 
+/Users/zyin/dev/market_viewer_verify_0.1.9b_shots/alarm_home_start.txt:2877:          type=ELAPSED_WAKEUP tag=*walarm*:info.zhuoyin.marketviewer.ALARM 
+/Users/zyin/dev/market_viewer_verify_0.1.9b_shots/alarm_home_start.txt:2881:          type=ELAPSED_WAKEUP tag=*walarm*:info.zhuoyin.marketviewer.ALARM 
+/Users/zyin/dev/market_viewer_verify_0.1.9b_shots/alarm_home_start.txt:2885:          type=ELAPSED_WAKEUP tag=*walarm*:info.zhuoyin.marketviewer.ALARM 
+/Users/zyin/dev/market_viewer_verify_0.1.9b_shots/alarm_home_start.txt:2889:          type=ELAPSED_WAKEUP tag=*walarm*:info.zhuoyin.marketviewer.ALARM 
+/Users/zyin/dev/market_viewer_verify_0.1.9b_shots/alarm_home_start.txt:3798:      [tag=*walarm*:info.zhuoyin.marketviewer.ALARM T=ELAPSED_WAKEUP F=32 AC=false H=PI:629e553 OW=3008403651 WL=222798 elapsed=3008106587 rtc=2026-12-10 14:40:19.173]
+/Users/zyin/dev/market_viewer_verify_0.1.9b_shots/alarm_home_start.txt:3799:      [tag=*walarm*:info.zhuoyin.marketviewer.ALARM T=ELAPSED_WAKEUP F=32 AC=false H=PI:17fff73 OW=3008403651 WL=220038 elapsed=3008110267 rtc=2026-12-10 14:40:22.853]
+/Users/zyin/dev/market_viewer_verify_0.1.9b_shots/alarm_home_start.txt:3800:      [tag=*walarm*:info.zhuoyin.marketviewer.ALARM T=ELAPSED_WAKEUP F=32 AC=false H=PI:17fff73 OW=3008403651 WL=220030 elapsed=3008110277 rtc=2026-12-10 14:40:22.863]
+/Users/zyin/dev/market_viewer_verify_0.1.9b_shots/alarm_home_start.txt:3801:      [tag=*walarm*:info.zhuoyin.marketviewer.ALARM T=ELAPSED_WAKEUP F=32 AC=false H=PI:17fff73 OW=3008403651 WL=219627 elapsed=3008110815 rtc=2026-12-10 14:40:23.401]
+/Users/zyin/dev/market_viewer_verify_0.1.9b_shots/alarm_home_start.txt:3802:      [tag=*walarm*:info.zhuoyin.marketviewer.ALARM T=ELAPSED_WAKEUP F=32 AC=false H=PI:17fff73 OW=3008593603 elapsed=3008592604 rtc=2026-12-10 14:48:25.190]
+/Users/zyin/dev/market_viewer_verify_0.1.9b_shots/alarm_home_start.txt:3803:      [tag=*walarm*:info.zhuoyin.marketviewer.ALARM T=ELAPSED_WAKEUP F=32 AC=false H=PI:17fff73 OW=3008903973 WL=224987 elapsed=3008603990 rtc=2026-12-10 14:48:36.576]
+/Users/zyin/dev/market_viewer_verify_0.1.9b_shots/alarm_home_start.txt:3804:      [tag=*walarm*:info.zhuoyin.marketviewer.ALARM T=ELAPSED_WAKEUP F=32 AC=false H=PI:17fff73 OW=3008903973 WL=83949 elapsed=3008792041 rtc=2026-12-10 14:51:44.627]
+/Users/zyin/dev/market_viewer_verify_0.1.9b_shots/alarm_home_start.txt:3805:      [tag=*walarm*:info.zhuoyin.marketviewer.ALARM T=ELAPSED_WAKEUP F=32 AC=false H=PI:17fff73 OW=3009145374 WL=215632 elapsed=3008857865 rtc=2026-12-10 14:52:50.451]
+/Users/zyin/dev/market_viewer_verify_0.1.9b_shots/alarm_home_start.txt:3806:      [tag=*walarm*:info.zhuoyin.marketviewer.ALARM T=ELAPSED_WAKEUP F=32 AC=false H=PI:17fff73 OW=3009245177 WL=190639 elapsed=3008990991 rtc=2026-12-10 14:55:03.577]
+/Users/zyin/dev/market_viewer_verify_0.1.9b_shots/alarm_home_start.txt:3807:      [tag=*walarm*:info.zhuoyin.marketviewer.ALARM T=ELAPSED_WAKEUP F=32 AC=false H=PI:17fff73 OW=3009303032 WL=181356 elapsed=3009061224 rtc=2026-12-10 14:56:13.810]
+/Users/zyin/dev/market_viewer_verify_0.1.9b_shots/alarm_home_start.txt:4519:      [tag=*walarm*:info.zhuoyin.marketviewer.ALARM origWhen=3000927700 H=PI:194ea25 elapsed=3001152692 rtc=2026-12-10 12:44:25.278]
+/Users/zyin/dev/market_viewer_verify_0.1.9b_shots/alarm_home_start.txt:4520:      [tag=*walarm*:info.zhuoyin.marketviewer.ALARM origWhen=3001457760 H=PI:194ea25 elapsed=3001682751 rtc=2026-12-10 12:53:15.337]
+/Users/zyin/dev/market_viewer_verify_0.1.9b_shots/alarm_home_start.txt:4521:      [tag=*walarm*:info.zhuoyin.marketviewer.ALARM origWhen=3001987836 H=PI:194ea25 elapsed=3004805463 rtc=2026-12-10 13:45:18.049]
+/Users/zyin/dev/market_viewer_verify_0.1.9b_shots/alarm_home_start.txt:4522:      [tag=*walarm*:info.zhuoyin.marketviewer.ALARM origWhen=3004817816 H=PI:2b4945e elapsed=3004821820 rtc=2026-12-10 13:45:34.406]
+
+exec
+/bin/zsh -lc "sed -n '136,143p' /Users/zyin/dev/market_viewer_verify_0.1.9b_shots/alarm_home_start.txt
+cat /Users/zyin/dev/market_viewer_verify_0.1.9b_shots/alarm_observation_times.txt
+rg 'updateAppWidgetView|marketviewer.ALARM|AppWidget.*54|appWidgetId.?54' /Users/zyin/dev/market_viewer_verify_0.1.9b_shots/alarm_logcat_raw.txt | tail -15" in /Users/zyin/dev/market_viewer_verify_work
+ succeeded in 0ms:
+    ELAPSED_WAKEUP #1: Alarm{a34d560 type 2 origWhen 3009303032 whenElapsed 3009303032 info.zhuoyin.marketviewer}
+      tag=*walarm*:info.zhuoyin.marketviewer.ALARM
+      type=ELAPSED_WAKEUP origWhen=-2m15s282ms window=+3m1s356ms repeatInterval=0 count=0 flags=0x20
+      policyWhenElapsed: requester=-2m15s282ms app_standby=-6m17s90ms device_idle=-- battery_saver=-6m17s90ms gms_manager=--
+      whenElapsed=-2m15s282ms maxWhenElapsed=+46s74ms
+      operation=PendingIntent{9c24a19: PendingIntentRecord{17fff73 info.zhuoyin.marketviewer broadcastIntent}}
+      idle-options=Bundle[{android.pendingIntent.backgroundActivityAllowed=2, android:broadcast.temporaryAppAllowlistReasonCode=-1, android:broadcast.temporaryAppAllowlistDuration=10000, android:broadcast.temporaryAppAllowlistReason=, android:broadcast.temporaryAppAllowlistType=1, android:broadcast.flags=8}]
+    ELAPSED #2: Alarm{2a35ade type 3 origWhen 3009355645 whenElapsed 3009355645 android}
+Start ET 2026-12-10 02:02:31.063275-05:00
+12-10 15:02:31.888  4290  6163 D AppWidgetServiceImpl: handleNotifyUpdateAppWidget, appWidgetId = 54
+12-10 15:02:31.888  4290  6163 D AppWidgetServiceImpl: Trying to notify widget update for package info.zhuoyin.marketviewer with widget id: 54
+12-10 15:02:31.889 21918 10483 I AppWidgetManager: notifyAppWidgetViewDataChanged() appWidgetIds = [54], viewId = 2131099770
+12-10 15:02:31.889  7071  7071 I AppWidgetHost: updateAppWidgetView, appWidgetId = 54, v = com.honeyspace.ui.common.widget.HoneyAppWidgetHostView{fd1d7ad VFE...... R....... 51,33-726,603} - span boundary: (2, 2) ~ (4, 6), appWidgetSize: 0, flag: 3, lastAppliedInfo: RemoteViewInfo(hashCode=192187626, packages=info.zhuoyin.marketviewer), cachedImageView: false, scale: (0.6666667, 0.6666667), enforcedRectangle: Rect(0, 0 - 675, 570), round status: APPLIED_ON_BACKGROUND_BOUNDS
+12-10 15:02:31.889  7071  7071 I HoneySpace.HoneyAppWidgetHostView: [updateAppWidget id=54] receive event - isAnimating: false, remoteViews: android.widget.RemoteViews@e547f2c, hostView: @fd1d7ad
+12-10 15:02:31.889  7071  7071 I HoneySpace.HoneyAppWidgetHostView: [updateAppWidget id=54] start update job(@12697077)
+12-10 15:02:31.889  4290  6163 D AppWidgetServiceImpl: handleNotifyUpdateAppWidget, appWidgetId = 54
+12-10 15:02:31.889  4290  6163 D AppWidgetServiceImpl: Trying to notify widget update for package info.zhuoyin.marketviewer with widget id: 54
+12-10 15:02:31.889  7071  7071 I HoneySpace.HoneyAppWidgetHostView: [updateAppWidget id=54] perform updateAppWidget - remoteViews: android.widget.RemoteViews@e547f2c, hostView: @fd1d7ad
+12-10 15:02:31.889  7071  7071 I AppWidgetHost: viewDataChanged, appWidgetId = 54, v = com.honeyspace.ui.common.widget.HoneyAppWidgetHostView{fd1d7ad VFE...... R....... 51,33-726,603} - span boundary: (2, 2) ~ (4, 6), appWidgetSize: 0, flag: 3, lastAppliedInfo: RemoteViewInfo(hashCode=240418604, packages=info.zhuoyin.marketviewer), cachedImageView: false, scale: (0.6666667, 0.6666667), enforcedRectangle: Rect(0, 0 - 675, 570), round status: APPLIED_ON_BACKGROUND_BOUNDS
+12-10 15:02:31.889  7071  7071 I AppWidgetHost: updateAppWidgetView, appWidgetId = 54, v = com.honeyspace.ui.common.widget.HoneyAppWidgetHostView{fd1d7ad VFE...... R....... 51,33-726,603} - span boundary: (2, 2) ~ (4, 6), appWidgetSize: 0, flag: 3, lastAppliedInfo: RemoteViewInfo(hashCode=240418604, packages=info.zhuoyin.marketviewer), cachedImageView: false, scale: (0.6666667, 0.6666667), enforcedRectangle: Rect(0, 0 - 675, 570), round status: APPLIED_ON_BACKGROUND_BOUNDS
+12-10 15:02:31.889  7071  7071 I HoneySpace.HoneyAppWidgetHostView: [updateAppWidget id=54] receive event - isAnimating: false, remoteViews: android.widget.RemoteViews@adcb78a, hostView: @fd1d7ad
+12-10 15:02:31.889  7071  7071 I HoneySpace.HoneyAppWidgetHostView: [updateAppWidget id=54] start update job(@245522939)
+12-10 15:02:31.889  7071  7071 I HoneySpace.HoneyAppWidgetHostView: [updateAppWidget id=54] perform updateAppWidget - remoteViews: android.widget.RemoteViews@adcb78a, hostView: @fd1d7ad
+12-10 15:02:31.890  7071  7071 I AppWidgetHost: viewDataChanged, appWidgetId = 54, v = com.honeyspace.ui.common.widget.HoneyAppWidgetHostView{fd1d7ad VFE...... R....... 51,33-726,603} - span boundary: (2, 2) ~ (4, 6), appWidgetSize: 0, flag: 3, lastAppliedInfo: RemoteViewInfo(hashCode=182237066, packages=info.zhuoyin.marketviewer), cachedImageView: false, scale: (0.6666667, 0.6666667), enforcedRectangle: Rect(0, 0 - 675, 570), round status: APPLIED_ON_BACKGROUND_BOUNDS
+
+codex
+The six-minute home-screen observation is running with the screen kept awake. Widget 54 received updates just after backgrounding the app; I’ll use alarm delivery history to distinguish those from scheduled refreshes.
+
+exec
+/bin/zsh -lc "rg 'marketviewer.ALARM|updateAppWidgetView, appWidgetId = 54' /Users/zyin/dev/market_viewer_verify_0.1.9b_shots/alarm_logcat_raw.txt | tail -8" in /Users/zyin/dev/market_viewer_verify_work
+ succeeded in 0ms:
+12-10 15:02:31.889  7071  7071 I AppWidgetHost: updateAppWidgetView, appWidgetId = 54, v = com.honeyspace.ui.common.widget.HoneyAppWidgetHostView{fd1d7ad VFE...... R....... 51,33-726,603} - span boundary: (2, 2) ~ (4, 6), appWidgetSize: 0, flag: 3, lastAppliedInfo: RemoteViewInfo(hashCode=192187626, packages=info.zhuoyin.marketviewer), cachedImageView: false, scale: (0.6666667, 0.6666667), enforcedRectangle: Rect(0, 0 - 675, 570), round status: APPLIED_ON_BACKGROUND_BOUNDS
+12-10 15:02:31.889  7071  7071 I AppWidgetHost: updateAppWidgetView, appWidgetId = 54, v = com.honeyspace.ui.common.widget.HoneyAppWidgetHostView{fd1d7ad VFE...... R....... 51,33-726,603} - span boundary: (2, 2) ~ (4, 6), appWidgetSize: 0, flag: 3, lastAppliedInfo: RemoteViewInfo(hashCode=240418604, packages=info.zhuoyin.marketviewer), cachedImageView: false, scale: (0.6666667, 0.6666667), enforcedRectangle: Rect(0, 0 - 675, 570), round status: APPLIED_ON_BACKGROUND_BOUNDS
+12-10 15:03:16.977  4290  5755 D ActivityManager: Received BROADCAST intent 0x17fff73 Key{broadcastIntent pkg=info.zhuoyin.marketviewer intent=act=info.zhuoyin.marketviewer.ALARM xflg=0x4 cmp=info.zhuoyin.marketviewer/.RefreshReceiver flags=0x4000000 u=0} requestCode=0 sent=0 from uid 1000
+12-10 15:03:26.155  7071  7071 I AppWidgetHost: updateAppWidgetView, appWidgetId = 54, v = com.honeyspace.ui.common.widget.HoneyAppWidgetHostView{fd1d7ad VFE...... R....... 51,33-726,603} - span boundary: (2, 2) ~ (4, 6), appWidgetSize: 0, flag: 3, lastAppliedInfo: RemoteViewInfo(hashCode=182237066, packages=info.zhuoyin.marketviewer), cachedImageView: false, scale: (0.6666667, 0.6666667), enforcedRectangle: Rect(0, 0 - 675, 570), round status: APPLIED_ON_BACKGROUND_BOUNDS
+12-10 15:03:26.165  7071  7071 I AppWidgetHost: updateAppWidgetView, appWidgetId = 54, v = com.honeyspace.ui.common.widget.HoneyAppWidgetHostView{fd1d7ad VFE...... R....... 51,33-726,603} - span boundary: (2, 2) ~ (4, 6), appWidgetSize: 0, flag: 3, lastAppliedInfo: RemoteViewInfo(hashCode=149599259, packages=info.zhuoyin.marketviewer), cachedImageView: false, scale: (0.6666667, 0.6666667), enforcedRectangle: Rect(0, 0 - 675, 570), round status: APPLIED_ON_BACKGROUND_BOUNDS
+
+codex
+The app alarm fired at 02:03:16.977 ET, followed by widget 54 updates at 02:03:26.155–.165 ET. Its requested time was 02:00:15.618 ET, with a 181.356-second window, so delivery was near the window’s upper bound rather than the requested time.
+
+exec
+/bin/zsh -lc "./a.sh shell dumpsys alarm > /Users/zyin/dev/market_viewer_verify_0.1.9b_shots/alarm_home_mid.txt
+./a.sh shell dumpsys power > /Users/zyin/dev/market_viewer_verify_0.1.9b_shots/home_power.txt
+rg -A5 'ELAPSED_WAKEUP.*info.zhuoyin.marketviewer' /Users/zyin/dev/market_viewer_verify_0.1.9b_shots/alarm_home_mid.txt" in /Users/zyin/dev/market_viewer_verify_work
+ succeeded in 91ms:
+    ELAPSED_WAKEUP #9: Alarm{1199403 type 2 origWhen 3009793538 whenElapsed 3009793538 info.zhuoyin.marketviewer}
+      tag=*walarm*:info.zhuoyin.marketviewer.ALARM
+      type=ELAPSED_WAKEUP origWhen=+3m53s351ms window=+3m44s978ms repeatInterval=0 count=0 flags=0x20
+      policyWhenElapsed: requester=+3m53s351ms app_standby=-1m6s620ms device_idle=-- battery_saver=-1s537ms gms_manager=--
+      whenElapsed=+3m53s351ms maxWhenElapsed=+7m38s329ms
+      operation=PendingIntent{4f1f80: PendingIntentRecord{17fff73 info.zhuoyin.marketviewer broadcastIntent}}
+--
+          type=ELAPSED_WAKEUP tag=*walarm*:info.zhuoyin.marketviewer.ALARM 
+          policyWhenElapsed: requester=-19m16s536ms app_standby=-24m13s600ms device_idle=-- battery_saver=-24m11s187ms gms_manager=--
+      #2: H=PI:2b4945e Reason=pi_cancelled elapsed=3007286537 -37m53s650ms rtc=2026-12-10 14:26:39.123
+        Snapshot:
+          type=ELAPSED_WAKEUP tag=*walarm*:info.zhuoyin.marketviewer.ALARM 
+          policyWhenElapsed: requester=-37m12s903ms app_standby=-38m5s516ms device_idle=-- battery_saver=-37m53s656ms gms_manager=--
+      #3: H=PI:96b0b0d Reason=alarm_cancelled elapsed=2758345952 -2d21h46m54s235ms rtc=2026-12-07 17:17:38.095
+        Snapshot:
+          type=ELAPSED_WAKEUP tag=*walarm*:info.zhuoyin.marketviewer.ALARM 
+          policyWhenElapsed: requester=-2d21h47m39s144ms app_standby=-2d21h48m39s122ms device_idle=-- battery_saver=-2d21h48m39s122ms gms_manager=--
+      #4: H=PI:22d6884 Reason=alarm_cancelled elapsed=2744810131 -3d1h32m30s56ms rtc=2026-12-07 13:32:02.274
+        Snapshot:
+          type=ELAPSED_WAKEUP tag=*walarm*:info.zhuoyin.marketviewer.ALARM 
+          policyWhenElapsed: requester=-3d1h28m49s639ms app_standby=-3d1h33m49s614ms device_idle=-- battery_saver=-3d1h33m49s614ms gms_manager=--
+      #5: H=PI:22d6884 Reason=alarm_cancelled elapsed=2744072016 -3d1h44m48s171ms rtc=2026-12-07 13:19:44.159
+        Snapshot:
+          type=ELAPSED_WAKEUP tag=*walarm*:info.zhuoyin.marketviewer.ALARM 
+          policyWhenElapsed: requester=-3d1h40m12s448ms app_standby=-3d1h45m12s407ms device_idle=-- battery_saver=-3d1h45m12s407ms gms_manager=--
+    u150s1000:
+      #1: H=PI:65443ef Reason=alarm_cancelled elapsed=2794619049 -2d11h42m21s138ms rtc=2026-12-08 03:22:11.410
+        Snapshot:
+          type=RTC_WAKEUP tag=*walarm*:com.samsung.android.forest.common.util.alarm.WALARM_EXPIRED 
+
+codex
+The next alarm is also windowed: requested for 02:08:26.124 ET, with a latest time of 02:12:11.102 ET. The observation ends around 02:08:31 ET, so it may not capture that delivery.
+
+exec
+/bin/zsh -lc "rg 'mWakefulness=|mStayOn=' /Users/zyin/dev/market_viewer_verify_0.1.9b_shots/home_power.txt
+TZ=America/New_York date" in /Users/zyin/dev/market_viewer_verify_work
+ succeeded in 0ms:
+  mWakefulness=Awake
+  mStayOn=true
+mWakefulness=1
+Thu Dec 10 02:05:36 EST 2026
+
+codex
+The phone remains awake on the home screen. All three idle windows are complete: 0.15–0.18 rendered frames per second and 1.1–1.4% of one CPU core. I’ll include the raw frame and jank counts in the report because the samples are small.
+
+exec
+/bin/zsh -lc "rg 'marketviewer.ALARM|updateAppWidgetView, appWidgetId = 54' /Users/zyin/dev/market_viewer_verify_0.1.9b_shots/alarm_logcat_raw.txt | tail -3" in /Users/zyin/dev/market_viewer_verify_work
+ succeeded in 0ms:
+12-10 15:03:16.977  4290  5755 D ActivityManager: Received BROADCAST intent 0x17fff73 Key{broadcastIntent pkg=info.zhuoyin.marketviewer intent=act=info.zhuoyin.marketviewer.ALARM xflg=0x4 cmp=info.zhuoyin.marketviewer/.RefreshReceiver flags=0x4000000 u=0} requestCode=0 sent=0 from uid 1000
+12-10 15:03:26.155  7071  7071 I AppWidgetHost: updateAppWidgetView, appWidgetId = 54, v = com.honeyspace.ui.common.widget.HoneyAppWidgetHostView{fd1d7ad VFE...... R....... 51,33-726,603} - span boundary: (2, 2) ~ (4, 6), appWidgetSize: 0, flag: 3, lastAppliedInfo: RemoteViewInfo(hashCode=182237066, packages=info.zhuoyin.marketviewer), cachedImageView: false, scale: (0.6666667, 0.6666667), enforcedRectangle: Rect(0, 0 - 675, 570), round status: APPLIED_ON_BACKGROUND_BOUNDS
+12-10 15:03:26.165  7071  7071 I AppWidgetHost: updateAppWidgetView, appWidgetId = 54, v = com.honeyspace.ui.common.widget.HoneyAppWidgetHostView{fd1d7ad VFE...... R....... 51,33-726,603} - span boundary: (2, 2) ~ (4, 6), appWidgetSize: 0, flag: 3, lastAppliedInfo: RemoteViewInfo(hashCode=149599259, packages=info.zhuoyin.marketviewer), cachedImageView: false, scale: (0.6666667, 0.6666667), enforcedRectangle: Rect(0, 0 - 675, 570), round status: APPLIED_ON_BACKGROUND_BOUNDS
+
+codex
+No further alarm deliveries or widget 54 updates have appeared. After this window ends, I’ll check the banner and news UI, then complete cleanup and APK verification.
+
+ succeeded in 360222ms:
+Completed observation minute 1
+Completed observation minute 2
+Completed observation minute 3
+Completed observation minute 4
+Completed observation minute 5
+Completed observation minute 6
+adb: device 'RFGL80ME0WA' not found
+
+exec
+/bin/zsh -lc '/opt/homebrew/bin/adb devices -l
+cat /Users/zyin/dev/market_viewer_verify_0.1.9b_shots/alarm_observation_times.txt
+tail -4 /Users/zyin/dev/market_viewer_verify_0.1.9b_shots/alarm_logcat_raw.txt' in /Users/zyin/dev/market_viewer_verify_work
+ succeeded in 0ms:
+List of devices attached
+
+Start ET 2026-12-10 02:02:31.063275-05:00
+End ET 2026-12-10 02:08:31.093313-05:00
+12-10 15:04:53.284  4290  9734 V ActivityTaskManager: Requested orientation SCREEN_ORIENTATION_PORTRAIT for ActivityRecord{177767573 u0 com.ss.android.ugc.aweme/com.bytedance.android.shopping.orderlist.list.container.OrderListActivity t4209} is overridden to SCREEN_ORIENTATION_USER
+12-10 15:04:53.284  4290  9734 W PackageConfigPersister: App-specific configuration not found for packageName: com.ss.android.ugc.aweme and userId: 0
+12-10 15:04:53.301  7071 10587 I id.app.launcher: Explicit concurrent mark compact GC freed 77MB AllocSpace bytes, 13(280KB) LOS objects, 36% free, 164MB/260MB, paused 522us,3.094ms total 656.666ms
+12-10 15:04:53.301  7071 10587 W id.app.launcher: Reducing the number of considered missed Gc histogram windows from 145 to 100
+
+codex
+ADB lost the phone connection during observation. The log ends at 02:04:53 ET, so I cannot claim a full six-minute capture. Cleanup and settings restoration are still pending because the device is unavailable.
+
+codex
+Please reconnect the Galaxy Z Fold 8 by USB and leave it unlocked, then tell me when it is ready. ADB currently lists no devices; I need the connection to remove the AAPL throwaway position and restore settings.
+exec
+/bin/zsh -lc "python3 - <<'PY'
+from pathlib import Path
+import re,datetime,zoneinfo
+D=Path('/Users/zyin/dev/market_viewer_verify_0.1.9b_shots')
+raw=(D/'alarm_logcat_raw.txt').read_text()
+lines=[s for s in raw.splitlines() if 'info.zhuoyin.marketviewer.ALARM' in s or (('AppWidget' in s or 'appWidget' in s) and ('54' in s or 'marketviewer' in s))]
+out=['Exact-alarm followup — December 10, 2026; all interpreted times America/New_York (EST).','Raw phone timestamps UTC+8: subtract 13 hours.','Appops: '+(D/'alarm_appops.txt').read_text().strip(),'Observation process ran 02:02:31.063–02:08:31.093 ET, but connection/log capture ended at 02:04:53.301 ET. Full six-minute observation NOT completed. End dumpsys failed: device not found.','Start pending alarm: ELAPSED_WAKEUP/type 2; origWhen=whenElapsed=3009303032; window=181356ms; maxWhenElapsed=3009484388.','Mapping from alarm_home_start.txt: nowRTC=1796886150900, nowELAPSED=3009438314.','Requested time 02:00:15.618 ET; latest 02:03:16.974 ET.','Actual broadcast log 02:03:16.977 ET: +181.359 seconds after requested, +0.003 seconds relative to window maximum.','Widget 54 updates 02:03:26.155 and .165 ET, ~9.18 seconds after broadcast; earlier updates 02:02:31.889 ET upon home transition.','Next pending alarm (alarm_home_mid.txt): whenElapsed=3009793538; window=224978ms; maxWhenElapsed=3010018516. Requested 02:08:26.124 ET, latest 02:12:11.102 ET. Delivery not observed.','Conclusion: observed alarm is windowed, not exact; appops default/no operations does not establish exact-alarm permission grant.','Home foreground and awake/stay-on confirmed at snapshots in home_window.txt and home_power.txt. Raw log later includes another app activity; uninterrupted home-screen condition cannot be claimed.','\\nFiltered live log (original phone time):',*lines,'\\nAlarm history from mid-observation snapshot (original phone time):']
+out += [s for s in (D/'alarm_home_mid.txt').read_text().splitlines() if 'info.zhuoyin.marketviewer.ALARM' in s]
+(D/'exact_alarm_followup.txt').write_text('\\n'.join(out)+'\\n')
+(D/'connection_failure.txt').write_text('2026-12-10 02:08:31 ET end dump failed: adb: device RFGL80ME0WA not found\\nSubsequent adb devices -l returned an empty device list.\\nNo further device operations possible; cleanup and restoration pending.\\n')
+PY" in /Users/zyin/dev/market_viewer_verify_work
+ succeeded in 0ms:
+exec
+/bin/zsh -lc "python3 - <<'PY'
+from pathlib import Path
+import shutil
+D=Path('/Users/zyin/dev/market_viewer_verify_0.1.9b_shots')
+shutil.copyfile('idle_019b.sh',D/'idle_019b.sh')
+report='''# Round 9c remainder — interrupted by device disconnection
+
+All reported times are December 10, 2026, America/New_York (EST). Device logs use UTC+8 and are 13 hours ahead. Device access was lost before cleanup: final ADB device list was empty. This is a **disconnection**, not an observed keyguard/locked result. [Evidence](connection_failure.txt)
+
+## A. Idle CPU and frames — completed
+
+Foreground measurements used gfxinfo reset, /proc PID stat utime+stime deltas, CLK_TCK=100 and 61-second elapsed windows. CPU = ticks / 100 / seconds × 100; FPS = rendered frames / seconds. The helper polls gfxinfo every five seconds; these are idle-window rendering rates, not animation throughput. [Helper](idle_019b.sh)
+
+| View | ET start–end | CPU ticks | One-core CPU | Frames | Mean FPS | Janky frames |
+|---|---|---:|---:|---:|---:|---:|
+| Two-pane main list + MSFT detail | 01:58:50–01:59:51 | 67 | 1.1% | 10 | 0.164 | 9 (90%) |
+| NVDA detail chart, two-pane | 02:00:05–02:01:06 | 80 | 1.3% | 11 | 0.180 | 11 (100%) |
+| P&L, two-pane | 02:01:18–02:02:19 | 87 | 1.4% | 9 | 0.148 | 7 (77.78%) |
+
+Sources: [list](idle_list.txt), [detail](idle_detail.txt), [P&L](idle_pnl.txt); complete dumps: [list](gfxinfo_list.txt), [detail](gfxinfo_detail.txt), [P&L](gfxinfo_pnl.txt). Screens: [70](70-idle-list.jpg), [71 settled](71-idle-nvda-detail-settled.jpg), [72](72-idle-pnl.jpg). Initial NVDA screenshot caught loading; the pre-measurement UI dump already exposes the NVDA chart with 300 Nasdaq trades. [Initial screenshot](71-idle-nvda-detail.jpg), [UI](71-detail-ui.txt). A read-only UI dump occurred near the end of the list interval; no touch input was issued during any measured interval. [List UI](70-list-ui.txt)
+
+## B. Exact alarm — partial observation, windowed delivery confirmed
+
+SCHEDULE_EXACT_ALARM appops returned "'`No operations. Default mode: default`; this is not proof of a granted exact-alarm permission. [Appops](alarm_appops.txt)
+
+The pending alarm was ELAPSED_WAKEUP/type 2, whenElapsed=3009303032, maxWhenElapsed=3009484388, window=181356 ms. Requested 02:00:15.618 ET; latest 02:03:16.974 ET. Actual broadcast at 02:03:16.977 ET was 181.359 seconds after the requested time, essentially the window end. Widget 54 updates followed at 02:03:26.155 and .165 ET. This observed alarm was **windowed, not exact**. [Start dump](alarm_home_start.txt), [filtered logs and history](exact_alarm_followup.txt)
+
+The next scheduled alarm requested 02:08:26.124 ET with latest 02:12:11.102 ET (224978 ms window); its delivery was not captured. The observation process ran for six minutes, 02:02:31.063–02:08:31.093 ET, but live logging ended at 02:04:53.301 ET and the final dump failed because ADB disconnected. Therefore the required six-minute capture remains incomplete. Home foreground and screen awake/stay-on were confirmed at snapshots; later raw logs include another app activity, so uninterrupted home-screen state cannot be claimed. [Mid dump](alarm_home_mid.txt), [times](alarm_observation_times.txt), [raw log](alarm_logcat_raw.txt), [window](home_window.txt), [power](home_power.txt), [failure](connection_failure.txt)
+
+## C–F. Remaining checks and cleanup — blocked
+
+Normal force-stop/relaunch banner check, renewed news search/browser test, AAPL position removal, final app settings, full watchlist verification, screen-settings restoration/device-state reset, and installed base.apk pull/hash were **not completed** after disconnection. No final-state or installed-hash verification is claimed. [Failure](connection_failure.txt)
+
+Last observed positions (before cleanup): IBKR 16744 shares at $11.58; NVDA 6400 shares at $5.29; throwaway AAPL 1 share at $350.00. **AAPL removal remains required.** [P&L UI](72-pnl-ui.txt)
+
+Last observed list prefix: QQQ, IBKR, NVDA, SPCX, TSLA, BTC-USD, AMD, GOOG. The remaining list was not reverified after cleanup because cleanup did not occur; no final complete order is claimed. [List UI](70-list-ui.txt)
+
+Last measured power state: Awake, stay-on=true. Required restoration remains pending: screen_off_timeout=30000; svc power stayon false; stay_on_while_plugged_in=2; accelerometer_rotation=0; device_state reset with mOverrideState=Optional.empty. These are requested targets, not verified final values. [Power snapshot](home_power.txt), [failure](connection_failure.txt)
+
+## Findings / limitations
+
+High jank percentages were recorded among very small idle frame samples (9–11 frames); CPU and rendering activity were low. No new functional bug is established from those metrics alone. Exact timing is not demonstrated: the observed alarm has a nonzero window. Banner/news and final cleanup checks remain untested in this remainder run. [Idle logs](idle_list.txt), [detail](idle_detail.txt), [P&L](idle_pnl.txt), [alarm followup](exact_alarm_followup.txt), [failure](connection_failure.txt)
+
+## Files created in this run
+
+'"'''
+files=['70-idle-list.png','70-idle-list.jpg','70-list-ui.txt','71-idle-nvda-detail.png','71-idle-nvda-detail.jpg','71-idle-nvda-detail-settled.png','71-idle-nvda-detail-settled.jpg','71-detail-ui.txt','72-idle-pnl.png','72-idle-pnl.jpg','72-pnl-ui.txt','idle_019b.sh','idle_list.txt','idle_detail.txt','idle_pnl.txt','gfxinfo_list.txt','gfxinfo_detail.txt','gfxinfo_pnl.txt','alarm_appops.txt','alarm_before.txt','alarm_home_start.txt','alarm_home_mid.txt','alarm_home_end.txt','alarm_logcat_raw.txt','alarm_observation_times.txt','home_window.txt','home_power.txt','exact_alarm_followup.txt','connection_failure.txt','CODEX_REPORT.md']
+report+='\\n'.join('- ['+f+']('+f+')'+(' — empty: final dump failed' if f=='alarm_home_end.txt' else '') for f in files)
+report+='\\n\\nWorkspace helper also created: "'`/Users/zyin/dev/market_viewer_verify_work/idle_019b.sh` (copy linked above).'"\\n'
+(D/'CODEX_REPORT.md').write_text(report)
+PY
+/opt/homebrew/bin/adb devices -l" in /Users/zyin/dev/market_viewer_verify_work
+ succeeded in 1ms:
+List of devices attached
+
+
+codex
+[Report saved](</Users/zyin/dev/market_viewer_verify_0.1.9b_shots/CODEX_REPORT.md>).
+
+Idle tests completed: CPU 1.1–1.4%, rendering 0.15–0.18 fps. One windowed alarm delivery was captured.
+
+ADB disconnected. **AAPL removal and settings restoration remain pending**, along with banner/news checks and APK hash verification. Please reconnect the phone and leave it unlocked so I can finish.
+tokens used
+43,924
+[Report saved](</Users/zyin/dev/market_viewer_verify_0.1.9b_shots/CODEX_REPORT.md>).
+
+Idle tests completed: CPU 1.1–1.4%, rendering 0.15–0.18 fps. One windowed alarm delivery was captured.
+
+ADB disconnected. **AAPL removal and settings restoration remain pending**, along with banner/news checks and APK hash verification. Please reconnect the phone and leave it unlocked so I can finish.
