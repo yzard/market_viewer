@@ -10,6 +10,14 @@ class ChartGutterTest {
     private val half = 8f
     private fun y(price: Double) = pane / 2f - ((price - 135.0) / 10.0).toFloat() * (pane - 48f)
 
+    @Test fun nearestSamplePreservesEarlierTieAndHandlesSparseSeries() {
+        assertNull(emptyList<Long>().nearestTime(42L))
+        val times = listOf(100L, 120L, 420L, 1000L)
+        for (stamp in 0L..1100L) {
+            assertEquals(times.minByOrNull { abs(it - stamp) }, times.nearestTime(stamp))
+        }
+    }
+
     @Test fun idleShowsReferenceTag() {
         val today = gutterTags(132.82, null, null, ::y, pane, half)
         assertEquals(1, today.size)

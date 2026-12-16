@@ -62,6 +62,7 @@ open class MarketApplication : Application() {
     internal var lastLaunchRefresh = Long.MIN_VALUE
 
     internal suspend fun poll(poller: ForegroundPoller, symbols: List<Ticker>) = coroutineScope {
+        val bySymbol = symbols.associateBy(Ticker::symbol)
         val base = screenState.first()
         val cache = MutableStateFlow(base.snapshot)
         val observer = launch { screenState.collect { cache.value = it.snapshot } }
@@ -101,7 +102,8 @@ open class MarketApplication : Application() {
                 val snapshot = cache.value
                 val changed = rows.mapNotNull { (symbol,row) ->
                     val old = listOfNotNull(live.value[symbol],snapshot.quotes[symbol]).maxByOrNull(Quote::fetched)
-                    val market = marketSchedule(symbols.first { it.symbol == symbol },row.venue,clock)
+                    val ticker = bySymbol[symbol] ?: return@mapNotNull null
+                    val market = marketSchedule(ticker, row.venue, clock)
                     val merged = mergeQuote(old,row,market)
                     // A confirmed unchanged price still advances the freshness clock.
                     val received = if (row.fetched > merged.fetched) merged.copy(fetched = row.fetched) else merged
@@ -171,15 +173,15 @@ open class MarketApplication : Application() {
                     ticker.copy(exchangeCode = info?.exchange?.ifBlank { ticker.exchangeCode } ?: ticker.exchangeCode,
                         assetType = info?.type?.ifBlank { ticker.assetType } ?: ticker.assetType)
                 }
-                val batch = async { try { yahoo.sessionQuotes(listings,clock) } catch (_: IOException) { emptyMap() } }
+                val batch = try { yahoo.sessionQuotes(listings, clock) } catch (_: IOException) { emptyMap() }
                 val quoteOnly = (timed || trigger == RefreshTrigger.PeriodicWidget || trigger == RefreshTrigger.ScreenOn) && tickers.isNotEmpty() && tickers.all {
                     val old = current.snapshot.quotes[it.symbol]
                     old != null && old.closes.isNotEmpty() && marketSchedule(it,old.venue,clock)?.session == Session.OVERNIGHT
                 }
                 val updates = tickers.map { ticker -> async {
+                    val official = batch[ticker.symbol]
                     slots.withPermit {
                         try {
-                            val official = batch.await()[ticker.symbol]
                             val old = current.snapshot.quotes[ticker.symbol]
                             val chart = when {
                                 official != null && official.closes.isNotEmpty() -> official
@@ -190,21 +192,20 @@ open class MarketApplication : Application() {
                                 previous = official.previous ?: chart?.previous,
                                 yearHigh = official.yearHigh ?: chart?.yearHigh, yearLow = official.yearLow ?: chart?.yearLow,
                                 venue = official.venue.copy(periods = chart?.venue?.periods.orEmpty())) ?: chart
-                            ticker.symbol to Result.success(quote)
+                            ticker to Result.success(quote)
                         }
                         catch (error: IOException) {
-                            val official = batch.await()[ticker.symbol]
-                            ticker.symbol to (official?.let { Result.success(it) } ?: Result.failure(error))
+                            ticker to (official?.let { Result.success(it) } ?: Result.failure(error))
                         }
                     }
                 } }.awaitAll()
                 store.saveSnapshot { old ->
                     val quotes = old.quotes.toMutableMap()
                     val failed = if (only == null) mutableSetOf() else old.failed.toMutableSet()
-                    updates.forEach { (symbol, result) ->
+                    updates.forEach { (ticker, result) ->
+                        val symbol = ticker.symbol
                         result.onSuccess { quote ->
                             failed.remove(symbol)
-                            val ticker = tickers.first { it.symbol == symbol }
                             val cached = old.quotes[symbol]
                             val market = marketSchedule(ticker, quote?.venue ?: cached?.venue ?: VenueInfo(), clock)
                             if (quote == null) {

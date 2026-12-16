@@ -9,10 +9,10 @@ class WatchlistLayoutTest {
     @Test fun chartPanesUseHeightInsideSystemBars() {
         // Window width, height, system bars, chart, volume, candles (dp).
         val windows = listOf(
-            listOf(393, 852, 60, 238, 36, 182), listOf(852, 393, 44, 160, 28, 112),
-            listOf(840, 1100, 52, 296, 44, 232), listOf(1100, 840, 52, 236, 35, 181),
-            listOf(933, 704, 56, 194, 29, 145), listOf(852, 643, 56, 176, 28, 128),
-            listOf(345, 844, 60, 235, 35, 180)
+            listOf(393, 852, 60, 270, 68, 182), listOf(852, 393, 44, 192, 60, 112),
+            listOf(840, 1100, 52, 328, 76, 232), listOf(1100, 840, 52, 268, 67, 181),
+            listOf(933, 704, 56, 226, 61, 145), listOf(852, 643, 56, 208, 60, 128),
+            listOf(345, 844, 60, 267, 67, 180)
         )
         for (window in windows) {
             val total = chartTotalHeight((window[1] - window[2]).dp)

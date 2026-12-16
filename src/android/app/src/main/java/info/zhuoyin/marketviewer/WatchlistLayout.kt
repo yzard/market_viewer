@@ -27,8 +27,9 @@ internal fun sidebarRow(base: Int, window: Int, needs: SidebarNeeds, forced: Int
     return SidebarRow(width, if (free >= 28) minOf(free, 60) else 0, right)
 }
 
-internal fun chartTotalHeight(paneHeight: Dp) = (paneHeight.value * .30f).roundToInt().dp.coerceIn(160.dp, 296.dp)
+private val volumeAxisSpace = 32.dp
+internal fun chartTotalHeight(paneHeight: Dp) = volumeAxisSpace + (paneHeight.value * .30f).roundToInt().dp.coerceIn(160.dp, 296.dp)
 internal fun chartVolumeHeight(total: Dp, hasVolume: Boolean) =
-    if (hasVolume) (total.value * .15f).roundToInt().dp.coerceIn(28.dp, 44.dp) else 0.dp
+    if (hasVolume) volumeAxisSpace + ((total - volumeAxisSpace).value * .15f).roundToInt().dp.coerceIn(28.dp, 44.dp) else 0.dp
 
 internal val LocalChartHeight = staticCompositionLocalOf<Dp> { error("Detail pane height is required") }

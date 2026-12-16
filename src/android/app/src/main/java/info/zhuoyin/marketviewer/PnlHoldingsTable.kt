@@ -260,3 +260,21 @@ internal fun PnlTableHeader(layout: PnlLayout, update: UpdateTable) {
         }
     }
 }
+
+@Composable
+internal fun MaskedPnlTable(layout: PnlLayout) {
+    val p = LocalPalette.current
+    Column {
+        repeat(MASKED_ROWS + 1) { row ->
+            TableStrip(layout, Modifier) { col ->
+                Box(Modifier.width(layout.width(col)).height(48.dp)
+                    .padding(start = if (col.locked) layout.inset else 8.dp, end = 8.dp),
+                    contentAlignment = if (col.locked) Alignment.CenterStart else Alignment.CenterEnd) {
+                    if (row == 0) Label(LocalContext.current.getString(col.label), 11, p.secondary, weight = FontWeight.SemiBold)
+                    else Label(MASK, 14, p.secondary)
+                }
+            }
+            Rule()
+        }
+    }
+}

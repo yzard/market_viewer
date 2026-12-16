@@ -165,6 +165,16 @@ internal data class LotTableState(
     }
 }
 
+internal fun lotOrdinals(lots: List<Lot>): Map<String, Pair<Int, Int>> {
+    val totals = lots.groupingBy(Lot::symbol).eachCount()
+    val seen = mutableMapOf<String, Int>()
+    return lots.associate { lot ->
+        val ordinal = (seen[lot.symbol] ?: 0) + 1
+        seen[lot.symbol] = ordinal
+        lot.id to (ordinal to totals.getValue(lot.symbol))
+    }
+}
+
 private val tableStateJson = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 
 internal val LotTableStateSaver: Saver<LotTableState, String> = Saver(
@@ -298,18 +308,15 @@ internal fun LotTable(
         }
     }
 
+    val tickersBySymbol = remember(state.tickers) { state.tickers.associateBy(Ticker::symbol) }
+    val ordinals = remember(lots) { lotOrdinals(lots) }
+
     fun tradeDate(symbol: String?): LocalDate {
         if (symbol == null) return LocalDate.now(clock.withZone(eastern))
-        val ticker = state.tickers.find { it.symbol == symbol } ?: Ticker(symbol, "")
-        val q = state.snapshot.quotes[symbol]
-        val venue = resolveVenue(ticker, q?.venue ?: VenueInfo())
-        val market = marketSchedule(ticker, q?.venue ?: VenueInfo(), clock)
-        return market?.tradeDate ?: venue.tradeDate(clock.instant())
-    }
-
-    fun lotIndexInSymbol(lot: Lot): Pair<Int, Int> {
-        val same = lots.filter { it.symbol == lot.symbol }
-        return (same.indexOfFirst { it.id == lot.id } + 1) to same.size
+        val ticker = tickersBySymbol[symbol] ?: Ticker(symbol, "")
+        val info = state.snapshot.quotes[symbol]?.venue ?: VenueInfo()
+        return marketSchedule(ticker, info, clock)?.tradeDate
+            ?: resolveVenue(ticker, info).tradeDate(clock.instant())
     }
 
     fun commitLotCost(lot: Lot) {
@@ -408,20 +415,25 @@ internal fun LotTable(
         val from = lots.indexOfFirst { it.id == picked?.id }
         if (from < 0) lots else lots.toMutableList().apply { add(destination.coerceIn(0, lastIndex), removeAt(from)) }
     }
+    // Pointer input outlives recomposition. Use the current visual order on every move.
+    val rowIndices by rememberUpdatedState(remember(displayLots) {
+        displayLots.indices.associateBy { "lot-${displayLots[it].id}" }
+    })
     val edgePx = with(density) { 56.dp.toPx() }
     val approxRowHeightPx = with(density) { 48.dp.toPx() }
 
     fun updateDragTarget() {
         val center = finger - grab + approxRowHeightPx / 2f
-        val lotItems = list.layoutInfo.visibleItemsInfo.mapNotNull { info ->
-            val key = info.key as? String ?: return@mapNotNull null
-            if (!key.startsWith("lot-")) return@mapNotNull null
-            val id = key.removePrefix("lot-")
-            val idx = displayLots.indexOfFirst { it.id == id }
-            if (idx < 0) null else idx to info
+        var distance = Float.POSITIVE_INFINITY
+        var nextDest = destination
+        for (item in list.layoutInfo.visibleItemsInfo) {
+            val index = rowIndices[item.key] ?: continue
+            val delta = abs(center - (item.offset + item.size / 2f))
+            if (delta < distance) {
+                nextDest = index
+                distance = delta
+            }
         }
-        val hit = lotItems.minByOrNull { (_, info) -> abs(center - (info.offset + info.size / 2f)) } ?: return
-        val nextDest = hit.first.coerceIn(0, lots.lastIndex)
         if (nextDest != destination) {
             destination = nextDest
             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -483,6 +495,12 @@ internal fun LotTable(
         }
     }
 
+    // Keep the editor state and scroll anchor mounted, but compose no private cells.
+    if (LocalPositionsHidden.current) {
+        MaskedLots()
+        return
+    }
+
     BoxWithConstraints(modifier.fillMaxSize()) {
         val compact = maxWidth < 480.dp
         val inset = if (compact) 8.dp else 16.dp
@@ -496,7 +514,7 @@ internal fun LotTable(
 
         val symbolCount = remember(lots) { lots.map(Lot::symbol).distinct().size }
         val todayLabel = ctx.getString(R.string.lot_date_today)
-        val watchedSymbols = remember(state.tickers) { state.tickers.map(Ticker::symbol).toSet() }
+        val watchedSymbols = tickersBySymbol.keys
 
         Box(
             Modifier
@@ -567,7 +585,7 @@ internal fun LotTable(
                 }
 
                 itemsIndexed(displayLots, key = { _, lot -> "lot-${lot.id}" }) { index, lot ->
-                    val (lotOrdinal, lotTotal) = lotIndexInSymbol(lot)
+                    val (lotOrdinal, lotTotal) = ordinals.getValue(lot.id)
                     val trade = tradeDate(lot.symbol)
                     val parsedDate = parseIsoDate(lot.date)
                     val currency = state.snapshot.quotes[lot.symbol]?.currency.orEmpty()
@@ -1045,6 +1063,7 @@ internal fun LotTable(
             },
         )
         DatePickerDialog(
+            properties = androidx.compose.ui.window.DialogProperties(securePolicy = androidx.compose.ui.window.SecureFlagPolicy.SecureOn, usePlatformDefaultWidth = false),
             onDismissRequest = { dateTarget = null },
             confirmButton = {
                 TextButton(
@@ -1088,6 +1107,7 @@ internal fun LotTable(
     splitDialogLot?.let { lot ->
         val currency = state.snapshot.quotes[lot.symbol]?.currency.orEmpty()
         AlertDialog(
+            properties = androidx.compose.ui.window.DialogProperties(securePolicy = androidx.compose.ui.window.SecureFlagPolicy.SecureOn),
             onDismissRequest = { splitDialogLot = null },
             title = { Text(ctx.getString(R.string.lot_split_history) + " · " + lot.symbol) },
             text = {

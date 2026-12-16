@@ -43,7 +43,7 @@ class ChartLayoutCapture {
         }
         try {
             ActivityScenario.launch(MainActivity::class.java).use { scenario ->
-                if (ui.onAllNodesWithContentDescription("Remove NVDA from watchlist").fetchSemanticsNodes().isEmpty()) {
+                if (ui.onAllNodesWithTag("detailToolbar_NVDA").fetchSemanticsNodes().isEmpty()) {
                     ui.onNodeWithContentDescription("NVDA,", substring = true).performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
                 }
                 val plot = if (hold) ui.onNodeWithTag("chartSkeleton") else ui.onNodeWithContentDescription("Candlestick chart for NVDA", substring = true)

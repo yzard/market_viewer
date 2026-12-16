@@ -247,11 +247,14 @@ class ScreenshotCapture {
         node(By.desc("Back to Stocks")).click()
         node(By.desc("Search")).click()
         node(By.text("MSFT")).click()
-        node(By.desc("Add MSFT to watchlist")).click()
-        node(By.desc("Remove MSFT from watchlist")).click()
-        node(By.text("Removed MSFT from watchlist"))
-        assertFalse(state().tickers.any { it.symbol == "MSFT" })
         node(By.desc("Back to Search")).click()
+        node(By.desc("Add MSFT to watchlist")).click()
+        node(By.text("View")).click()
+        val msft = node(By.descStartsWith("MSFT,")).visibleBounds
+        device.swipe(msft.right - msft.width() / 8, msft.centerY(),
+            msft.left + msft.width() / 8, msft.centerY(), 18)
+        waitFor("Swipe did not remove MSFT") { state().tickers.none { it.symbol == "MSFT" } }
+        node(By.desc("Search")).click()
         node(input).click()
         node(input).text = UNLISTED
         node(By.text("Add \"$UNLISTED\" anyway"))

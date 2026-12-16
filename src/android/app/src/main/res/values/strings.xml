@@ -1,4 +1,6 @@
 <resources>
+    <string name="hide_positions">Hide positions</string>
+    <string name="show_positions">Show positions</string>
     <string name="app_name">"Market Viewer"</string>
     <string name="stocks">"Stocks"</string>
     <string name="refresh">"Refresh"</string>
@@ -56,7 +58,6 @@
     <string name="search_unlisted_bold">"Unlisted symbol?"</string>
     <string name="search_unlisted_body">" Type any ticker (e.g. %1$s) to add it manually—symbols without Yahoo quotes display a clean placeholder state."</string>
     <string name="a11y_add_symbol">"Add %1$s to watchlist"</string>
-    <string name="a11y_remove_watchlist">"Remove %1$s from watchlist"</string>
     <string name="settings_section_widget_refresh">"WIDGET REFRESH"</string>
     <string name="settings_widget_refresh_row">"Widget refresh interval"</string>
     <string name="interval_1m">"1 minute"</string>
@@ -82,9 +83,6 @@
     <string name="lang_en">"English"</string>
     <string name="lang_zh">"简体中文"</string>
     <string name="settings_global_footer">"All settings apply immediately to both the app and your home-screen widgets."</string>
-    <string name="detail_watchlist_pill">"Watchlist"</string>
-    <string name="detail_added_snack">"Added %1$s to watchlist"</string>
-    <string name="detail_removed_snack">"Removed %1$s from watchlist"</string>
     <string name="detail_schedule_prefix">"Schedule: %1$s"</string>
     <string name="venue_us_235">"US 23/5 · %1$s"</string>
     <string name="venue_crypto">"Crypto · 24/7"</string>

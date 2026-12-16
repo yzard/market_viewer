@@ -40,7 +40,7 @@ The Stock Detail screen continues the exact **iOS Stocks** aesthetic established
 | |  • (9:02)  |        | 9:30  4PM |         | 136.83  |     Nasdaq last-sale line/dots, dotted Prev Close baseline,
 | |            |        |           |         | 135.00  |     zero floating center overlay box
 | +-------------------------------------------+         |  <- 0.5dp divider
-| | VOL                                       |         |  <- Volume Sub-Pane (36dp on 393x852, optional)
+| | VOL                                       |         |  <- Volume Sub-Pane (68dp on 393x852, optional)
 | +-------------------------------------------+         |
 | 9 PM        4 AM     9:30       4 PM     8 PM    ET   |  <- Schedule-aligned X-Axis (20dp)
 | ● Nasdaq last sale · through 9:02 PM   ■ Night ■Pre ■Post| <- Under-chart Caption & Legend (18dp)
@@ -142,7 +142,7 @@ The Stock Detail screen continues the exact **iOS Stocks** aesthetic established
   - **Disabled (unavailable ticker)**: Transparent fill, text `color.chip.disabledText` (`#636366` dark / `#AEAEB2` light), `alpha = 0.55`.
 - **Transition**: Switching range crossfades the chart plot (`150ms`, instant if reduced motion is active). Keep previously rendered candles dimmed (`alpha = 0.45`) with a subtle `2dp` indeterminate top progress bar (`color.accent.interactive`) while fetching the newly selected range—never flash a blank box.
 
-### 2.4 Candlestick (K-Line) Chart Module (Responsive Height: `160–296 dp` + `20dp` OHLC strip)
+### 2.4 Candlestick (K-Line) Chart Module (Responsive Height: `192–328 dp` + `20dp` OHLC strip)
 - **Selected-Candle OHLC Readout Strip (`height = 20dp`, `paddingHorizontal = 16dp`, `marginBottom = 4dp`)**:
   - **Scope & Distinction**: This strip displays the **selected (or latest) individual candle's O/H/L/C** — it is explicitly **distinct from the full-day regular-session Key Statistics panel below the chart**. Never copy full-day regular-session `Open / Day High / Day Low / Close` into this strip.
   - **Left**: `O 141.32  H 141.58  L 141.18  C 141.40` — `type.chartOhlc` (`11.5sp` Medium `tnum`), letters `O/H/L/C` in `color.text.tertiary`, numbers in `color.text.secondary` at rest (or `color.text.primary` while actively scrubbing). When **0 OHLC candles exist** (e.g., active Overnight showing only Nasdaq last-sale points or empty plot), render **`O —  H —  L —  C —`**. When scrubbing a Nasdaq overnight last-sale point, replace O/H/L/C with **`Last 138.28`** (do not fabricate OHLC from a single sale).
@@ -151,10 +151,10 @@ The Stock Detail screen continues the exact **iOS Stocks** aesthetic established
     - Scrubbing an overnight last-sale point: **`Sale · <h:mm a> ET`** (e.g., `Sale · 9:02 PM ET`).
     - At rest (latest candle shown): **`Candle · <lastCandleTime>`** (e.g., `Candle · 7:45 PM` during Pause, `Candle · Fri 7:45 PM` on Holiday/Weekend, `Candle · 1W` on `1Y`).
     - At rest with 0 candles (active Overnight): **`No candles · 1D`**.
-- **Chart Canvas Container (`paddingHorizontal = 16dp`, total height `chartTotalHeightDp = clamp(160dp, round(0.30 × paneHeightDp), 296dp)` — `238dp` on `393 × 852 dp` phone)**:
+- **Chart Canvas Container (`paddingHorizontal = 16dp`, total height `chartTotalHeightDp = 32dp + clamp(160dp, round(0.30 × paneHeightDp), 296dp)` — `270dp` on `393 × 852 dp` phone)**:
   - **Plot Area Width**: `paneWidth - 2 × outerHPadding - 48dp (Y-axis right gutter)` (`313dp` on a `393dp` phone).
-  - **Candlestick Pane**: `candlePaneHeightDp = chartTotalHeightDp - volumePaneHeightDp - 20dp` (`182dp` on `393 × 852 dp`; `topPadding = 8dp`, `bottomPadding = 8dp` inside plot so wicks never clip). Expands to `chartTotalHeightDp - 20dp` (`218dp` on `393 × 852 dp`) when volume data is absent.
-  - **Volume Sub-Pane (Optional)**: `volumePaneHeightDp = clamp(28dp, round(0.15 × chartTotalHeightDp), 44dp)` (`36dp` on `393 × 852 dp`; `topPadding = 6dp`, `bottomPadding = 2dp`), separated from candlesticks by a `0.5dp` `color.chart.grid` hairline drawn on the boundary. Includes micro `"VOL"` label (`10sp` SemiBold, `color.text.tertiary`) at top-left (`x = 2dp, y = 4dp`). Omit completely if all candle `volume` values are `null` or `<= 0`.
+  - **Candlestick Pane**: `candlePaneHeightDp = chartTotalHeightDp - volumePaneHeightDp - 20dp` (`182dp` on `393 × 852 dp`; `topPadding = 8dp`, `bottomPadding = 8dp` inside plot so wicks never clip). Expands to `chartTotalHeightDp - 20dp` (`250dp` on `393 × 852 dp`) when volume data is absent.
+  - **Volume Sub-Pane (Optional)** uses 60–76 dp (68 dp on a 393 × 852 dp phone). The right axis shows zero, midpoint and a rounded upper bound. The readout shows the latest candle’s share count. Holding and dragging highlights a single bar and shows its exact count. A price-only overnight print shows a dash. Omit the pane when no candle has positive volume.
   - **Y-Axis Price Gutter (Right)**: `width = 48dp`, right-aligned `type.chartAxis` (`11sp` Medium `tnum`, `color.chart.axisText`), 4 evenly spaced price ticks aligned to the 4 horizontal gridlines.
   - **X-Axis Time Row (Bottom)**: fixed `height = 20dp`, `paddingTop = 4dp`, 4–5 evenly spaced ticks aligned to vertical gridlines (`type.chartAxis`, `11sp` Medium `tnum`, `color.chart.axisText`).
   - **Exact identity**: `candlePaneHeightDp + volumePaneHeightDp + xAxisHeightDp (20dp) == chartTotalHeightDp` for every window size.
@@ -164,15 +164,18 @@ The Stock Detail screen continues the exact **iOS Stocks** aesthetic established
 Chart height is computed strictly from the Detail pane's usable height **`paneHeightDp`** (`BoxWithConstraints.maxHeight` inside `WindowInsets.systemBars` = `windowHeightDp - statusBarDp - navBarDp`) — **never hardcoded to device models** (`Build.MODEL`) or static fixed heights:
 
 ```kotlin
-val chartTotalHeightDp = (paneHeightDp * 0.30f).roundToInt().dp.coerceIn(160.dp, 296.dp)
+val baseHeight = (paneHeightDp * 0.30f).roundToInt().dp.coerceIn(160.dp, 296.dp)
+val chartTotalHeightDp = baseHeight + 32.dp
 val xAxisHeightDp = 20.dp
 val volumePaneHeightDp = if (hasVolume) {
-    (chartTotalHeightDp.value * 0.15f).roundToInt().dp.coerceIn(28.dp, 44.dp)
+    32.dp + (baseHeight.value * 0.15f).roundToInt().dp.coerceIn(28.dp, 44.dp)
 } else 0.dp
 val candlePaneHeightDp = chartTotalHeightDp - volumePaneHeightDp - xAxisHeightDp
 ```
 
-##### Posture-by-Posture Chart Dimensions & Above-the-Fold Arithmetic
+##### Round 4b baseline before the volume axis
+
+The historical budgets below predate the extra 32 dp. Add 32 dp to the plot and volume heights and subtract 32 dp from the remaining space. The last statistics rows may require scrolling.
 
 All vertical budgets below use the **worst-case tallest US 23/5 Overnight/Extended header** (Identity + `Schedule` line + divider + Hero price + delta + extended session chip + trade-date/wall-clock meta + range chips + OHLC strip) plus the `22dp` `1D` under-chart caption row (`4dp` top margin + `18dp` row). Regular-hours sessions omit the schedule/meta lines and gain an additional `34–36dp` of headroom. Below the caption, **`KEY STATISTICS`** requires **`32.5 dp`** (`12.5dp` divider + `20dp` header row) + **`34.5 dp` per row** (`34dp` row + `0.5dp` hairline; `138dp` for all 4 rows) + `24dp` footer.
 
@@ -398,7 +401,7 @@ The global **Invert Gain / Loss Colors** setting applies synchronously to every 
 - **Short & Narrow Multi-Window (`paneHeightDp < 440dp && paneWidthDp < 600dp`)**:
   - Stays single-column vertical with clamped `160dp` chart floor and smooth vertical scrolling to Key Statistics.
 - **Fold Inner Screen / Tablet (`>= 600dp` width & `>= 480dp` height)**:
-  - Runs inside the Two-Pane right detail pane ([two-pane.md](two-pane.md)) with `chartTotalHeightDp = clamp(160dp, round(0.30 × paneHeightDp), 296dp)` and content constrained to `maxWidth = 760dp` centered on ultra-wide `> 1200dp` displays.
+  - Runs inside the Two-Pane right detail pane ([two-pane.md](two-pane.md)) with `chartTotalHeightDp = 32dp + clamp(160dp, round(0.30 × paneHeightDp), 296dp)` and content constrained to `maxWidth = 760dp` centered on ultra-wide `> 1200dp` displays.
 - **Accessibility**:
   - Every interactive control (`< Back`, Watchlist pill, `1D`..`5Y` chips, `[Retry]`, `[View 1W]`) enforces minimum `48dp × 48dp` touch targets.
   - Contrast: Primary text `21:1`, secondary text `>= 5.25:1`, extended-hours text `>= 5.8:1`, light candle green (`#248A3D`) `4.4:1` and red (`#D70015`) `5.6:1` on `#FFFFFF`.

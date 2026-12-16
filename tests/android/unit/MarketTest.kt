@@ -21,6 +21,30 @@ class MarketTest {
         } finally { scope.coroutineContext.job.cancelAndJoin() }
     }
 
+    @Test fun snapshotIsSharedAcrossReadersAndInvalidatedByQuoteChanges() = runBlocking {
+        val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
+        try {
+            val store = MarketStore(PreferenceDataStoreFactory.create(scope = scope) { File(temp.root, "cache.preferences_pb") })
+            val quote = Quote(110.0, 105.0, listOf(105.0, 110.0), 10L)
+            store.saveSnapshot { Snapshot(quotes = mapOf("NVDA" to quote)) }
+            val first = store.state.first().snapshot
+            store.select("NVDA")
+            assertSame(first, store.state.first().snapshot)
+            store.saveSnapshot { it.copy(quotes = mapOf("NVDA" to quote.copy(price = 123.0))) }
+            assertEquals(123.0, store.state.first().snapshot.quotes.getValue("NVDA").price, 0.0)
+            store.editList { it.filterNot { ticker -> ticker.symbol == "NVDA" } }
+            assertTrue(store.state.first().snapshot.quotes.isEmpty())
+        } finally { scope.coroutineContext.job.cancelAndJoin() }
+    }
+
+    @Test fun headerPrefersFirstUsMarketOtherwiseFirstAvailable() {
+        val clock = java.time.Clock.fixed(java.time.Instant.parse("2026-12-07T15:00:00Z"), eastern)
+        fun header(vararg symbols: String) = MarketState(tickers = symbols.map { Ticker(it, "") }).headerSchedule(clock)
+        assertNull(header())
+        assertEquals(CalendarKind.CRYPTO, header("UNKNOWN", "BTC-USD", "SHOP.TO")?.venue?.kind)
+        assertEquals("Nasdaq", header("BTC-USD", "NVDA", "VOO")?.venue?.name)
+    }
+
     @Test fun unavailableSymbolNeverShowsAPartialQuote() {
         assertNull(YahooParser.chart(fixture("unlisted"), 0))
         assertNull(parseHistory(fixture("unlisted"), ChartRange.Day))

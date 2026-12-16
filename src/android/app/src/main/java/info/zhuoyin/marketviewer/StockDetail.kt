@@ -8,9 +8,6 @@ import androidx.lifecycle.repeatOnLifecycle
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.*
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.*
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.*
@@ -28,7 +25,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.*
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.launch
 import java.io.IOException
 import java.util.Locale
 
@@ -37,7 +33,7 @@ private fun deltaText(change: Double, base: Double) =
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun StockDetail(app: MarketApplication, state: MarketState, ticker: Ticker, quote: Quote?, member: Int, position: Position?, invert: Boolean, origin: String?, paneRemove: ((Ticker) -> Unit)?, back: () -> Unit) {
+fun StockDetail(app: MarketApplication, state: MarketState, ticker: Ticker, quote: Quote?, invert: Boolean, origin: String?, back: () -> Unit) {
     val ctx = androidx.compose.ui.platform.LocalContext.current
     val locale = LocalAppLocale.current
     val p = LocalPalette.current
@@ -111,8 +107,6 @@ fun StockDetail(app: MarketApplication, state: MarketState, ticker: Ticker, quot
             }
         }
     }
-    val snack = remember { SnackbarHostState() }
-    val scope = rememberCoroutineScope()
     val current = cache[ChartRange.Day] ?: displayed
     LaunchedEffect(quote,displayed,active?.session) {
         val chart = displayed ?: return@LaunchedEffect
@@ -168,7 +162,7 @@ fun StockDetail(app: MarketApplication, state: MarketState, ticker: Ticker, quot
         val paired = origin == null
         CompositionLocalProvider(LocalChartHeight provides total) {
             Column {
-                Row(Modifier.fillMaxWidth().height(when { compact -> 44.dp; paired -> 40.dp; else -> 52.dp }).padding(start = 8.dp, end = 16.dp),
+                Row(Modifier.fillMaxWidth().testTag("detailToolbar_$symbol").height(when { compact -> 44.dp; paired -> 40.dp; else -> 52.dp }).padding(start = 8.dp, end = 16.dp),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                     if (origin != null) Row(Modifier.height(48.dp).clickable(onClick = back).semantics { contentDescription = ctx.getString(R.string.nav_back_to, backLabel) },
                         verticalAlignment = Alignment.CenterVertically) {
@@ -186,32 +180,7 @@ fun StockDetail(app: MarketApplication, state: MarketState, ticker: Ticker, quot
                         Label(ticker.name, 13, p.secondary, Modifier.weight(1f))
                         if (showScheduleTag && !missing && schedule != null) Label(ctx.getString(R.string.detail_schedule_prefix, schedule.venue.title(ctx)), 11, p.secondary)
                     }
-                    Box(Modifier.height(48.dp).semantics { contentDescription = if (member < 0) ctx.getString(R.string.a11y_add_symbol, symbol) else ctx.getString(R.string.a11y_remove_watchlist, symbol) }
-                        .clickable {
-                            if (member >= 0 && paneRemove != null) { paneRemove(ticker); return@clickable }
-                            scope.launch {
-                                val removing = member >= 0
-                                if (removing) app.store.editList { list -> list.filterNot { it.symbol == symbol } }
-                                snack.currentSnackbarData?.dismiss()
-                                if (removing) {
-                                    if (snack.undo(ctx,ctx.getString(if (position != null) R.string.list_removed_kept_snack else R.string.detail_removed_snack, symbol),ctx.getString(R.string.action_undo)) == SnackbarResult.ActionPerformed) {
-                                        app.addOrRestore(ticker,member,saved,false)
-                                    }
-                                } else {
-                                    app.addOrRestore(ticker,Int.MAX_VALUE,saved,false)
-                                    kotlinx.coroutines.withTimeoutOrNull(3000) { snack.showSnackbar(ctx.getString(R.string.detail_added_snack, symbol), duration = SnackbarDuration.Indefinite) }
-                                }
-                            }
-                        }, contentAlignment = Alignment.Center) {
-                        val added = member >= 0
-                        Row(Modifier.height(32.dp).background(Color(if (added) p.elevated else p.accent), CircleShape)
-                            .border(.5.dp, if (added) Color(p.border) else Color.Transparent, CircleShape).padding(horizontal = 12.dp),
-                            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                            Icon(if (added) Icons.Default.Check else Icons.Default.Add, null, Modifier.size(14.dp),
-                                tint = if (added) Color(p.market(1.0, false).stroke) else Color.White)
-                            Label(ctx.getString(R.string.detail_watchlist_pill), 13, if (added) p.text else -1, weight = FontWeight.SemiBold)
-                        }
-                    }
+                    PositionVisibilityButton(Modifier)
                 }
                 PullToRefreshBox(isRefreshing = loading && request > 0, onRefresh = { request++ }) {
                     DetailColumns(compact, stats = {
@@ -312,7 +281,6 @@ fun StockDetail(app: MarketApplication, state: MarketState, ticker: Ticker, quot
                 }
             }
         }
-        SnackbarHost(snack, Modifier.align(Alignment.BottomCenter).padding(16.dp))
     }
 }
 

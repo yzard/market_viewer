@@ -107,6 +107,16 @@ internal fun gutterTags(
 
 private data class Band(val session: Session, val start: Long, val end: Long, val name: String)
 
+// Timestamps are sorted once per series update. Ties select the earlier sample.
+internal fun List<Long>.nearestTime(stamp: Long): Long? {
+    val index = binarySearch(stamp)
+    if (index >= 0) return this[index]
+    val insertion = -index - 1
+    val before = getOrNull(insertion - 1) ?: return firstOrNull()
+    val after = getOrNull(insertion) ?: return before
+    return if (stamp - before <= after - stamp) before else after
+}
+
 @Composable
 internal fun DayChart(symbol: String, history: ChartHistory, market: MarketSchedule, print: SessionPrint?,
     regular: RegularSession?, invert: Boolean, salesPending: Boolean, pageable: Boolean, historical: Boolean, dayClose: Double?, liveMark: Double?, onScrubChange: (Boolean) -> Unit) {
@@ -119,12 +129,16 @@ internal fun DayChart(symbol: String, history: ChartHistory, market: MarketSched
     val bars = remember(history.bars, day, now) { history.barsIn(market) }
     val points = remember(history.sales, day, now) { history.sales.filter { market.accepts(it.time, Session.OVERNIGHT) } }
     var selection by remember(symbol,day.date) { mutableStateOf<Long?>(null) }
-    val candle = bars.firstOrNull { it.time == selection }
-    val sale = points.firstOrNull { it.time == selection }
+    val candlesByTime = remember(bars) { bars.asReversed().associateBy(Candle::time) }
+    val salesByTime = remember(points) { points.asReversed().associateBy(LastSale::time) }
+    val candle = selection?.let(candlesByTime::get)
+    val sale = selection?.let(salesByTime::get)
     val scrubPrice = candle?.close ?: sale?.price
     val stale = market.session == Session.OVERNIGHT && staleSales(points.lastOrNull()?.time,print?.time)
     val reference = if (historical) dayClose else if (history.marketTime != null && history.marketTime < day.regular) regular?.close else regular?.previous
     val volume = remember(bars) { bars.maxOfOrNull { it.volume } ?: 0 }
+    val axis = remember(volume) { VolumeAxis(volume) }
+    val readout = volumeReadout(if (selection == null) bars.lastOrNull() else candle, invert)
     val prices = remember(bars, points, reference, liveMark) {
         val low = listOfNotNull(bars.minOfOrNull(Candle::low), points.minOfOrNull(LastSale::price), reference, liveMark).minOrNull()
         val high = listOfNotNull(bars.maxOfOrNull(Candle::high), points.maxOfOrNull(LastSale::price), reference, liveMark).maxOrNull()
@@ -135,7 +149,7 @@ internal fun DayChart(symbol: String, history: ChartHistory, market: MarketSched
     val mid = (scale.start+scale.endInclusive)/2
     val completedBars = remember(bars) { bars.dropLast(1) }
     val completedSales = remember(points) { points.dropLast(1) }
-    val backdrop = remember(completedBars,completedSales,points.isEmpty(),scale,volume,day,market.locale,
+    val backdrop = remember(completedBars,completedSales,points.isEmpty(),scale,volume,day,market.locale,density,
         market.session,reference,invert,p,salesPending) { ChartLayer() }
     val date = day.date.format(market.dayFormat)
     val description = if (!market.session.active && market.session != Session.PAUSED) "Last session · $date" else "$date · 1D"
@@ -209,7 +223,7 @@ internal fun DayChart(symbol: String, history: ChartHistory, market: MarketSched
                         )
                     }
                 }
-                val stamps by rememberUpdatedState(remember(bars, points) { (bars.map { it.time } + points.map { it.time }).sorted() })
+                val stamps by rememberUpdatedState(remember(candlesByTime, salesByTime) { (candlesByTime.keys + salesByTime.keys).sorted() })
                 val canPage by rememberUpdatedState(pageable)
                 val scrub by rememberUpdatedState(onScrubChange)
                 val haptic = LocalHapticFeedback.current
@@ -218,7 +232,7 @@ internal fun DayChart(symbol: String, history: ChartHistory, market: MarketSched
                         val width = size.width - 44.dp.toPx()
                         if (width <= 0f) return
                         val stamp = day.start + (x / width * (day.end - day.start)).toLong()
-                        selection = stamps.minByOrNull { abs(it-stamp) }?.takeIf {
+                        selection = stamps.nearestTime(stamp)?.takeIf {
                             abs(it-stamp) <= (day.end-day.start)*12.dp.toPx()/width
                         }
                     }
@@ -257,10 +271,12 @@ internal fun DayChart(symbol: String, history: ChartHistory, market: MarketSched
                     contentDescription = if (market.chinese) "$symbol 1日K线图，$date，${bars.size} 根K线，${points.size} 笔纳斯达克成交" else "Candlestick chart for $symbol, 1D range, $description, ${bars.size} candles, ${points.size} Nasdaq last sale points" +
                         (points.lastOrNull()?.let { ", last ${market.timeLabel(it.time,"h:mm a")}, header ${print?.let { q -> market.timeLabel(q.time,"h:mm:ss a") }}, stale $stale" } ?: "") +
                         (points.firstOrNull()?.let { ", first ${market.timeLabel(it.time,"EEE h:mm a z")} at ${formatPrice(it.price)}" } ?: "")
+                    if (volume > 0) stateDescription = "${readout.title} ${readout.value}"
                 }) {
                     val width = size.width - 44.dp.toPx()
                     val bottom = size.height - 20.dp.toPx()
                     val pane = bottom - chartVolumeHeight(total, volume > 0).toPx()
+                    val plot = volumePlot(axis, pane, bottom)
                     fun x(t: Long) = width * ((t-day.start).toDouble()/(day.end-day.start)).toFloat()
                     fun y(price: Double) = pane/2 - ((price-mid)/span).toFloat()*(pane-48.dp.toPx())
                     val grid = Color(p.divider)
@@ -297,9 +313,9 @@ internal fun DayChart(symbol: String, history: ChartHistory, market: MarketSched
                         val top = minOf(y(bar.open),y(bar.close))
                         drawRect(left-body/2,top,left+body/2,top+abs(y(bar.open)-y(bar.close)).coerceAtLeast(1.dp.toPx()),brush)
                         if (bar.volume > 0 && volume > 0) {
-                            val h = ((bottom-pane-8.dp.toPx())*bar.volume.toDouble()/volume).toFloat()
-                            brush.alpha = 71
-                            drawRect(left-body/2,bottom-2.dp.toPx()-h,left+body/2,bottom-2.dp.toPx(),brush)
+                            val h = plot.height(bar.volume).coerceAtLeast(1f)
+                            brush.alpha = 105
+                            drawRect(left-body/2,plot.base-h,left+body/2,plot.base,brush)
                         }
                     }
                     val original = drawContext.canvas
@@ -324,7 +340,7 @@ internal fun DayChart(symbol: String, history: ChartHistory, market: MarketSched
                             }
                             if (volume > 0) {
                                 drawLine(grid, Offset(0f,pane), Offset(width,pane), .5.dp.toPx())
-                                label(ctx.getString(R.string.chart_vol), 2.dp.toPx(), pane + 12.dp.toPx(), p.secondary, 10)
+                                drawVolumeGrid(plot, width, p)
                             }
                             if (reference != null) {
                                 val level = y(reference)
@@ -393,13 +409,15 @@ internal fun DayChart(symbol: String, history: ChartHistory, market: MarketSched
                         }
                         bars.lastOrNull()?.let { drawContext.canvas.nativeCanvas.candle(it,paint) }
                         selection?.let {
-                            drawLine(Color(p.secondary),Offset(x(it),0f),Offset(x(it),bottom),.75.dp.toPx(),pathEffect = dashed)
+                            drawVerticalCursor(x(it), pane, bottom, plot, p, dashed)
+                            if (volume > 0 && candle != null) drawSelectedVolume(plot, candle, x(it), body, readout)
                             scrubPrice?.let { price ->
                                 val cy = y(price)
                                 drawLine(Color(p.secondary),Offset(0f,cy),Offset(width,cy),.75.dp.toPx(),pathEffect = dashed)
                             }
                         }
                     }
+                    if (volume > 0) drawVolumeReadout(readout, pane, p)
                     // Right-axis tick labels and gutter tags drawn live outside clipRect;
                     // colliding ticks are hidden and reference/Now are hidden while scrubbing.
                     for (t in ticks) if (t.visible) label(t.text, size.width, t.baseline, p.secondary, 10, Paint.Align.RIGHT)

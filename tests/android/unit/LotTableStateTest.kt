@@ -10,6 +10,14 @@ class LotTableStateTest {
     private val lotA = Lot("a", "NVDA", 10.0, 100.0, "2025-01-02")
     private val lotB = Lot("b", "AAPL", 5.0, 200.0, "2025-03-14")
 
+    @Test fun ordinalsFollowCommittedOrderWithinEachSymbol() {
+        val second = lotA.copy(id = "second")
+        val lots = listOf(lotA, lotB, second)
+        assertEquals(mapOf("a" to (1 to 2), "b" to (1 to 1), "second" to (2 to 2)), lotOrdinals(lots))
+        assertEquals(1 to 2, lotOrdinals(lots.reversed()).getValue("second"))
+        assertEquals(1 to 1, lotOrdinals(lots.drop(1)).getValue("second"))
+    }
+
     @Test fun entryRowIsAlwaysLast() {
         val lotSets = listOf(emptyList(), listOf(lotA), listOf(lotA, lotB))
         val draftSets = listOf(

@@ -20,6 +20,9 @@ if [[ $recipe != 35ed31c665eae32da6894adf23d78255d0184988f67a733c28578011dfeec89
     docker build --target "$target" -f docker/Dockerfile.android -t "$image" .
 fi
 devices=()
+if [[ -f work/debug.keystore ]]; then
+    devices+=(-v "$PWD/work/debug.keystore:/workspace/work/debug.keystore:ro")
+fi
 if [[ $target == android-emulator ]]; then
     [[ -c /dev/kvm ]] || { echo "The emulator needs /dev/kvm." >&2; exit 1; }
     devices+=(--device /dev/kvm --group-add "$(stat -c %g /dev/kvm)")

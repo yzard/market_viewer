@@ -79,8 +79,13 @@ internal fun MarketSchedule?.waitingSession(quote: Quote?): Session? =
         (it == Session.PRE_MARKET || it == Session.AFTER_HOURS) && quote.activePrint(this) == null }
 
 internal fun MarketState.headerSchedule(clock: Clock): MarketSchedule? {
-    val markets = tickers.mapNotNull { marketSchedule(it,snapshot.quotes[it.symbol]?.venue ?: VenueInfo(),clock) }
-    return markets.firstOrNull { it.venue.kind == CalendarKind.US } ?: markets.firstOrNull()
+    var first: MarketSchedule? = null
+    for (ticker in tickers) {
+        val market = marketSchedule(ticker, snapshot.quotes[ticker.symbol]?.venue ?: VenueInfo(), clock) ?: continue
+        if (market.venue.kind == CalendarKind.US) return market
+        if (first == null) first = market
+    }
+    return first
 }
 
 @Composable internal fun SessionChip(session: Session, label: String = session.label) {

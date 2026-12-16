@@ -5,6 +5,8 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.*
 import androidx.datastore.preferences.preferencesDataStore
 import java.time.LocalDate
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.json.Json
 
@@ -102,7 +104,7 @@ class MarketStore(
             removed = index to lot
             prefs.writeLots(book.copy(lots = remaining))
             if (remaining.none { it.symbol == lot.symbol }) {
-                prefs[cache] = codec.encodeToString(prefs.read(cache, Snapshot())
+                prefs[cache] = codec.encodeToString(prefs.snapshot()
                     .forList(prefs.read(watchlist, defaults), remaining.map(Lot::symbol).toSet()))
                 prefs[yearEnds] = codec.encodeToString(prefs.read(yearEnds, emptyMap<String, YearEndClose>()) - lot.symbol)
             }
@@ -156,7 +158,7 @@ class MarketStore(
                 if (group.isEmpty()) return@edit
                 val remaining = book.lots.filterNot { it.symbol == symbol }
                 prefs.writeLots(book.copy(lots = remaining))
-                prefs[cache] = codec.encodeToString(prefs.read(cache, Snapshot())
+                prefs[cache] = codec.encodeToString(prefs.snapshot()
                     .forList(prefs.read(watchlist, defaults), remaining.map(Lot::symbol).toSet()))
                 prefs[yearEnds] = codec.encodeToString(prefs.read(yearEnds, emptyMap<String, YearEndClose>()) - symbol)
             } else if (next != old || group.size != 1) {
@@ -175,11 +177,24 @@ class MarketStore(
         }
     }
 
+    // The UI, widgets and poller collect independently. Key the single cached
+    // chart snapshot by its stored JSON so selection/settings writes can reuse it.
+    private var decodedSnapshot: Pair<String, Snapshot>? = null
+
+    @Synchronized
+    private fun Preferences.snapshot(): Snapshot {
+        val raw = this[cache] ?: return Snapshot()
+        decodedSnapshot?.let { (key, value) -> if (key == raw) return value }
+        val value = codec.decodeFromString<Snapshot>(raw)
+        decodedSnapshot = raw to value
+        return value
+    }
+
     val state = data.data.map {
         val lots = it.lotBook().lots
-        MarketState(it.read(watchlist, defaults), it.read(settings, Settings()), it.read(cache, Snapshot()),
+        MarketState(it.read(watchlist, defaults), it.read(settings, Settings()), it.snapshot(),
             it[selection], lots.merged(), it.read(yearEnds, emptyMap()), it.pnlTable(), lots)
-    }
+    }.flowOn(Dispatchers.Default)
 
     suspend fun select(symbol: String) {
         data.edit { it[selection] = symbol }
@@ -199,7 +214,7 @@ class MarketStore(
                 if (neighbor == null) it.remove(selection) else it[selection] = neighbor.symbol
             }
             it[watchlist] = codec.encodeToString(tickers)
-            it[cache] = codec.encodeToString(it.read(cache, Snapshot()).forList(tickers, it.lotBook().lots.map(Lot::symbol).toSet()))
+            it[cache] = codec.encodeToString(it.snapshot().forList(tickers, it.lotBook().lots.map(Lot::symbol).toSet()))
         }
     }
     suspend fun move(symbol: String, target: String) = editList { tickers ->
@@ -215,7 +230,7 @@ class MarketStore(
                 val restored = tickers.toMutableList().apply { add(index.coerceIn(0, size), ticker) }
                 prefs[watchlist] = codec.encodeToString(restored)
                 if (quote != null) {
-                    val snapshot = prefs.read(cache, Snapshot())
+                    val snapshot = prefs.snapshot()
                     prefs[cache] = codec.encodeToString(snapshot.copy(quotes = snapshot.quotes + (ticker.symbol to quote)))
                 }
             }
@@ -224,7 +239,7 @@ class MarketStore(
         request(ticker.symbol)
     }
     suspend fun saveSnapshot(transform: (Snapshot) -> Snapshot) {
-        data.edit { it[cache] = codec.encodeToString(transform(it.read(cache, Snapshot())).forList(it.read(watchlist, defaults), it.lotBook().lots.map(Lot::symbol).toSet())) }
+        data.edit { it[cache] = codec.encodeToString(transform(it.snapshot()).forList(it.read(watchlist, defaults), it.lotBook().lots.map(Lot::symbol).toSet())) }
     }
     private fun Snapshot.forList(tickers: List<Ticker>, held: Set<String>): Snapshot {
         val symbols = tickers.map(Ticker::symbol).toSet() + held

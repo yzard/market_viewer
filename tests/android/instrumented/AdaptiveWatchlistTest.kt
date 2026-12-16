@@ -30,6 +30,7 @@ class AdaptiveWatchlistTest {
             device.executeShellCommand("wm size ${(width * density).roundToInt()}x${(height * density).roundToInt()}")
         }
         fun visible(label: String) = ui.onAllNodesWithContentDescription(label).fetchSemanticsNodes().isNotEmpty()
+        fun detail(symbol: String) = ui.onAllNodesWithTag("detailToolbar_$symbol").fetchSemanticsNodes().isNotEmpty()
         try {
             app.useReplay("2026-12-07T12:00")
             resize(390, 844)
@@ -37,7 +38,7 @@ class AdaptiveWatchlistTest {
             ui.onNodeWithText("1M").performClick()
             for ((width, height) in listOf(840 to 1100, 1100 to 840)) {
                 resize(width, height)
-                ui.waitUntil(5000) { visible("More") && visible("Remove NVDA from watchlist") }
+                ui.waitUntil(5000) { visible("More") && detail("NVDA") }
                 ui.onNodeWithContentDescription("Back to Stocks").assertDoesNotExist()
                 ui.onNodeWithText("1M").assertIsSelected()
             }
@@ -45,7 +46,7 @@ class AdaptiveWatchlistTest {
             ui.onNodeWithTag("statsRow-Open").assertIsDisplayed()
             ui.onNodeWithContentDescription("More").performClick()
             ui.onNodeWithText("Edit Watchlist").performClick()
-            ui.onNodeWithContentDescription("Remove NVDA from watchlist").assertIsDisplayed()
+            ui.onNodeWithTag("detailToolbar_NVDA").assertIsDisplayed()
             ui.onNodeWithText("Done").performClick()
             resize(390, 844)
             ui.waitUntil(5000) { visible("Back to Stocks") }
@@ -59,7 +60,7 @@ class AdaptiveWatchlistTest {
             val originalY = row.fetchSemanticsNode().positionInRoot.y
             row.performClick()
             resize(840, 1100)
-            ui.waitUntil(5000) { visible("More") && visible("Remove GOOG from watchlist") }
+            ui.waitUntil(5000) { visible("More") && detail("GOOG") }
             resize(390, 844)
             ui.waitUntil(5000) { visible("Back to Stocks") }
             ui.onNodeWithContentDescription("Back to Stocks").performClick()

@@ -1,4 +1,6 @@
 <resources>
+    <string name="hide_positions">隐藏持仓</string>
+    <string name="show_positions">显示持仓</string>
     <string name="app_name">"Market Viewer"</string>
     <string name="stocks">"股市"</string>
     <string name="refresh">"刷新"</string>
@@ -56,7 +58,6 @@
     <string name="search_unlisted_bold">"未上市或未收录代码？"</string>
     <string name="search_unlisted_body">" 输入任意代码（例如 %1$s）即可手动添加——暂无 Yahoo 行情的标的将以简洁占位状态展示。"</string>
     <string name="a11y_add_symbol">"将 %1$s 添加到自选股"</string>
-    <string name="a11y_remove_watchlist">"将 %1$s 移出自选股"</string>
     <string name="settings_section_widget_refresh">"小组件刷新"</string>
     <string name="settings_widget_refresh_row">"小组件刷新频率"</string>
     <string name="interval_1m">"1 分钟"</string>
@@ -82,9 +83,6 @@
     <string name="lang_en">"English"</string>
     <string name="lang_zh">"简体中文"</string>
     <string name="settings_global_footer">"所有设置将立即同步生效于应用与桌面小组件。"</string>
-    <string name="detail_watchlist_pill">"自选股"</string>
-    <string name="detail_added_snack">"已将 %1$s 添加到自选股"</string>
-    <string name="detail_removed_snack">"已将 %1$s 移出自选股"</string>
     <string name="detail_schedule_prefix">"交易时段：%1$s"</string>
     <string name="venue_us_235">"美股 23/5 · %1$s"</string>
     <string name="venue_crypto">"加密货币 · 7×24 小时"</string>

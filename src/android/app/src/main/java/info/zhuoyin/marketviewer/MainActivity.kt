@@ -56,6 +56,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
         super.onCreate(savedInstanceState)
         val app = application as MarketApplication
         setContent {
@@ -70,14 +71,17 @@ class MainActivity : ComponentActivity() {
             }
             val config = androidx.compose.ui.platform.LocalConfiguration.current
             val context = remember(model.settings.language, config) { localized(model.settings.language) }
-            CompositionLocalProvider(androidx.compose.ui.platform.LocalContext provides context,
+            CompositionLocalProvider(androidx.activity.compose.LocalActivity provides this,
+                androidx.compose.ui.platform.LocalContext provides context,
                 androidx.compose.ui.platform.LocalConfiguration provides context.resources.configuration,
                 LocalAppLocale provides context.resources.configuration.locales[0], LocalPalette provides p, LocalMarketClock provides app.clock) {
                 MaterialTheme(colorScheme = if (dark) darkColorScheme(primary = Color(p.accent), surface = Color(p.surface))
                     else lightColorScheme(primary = Color(p.accent), surface = Color(p.surface))) {
                     val layout by remember { WindowInfoTracker.getOrCreate(this).windowLayoutInfo(this) }
                         .collectAsStateWithLifecycle(initialValue = null)
-                    MarketScreen(app, model, layout?.displayFeatures?.filterIsInstance<FoldingFeature>()?.firstOrNull())
+                    PositionPrivacy(window) {
+                        MarketScreen(app, model, layout?.displayFeatures?.filterIsInstance<FoldingFeature>()?.firstOrNull())
+                    }
                 }
             }
         }
@@ -85,14 +89,16 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun MarketScreen(app: MarketApplication, state: MarketState, fold: FoldingFeature?) {
+private fun MarketScreen(app: MarketApplication, model: MarketState, fold: FoldingFeature?) {
     val ctx = androidx.compose.ui.platform.LocalContext.current
     val p = LocalPalette.current
+    val hidden = LocalPositionsHidden.current
+    val state = remember(model, hidden) { if (hidden) model.forScreenshot() else model }
     var page by rememberSaveable { mutableStateOf("Stocks") }
     var edit by rememberSaveable { mutableStateOf(false) }
     var restore by rememberSaveable { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
-    val snack = remember { SnackbarHostState() }
+    val snack = remember(hidden) { SnackbarHostState() }
     val busy by app.busy.collectAsStateWithLifecycle()
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val poller = remember(app.clock) { ForegroundPoller(app.clock) }
@@ -171,7 +177,7 @@ private fun MarketScreen(app: MarketApplication, state: MarketState, fold: Foldi
         var searchDetail by rememberSaveable { mutableStateOf<Ticker?>(null) }
         val visible = searchDetail ?: ticker?.takeIf { showDetail && page == "Stocks" }
         val watching = attemptFinished && (page == "Stocks" || page == "PnL" || searchDetail != null)
-        val liveSymbols = remember(visible,state.tickers,state.positions.keys) { (listOfNotNull(visible) + state.portfolioTickers()).distinctBy(Ticker::symbol) }
+        val liveSymbols = remember(visible,model.tickers,model.positions.keys) { (listOfNotNull(visible) + model.portfolioTickers()).distinctBy(Ticker::symbol) }
         LaunchedEffect(lifecycle, watching, liveSymbols, manual) {
             if (watching) lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 app.poll(poller,liveSymbols)
@@ -261,7 +267,7 @@ private fun MarketScreen(app: MarketApplication, state: MarketState, fold: Foldi
                     } else Modifier
                     val width = if (wide) Modifier.widthIn(max = 760.dp) else Modifier
                     Box(width.fillMaxSize().then(markRead)) {
-                        CompositionLocalProvider(LocalQuotesVisible provides (page == "Stocks")) { StockDetail(app, state, ticker, state.snapshot.quotes[ticker.symbol],state.tickers.indexOfFirst { it.symbol == ticker.symbol },state.positions[ticker.symbol],state.settings.invert, if (wide) null else "Stocks", if (wide) remove else null, closeDetail) }
+                        CompositionLocalProvider(LocalQuotesVisible provides (page == "Stocks")) { StockDetail(app, state, ticker, state.snapshot.quotes[ticker.symbol], state.settings.invert, if (wide) null else "Stocks", closeDetail) }
                     }
                 } else Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
                     Label(ctx.getString(R.string.empty_watchlist_title), 20, p.text, weight = FontWeight.Bold)
@@ -307,7 +313,7 @@ private fun MarketScreen(app: MarketApplication, state: MarketState, fold: Foldi
                         }
                     }
                     searchDetail?.let { result -> key(result.symbol) {
-                        StockDetail(app, state, result, state.snapshot.quotes[result.symbol],state.tickers.indexOfFirst { it.symbol == result.symbol },state.positions[result.symbol],state.settings.invert, if (page == "PnL") "PnL" else "Search", null) { searchDetail = null }
+                        StockDetail(app, state, result, state.snapshot.quotes[result.symbol], state.settings.invert, if (page == "PnL") "PnL" else "Search") { searchDetail = null }
                     } }
                 }
             }

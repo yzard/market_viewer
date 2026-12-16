@@ -28,16 +28,18 @@ internal fun PortfolioScreen(app: MarketApplication, state: MarketState, edit: B
     attemptFinished: Boolean, refresh: () -> Unit, close: () -> Unit, search: () -> Unit, detail: (Ticker) -> Unit) {
     val ctx = LocalContext.current
     val p = LocalPalette.current
+    val hidden = LocalPositionsHidden.current
     val clock = displayClock()
-    val lotsBySymbol = remember(state.lots) { state.lots.groupBy(Lot::symbol) }
-    val tickers = state.portfolioTickers()
-    val rows = tickers.mapNotNull { ticker ->
+    val lotsBySymbol = remember(state.lots, edit) {
+        if (edit) emptyMap() else state.lots.groupBy(Lot::symbol)
+    }
+    val rows = if (lotsBySymbol.isEmpty()) emptyList() else state.portfolioTickers().mapNotNull { ticker ->
         val group = lotsBySymbol[ticker.symbol]?.takeIf { it.isNotEmpty() } ?: return@mapNotNull null
         val quote = state.snapshot.quotes[ticker.symbol]
-        val venue = resolveVenue(ticker, quote?.venue ?: VenueInfo())
-        val date = venue.tradeDate(clock.instant())
-        val market = marketSchedule(ticker, quote?.venue ?: VenueInfo(), clock)
-        holding(ticker, group, quote, market, market?.tradeDate ?: date, state.yearEnds[ticker.symbol])
+        val info = quote?.venue ?: VenueInfo()
+        val market = marketSchedule(ticker, info, clock)
+        val date = market?.tradeDate ?: resolveVenue(ticker, info).tradeDate(clock.instant())
+        holding(ticker, group, quote, market, date, state.yearEnds[ticker.symbol])
     }
     val busy by app.busy.collectAsState()
     val awaiting = remember { mutableStateMapOf<String,Boolean>() }
@@ -81,14 +83,16 @@ internal fun PortfolioScreen(app: MarketApplication, state: MarketState, edit: B
         state.pnlTable.sorted(rows).map { it.ticker.symbol }
     }
     val sorted = if (edit) rows else rows.inOrder(order)
-    val unheld = state.tickers.filterNot { it.symbol in state.positions }
+    val unheld = if (edit || hidden || rows.isNotEmpty()) emptyList() else state.tickers.filterNot { it.symbol in state.positions }
     val total = totals(rows)
     BoxWithConstraints(Modifier.fillMaxSize().background(Color(p.canvas)).pointerInput(Unit) {}) {
         val wideSummary = maxWidth >= 600.dp
         val inset = if (maxWidth < 360.dp) 14.dp else 16.dp
         val viewport = maxWidth
         val scroll = rememberScrollState()
-        val pnlList = rememberLazyListState()
+        val publicList = rememberLazyListState()
+        val privateList = rememberLazyListState()
+        val pnlList = if (hidden) publicList else privateList
         val layout = remember(state.pnlTable, viewport, scroll) { PnlLayout(state.pnlTable, scroll, viewport, inset) }
         val section = Modifier.padding(horizontal = inset)
         Column(Modifier.fillMaxSize()) {
@@ -96,6 +100,7 @@ internal fun PortfolioScreen(app: MarketApplication, state: MarketState, edit: B
                 if (!pane) TextButton(onClick = requestClose) { Text("‹ " + ctx.getString(R.string.stocks)) }
                 Label(ctx.getString(if (edit) R.string.positions_title else R.string.pnl_title), if (pane) 26 else 20,
                     p.text, Modifier.weight(1f).padding(start = 8.dp), FontWeight.Bold)
+                PositionVisibilityButton(Modifier)
                 if (pane) TextButton(onClick = requestClose) { Text("×", Modifier.semantics { contentDescription = ctx.getString(R.string.pnl_close) }) }
             }
             Rule()
@@ -112,7 +117,7 @@ internal fun PortfolioScreen(app: MarketApplication, state: MarketState, edit: B
                     if (state.quoteBanner(clock.millis(),attemptFinished) != null) item(key = "pnl:banner") {
                         Box(section) { QuoteStatusBanner(state,clock.millis(),explicitRefresh) }
                     }
-                    if (rows.isEmpty()) item(key = "pnl:empty") {
+                    if (!hidden && rows.isEmpty()) item(key = "pnl:empty") {
                         Column(Modifier.fillMaxWidth().then(section).padding(vertical = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                             Label(ctx.getString(R.string.pnl_empty_title), 20, p.text, weight = FontWeight.Bold)
                             Label(ctx.getString(R.string.pnl_empty_body), 14, p.secondary, Modifier.padding(12.dp), lines = 4)
@@ -121,7 +126,7 @@ internal fun PortfolioScreen(app: MarketApplication, state: MarketState, edit: B
                     } else item(key = "pnl:summary") {
                         Column(Modifier.fillMaxWidth().then(section).padding(vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Label(ctx.getString(if (rows.size == 1) R.string.pnl_one_holding else R.string.pnl_eyebrow, rows.size), 11, p.secondary, Modifier.weight(1f))
+                                Label(if (hidden) ctx.getString(R.string.pnl_holdings) else ctx.getString(if (rows.size == 1) R.string.pnl_one_holding else R.string.pnl_eyebrow, rows.size), 11, p.secondary, Modifier.weight(1f))
                                 val market = state.headerSchedule(clock)
                                 val lastGood = state.tickers.mapNotNull { state.snapshot.quotes[it.symbol]?.fetched }.maxOrNull()
                                 if (state.quoteBanner(clock.millis(),attemptFinished) == QuoteBanner.Stale && lastGood != null && market != null)
@@ -137,7 +142,7 @@ internal fun PortfolioScreen(app: MarketApplication, state: MarketState, edit: B
                                 Column {
                                     Label(ctx.getString(R.string.pnl_total_value), 13, p.secondary)
                                     AmountLabel(total.value, "USD", false, 30, p.text, busy && total.value == null)
-                                    Label(ctx.getString(R.string.pnl_total_cost, money(total.cost, "USD")), 13, p.secondary)
+                                    Label(ctx.getString(R.string.pnl_total_cost, if (hidden) MASK else money(total.cost, "USD")), 13, p.secondary)
                                 }
                             }
                             if (wideSummary) Row(verticalAlignment = Alignment.CenterVertically) {
@@ -147,6 +152,7 @@ internal fun PortfolioScreen(app: MarketApplication, state: MarketState, edit: B
                                 valueBlock()
                                 GainTiles(total.today,total.ytd,total.open,"USD",state.settings.invert,busy && total.value == null,awaiting.isNotEmpty())
                             }
+                            if (hidden) return@item
                             val date = rows.first().date
                             val locale = LocalAppLocale.current
                             val yearEnd = generateSequence(date.withDayOfYear(1).minusDays(1)) { it.minusDays(1) }
@@ -154,6 +160,9 @@ internal fun PortfolioScreen(app: MarketApplication, state: MarketState, edit: B
                             Label(ctx.getString(R.string.pnl_basis_caption, date.format(locale.dateFormat("EEE MMM d")),
                                 yearEnd.format(locale.dateFormat("MMM d, yyyy"))), 11, p.secondary, lines = 2)
                         }
+                    }
+                    if (hidden) {
+                        item { MaskedPnlTable(layout) }
                     }
                     if (rows.isNotEmpty()) item(key = "pnl:holdingsHeader") {
                         Row(section.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -183,7 +192,7 @@ internal fun PortfolioScreen(app: MarketApplication, state: MarketState, edit: B
                             Label(ctx.getString(R.string.pnl_footnote),11,p.secondary,lines = 6)
                         }
                     }
-                    if (unheld.isNotEmpty() && rows.isEmpty()) {
+                    if (!hidden && unheld.isNotEmpty() && rows.isEmpty()) {
                         item(key = "pnl:addFrom") { Label(ctx.getString(R.string.pnl_empty_add_from),12,p.secondary,section) }
                         items(unheld.take(6), key = Ticker::symbol) { ticker ->
                             Row(Modifier.fillMaxWidth().then(section).heightIn(min = 52.dp).clickable { editor = ticker }, verticalAlignment = Alignment.CenterVertically) {
@@ -203,6 +212,7 @@ internal fun PortfolioScreen(app: MarketApplication, state: MarketState, edit: B
     }
     if (showDiscardDialog) {
         AlertDialog(
+            properties = androidx.compose.ui.window.DialogProperties(securePolicy = androidx.compose.ui.window.SecureFlagPolicy.SecureOn),
             onDismissRequest = { showDiscardDialog = false },
             title = { Text(ctx.getString(R.string.lot_discard_title)) },
             text = { Text(ctx.resources.getQuantityString(R.plurals.lot_discard_body, draftCount, draftCount)) },
@@ -239,6 +249,11 @@ internal fun PortfolioScreen(app: MarketApplication, state: MarketState, edit: B
 
 @Composable private fun GainValue(gain: Gain?, currency: String, invert: Boolean, loading: Boolean) {
     val p = LocalPalette.current
+    if (LocalPositionsHidden.current) {
+        Label(MASK, 14, p.secondary, weight = FontWeight.SemiBold)
+        Label(MASK, 12, p.secondary)
+        return
+    }
     val color = if (gain == null || gain.amount == 0.0) p.secondary else p.market(gain.amount,invert).stroke
     val ctx = LocalContext.current
     val percent = gainPercent(gain?.percent)
@@ -253,6 +268,10 @@ internal fun PortfolioScreen(app: MarketApplication, state: MarketState, edit: B
 }
 
 @Composable private fun AmountLabel(value: Double?, currency: String, signed: Boolean, size: Int, color: Int, loading: Boolean) {
+    if (LocalPositionsHidden.current) {
+        Label(MASK, size, color, weight = FontWeight.SemiBold)
+        return
+    }
     if (loading && value == null) {
         LoadingBar(Modifier.size(56.dp,size.dp))
         return
@@ -275,5 +294,24 @@ internal fun PortfolioScreen(app: MarketApplication, state: MarketState, edit: B
             money(value/scale,currency,signed,if (chinese || large) 2 else 1) + suffix
         }
         Label(text,size,color,weight=FontWeight.SemiBold)
+    }
+}
+
+@Composable
+internal fun MaskedLots() {
+    val p = LocalPalette.current
+    val labels = listOf(R.string.lot_col_symbol, R.string.lot_col_cost, R.string.lot_col_shares, R.string.lot_col_date)
+    Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
+        repeat(MASKED_ROWS + 1) { row ->
+            Row(Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
+                labels.forEachIndexed { i, label ->
+                    Box(Modifier.weight(1f), contentAlignment = if (i == 0) Alignment.CenterStart else Alignment.CenterEnd) {
+                        if (row == 0) Label(LocalContext.current.getString(label), 11, p.secondary, weight = FontWeight.SemiBold)
+                        else Label(MASK, 14, p.secondary)
+                    }
+                }
+            }
+            Rule()
+        }
     }
 }

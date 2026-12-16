@@ -39,11 +39,15 @@ internal fun StockList(state: MarketState, list: LazyListState, openDetail: (Tic
     val scope = rememberCoroutineScope()
     val openTicker by rememberUpdatedState(openDetail)
     if (edit) {
-        val first = (list.firstVisibleItemIndex - 1).coerceIn(0, state.tickers.lastIndex.coerceAtLeast(0))
+        // The optional quote banner shifts lazy indices. Anchor the editor by symbol.
+        val first = remember(list) {
+            val key = list.layoutInfo.visibleItemsInfo.firstOrNull { it.index == list.firstVisibleItemIndex }?.key
+            state.tickers.indexOfFirst { it.symbol == key }.coerceAtLeast(0)
+        }
         val editor = rememberLazyListState(first)
         Box {
             EditWatchlist(state.tickers, editor, selected.takeIf { sidebar > 0 }, toggleEdit, move, remove, restore)
-            SnackbarHost(snack, Modifier.align(Alignment.BottomCenter).navigationBarsPadding())
+            key(snack) { SnackbarHost(snack, Modifier.align(Alignment.BottomCenter).navigationBarsPadding()) }
         }
         return
     }
@@ -117,7 +121,7 @@ internal fun StockList(state: MarketState, list: LazyListState, openDetail: (Tic
                     val quote = state.snapshot.availableQuote(ticker.symbol)
                     val row: @Composable () -> Unit = {
                         StockRow(ticker, state.positions[ticker.symbol], quote, marketSchedule(ticker,quote?.venue ?: VenueInfo(),clock), narrow, sidebar, geometry, sidebar > 0 && ticker.symbol == selected, points, state.settings.invert,
-                            busy && quote == null && state.snapshot.attempted == 0L, index < state.tickers.lastIndex && (sidebar == 0 || (ticker.symbol != selected && state.tickers[index + 1].symbol != selected)), {
+                            toggleEdit, busy && quote == null && state.snapshot.attempted == 0L, index < state.tickers.lastIndex && (sidebar == 0 || (ticker.symbol != selected && state.tickers[index + 1].symbol != selected)), {
                                 if (quote != null) points = !points else scope.launch {
                                     snack.currentSnackbarData?.dismiss()
                                     snack.showSnackbar(ctx.getString(R.string.list_quote_unavailable_snack, ticker.symbol))
@@ -168,6 +172,7 @@ internal fun StockList(state: MarketState, list: LazyListState, openDetail: (Tic
                 drawRoundRect(Color(p.elevated), origin, bounds, radius)
                 drawRoundRect(Color(p.border), origin, bounds, radius, style = Stroke(.5.dp.toPx()))
             }, verticalAlignment = Alignment.CenterVertically) {
+                if (sidebar == 0) PositionVisibilityButton(Modifier.width(42.dp))
                 IconButton(onClick = { menu = true }, modifier = Modifier.width(42.dp)) {
                     Icon(Icons.Default.MoreVert, ctx.getString(R.string.action_more), Modifier.size(20.dp).rotate(90f), tint = Color(p.text))
                 }
@@ -200,7 +205,7 @@ internal fun StockList(state: MarketState, list: LazyListState, openDetail: (Tic
                 }
             }
         }
-        SnackbarHost(snack, Modifier.align(Alignment.BottomCenter).padding(bottom = 16.dp))
+        key(snack) { SnackbarHost(snack, Modifier.align(Alignment.BottomCenter).padding(bottom = 16.dp)) }
     }
 }
 
@@ -232,58 +237,62 @@ internal fun android.content.Context.age(time: Long, now: Long = System.currentT
     }
 }
 
-private fun String.widthTemplate() = map { if (it.isDigit()) '0' else if (it == '-') '+' else it }.joinToString("")
+private fun String.widthTemplate() = buildString(length) {
+    for (c in this@widthTemplate) append(if (c.isDigit()) '0' else if (c == '-') '+' else c)
+}
 
 @Composable internal fun sidebarNeeds(state: MarketState): SidebarNeeds {
     val ctx = androidx.compose.ui.platform.LocalContext.current
     val density = LocalDensity.current
-    val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+    // Keep one measurement per ticker plus recurring numeric templates across ticks.
+    val measurer = androidx.compose.ui.text.rememberTextMeasurer(cacheSize = state.tickers.size + 64)
     val base = LocalTextStyle.current
-    return remember(state.tickers, state.positions, state.snapshot, ctx, density) {
+    return remember(state.tickers, state.snapshot.quotes, ctx, density, base, measurer) {
         fun w(text: String, size: Int, weight: FontWeight = FontWeight.Normal, spacing: Float = 0f) = with(density) {
             measurer.measure(text.widthTemplate(), base.merge(androidx.compose.ui.text.TextStyle(fontSize = size.sp, fontWeight = weight,
                 letterSpacing = spacing.sp, fontFeatureSettings = "tnum")), maxLines = 1, softWrap = false).size.width.toDp().value
         }
         val titles = listOf(Session.OVERNIGHT, Session.PRE_MARKET, Session.AFTER_HOURS).maxOf { w(it.title(ctx), 11, FontWeight.SemiBold) }
         val awaiting = w(ctx.getString(R.string.session_awaiting_quote), 11)
-        var symbol = 0f; var price = 0f; var change = 0f; var line = 0f
+        // Reserve the same space in both modes without sizing the pane from private numbers.
+        val shares = ctx.getString(R.string.pos_row_shares_short, "00000")
+        val badge = 15f + w(shares, 10)
+        var line = 32f + w(shares, 11) + w(" · $0,000,000", 11) + 8f + w("+$000,000 (+00.00%)", 11)
+        val percentWidth = w("+00.00%", 11, FontWeight.SemiBold)
+        var symbol = 0f; var price = 0f; var change = 0f
         for (t in state.tickers) {
             val q = state.snapshot.availableQuote(t.symbol)
-            val pos = state.positions[t.symbol]
-            val shares = pos?.let { ctx.getString(R.string.pos_row_shares_short, decimal(it.shares)) }
-            symbol = maxOf(symbol, w(t.symbol, 17, FontWeight.Bold, -.2f) + (shares?.let { 5f + w(it, 10) + 10f } ?: 0f))
-            price = maxOf(price, w(formatPrice(q?.price), 16, FontWeight.SemiBold, -.1f))
+            symbol = maxOf(symbol, w(t.symbol, 17, FontWeight.Bold, -.2f) + badge)
+            val formattedPrice = formatPrice(q?.price)
+            price = maxOf(price, w(formattedPrice, 16, FontWeight.SemiBold, -.1f))
             change = maxOf(change, w(formatChange(q?.percent, true), 13, FontWeight.SemiBold, -.1f), w(formatChange(q?.change, false), 13, FontWeight.SemiBold, -.1f))
             if (q != null) {
-                val extPrice = maxOf(w(formatPrice(q.price), 11, FontWeight.SemiBold), q.print?.let { w(formatPrice(it.price), 11, FontWeight.SemiBold) } ?: 0f)
-                val extPct = maxOf(w("+00.00%", 11, FontWeight.SemiBold), q.print?.let { w(formatChange(it.percentFrom(q), true), 11, FontWeight.SemiBold) } ?: 0f)
+                val extPrice = maxOf(w(formattedPrice, 11, FontWeight.SemiBold), q.print?.let { w(formatPrice(it.price), 11, FontWeight.SemiBold) } ?: 0f)
+                val extPct = maxOf(percentWidth, q.print?.let { w(formatChange(it.percentFrom(q), true), 11, FontWeight.SemiBold) } ?: 0f)
                 line = maxOf(line, 32f + 14f + titles + 4f + maxOf(extPrice + 4f + extPct, awaiting))
-            }
-            if (pos != null && shares != null) {
-                val value = q?.price?.times(pos.shares); val gain = value?.minus(pos.totalCost)
-                val pct = gain?.takeIf { pos.totalCost > 0 }?.let { " (${formatChange(it / pos.totalCost * 100, true)})" }.orEmpty()
-                line = maxOf(line, 32f + w(shares, 11) + w(" · " + money(value, q?.currency.orEmpty(), digits = 0), 11) + 8f +
-                    w(money(gain, q?.currency.orEmpty(), true, 0) + pct, 11))
             }
         }
         SidebarNeeds(symbol, price, change, line)
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun StockRow(ticker: Ticker, position: Position?, quote: Quote?, schedule: MarketSchedule?, narrow: Boolean, sidebar: Int, geometry: SidebarRow?, active: Boolean, points: Boolean, invert: Boolean,
-                     loading: Boolean, divider: Boolean, changeClick: () -> Unit, click: () -> Unit) {
+                     edit: () -> Unit, loading: Boolean, divider: Boolean, changeClick: () -> Unit, click: () -> Unit) {
     val ctx = androidx.compose.ui.platform.LocalContext.current
     val p = LocalPalette.current
     val market = p.market(quote?.percent, invert)
     val extended = quote.activePrint(schedule)
     val session = extended?.session ?: schedule.waitingSession(quote)
     val s = ticker.symbol
-    val shares = position?.let { ctx.getString(R.string.pos_row_shares_short, decimal(it.shares)) }
+    val editLabel = ctx.getString(R.string.menu_edit_watchlist)
+    val hidden = LocalPositionsHidden.current
+    val shares = if (hidden) ctx.getString(R.string.pos_row_shares_short, MASK) else position?.let { ctx.getString(R.string.pos_row_shares_short, decimal(it.shares)) }
     val scale = if (geometry != null) LocalDensity.current.fontScale.coerceAtLeast(1f) else 1f
-    Box(Modifier.fillMaxWidth().height((if (session != null || position != null) 74.dp else if (sidebar > 0) 66.dp else 68.dp) * scale)
+    Box(Modifier.fillMaxWidth().height(74.dp * scale)
         .testTag("stockRow_$s")
-        .clickable(onClick = click)
+        .combinedClickable(onClick = click, onLongClickLabel = editLabel, onLongClick = edit)
         .semantics { contentDescription = "$s, ${ticker.name}, " +
             (quote?.let { formatPrice(it.price) + ", " + formatChange(it.percent, true) } ?: ctx.getString(R.string.a11y_stock_row_unavailable)) }) {
         if (active) {
@@ -294,7 +303,7 @@ private fun StockRow(ticker: Ticker, position: Position?, quote: Quote?, schedul
                 .border(.5.dp, Color(p.border), shape))
             Spacer(Modifier.align(Alignment.CenterStart).padding(start = 12.dp).size(3.dp, 28.dp).background(Color(p.accent), CircleShape))
         }
-        Row(Modifier.fillMaxSize().padding(bottom = (if (session == null && position == null) 0.dp else 16.dp) * scale).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically,
+        Row(Modifier.fillMaxSize().padding(bottom = 16.dp * scale).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(if (geometry != null || narrow) 8.dp else 12.dp)) {
             Column(Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
@@ -316,12 +325,17 @@ private fun StockRow(ticker: Ticker, position: Position?, quote: Quote?, schedul
                     if (quote == null) p.secondary else p.text, Modifier.testTag("rowPrice_$s"), FontWeight.SemiBold, lineHeight = 20.sp, letterSpacing = (-.1).sp)
                 Spacer(Modifier.height(4.dp))
                 val cap = Modifier.size(geometry?.let { (it.right - 4).dp } ?: if (narrow) 68.dp else 74.dp, 24.dp).testTag("rowChange_$s")
-                if (loading) LoadingBar(cap) else Box(cap.clickable(onClick = changeClick).background(Color(market.fill), RoundedCornerShape(6.dp)).padding(horizontal = 6.dp), contentAlignment = Alignment.CenterEnd) {
+                if (loading) LoadingBar(cap) else Box(cap.combinedClickable(onClick = changeClick, onLongClickLabel = editLabel, onLongClick = edit).background(Color(market.fill), RoundedCornerShape(6.dp)).padding(horizontal = 6.dp), contentAlignment = Alignment.CenterEnd) {
                     Label(formatChange(if (points) quote?.change else quote?.percent, !points), 13, market.text, Modifier.testTag("rowChangeText_$s"), FontWeight.SemiBold, lineHeight = 16.sp, letterSpacing = (-.1).sp)
                 }
             }
         }
-        if (position != null && shares != null && session == null) {
+        if (hidden && session == null) {
+            Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(18.dp * scale).padding(horizontal = 16.dp)) {
+                Label("$shares · $MASK", 11, p.secondary, Modifier.weight(1f))
+                Label("$MASK ($MASK)", 11, p.secondary)
+            }
+        } else if (position != null && shares != null && session == null) {
             val value = quote?.price?.times(position.shares)
             val gain = value?.minus(position.totalCost)
             val cur = quote?.currency.orEmpty()

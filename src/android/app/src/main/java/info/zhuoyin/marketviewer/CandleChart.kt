@@ -63,6 +63,8 @@ internal fun CandleChart(symbol: String, history: ChartHistory, regular: Regular
     var selected by remember(history) { mutableStateOf<Int?>(null) }
     val total = LocalChartHeight.current
     val volume = remember(bars) { bars.maxOf(Candle::volume) }
+    val axis = remember(volume) { VolumeAxis(volume) }
+    val readout = volumeReadout(bars[selected ?: bars.lastIndex], invert)
     val low = remember(bars) { bars.minOf(Candle::low) }
     val high = remember(bars) { bars.maxOf(Candle::high) }
     val span = (high - low).coerceAtLeast(high * .0001)
@@ -130,10 +132,12 @@ internal fun CandleChart(symbol: String, history: ChartHistory, regular: Regular
                 this[GutterTagsKey] = tags
                 this[AxisTicksKey] = ticks
                 contentDescription = if (locale.language == "zh") "$symbol ${history.range.title(ctx)}K线图，${bars.size} 根K线" else "Candlestick chart for $symbol, ${history.range.label} range, ${bars.size} candles"
+                if (volume > 0) stateDescription = "${readout.title} ${readout.value}"
             }) {
                 val width = size.width - 48.dp.toPx()
                 val bottom = size.height - 20.dp.toPx()
                 val pane = bottom - chartVolumeHeight(total, volume > 0).toPx()
+                val plot = volumePlot(axis, pane, bottom)
                 val slot = width / bars.size
                 val body = (slot * .64f).coerceIn(2.dp.toPx(), 10.dp.toPx()).coerceAtMost((slot - 1.dp.toPx()).coerceAtLeast(1f))
                 fun y(value: Double) = pane / 2 - ((value - mid) / span).toFloat() * (pane - 16.dp.toPx())
@@ -171,7 +175,10 @@ internal fun CandleChart(symbol: String, history: ChartHistory, regular: Regular
                     val pos = y(base)
                     drawLine(Color(p.baseline), Offset(0f,pos), Offset(width,pos), 1.dp.toPx(), pathEffect = dashed)
                 }
-                if (volume > 0) drawLine(grid, Offset(0f,pane), Offset(width,pane), .5.dp.toPx())
+                if (volume > 0) {
+                    drawLine(grid, Offset(0f,pane), Offset(width,pane), .5.dp.toPx())
+                    drawVolumeGrid(plot, width, p)
+                }
                 bars.forEachIndexed { index, bar ->
                     val x = (index + .5f) * slot
                     val change = if (bar.open != bar.close) bar.close - bar.open
@@ -183,15 +190,16 @@ internal fun CandleChart(symbol: String, history: ChartHistory, regular: Regular
                     drawRoundRect(color, Offset(x-body/2,(y(bar.open)+y(bar.close)-h)/2), Size(body,h),
                         CornerRadius((if (body < 4.dp.toPx()) .5.dp else 1.dp).toPx()))
                     if (bar.volume > 0) {
-                        val barHeight = ((bottom - pane - 8.dp.toPx()) * bar.volume.toDouble() / volume).toFloat().coerceAtLeast(2.dp.toPx())
-                        drawRect(color.copy(alpha = if (p.dark) .28f else .24f),
-                            Offset(x-body/2,bottom-2.dp.toPx()-barHeight), Size(body,barHeight))
+                        val barHeight = plot.height(bar.volume).coerceAtLeast(1f)
+                        drawRect(color.copy(alpha = if (p.dark) .42f else .36f),
+                            Offset(x-body/2,plot.base-barHeight), Size(body,barHeight))
                     }
                 }
                 selected?.let { i ->
                     val x = (i+.5f)*slot
                     val cy = y(bars[i].close)
-                    drawLine(Color(p.secondary),Offset(x,0f),Offset(x,bottom),.75.dp.toPx(),pathEffect = dashed)
+                    drawVerticalCursor(x, pane, bottom, plot, p, dashed)
+                    if (volume > 0) drawSelectedVolume(plot, bars[i], x, body, readout)
                     drawLine(Color(p.secondary),Offset(0f,cy),Offset(width,cy),.75.dp.toPx(),pathEffect = dashed)
                 }
                 for (t in ticks) if (t.visible) label(t.text, size.width, t.baseline, Paint.Align.RIGHT)
@@ -216,7 +224,7 @@ internal fun CandleChart(symbol: String, history: ChartHistory, regular: Regular
                         GutterTag.Kind.NOW -> Unit
                     }
                 }
-                if (volume > 0) label(ctx.getString(R.string.chart_vol), 2.dp.toPx(), pane + 13.dp.toPx(), Paint.Align.LEFT)
+                if (volume > 0) drawVolumeReadout(readout, pane, p)
             }
         }
     }
