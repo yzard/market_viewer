@@ -12,9 +12,13 @@ android {
         applicationId = "info.zhuoyin.marketviewer"
         minSdk = 26
         targetSdk = 35
-        versionCode = 10
+        versionCode = providers.gradleProperty("ciVersionCode").orNull?.toInt() ?: 10
         versionName = rootProject.file("version.txt").readText().trim()
         testInstrumentationRunner = "info.zhuoyin.marketviewer.MarketTestRunner"
+    }
+    val projectDebugKey = rootProject.file("../../work/debug.keystore")
+    if (projectDebugKey.isFile) {
+        signingConfigs.getByName("debug").storeFile = projectDebugKey
     }
     buildFeatures { compose = true }
     compileOptions {
@@ -45,6 +49,7 @@ dependencies {
     androidTestImplementation(platform("androidx.compose:compose-bom:2024.12.01"))
     androidTestImplementation("androidx.compose.ui:ui-test-junit4")
     androidTestImplementation("androidx.test:runner:1.5.0")
+    androidTestImplementation("androidx.test.espresso:espresso-core:3.7.0")
     androidTestImplementation("androidx.test.uiautomator:uiautomator:2.3.0")
     androidTestImplementation("androidx.test.ext:junit:1.2.1")
 }
