@@ -267,7 +267,7 @@ fun computeRowLayout(
 }
 ```
 
-- **Pixel-Exact `ListView` Alignment Note for Codex**: In `StockWidget.frame()`, convert `topPadDp` / `bottomPadDp` to pixels so `listHeightPx = heightPx - topPx - bottomPx - headerPx - footerPx` equals `maxVisibleFullRows * pitchPx - dividerPx` when `!hasIntentionalPeek` (put any `1–2 px` rounding remainder into `topPx` / `bottomPx`). That ensures Row `maxVisibleFullRows` starts strictly below `listHeightPx` (`0 px` accidental bleed on every DPI).
+- **Verify `ListView` alignment at each density**: In `StockWidget.frame()`, convert `topPadDp` / `bottomPadDp` to pixels so `listHeightPx = heightPx - topPx - bottomPx - headerPx - footerPx` equals `maxVisibleFullRows * pitchPx - dividerPx` when `!hasIntentionalPeek` (put any `1–2 px` rounding remainder into `topPx` / `bottomPx`). That ensures Row `maxVisibleFullRows` starts strictly below `listHeightPx` (`0 px` accidental bleed on every DPI).
 - **Scroll Pill (`short_indicator` / `tall_indicator`) — STAYS**:
   - **Visibility**: Show whenever `state.tickers.size > layout.maxVisibleFullRows` (essential because ending cleanly on a whole row removes cut-off text as a scroll cue).
   - **Dimensions & Corner-Safe Position**: `2.5dp × 24dp` (`2×2` / `2×4`) or `2.5dp × 44dp` (`4×4`), `radius = 1.25dp`, fill `rgba(255,255,255,0.28)` Dark / `rgba(0,0,0,0.20)` Light, pinned at **`marginEnd = 4dp`** (clears the `13dp` horizontal inset by `6.5dp` so it never touches prices) and **`marginTop = max(topPadDp + 16dp, ceil(cornerRadiusDp))`** (`>= 28dp` on One UI `R = 28dp`, strictly along the straight right edge below the top-right corner arc; `>= 44dp` on `4×4` below the header).

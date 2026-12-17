@@ -1,5 +1,7 @@
 # Refresh and widgets
 
+To diagnose a missed refresh, record the symbol, session, last successful fetch and next due time. Check the foreground and widget schedules separately. Compare a second run with the same clock and quote fixture.
+
 The widget interval defaults to 15 minutes. The visible app polls even when widgets use Manual only. Each foreground batch requests only symbols due for an update. It includes the visible detail symbol first.
 
 | Market session | Quote interval | Visible 1D chart reconciliation |
