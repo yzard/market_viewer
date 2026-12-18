@@ -48,10 +48,13 @@ class PositionFlowTest {
                     app.checkSplits()
                 }
                 ui.onNodeWithText("Adjusted for 10-for-1 split on Jun 10, 2024").performScrollTo().assertIsDisplayed()
-                click("Edit")
+                ui.onNodeWithTag("positionCard_default").performScrollTo().performClick()
+                ui.onNodeWithTag("editHoldings").performClick()
+                ui.onNodeWithTag("expand_NVDA").performClick()
                 ui.onNodeWithTag("lotDelete_$lotId").performClick()
                 ui.waitUntil(6000) { runBlocking { app.store.state.first().lots.none { it.symbol == "NVDA" } } }
-                ui.onNodeWithText("Done").performClick()
+                ui.onNodeWithTag("finishHoldings").performClick()
+                ui.onNodeWithContentDescription("Back").performClick()
                 ui.onNodeWithText("Add position").performScrollTo().assertIsDisplayed()
             }
         } finally {

@@ -121,10 +121,6 @@ internal fun HoldingCell(col: PnlColumn, h: Holding, invert: Boolean, loading: B
     val p = LocalPalette.current
     val locale = LocalAppLocale.current
     val ctx = LocalContext.current
-    if (col.locked) {
-        Label(h.ticker.symbol, 16, p.text, weight = FontWeight.Bold)
-        return
-    }
     if (col == PnlColumn.OPEN_DATE) {
         val chinese = locale.language == "zh"
         val todayLabel = ctx.getString(R.string.pnl_open_date_today)

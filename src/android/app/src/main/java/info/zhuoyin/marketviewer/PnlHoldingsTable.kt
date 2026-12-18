@@ -77,13 +77,18 @@ private fun TableStrip(layout: PnlLayout, modifier: Modifier, cell: @Composable 
 }
 
 @Composable
-internal fun PnlHoldingRow(layout: PnlLayout, h: Holding, invert: Boolean, busy: Boolean, waitingYear: Boolean, open: () -> Unit) {
+internal fun PnlHoldingRow(layout: PnlLayout, line: PortfolioLine, invert: Boolean, busy: Boolean,
+                           waitingYear: Boolean, toggle: () -> Unit, open: () -> Unit) {
+    val h = line.holding
+    val key = line.key
     Column {
-        TableStrip(layout, Modifier.testTag("pnlScrollRow_${h.ticker.symbol}").clickable(onClick = open)) { col ->
-            Box(Modifier.width(layout.width(col)).heightIn(min = 48.dp).testTag("pnlCell_${h.ticker.symbol}_${col.id}")
-                .padding(start = if (col.locked) layout.inset else 8.dp, end = 8.dp, top = 4.dp, bottom = 4.dp),
+        TableStrip(layout, Modifier.testTag("pnlScrollRow_$key").clickable(onClick = open)) { col ->
+            Box(Modifier.width(layout.width(col)).heightIn(min = 48.dp).testTag("pnlCell_${key}_${col.id}")
+                .padding(horizontal = if (col.locked) 0.dp else 8.dp, vertical = 4.dp),
                 contentAlignment = if (col.locked) Alignment.CenterStart else Alignment.CenterEnd) {
-                HoldingCell(col, h, invert, busy && h.mark.mark == null, waitingYear && h.ytd == null)
+                if (col.locked) Box(Modifier.padding(start=6.dp)) {
+                    PortfolioSymbol(line,false,toggle)
+                } else HoldingCell(col, h, invert, busy && h.mark.mark == null, waitingYear && h.ytd == null)
             }
         }
         Rule()

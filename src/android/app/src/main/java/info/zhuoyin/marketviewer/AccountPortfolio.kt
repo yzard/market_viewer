@@ -9,6 +9,8 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -19,6 +21,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -26,56 +29,87 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 
 @Composable
-internal fun AccountPortfolio(app: MarketApplication, state: MarketState, edit: Boolean, pane: Boolean,
+internal fun AccountPortfolio(app: MarketApplication, state: MarketState, pane: Boolean,
     attemptFinished: Boolean, refresh: () -> Unit, close: () -> Unit, search: () -> Unit, detail: (Ticker) -> Unit) {
     val hidden = LocalPositionsHidden.current
     val saved = rememberSaveableStateHolder()
     var visibleId by rememberSaveable { mutableStateOf(state.accounts.selected) }
     if (!hidden && visibleId != state.accounts.selected) visibleId = state.accounts.selected
     val tabs = state.accounts
+    val clock = displayClock()
+    val lotsBySymbol = remember(state.lots) {
+        state.lots.groupBy(Lot::symbol)
+    }
+    val rows = if (lotsBySymbol.isEmpty()) emptyList() else state.portfolioTickers().mapNotNull { ticker ->
+        val group = lotsBySymbol[ticker.symbol]?.takeIf { it.isNotEmpty() } ?: return@mapNotNull null
+        val quote = state.snapshot.quotes[ticker.symbol]
+        val info = quote?.venue ?: VenueInfo()
+        val market = marketSchedule(ticker, info, clock)
+        val date = market?.tradeDate ?: resolveVenue(ticker, info).tradeDate(clock.instant())
+        holding(ticker, group, quote, market, date, state.yearEnds[ticker.symbol])
+    }
+    val year = rows.firstOrNull { it.currency == "USD" }?.date?.year ?: java.time.LocalDate.now(clock.withZone(eastern)).year
+    val estimate = remember(tabs.active,rows,year) { estimateTax(tabs.active,rows,year) }
     val scope = rememberCoroutineScope()
     val ctx = LocalContext.current
     val p = LocalPalette.current
     var editor by rememberSaveable { mutableStateOf<String?>(null) }
-    var drafts by remember { mutableIntStateOf(0) }
-    val rail = pane && !edit
-    val choose: (String) -> Unit = { id -> scope.launch { app.store.selectAccount(id) } }
+    var collapsed by rememberSaveable { mutableStateOf(false) }
+    var editingLots by rememberSaveable { mutableStateOf(false) }
+    val choose: (String) -> Unit = { id ->
+        if (id == tabs.selected) editor = "edit"
+        else scope.launch { app.store.selectAccount(id) }
+    }
     val add: () -> Unit = { editor = "new" }
-    Row(Modifier.fillMaxSize()) {
-        if (rail) {
-            Column(Modifier.testTag("accountRail").fillMaxWidth(.28f).fillMaxHeight().background(Color(p.grouped)).padding(horizontal=10.dp)) {
-                Row(verticalAlignment=Alignment.CenterVertically) {
-                    Label(ctx.getString(R.string.pnl_title),23,p.text,Modifier.weight(1f).padding(start=8.dp),FontWeight.Bold)
-                    if (!hidden) IconButton(onClick=add,modifier=Modifier.testTag("newAccount")) {
-                        Icon(Icons.Default.Add,ctx.getString(R.string.account_new),tint=Color(p.accent))
+    Row(Modifier.fillMaxSize().then(if (editingLots) Modifier.clearAndSetSemantics {} else Modifier)) {
+        if (pane) {
+            val width = if (collapsed) Modifier.width(48.dp) else Modifier.fillMaxWidth(.28f)
+            Column(width.testTag("accountRail").fillMaxHeight().background(Color(p.grouped))) {
+                Box(Modifier.weight(1f).padding(horizontal=10.dp)) {
+                    if (!collapsed) Column {
+                        Row(verticalAlignment=Alignment.CenterVertically) {
+                            Label(ctx.getString(R.string.portfolio),23,p.text,Modifier.weight(1f).padding(start=8.dp),FontWeight.Bold)
+                            if (!hidden) IconButton(onClick=add,modifier=Modifier.testTag("newAccount")) {
+                                Icon(Icons.Default.Add,ctx.getString(R.string.account_new),tint=Color(p.accent))
+                            }
+                        }
+                        if (!hidden) AccountRail(state,choose)
                     }
                 }
-                if (!hidden) AccountRail(state,choose)
+                Rule()
+                IconButton(onClick={ collapsed = !collapsed },
+                    modifier=Modifier.align(Alignment.End).testTag("toggleRail")) {
+                    Icon(if (collapsed) Icons.AutoMirrored.Filled.KeyboardArrowRight else Icons.AutoMirrored.Filled.KeyboardArrowLeft,
+                        ctx.getString(if (collapsed) R.string.show_accounts else R.string.hide_accounts),tint=Color(p.accent))
+                }
             }
         }
         Box(Modifier.weight(1f).testTag("accountContent")) {
             saved.SaveableStateProvider(visibleId) {
-                PortfolioScreen(app,state,edit,pane,attemptFinished,refresh,close,search,detail,
+                PortfolioScreen(app,state,pane,attemptFinished,refresh,close,search,detail,
                     switcher = {
-                        if (!hidden && !rail) AccountTabs(tabs,choose,drafts == 0,add)
+                        if (!hidden && !pane) AccountTabs(tabs,choose,add)
                     },
                     settings = {
                         if (!hidden) IconButton(onClick={ editor="edit" }, modifier=Modifier.testTag("accountSettings")) {
                             Icon(Icons.Default.Settings,ctx.getString(R.string.account_settings),tint=Color(p.accent))
                         }
                     },
-                    onDraftChange={ drafts=it },
+                    editHoldings={ editingLots=true },
                     openSettings={ editor="edit" },
-                    accountEditor={ rows,year ->
-                        if (!hidden && editor != null) AccountEditor(app.store,tabs,editor=="new",rows,year) { editor=null }
-                    })
+                    rows=rows,year=year,estimate=estimate)
             }
         }
     }
+    // Creating an account changes the active ID. Keep this draft out of per-account saved state.
+    if (!hidden && editor != null) {
+        AccountEditor(app.store,tabs,editor=="new",rows,year) { editor=null }
+    }
+    if (editingLots) HoldingsEditor(app,state,estimate) { editingLots=false }
 }
 
 @Composable
-private fun AccountTabs(book: AccountBook, choose: (String) -> Unit, enabled: Boolean, add: () -> Unit) {
+private fun AccountTabs(book: AccountBook, choose: (String) -> Unit, add: () -> Unit) {
     val ctx = LocalContext.current
     val p = LocalPalette.current
     val scroll = rememberLazyListState()
@@ -92,17 +126,19 @@ private fun AccountTabs(book: AccountBook, choose: (String) -> Unit, enabled: Bo
                 Box(Modifier.heightIn(min=42.dp).widthIn(max=200.dp).testTag("account_${account.id}")
                     .semantics { selected=current }
                     .background(if (current) Color(p.elevated) else Color.Transparent,RoundedCornerShape(9.dp))
-                    .clickable(enabled=enabled) { choose(account.id) }.padding(horizontal=13.dp,vertical=6.dp),
+                    .clickable { choose(account.id) }.padding(horizontal=13.dp,vertical=6.dp),
                     contentAlignment=Alignment.Center) {
-                    Label(account.title(ctx),14,if(current) p.accent else p.secondary,weight=FontWeight.SemiBold)
+                    Column {
+                        Label(account.title(ctx),14,if(current) p.accent else p.text,weight=FontWeight.SemiBold)
+                        Label(ctx.getString(account.type.labelId),11,p.secondary)
+                    }
                 }
             }
         }
-        IconButton(onClick=add,enabled=enabled,modifier=Modifier.testTag("newAccount")) {
-            Icon(Icons.Default.Add,ctx.getString(R.string.account_new),tint=Color(if(enabled) p.accent else p.secondary))
+        IconButton(onClick=add,modifier=Modifier.testTag("newAccount")) {
+            Icon(Icons.Default.Add,ctx.getString(R.string.account_new),tint=Color(p.accent))
         }
     }
-    if (!enabled) Label(ctx.getString(R.string.account_draft),12,p.secondary,Modifier.padding(horizontal=16.dp),lines=2)
 }
 
 @Composable

@@ -83,7 +83,7 @@ internal fun estimateTax(account: InvestmentAccount, rows: List<Holding>, year: 
         return TaxEstimate(lots.associate { it.id to TaxShare(0.0,0.0,0.0,0.0) },0.0,0.0,0.0,0.0)
     }
     val schedule = schedules[year to account.joint] ?: return null
-    if (account.type == AccountType.IRA) {
+    if (account.type.preTaxRetirement) {
         val values = eligible.flatMap { row ->
             row.lots.map { it.id to it.shares * requireNotNull(row.mark.mark) }
         }.toMap()

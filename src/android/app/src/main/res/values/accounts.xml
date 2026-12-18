@@ -1,6 +1,9 @@
 <resources>
+    <string name="show_accounts">Expand accounts</string>
+    <string name="hide_accounts">Collapse accounts</string>
     <string name="account_default">Personal</string>
     <string name="account_taxable">Taxable</string>
+    <string name="account_401k">401(k)</string>
     <string name="account_ira">Traditional IRA</string>
     <string name="account_roth">Roth / Tax Free</string>
     <string name="account_new">New account</string>
@@ -11,7 +14,6 @@
     <string name="account_discard">Discard account changes?</string>
     <string name="account_edit_lots">Edit holdings</string>
     <string name="account_error">Could not save. Please try again.</string>
-    <string name="account_draft">Finish your pending entries before switching accounts.</string>
     <string name="account_bad_input">Check the amounts and age.</string>
     <string name="tax_single">Single</string>
     <string name="tax_joint">Married filing jointly</string>

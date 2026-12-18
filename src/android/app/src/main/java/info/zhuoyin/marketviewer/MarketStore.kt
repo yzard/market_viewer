@@ -95,6 +95,25 @@ class MarketStore(
         }
     }
 
+    // Compare against the reviewed snapshot inside the same transaction as the replacement.
+    internal suspend fun importLots(accountId: String, batch: SchwabLots, expected: List<Lot>): Boolean {
+        require(batch.lots.isNotEmpty() && batch.lots.all { it.symbol == batch.symbol && it.accountId == accountId })
+        var applied = false
+        data.edit { prefs ->
+            if (prefs.accounts().selected != accountId) return@edit
+            val raw = prefs[lotsKey]
+            val book = if (raw == null) prefs.lotBook() else decodeLots(raw) ?: return@edit
+            fun matches(lot: Lot) = lot.accountId == accountId && lot.symbol == batch.symbol
+            if (book.lots.filter(::matches) != expected) return@edit
+            val index = book.lots.indexOfFirst(::matches)
+            val updated = book.lots.filterNot(::matches).toMutableList()
+            updated.addAll(if (index < 0) updated.size else index, batch.lots)
+            prefs.writeLots(book.copy(lots = updated))
+            applied = true
+        }
+        return applied
+    }
+
     suspend fun addLot(lot: Lot) {
         data.edit { prefs ->
             val book = prefs.lotBook()
@@ -160,10 +179,9 @@ class MarketStore(
         }
     }
 
-    suspend fun dismissSplit(symbol: String, eventId: String) {
+    suspend fun dismissSplit(accountId: String, symbol: String, eventId: String) {
         data.edit { prefs ->
             val book = prefs.lotBook()
-            val accountId = prefs.accounts().selected
             var changed = false
             val updated = book.lots.map { lot ->
                 if (lot.accountId == accountId && lot.symbol == symbol && lot.history.any { it.event.id == eventId } && lot.dismissed != eventId) {

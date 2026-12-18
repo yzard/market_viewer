@@ -65,13 +65,55 @@ class AccountPortfolioDeviceTest {
             }
             ActivityScenario.launch(MainActivity::class.java).use {
                 ui.onNodeWithContentDescription("More").performClick()
-                text("P&L")
+                ui.onNodeWithText("Edit Positions").assertDoesNotExist()
+                text("Portfolio")
+                if (ui.onAllNodesWithTag("toggleRail").fetchSemanticsNodes().isNotEmpty()) {
+                    val before = ui.onNodeWithTag("accountContent").fetchSemanticsNode().boundsInRoot.width
+                    click("toggleRail")
+                    ui.onNodeWithTag("account_default").assertDoesNotExist()
+                    assertTrue(ui.onNodeWithTag("accountContent").fetchSemanticsNode().boundsInRoot.width > before)
+                    click("toggleRail")
+                    ui.onNodeWithTag("account_default").assertExists()
+                }
+                click("editHoldings")
+                ui.onNodeWithTag("importLots").assertExists()
+                ui.onNodeWithTag("lotRow_long").assertDoesNotExist()
+                click("expand_NVDA")
+                ui.onNodeWithTag("lotRow_long").assertExists()
+                ui.onNodeWithTag("lotRow_short").assertExists()
+                ui.onNodeWithText("#1").assertExists()
+                ui.onNodeWithTag("lotSymbol_long",useUnmergedTree=true).assertDoesNotExist()
+                ui.onAllNodesWithText("NVDA").assertCountEquals(1)
+                click("expand_NVDA")
+                ui.onNodeWithTag("lotRow_long").assertDoesNotExist()
+                click("lotGroup_NVDA")
+                ui.onNodeWithTag("lotRow_long").assertExists()
+                ui.onNode(hasText("NVDA") and hasAnyAncestor(hasTestTag("lotRow_long")),
+                    useUnmergedTree=true).assertDoesNotExist()
+                ui.onNode(hasText("NVDA") and hasAnyAncestor(hasTestTag("lotEntryRow")),
+                    useUnmergedTree=true).assertDoesNotExist()
+                ui.onNode(hasTestTag("lotHeader_symbol") and !hasAnyAncestor(hasTestTag("holdingsEditor")),
+                    useUnmergedTree=true).assertDoesNotExist()
+                ui.onNodeWithTag("lotCost_long").assertExists()
+                click("finishSymbolLots")
+                click("finishHoldings")
                 click("taxSummary")
+                enter("accountName","Core")
                 enter("accountAGI","128000")
                 click("saveAccount")
                 ui.waitUntil(5000) { state().accounts.active.agi==128000.0 }
                 ui.onNodeWithText("ST Gain Tax").assertExists()
                 ui.onNodeWithText("LT Gain Tax").assertExists()
+                ui.onNodeWithText("Total Tax").assertExists()
+                click("expandHolding_NVDA")
+                ui.onNodeWithTag("taxRow_lot_long").assertExists()
+                ui.onNodeWithTag("taxRow_lot_short").assertExists()
+                click("returnsTab")
+                ui.onNodeWithTag("pnlScrollRow_lot_long").assertExists()
+                ui.onNodeWithTag("pnlScrollRow_lot_short").assertExists()
+                click("expandHolding_NVDA")
+                ui.onNodeWithTag("pnlScrollRow_lot_long").assertDoesNotExist()
+                click("taxTab")
                 ui.onNodeWithTag("taxRow_NVDA").performScrollTo().performClick()
                 click("removeLot_short")
                 text("Delete")
@@ -98,9 +140,24 @@ class AccountPortfolioDeviceTest {
                 ui.onNodeWithTag("accountAGI").assertDoesNotExist()
                 click("saveAccount")
                 ui.waitUntil(5000) { state().accounts.active.type==AccountType.Roth }
-                click("account_default")
+                click("newAccount")
+                enter("accountName","Employer")
+                text("401(k)")
+                ui.onNodeWithTag("iraAge").assertExists()
+                click("saveAccount")
+                ui.waitUntil(5000) { state().accounts.active.type==AccountType.Traditional401k }
+                ui.onNodeWithTag("account_default").performScrollTo().performClick()
                 ui.waitUntil(5000) { state().accounts.selected==DEFAULT_ACCOUNT }
                 assertEquals(7,state().lots.size)
+                assertEquals("Core",state().accounts.active.name)
+                click("account_default")
+                enter("accountName","Family")
+                click("saveAccount")
+                ui.waitUntil(5000) { state().accounts.active.name=="Family" }
+                assertEquals(DEFAULT_ACCOUNT,state().accounts.selected)
+                assertEquals("Pension",state().accounts.entries.single { it.id == ira }.name)
+                assertEquals(7,state().lots.size)
+                assertEquals(128000.0,state().accounts.active.agi!!,0.0)
                 ui.onNodeWithContentDescription("Hide positions").performClick()
                 ui.onNodeWithText("Pension").assertDoesNotExist()
                 ui.onNodeWithText("128,000",substring=true).assertDoesNotExist()
@@ -111,6 +168,17 @@ class AccountPortfolioDeviceTest {
                     ui.onAllNodesWithContentDescription("Hide positions").fetchSemanticsNodes().isNotEmpty()
                 }
                 ui.onNodeWithTag("taxRow_NVDA").assertExists()
+                UiDevice.getInstance(inst).pressBack()
+                click("stockRow_NVDA")
+                ui.onNodeWithTag("positionCard_$ira").performScrollTo().performClick()
+                ui.waitUntil(5000) { state().accounts.selected==ira }
+                ui.waitUntil(5000) { ui.onAllNodesWithText("ETA Tax").fetchSemanticsNodes().isNotEmpty() }
+                click("editHoldings")
+                click("expand_NVDA")
+                ui.onNodeWithTag("lotRow_ira").assertExists()
+                ui.onNodeWithTag("lotRow_long").assertDoesNotExist()
+                click("finishHoldings")
+                ui.onNodeWithText("ETA Tax").assertExists()
             }
         } finally {
             app.testSource=source

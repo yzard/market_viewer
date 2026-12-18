@@ -204,7 +204,6 @@
     <string name="pos_section_title">"我的持仓"</string>
     <string name="pos_add_cta">"添加持仓"</string>
     <string name="pos_add_subtitle">"记录持仓成本、当日盈亏与浮动盈亏"</string>
-    <string name="pos_edit">"编辑"</string>
     <string name="pos_current_price">"当前价格：%1$s"</string>
     <string name="pos_field_shares">"持仓数量（股）"</string>
     <string name="pos_field_shares_hint">"例如 100 或 12.5"</string>
@@ -235,7 +234,7 @@
     <string name="range_1y">"1年"</string>
     <string name="range_5y">"5年"</string>
     <string name="live_updating">"更新中…"</string>
-    <string name="menu_edit_positions">"编辑持仓"</string>
+    <string name="edit_holdings">"编辑持仓"</string>
     <string name="positions_title">"持仓"</string>
     <string name="positions_section_held">"持仓 · %1$d"</string>
     <string name="lot_col_symbol">"代码"</string>
@@ -246,7 +245,7 @@
     <string name="lot_search_placeholder">"搜索代码以添加持仓"</string>
     <string name="lot_date_today">"今日"</string>
     <string name="lot_date_set_today">"设为今日"</string>
-    <string name="lot_footnote">"修改会自动保存。每行为一笔买入；盈亏页会合并同一代码的多笔持仓。"</string>
+    <string name="lot_footnote">"修改会自动保存。每行为一笔买入；持仓页会合并同一账户下相同代码的多笔买入。"</string>
     <string name="lot_row_a11y">"%1$s，第 %2$d 笔（共 %3$d 笔），成本价 %4$s，%5$s 股，持仓日期 %6$s"</string>
     <string name="lot_cell_cost_a11y">"成本价，%1$s 第 %2$d 笔"</string>
     <string name="lot_cell_shares_a11y">"数量，%1$s 第 %2$d 笔"</string>
@@ -284,10 +283,9 @@
     <string name="chart_page_a11y">"%1$s，第 %2$d 页，共 %3$d 页"</string>
     <string name="widget_session_awaiting_inline">"等待报价"</string>
     <string name="news_footer_hint">"点击任意标题在浏览器中打开"</string>
-    <string name="menu_pnl">"盈亏"</string>
+    <string name="portfolio">"持仓"</string>
     <string name="pnl_title">"盈亏"</string>
-    <string name="pnl_back_label">"盈亏"</string>
-    <string name="pnl_close">"关闭盈亏"</string>
+    <string name="pnl_close">"关闭持仓"</string>
     <string name="pnl_eyebrow">"持仓组合 · %1$d 个持仓"</string>
     <string name="pnl_total_value">"总市值"</string>
     <string name="pnl_total_cost">"总成本 %1$s"</string>

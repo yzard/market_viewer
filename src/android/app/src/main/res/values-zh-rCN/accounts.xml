@@ -1,6 +1,9 @@
 <resources>
+    <string name="show_accounts">展开账户栏</string>
+    <string name="hide_accounts">收起账户栏</string>
     <string name="account_default">个人投资</string>
     <string name="account_taxable">常规</string>
+    <string name="account_401k">401(k)</string>
     <string name="account_ira">传统 IRA</string>
     <string name="account_roth">Roth / 免税</string>
     <string name="account_new">新增账户</string>
@@ -11,7 +14,6 @@
     <string name="account_discard">放弃账户修改？</string>
     <string name="account_edit_lots">编辑持仓</string>
     <string name="account_error">未能保存，请重试</string>
-    <string name="account_draft">请先完成当前输入，再切换账户。</string>
     <string name="account_bad_input">请检查金额和年龄</string>
     <string name="tax_single">单身</string>
     <string name="tax_joint">夫妻合报</string>

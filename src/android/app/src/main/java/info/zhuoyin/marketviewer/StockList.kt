@@ -181,12 +181,12 @@ internal fun StockList(state: MarketState, list: LazyListState, openDetail: (Tic
                 }
             }
             DropdownMenu(menu, { menu = false }, modifier = Modifier.width(216.dp), shape = RoundedCornerShape(14.dp), containerColor = Color(p.surface)) {
-                for ((label, icon) in listOf(R.string.menu_pnl to Icons.Default.Star,
-                    R.string.menu_edit_watchlist to Icons.Default.Edit, R.string.menu_edit_positions to Icons.Default.List,
+                for ((label, icon) in listOf(R.string.portfolio to Icons.Default.Star,
+                    R.string.menu_edit_watchlist to Icons.Default.Edit,
                     R.string.news_title to Icons.Default.Info, R.string.menu_settings to Icons.Default.Settings)) {
                     if (label == R.string.menu_settings) Rule()
                     DropdownMenuItem(text = { Text(ctx.getString(label)) }, leadingIcon = {
-                        if (label == R.string.menu_pnl) Canvas(Modifier.size(20.dp)) {
+                        if (label == R.string.portfolio) Canvas(Modifier.size(20.dp)) {
                             val points = listOf(.08f to .76f,.38f to .45f,.56f to .58f,.92f to .19f)
                             points.zipWithNext().forEach { (a,b) -> drawLine(Color(p.text),
                                 androidx.compose.ui.geometry.Offset(a.first*size.width,a.second*size.height),
@@ -196,9 +196,8 @@ internal fun StockList(state: MarketState, list: LazyListState, openDetail: (Tic
                         menu = false
                         when (label) {
                             R.string.menu_edit_watchlist -> toggleEdit()
-                            R.string.menu_edit_positions -> open("Positions")
                             R.string.news_title -> open("News")
-                            R.string.menu_pnl -> open("PnL")
+                            R.string.portfolio -> open("Portfolio")
                             else -> open("Settings")
                         }
                     })

@@ -41,15 +41,17 @@ class ScreenshotPrivacyDeviceTest {
                 }
                 fun noShares() = ui.onNodeWithText("73129", substring = true, useUnmergedTree = true).assertDoesNotExist()
                 ui.onAllNodesWithText("73129", substring = true, useUnmergedTree = true).onFirst().assertExists()
+                val bounds = ui.onNodeWithTag("stockRow_NVDA").fetchSemanticsNode().boundsInRoot
                 fun captureHasContent(): Boolean {
                     ui.waitForIdle()
                     val bitmap = InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
                         ?: return false
                     try {
-                        // Ignore status/navigation bars and rounded display corners.
+                        // Include the single stock row even when it sits above the middle of a tall screen.
                         val colors = mutableSetOf<Int>()
-                        for (y in bitmap.height / 5 until bitmap.height * 4 / 5 step 7) {
-                            for (x in bitmap.width / 8 until bitmap.width * 7 / 8 step 7) {
+                        val start = minOf(bounds.top.toInt(), bitmap.height / 5).coerceAtLeast(0)
+                        for (y in start until bitmap.height * 4 / 5 step 5) {
+                            for (x in bitmap.width / 16 until bitmap.width * 15 / 16 step 5) {
                                 colors.add(bitmap.getPixel(x, y))
                             }
                         }
@@ -59,7 +61,6 @@ class ScreenshotPrivacyDeviceTest {
                     }
                 }
                 assertTrue("Protected content was captured", !captureHasContent())
-                val bounds = ui.onNodeWithTag("stockRow_NVDA").fetchSemanticsNode().boundsInRoot
                 ui.onNodeWithContentDescription("Hide positions").performClick()
                 ui.waitUntil(8000) { ui.onAllNodesWithContentDescription("Show positions").fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty() }
                 noShares()
@@ -69,8 +70,9 @@ class ScreenshotPrivacyDeviceTest {
                     assertTrue(it.window.attributes.flags and WindowManager.LayoutParams.FLAG_SECURE == 0)
                 }
                 assertEquals(bounds, ui.onNodeWithTag("stockRow_NVDA").fetchSemanticsNode().boundsInRoot)
-                for (item in listOf("P&L", "Edit Positions")) {
-                    menu(item)
+                run {
+                    menu("Portfolio")
+                    ui.onNodeWithTag("editHoldings").assertDoesNotExist()
                     ui.onAllNodesWithText("••••", useUnmergedTree = true).onFirst().assertExists()
                     ui.onNodeWithTag("pnlScrollRow_NVDA").assertDoesNotExist()
                     ui.onNodeWithText("Positions hidden", substring = true).assertDoesNotExist()

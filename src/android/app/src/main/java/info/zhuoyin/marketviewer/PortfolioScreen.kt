@@ -6,7 +6,12 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.material.icons.automirrored.filled.List
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -24,38 +29,25 @@ import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-internal fun PortfolioScreen(app: MarketApplication, state: MarketState, edit: Boolean, pane: Boolean,
+internal fun PortfolioScreen(app: MarketApplication, state: MarketState, pane: Boolean,
     attemptFinished: Boolean, refresh: () -> Unit, close: () -> Unit, search: () -> Unit, detail: (Ticker) -> Unit,
-    switcher: @Composable () -> Unit, settings: @Composable () -> Unit, onDraftChange: (Int) -> Unit,
-    openSettings: () -> Unit, accountEditor: @Composable (List<Holding>, Int) -> Unit) {
+    switcher: @Composable () -> Unit, settings: @Composable () -> Unit, editHoldings: () -> Unit,
+    openSettings: () -> Unit, rows: List<Holding>, year: Int, estimate: TaxEstimate?) {
     val ctx = LocalContext.current
     val p = LocalPalette.current
     val hidden = LocalPositionsHidden.current
     val clock = displayClock()
-    val lotsBySymbol = remember(state.lots, edit) {
-        if (edit) emptyMap() else state.lots.groupBy(Lot::symbol)
-    }
-    val rows = if (lotsBySymbol.isEmpty()) emptyList() else state.portfolioTickers().mapNotNull { ticker ->
-        val group = lotsBySymbol[ticker.symbol]?.takeIf { it.isNotEmpty() } ?: return@mapNotNull null
-        val quote = state.snapshot.quotes[ticker.symbol]
-        val info = quote?.venue ?: VenueInfo()
-        val market = marketSchedule(ticker, info, clock)
-        val date = market?.tradeDate ?: resolveVenue(ticker, info).tradeDate(clock.instant())
-        holding(ticker, group, quote, market, date, state.yearEnds[ticker.symbol])
-    }
     val account = state.accounts.active
-    val year = rows.firstOrNull { it.currency == "USD" }?.date?.year ?: java.time.LocalDate.now(clock.withZone(eastern)).year
-    val estimate = remember(account,rows,year) { estimateTax(account,rows,year) }
     var taxMode by rememberSaveable { mutableStateOf<Boolean?>(null) }
     val showTax = !hidden && account.type != AccountType.Roth && (taxMode ?: account.configured)
+    var expanded by rememberSaveable { mutableStateOf(listOf<String>()) }
     var inspect by rememberSaveable { mutableStateOf<Ticker?>(null) }
     val busy by app.busy.collectAsState()
     val awaiting = remember { mutableStateMapOf<String,Boolean>() }
     var retry by remember { mutableIntStateOf(0) }
     val requests = rows.filter { !it.openedThisYear }.map { Triple(it.ticker, it.lots, it.date) }
-    LaunchedEffect(edit, requests, retry) {
+    LaunchedEffect(requests, retry) {
         awaiting.clear()
-        if (edit) return@LaunchedEffect
         requests.forEach { (ticker, lots, date) ->
             if (state.yearEnds[ticker.symbol]?.usable(lots, date) != true) awaiting[ticker.symbol] = true
         }
@@ -70,15 +62,6 @@ internal fun PortfolioScreen(app: MarketApplication, state: MarketState, edit: B
     }
     var editor by rememberSaveable { mutableStateOf<Ticker?>(null) }
     var columnSheet by rememberSaveable { mutableStateOf(false) }
-    var draftCount by remember { mutableIntStateOf(0) }
-    var showDiscardDialog by rememberSaveable { mutableStateOf(false) }
-    var dismissDraftsSignal by remember { mutableIntStateOf(0) }
-    val requestClose: () -> Unit = {
-        if (edit && draftCount > 0) showDiscardDialog = true else close()
-    }
-    if (edit) {
-        BackHandler(enabled = draftCount > 0) { showDiscardDialog = true }
-    }
     val updateTable: UpdateTable = { transform ->
         app.scope.launch(Dispatchers.Main.immediate) { app.store.updatePnlTable(transform) }
     }
@@ -87,11 +70,11 @@ internal fun PortfolioScreen(app: MarketApplication, state: MarketState, edit: B
         reorder++
         refresh()
     }
-    val order = remember(edit, state.pnlTable.orderKey(rows), reorder) {
+    val order = remember(state.pnlTable.orderKey(rows), reorder) {
         state.pnlTable.sorted(rows).map { it.ticker.symbol }
     }
-    val sorted = if (edit) rows else rows.inOrder(order)
-    val unheld = if (edit || hidden || rows.isNotEmpty()) emptyList() else state.tickers.filterNot { it.symbol in state.positions }
+    val sorted = rows.inOrder(order)
+    val unheld = if (hidden || rows.isNotEmpty()) emptyList() else state.tickers.filterNot { it.symbol in state.positions }
     val total = totals(rows)
     BoxWithConstraints(Modifier.fillMaxSize().background(Color(p.canvas)).pointerInput(Unit) {}) {
         val wideSummary = maxWidth >= 600.dp
@@ -106,145 +89,194 @@ internal fun PortfolioScreen(app: MarketApplication, state: MarketState, edit: B
         val section = Modifier.padding(horizontal = inset)
         Column(Modifier.fillMaxSize()) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (!pane) TextButton(onClick = requestClose) { Text("‹ " + ctx.getString(R.string.stocks)) }
-                Label(if (pane && !edit && !hidden) account.title(ctx) else ctx.getString(if (edit) R.string.positions_title else R.string.pnl_title), if (pane) 23 else 20,
+                if (!pane) IconButton(onClick = close) {
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack,ctx.getString(R.string.nav_back),tint=Color(p.accent))
+                }
+                Label(if (pane) (if (hidden) MASK else account.title(ctx)) else ctx.getString(R.string.portfolio), if (pane) 23 else 20,
                     p.text, Modifier.weight(1f).padding(start = 8.dp), FontWeight.Bold)
                 PositionVisibilityButton(Modifier)
+                if (!hidden) IconButton(onClick = editHoldings, modifier = Modifier.testTag("editHoldings")) {
+                    Icon(Icons.Default.Edit, ctx.getString(R.string.edit_holdings), tint = Color(p.accent))
+                }
+                LotImport(app,state,null) {}
                 settings()
-                if (pane) TextButton(onClick = requestClose) { Text("×", Modifier.semantics { contentDescription = ctx.getString(R.string.pnl_close) }) }
+                if (pane) TextButton(onClick = close) { Text("×", Modifier.semantics { contentDescription = ctx.getString(R.string.pnl_close) }) }
             }
             Rule()
             switcher()
-            if (edit) {
-                LotTable(
-                    app = app,
-                    state = state,
-                    onDraftCountChange = { draftCount = it; onDraftChange(it) },
-                    dismissDraftsSignal = dismissDraftsSignal,
-                    modifier = Modifier.weight(1f),
-                )
-            } else {
-                LazyColumn(state = pnlList, modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
-                    if (state.quoteBanner(clock.millis(),attemptFinished) != null) item(key = "pnl:banner") {
-                        Box(section) { QuoteStatusBanner(state,clock.millis(),explicitRefresh) }
+            LazyColumn(state = pnlList, modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
+                if (state.quoteBanner(clock.millis(),attemptFinished) != null) item(key = "pnl:banner") {
+                    Box(section) { QuoteStatusBanner(state,clock.millis(),explicitRefresh) }
+                }
+                if (!hidden && rows.isEmpty()) item(key = "pnl:empty") {
+                    Column(Modifier.fillMaxWidth().then(section).padding(vertical = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Label(ctx.getString(R.string.pnl_empty_title), 20, p.text, weight = FontWeight.Bold)
+                        Label(ctx.getString(R.string.pnl_empty_body), 14, p.secondary, Modifier.padding(12.dp), lines = 4)
+                        if (unheld.isEmpty()) TextButton(onClick = search) { Text(ctx.getString(R.string.empty_search_cta)) }
                     }
-                    if (!hidden && rows.isEmpty()) item(key = "pnl:empty") {
-                        Column(Modifier.fillMaxWidth().then(section).padding(vertical = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                            Label(ctx.getString(R.string.pnl_empty_title), 20, p.text, weight = FontWeight.Bold)
-                            Label(ctx.getString(R.string.pnl_empty_body), 14, p.secondary, Modifier.padding(12.dp), lines = 4)
-                            if (unheld.isEmpty()) TextButton(onClick = search) { Text(ctx.getString(R.string.empty_search_cta)) }
+                } else item(key = "pnl:summary") {
+                    Column(Modifier.fillMaxWidth().then(section).padding(vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Label(if (hidden) ctx.getString(R.string.pnl_holdings) else ctx.getString(if (rows.size == 1) R.string.pnl_one_holding else R.string.pnl_eyebrow, rows.size), 11, p.secondary, Modifier.weight(1f))
+                            val market = state.headerSchedule(clock)
+                            val lastGood = state.tickers.mapNotNull { state.snapshot.quotes[it.symbol]?.fetched }.maxOrNull()
+                            if (state.quoteBanner(clock.millis(),attemptFinished) == QuoteBanner.Stale && lastGood != null && market != null)
+                                Label(ctx.getString(R.string.live_as_of,market.timeLabel(lastGood/1000)),11,p.secondary)
+                            else if (market != null) LiveStatus(market.copy(locale=LocalAppLocale.current),true,null)
                         }
-                    } else item(key = "pnl:summary") {
-                        Column(Modifier.fillMaxWidth().then(section).padding(vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Label(if (hidden) ctx.getString(R.string.pnl_holdings) else ctx.getString(if (rows.size == 1) R.string.pnl_one_holding else R.string.pnl_eyebrow, rows.size), 11, p.secondary, Modifier.weight(1f))
-                                val market = state.headerSchedule(clock)
-                                val lastGood = state.tickers.mapNotNull { state.snapshot.quotes[it.symbol]?.fetched }.maxOrNull()
-                                if (state.quoteBanner(clock.millis(),attemptFinished) == QuoteBanner.Stale && lastGood != null && market != null)
-                                    Label(ctx.getString(R.string.live_as_of,market.timeLabel(lastGood/1000)),11,p.secondary)
-                                else if (market != null) LiveStatus(market.copy(locale=LocalAppLocale.current),true,null)
-                            }
-                            Row {
-                                rows.firstNotNullOfOrNull { it.mark.basisSession }?.let {
-                                    Label(ctx.getString(R.string.pos_basis_extended, it.title(ctx)),11,it.tint(p))
-                                }
-                            }
-                            val valueBlock: @Composable () -> Unit = {
-                                Column {
-                                    Label(ctx.getString(R.string.pnl_total_value), 13, p.secondary)
-                                    AmountLabel(total.value, "USD", false, 30, p.text, busy && total.value == null)
-                                    Label(ctx.getString(R.string.pnl_total_cost, if (hidden) MASK else money(total.cost, "USD")), 13, p.secondary)
-                                }
-                            }
-                            if (wideSummary) Row(verticalAlignment = Alignment.CenterVertically) {
-                                Box(Modifier.weight(.8f)) { valueBlock() }
-                                Box(Modifier.weight(1.4f)) { GainTiles(total.today,total.ytd,total.open,"USD",state.settings.invert,busy && total.value == null,awaiting.isNotEmpty()) }
-                            } else {
-                                valueBlock()
-                                GainTiles(total.today,total.ytd,total.open,"USD",state.settings.invert,busy && total.value == null,awaiting.isNotEmpty())
-                            }
-                            if (hidden) return@item
-                            TaxSummary(account,estimate,year,total.open?.amount,openSettings)
-                            val date = rows.first().date
-                            val locale = LocalAppLocale.current
-                            val yearEnd = generateSequence(date.withDayOfYear(1).minusDays(1)) { it.minusDays(1) }
-                                .first { businessDay(CalendarKind.US, it) }
-                            Label(ctx.getString(R.string.pnl_basis_caption, date.format(locale.dateFormat("EEE MMM d")),
-                                yearEnd.format(locale.dateFormat("MMM d, yyyy"))), 11, p.secondary, lines = 2)
-                        }
-                    }
-                    if (hidden) {
-                        item { MaskedPnlTable(layout) }
-                    }
-                    if (rows.isNotEmpty()) item(key = "pnl:holdingsHeader") {
-                        Row(section.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            Label(ctx.getString(R.string.pnl_holdings),
-                                12, p.secondary, Modifier.weight(1f), FontWeight.SemiBold)
-                            if (account.type != AccountType.Roth) TaxSwitcher(showTax) { taxMode=it }
-                            if (!showTax) TextButton(onClick = { columnSheet = true }, modifier = Modifier.testTag("pnlEditColumns")
-                                .semantics { contentDescription = ctx.getString(R.string.pnl_a11y_edit_columns) }) {
-                                Icon(Icons.AutoMirrored.Filled.List, null, Modifier.size(14.dp))
-                                Spacer(Modifier.width(4.dp))
-                                Text(ctx.getString(R.string.pnl_edit_columns))
+                        Row {
+                            rows.firstNotNullOfOrNull { it.mark.basisSession }?.let {
+                                Label(ctx.getString(R.string.pos_basis_extended, it.title(ctx)),11,it.tint(p))
                             }
                         }
-                    }
-                    val ira = account.type == AccountType.IRA
-                    if (rows.isNotEmpty()) stickyHeader(key = "pnl:tableHeader") {
-                        if (showTax) TaxRow(ira,null,estimate,taxScroll,state.settings.invert) {}
-                        else PnlTableHeader(layout, updateTable)
-                    }
-                    items(sorted, key = { it.ticker.symbol }) { h ->
-                        if (showTax) TaxRow(ira,h,estimate,taxScroll,state.settings.invert) { inspect=h.ticker }
-                        else PnlHoldingRow(layout,h,state.settings.invert,busy,h.ticker.symbol in awaiting) { inspect=h.ticker }
-                    }
-                    if (showTax && estimate != null) item(key="pnl:taxFooter") {
-                        Column(section.padding(vertical=10.dp),verticalArrangement=Arrangement.spacedBy(5.dp)) {
-                            val amounts = if (ira) ctx.getString(R.string.tax_ira)+" "+money(estimate.total,"USD")
-                                else ctx.getString(R.string.tax_st)+" "+money(estimate.ordinaryTax,"USD")+"    "+
-                                    ctx.getString(R.string.tax_lt)+" "+money(estimate.capitalTax,"USD")
-                            Label(amounts,14,p.text,weight=FontWeight.SemiBold,lines=2)
-                            Label(ctx.getString(if(ira) R.string.tax_ira_note else R.string.tax_note),12,p.secondary,lines=5)
-                            if (rows.any { it.currency!="USD" || it.mark.value==null }) Label(ctx.getString(R.string.tax_partial),12,p.secondary)
-                        }
-                    }
-                    if (rows.isNotEmpty()) item(key = "pnl:footer") {
-                        Column(section.padding(vertical = 8.dp)) {
-                            val missing = rows.filter { it.mark.mark == null }
-                            val noYear = rows.filter { it.mark.mark != null && it.ytd == null && it.ticker.symbol !in awaiting }
-                            if (missing.isNotEmpty()) Label(ctx.getString(R.string.pnl_excludes_no_quote, missing.joinToString { it.ticker.symbol }),12,p.secondary,lines = 4)
-                            if (noYear.isNotEmpty()) TextButton(onClick = { retry++ }) { Text(ctx.getString(R.string.pnl_ytd_excludes,noYear.joinToString { it.ticker.symbol }) + " · " + ctx.getString(R.string.action_retry)) }
-                            rows.filter { it.currency != "USD" && it.mark.mark != null }.groupBy(Holding::currency).forEach { (currency, list) ->
-                                Label(ctx.getString(R.string.pnl_usd_only,list.size,currency),12,p.secondary,lines = 3)
+                        val valueBlock: @Composable () -> Unit = {
+                            Column {
+                                Label(ctx.getString(R.string.pnl_total_value), 13, p.secondary)
+                                AmountLabel(total.value, "USD", false, 30, p.text, busy && total.value == null)
+                                Label(ctx.getString(R.string.pnl_total_cost, if (hidden) MASK else money(total.cost, "USD")), 13, p.secondary)
                             }
-                            Label(ctx.getString(R.string.pnl_footnote),11,p.secondary,lines = 6)
+                        }
+                        if (wideSummary) Row(verticalAlignment = Alignment.CenterVertically) {
+                            Box(Modifier.weight(.8f)) { valueBlock() }
+                            Box(Modifier.weight(1.4f)) { GainTiles(total.today,total.ytd,total.open,"USD",state.settings.invert,busy && total.value == null,awaiting.isNotEmpty()) }
+                        } else {
+                            valueBlock()
+                            GainTiles(total.today,total.ytd,total.open,"USD",state.settings.invert,busy && total.value == null,awaiting.isNotEmpty())
+                        }
+                        if (hidden) return@item
+                        TaxSummary(account,estimate,year,total.open?.amount,openSettings)
+                        val date = rows.first().date
+                        val locale = LocalAppLocale.current
+                        val yearEnd = generateSequence(date.withDayOfYear(1).minusDays(1)) { it.minusDays(1) }
+                            .first { businessDay(CalendarKind.US, it) }
+                        Label(ctx.getString(R.string.pnl_basis_caption, date.format(locale.dateFormat("EEE MMM d")),
+                            yearEnd.format(locale.dateFormat("MMM d, yyyy"))), 11, p.secondary, lines = 2)
+                    }
+                }
+                if (hidden) {
+                    item { MaskedPnlTable(layout) }
+                }
+                if (rows.isNotEmpty()) item(key = "pnl:holdingsHeader") {
+                    Row(section.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Label(ctx.getString(R.string.pnl_holdings),
+                            12, p.secondary, Modifier.weight(1f), FontWeight.SemiBold)
+                        if (account.type != AccountType.Roth) TaxSwitcher(showTax) { taxMode=it }
+                        if (!showTax) TextButton(onClick = { columnSheet = true }, modifier = Modifier.testTag("pnlEditColumns")
+                            .semantics { contentDescription = ctx.getString(R.string.pnl_a11y_edit_columns) }) {
+                            Icon(Icons.AutoMirrored.Filled.List, null, Modifier.size(14.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text(ctx.getString(R.string.pnl_edit_columns))
                         }
                     }
-                    if (!hidden && unheld.isNotEmpty() && rows.isEmpty()) {
-                        item(key = "pnl:addFrom") { Label(ctx.getString(R.string.pnl_empty_add_from),12,p.secondary,section) }
-                        items(unheld.take(6), key = Ticker::symbol) { ticker ->
-                            Row(Modifier.fillMaxWidth().then(section).heightIn(min = 52.dp).clickable { editor = ticker }, verticalAlignment = Alignment.CenterVertically) {
-                                Column(Modifier.weight(1f)) { Label(ticker.symbol,16,p.text,weight = FontWeight.Bold); Label(ticker.name,12,p.secondary) }
-                                Label(ctx.getString(R.string.positions_add),14,p.accent)
-                            }
-                            Rule()
+                }
+                val ira = account.type.preTaxRetirement
+                if (rows.isNotEmpty()) stickyHeader(key = "pnl:tableHeader") {
+                    if (showTax) TaxRow(ira,null,estimate,taxScroll,state.settings.invert,{}) {}
+                    else PnlTableHeader(layout, updateTable)
+                }
+                for (parent in sorted) {
+                    val symbol = parent.ticker.symbol
+                    val isOpen = symbol in expanded
+                    val toggle = { expanded = if (isOpen) expanded - symbol else expanded + symbol }
+                    val count = if (isOpen) parent.lots.size + 1 else 1
+                    items(count, key = { index ->
+                        if (index == 0) symbol else "lot:${parent.lots[index-1].id}"
+                    }) { index ->
+                        val row = if (index == 0) parent else {
+                            val quote = state.snapshot.quotes[symbol]
+                            val market = marketSchedule(parent.ticker,quote?.venue ?: VenueInfo(),clock)
+                            holding(parent.ticker,listOf(parent.lots[index-1]),quote,market,parent.date,state.yearEnds[symbol])
                         }
+                        val line = PortfolioLine(row,index,isOpen)
+                        if (showTax) TaxRow(ira,line,estimate,taxScroll,state.settings.invert,toggle) { inspect=parent.ticker }
+                        else PnlHoldingRow(layout,line,state.settings.invert,busy,symbol in awaiting,toggle) { inspect=parent.ticker }
+                    }
+                }
+                if (showTax && estimate != null) item(key="pnl:taxFooter") {
+                    Column(section.padding(vertical=10.dp),verticalArrangement=Arrangement.spacedBy(5.dp)) {
+                        val amounts = if (ira) ctx.getString(R.string.tax_ira)+" "+money(estimate.total,"USD")
+                            else ctx.getString(R.string.tax_st)+" "+money(estimate.ordinaryTax,"USD")+"    "+
+                                ctx.getString(R.string.tax_lt)+" "+money(estimate.capitalTax,"USD")
+                        Label(amounts,14,p.text,weight=FontWeight.SemiBold,lines=2)
+                        if (!ira) Label(ctx.getString(R.string.tax_total)+" "+money(estimate.total,"USD"),
+                            15,p.text,weight=FontWeight.Bold)
+                        Label(ctx.getString(if(ira) R.string.tax_ira_note else R.string.tax_note),12,p.secondary,lines=5)
+                        if (rows.any { it.currency!="USD" || it.mark.value==null }) Label(ctx.getString(R.string.tax_partial),12,p.secondary)
+                    }
+                }
+                if (rows.isNotEmpty()) item(key = "pnl:footer") {
+                    Column(section.padding(vertical = 8.dp)) {
+                        val missing = rows.filter { it.mark.mark == null }
+                        val noYear = rows.filter { it.mark.mark != null && it.ytd == null && it.ticker.symbol !in awaiting }
+                        if (missing.isNotEmpty()) Label(ctx.getString(R.string.pnl_excludes_no_quote, missing.joinToString { it.ticker.symbol }),12,p.secondary,lines = 4)
+                        if (noYear.isNotEmpty()) TextButton(onClick = { retry++ }) { Text(ctx.getString(R.string.pnl_ytd_excludes,noYear.joinToString { it.ticker.symbol }) + " · " + ctx.getString(R.string.action_retry)) }
+                        rows.filter { it.currency != "USD" && it.mark.mark != null }.groupBy(Holding::currency).forEach { (currency, list) ->
+                            Label(ctx.getString(R.string.pnl_usd_only,list.size,currency),12,p.secondary,lines = 3)
+                        }
+                        Label(ctx.getString(R.string.pnl_footnote),11,p.secondary,lines = 6)
+                    }
+                }
+                if (!hidden && unheld.isNotEmpty() && rows.isEmpty()) {
+                    item(key = "pnl:addFrom") { Label(ctx.getString(R.string.pnl_empty_add_from),12,p.secondary,section) }
+                    items(unheld.take(6), key = Ticker::symbol) { ticker ->
+                        Row(Modifier.fillMaxWidth().then(section).heightIn(min = 52.dp).clickable { editor = ticker }, verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) { Label(ticker.symbol,16,p.text,weight = FontWeight.Bold); Label(ticker.name,12,p.secondary) }
+                            Label(ctx.getString(R.string.positions_add),14,p.accent)
+                        }
+                        Rule()
                     }
                 }
             }
         }
     }
     if (!hidden) {
-        accountEditor(rows,year)
         inspect?.let { ticker ->
-            HoldingLots(app.store,account,ticker,rows.find { it.ticker.symbol==ticker.symbol },estimate,
+            HoldingLots(app,state,ticker,rows.find { it.ticker.symbol==ticker.symbol },estimate,
                 state.settings.invert,close={ inspect=null },edit={ inspect=null; editor=ticker },
                 chart={ inspect=null; detail(ticker) })
         }
     }
-    if (columnSheet && !edit) PnlColumnSheet(state.pnlTable, updateTable) { columnSheet = false }
+    if (columnSheet) PnlColumnSheet(state.pnlTable, updateTable) { columnSheet = false }
     if (!hidden) editor?.let { ticker ->
         SymbolLotsSheet(app, state, ticker) { editor = null }
+    }
+}
+
+@Composable
+internal fun HoldingsEditor(app: MarketApplication, state: MarketState, estimate: TaxEstimate?, close: () -> Unit) {
+    val ctx = LocalContext.current
+    val p = LocalPalette.current
+    val hidden = LocalPositionsHidden.current
+    var draftCount by remember { mutableIntStateOf(0) }
+    var showDiscardDialog by rememberSaveable { mutableStateOf(false) }
+    var dismissDraftsSignal by remember { mutableIntStateOf(0) }
+    val requestClose: () -> Unit = {
+        if (draftCount > 0) showDiscardDialog = true else close()
+    }
+    var importedId by remember { mutableStateOf<String?>(null) }
+    BackHandler(onBack = requestClose)
+    Column(Modifier.fillMaxSize().testTag("holdingsEditor").background(Color(p.canvas)).pointerInput(Unit) {}) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Label(ctx.getString(R.string.edit_holdings),18,p.text,weight=FontWeight.Bold)
+                Label(if (hidden) MASK else state.accounts.active.title(ctx),13,p.secondary)
+            }
+            PositionVisibilityButton(Modifier)
+            LotImport(app,state,null) { importedId=it }
+            TextButton(onClick=requestClose,modifier=Modifier.testTag("finishHoldings")) {
+                Text(ctx.getString(R.string.action_done))
+            }
+        }
+        Rule()
+        LotTable(
+            app = app,
+            state = state,
+            estimate = estimate,
+            importedId = importedId,
+            onDraftCountChange = { draftCount = it },
+            dismissDraftsSignal = dismissDraftsSignal,
+            modifier = Modifier.weight(1f),
+        )
     }
     if (showDiscardDialog) {
         AlertDialog(
@@ -348,6 +380,46 @@ internal fun MaskedLots() {
                 }
             }
             Rule()
+        }
+    }
+}
+
+internal data class PortfolioLine(val holding: Holding, val number: Int, val expanded: Boolean) {
+    val key get() = if (number == 0) holding.ticker.symbol else "lot_${holding.lots.single().id}"
+}
+
+@Composable
+internal fun ExpandableSymbol(symbol: String, expanded: Boolean, tag: String, toggle: () -> Unit) {
+    val ctx = LocalContext.current
+    val p = LocalPalette.current
+    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
+        FitText(listOf(symbol),15f,FontWeight.Bold,p.text,modifier=Modifier.weight(1f),align=TextAlign.Start)
+        Box(Modifier.width(26.dp).height(40.dp).testTag(tag).semantics { selected=expanded }
+            .clickable(onClick=toggle),contentAlignment=Alignment.Center) {
+            Icon(if (expanded) Icons.Default.KeyboardArrowDown else Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                ctx.getString(if(expanded) R.string.csv_collapse else R.string.csv_expand,symbol),
+                Modifier.size(20.dp),tint=Color(p.accent))
+        }
+    }
+}
+
+@Composable
+internal fun PortfolioSymbol(line: PortfolioLine, tax: Boolean, toggle: () -> Unit) {
+    val ctx = LocalContext.current
+    val p = LocalPalette.current
+    val row = line.holding
+    val symbol = row.ticker.symbol
+    Column(Modifier.fillMaxWidth()) {
+        if (line.number == 0) {
+            ExpandableSymbol(symbol,line.expanded,"expandHolding_$symbol",toggle)
+            if (tax) Label(ctx.resources.getQuantityString(R.plurals.tax_lot_count,row.lots.size,
+                decimal(row.position.shares),row.lots.size),11,p.secondary,lines=2)
+        } else {
+            val lot = row.lots.single()
+            Label("#${line.number}",12,p.accent,weight=FontWeight.SemiBold)
+            FitText(listOf(lot.date),11f,FontWeight.Medium,p.secondary,align=TextAlign.Start)
+            if (tax) Label(ctx.getString(R.string.tax_basis,decimal(lot.shares),money(lot.unitCost,row.currency)),
+                11,p.secondary,lines=2)
         }
     }
 }

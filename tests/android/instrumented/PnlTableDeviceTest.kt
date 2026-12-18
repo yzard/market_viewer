@@ -97,7 +97,7 @@ class PnlTableDeviceTest {
             language = if (zh) Language.Chinese else Language.English) } }
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             ui.onNodeWithContentDescription(if (zh) "更多" else "More").performClick()
-            ui.onNodeWithText(if (zh) "盈亏" else "P&L").performClick()
+            ui.onNodeWithText(if (zh) "持仓" else "Portfolio").performClick()
             node("pnlEditColumns").assertIsDisplayed()
             block(scenario)
         }

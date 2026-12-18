@@ -476,7 +476,7 @@ class PaneWidthDeviceTest {
 
                     // Open P&L
                     ui.onNodeWithContentDescription(ctx.getString(R.string.action_more)).performClick()
-                    ui.onNodeWithText(ctx.getString(R.string.menu_pnl)).performClick()
+                    ui.onNodeWithText(ctx.getString(R.string.portfolio)).performClick()
                     ui.waitUntil(5_000) { exists("pnlEditColumns") }
                     ui.waitForIdle()
                     if (!isBefore) {
@@ -489,27 +489,14 @@ class PaneWidthDeviceTest {
                     recordWidth(shotPnl, vp.name, vp.width, vp.height, 1.0f, lang)
                     shoot(shotPnl, vp.width)
 
-                    // The account rail replaces the watchlist while viewing P&L.
-                    if (!isBefore) ui.onNodeWithContentDescription(ctx.getString(R.string.pnl_close)).performClick()
-                    // Open Edit Positions
-                    ui.onNodeWithContentDescription(ctx.getString(R.string.action_more)).performClick()
-                    ui.onNodeWithText(ctx.getString(R.string.menu_edit_positions)).performClick()
-                    ui.waitUntil(5_000) {
-                        ui.onAllNodesWithText(ctx.getString(R.string.positions_title)).fetchSemanticsNodes().isNotEmpty()
-                    }
-                    ui.waitForIdle()
-                    if (!isBefore) {
-                        val lp = bounds("watchlistPane")
-                        val rp = bounds("rightPane")
-                        assertEquals("$tag Positions watchlistPane width unchanged", detailLeftPx, lp.width, 0.5f)
-                        assertEquals("$tag Positions rightPane.left == sidebar + 1dp", lp.right + density, rp.left, 1.5f)
-                    }
-                    val shotPos = "pane-width-r8k-$phase-${vp.name}-positions-$lang"
-                    recordWidth(shotPos, vp.name, vp.width, vp.height, 1.0f, lang)
-                    shoot(shotPos, vp.width)
-
-                    // Return to detail before language switch
-                    ui.onNodeWithContentDescription("GOOGL, Alphabet", substring = true).performClick()
+                    ui.onNodeWithTag("editHoldings").performClick()
+                    ui.onNodeWithTag("lotHeader_symbol", useUnmergedTree = true).assertExists()
+                    assertEquals("$tag Editor fills portfolio", device.displayWidth.toFloat(),bounds("holdingsEditor").width,2f)
+                    shoot("pane-width-r8k-$phase-${vp.name}-positions-$lang", vp.width)
+                    ui.onNodeWithTag("finishHoldings").performClick()
+                    ui.onNodeWithTag("accountRail").assertExists()
+                    ui.onNodeWithContentDescription(ctx.getString(R.string.pnl_close)).performClick()
+                    assertEquals("$tag Detail restored",detailLeftPx,bounds("watchlistPane").width,.5f)
                     ui.waitForIdle()
                 }
             }

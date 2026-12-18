@@ -303,7 +303,7 @@ class PnlResortDeviceTest {
 
             ActivityScenario.launch(MainActivity::class.java).use {
                 ui.onNodeWithContentDescription(ctx.getString(R.string.action_more)).performClick()
-                ui.onNodeWithText(ctx.getString(R.string.menu_pnl)).performClick()
+                ui.onNodeWithText(ctx.getString(R.string.portfolio)).performClick()
                 node("pnlEditColumns").assertIsDisplayed()
                 ui.waitForIdle()
 

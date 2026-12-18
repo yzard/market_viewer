@@ -177,7 +177,9 @@ class LotTableDeviceTest {
         }
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             ui.onNodeWithContentDescription(if (zh) "更多" else "More").performClick()
-            ui.onNodeWithText(if (zh) "编辑持仓" else "Edit Positions").performClick()
+            ui.onNodeWithText(if (zh) "持仓" else "Portfolio").performClick()
+            node("editHoldings").performClick()
+            node("lotViewMode").performClick()
             node("lotHeader_symbol").assertIsDisplayed()
             block(scenario)
         }
@@ -192,7 +194,7 @@ class LotTableDeviceTest {
         }
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             ui.onNodeWithContentDescription(if (zh) "更多" else "More").performClick()
-            ui.onNodeWithText(if (zh) "盈亏" else "P&L").performClick()
+            ui.onNodeWithText(if (zh) "持仓" else "Portfolio").performClick()
             node("pnlEditColumns").assertIsDisplayed()
             block(scenario)
         }
@@ -408,9 +410,9 @@ class LotTableDeviceTest {
         node("lotCost_aapl-1").performTextReplacement("abc")
         ui.onNodeWithText("Enter a valid cost of 0 or more").assertIsDisplayed()
         assertEquals(210.40, lotsNow().single { it.id == "aapl-1" }.unitCost, 0.0)
-        ui.onNodeWithText("‹ Stocks").performClick()
-        ui.onNodeWithContentDescription("More").performClick()
-        ui.onNodeWithText("Edit Positions").performClick()
+        node("finishHoldings").performClick()
+        node("editHoldings").performClick()
+        node("lotViewMode").performClick()
         node("lotCost_aapl-1").assertTextContains("210.40")
     }
 
@@ -420,7 +422,7 @@ class LotTableDeviceTest {
         val amdResult = hasAnyAncestor(hasTestTag("lotPickOverlay")) and hasText("AMD") and !hasSetTextAction()
         ui.waitUntil(6000) { ui.onAllNodes(amdResult).fetchSemanticsNodes().isNotEmpty() }
         ui.onAllNodes(amdResult).onFirst().performClick()
-        ui.onNodeWithText("‹ Stocks").performClick()
+        node("finishHoldings").performClick()
         ui.onNodeWithText("Discard incomplete lot?").assertIsDisplayed()
         ui.onNodeWithText("Keep editing").performClick()
         node("lotHeader_symbol").assertIsDisplayed()
@@ -441,7 +443,9 @@ class LotTableDeviceTest {
         runBlocking { app.store.changeSettings { it.copy(theme = Theme.Dark, interval = Interval.Manual, language = Language.Chinese) } }
         ActivityScenario.launch(MainActivity::class.java).use {
             ui.onNodeWithContentDescription("NVDA,", substring = true).performClick()
-            ui.onNodeWithText("编辑").performScrollTo().performClick()
+            ui.onNodeWithTag("positionCard_default").performScrollTo().performClick()
+            node("pnlScrollRow_NVDA").performScrollTo().performClick()
+            ui.onNodeWithText("编辑持仓").performClick()
             node("lotRow_nvda-1").assertIsDisplayed()
             node("lotRow_nvda-2").assertIsDisplayed()
             node("lotRow_nvda-3").assertIsDisplayed()

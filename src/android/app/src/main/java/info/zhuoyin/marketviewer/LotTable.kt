@@ -115,6 +115,10 @@ internal data class Draft(
     val date: String? = null,
 )
 
+private data class LotLine(val lot: Lot, val summary: Position?) {
+    val key get() = if (summary == null) "lot-${lot.id}" else "group-${lot.symbol}"
+}
+
 internal sealed interface TableRow {
     data class LotRow(val lot: Lot) : TableRow
     data class DraftRow(val draft: Draft) : TableRow
@@ -199,6 +203,8 @@ private sealed interface DateTarget {
 internal fun LotTable(
     app: MarketApplication,
     state: MarketState,
+    estimate: TaxEstimate?,
+    importedId: String?,
     fixedSymbol: String? = null,
     onDraftCountChange: (Int) -> Unit = {},
     dismissDraftsSignal: Int = 0,
@@ -268,22 +274,36 @@ internal fun LotTable(
     var returnFocusToSearch by remember { mutableStateOf(false) }
 
     val list = rememberLazyListState()
+    var flat by rememberSaveable { mutableStateOf(false) }
+    var expanded by rememberSaveable { mutableStateOf(listOf<String>()) }
+    var detail by rememberSaveable { mutableStateOf<String?>(null) }
+    val grouped = fixedSymbol == null && !flat
+    val groups = remember(lots) { lots.groupBy(Lot::symbol) }
+    val lines = remember(groups,expanded,grouped,lots) {
+        if (!grouped) lots.map { LotLine(it,null) }
+        else buildList {
+            for ((symbol, group) in groups) {
+                add(LotLine(group.first(),group.mergedPosition()))
+                if (symbol in expanded) group.forEach { add(LotLine(it,null)) }
+            }
+        }
+    }
+    val imported = remember(importedId,lots) { lots.find { it.id == importedId }?.symbol }
+    LaunchedEffect(imported) {
+        if (imported != null) {
+            flat = false
+            expanded = listOf(imported)
+            list.scrollToItem(2 + groups.keys.indexOf(imported))
+        }
+    }
     var focusedItemKey by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(focusedItemKey) {
         val key = focusedItemKey ?: return@LaunchedEffect
         val info = list.layoutInfo.visibleItemsInfo.firstOrNull { it.key == key }
         val index = info?.index ?: run {
-            val rows = tableState.rows(lots)
-            val baseOffset = 2 // section header + sticky column header
-            val rIdx = rows.indexOfFirst {
-                when (it) {
-                    is TableRow.LotRow -> "lot-${it.lot.id}" == key
-                    is TableRow.DraftRow -> "draft-${it.draft.key}" == key
-                    TableRow.Entry -> "entry" == key
-                }
-            }
-            if (rIdx >= 0) baseOffset + rIdx else -1
+            val keys = lines.map { it.key } + tableState.drafts.map { "draft-${it.key}" } + "entry"
+            keys.indexOf(key).let { if (it < 0) -1 else it + 2 }
         }
         if (index >= 0) {
             val vh = list.layoutInfo.viewportSize.height
@@ -403,7 +423,7 @@ internal fun LotTable(
     }
 
     // Drag-to-reorder state (global view only, fixedSymbol == null)
-    val canReorder = fixedSymbol == null
+    val canReorder = fixedSymbol == null && flat
     var picked by remember(lots) { mutableStateOf<Lot?>(null) }
     var destination by remember(lots) { mutableIntStateOf(0) }
     var finger by remember { mutableFloatStateOf(0f) }
@@ -501,10 +521,13 @@ internal fun LotTable(
         return
     }
 
+    detail?.let { symbol ->
+        SymbolLotsSheet(app,state,tickersBySymbol[symbol] ?: Ticker(symbol,"")) { detail=null }
+    }
     BoxWithConstraints(modifier.fillMaxSize()) {
         val compact = maxWidth < 480.dp
         val inset = if (compact) 8.dp else 16.dp
-        val symbolW = if (compact) 64.dp else 112.dp
+        val symbolW = if (!compact) 112.dp else if (grouped) 80.dp else 64.dp
         val dateW = if (compact) 72.dp else 144.dp
         val btnW = if (compact) 40.dp else 48.dp
         val cellPad = if (compact) 6.dp else 8.dp
@@ -538,9 +561,16 @@ internal fun LotTable(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Label(
-                            ctx.getString(R.string.positions_section_lots, lots.size, symbolCount),
-                            12, p.secondary, weight = FontWeight.SemiBold,
+                            if (fixedSymbol == null) ctx.getString(R.string.positions_section_lots, lots.size, symbolCount)
+                            else ctx.resources.getQuantityString(R.plurals.csv_count, lots.size, lots.size),
+                            12, p.secondary, Modifier.weight(1f), FontWeight.SemiBold,
                         )
+                        if (fixedSymbol == null) TextButton(onClick = {
+                            focusManager.clearFocus()
+                            flat = !flat
+                        },modifier=Modifier.testTag("lotViewMode")) {
+                            Text(ctx.getString(if (flat) R.string.csv_by_symbol else R.string.csv_all))
+                        }
                     }
                 }
 
@@ -553,7 +583,7 @@ internal fun LotTable(
                                 .padding(horizontal = inset),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Box(
+                            if (fixedSymbol == null) Box(
                                 Modifier.width(symbolW).padding(horizontal = cellPad).testTag("lotHeader_symbol"),
                                 contentAlignment = Alignment.CenterStart,
                             ) {
@@ -575,7 +605,7 @@ internal fun LotTable(
                                 Modifier.width(dateW).padding(horizontal = cellPad).testTag("lotHeader_date"),
                                 contentAlignment = Alignment.CenterEnd,
                             ) {
-                                Label(ctx.getString(R.string.lot_col_date), 11, p.secondary, weight = FontWeight.SemiBold)
+                                Label(ctx.getString(if(grouped) R.string.csv_lots_date else R.string.lot_col_date), 11, p.secondary, weight = FontWeight.SemiBold)
                             }
                             if (canReorder) Spacer(Modifier.width(btnW))
                             Spacer(Modifier.width(btnW))
@@ -584,7 +614,42 @@ internal fun LotTable(
                     }
                 }
 
-                itemsIndexed(displayLots, key = { _, lot -> "lot-${lot.id}" }) { index, lot ->
+                val visibleLines = if (picked == null) lines else displayLots.map { LotLine(it,null) }
+                itemsIndexed(visibleLines, key = { _, line -> line.key }) { index, line ->
+                    val lot = line.lot
+                    val symbol = lot.symbol
+                    if (line.summary != null) {
+                        val open = symbol in expanded
+                        val position = line.summary
+                        Row(Modifier.fillMaxWidth().background(Color(p.surface))
+                            .padding(horizontal=inset).heightIn(min=54.dp),verticalAlignment=Alignment.CenterVertically) {
+                            Row(Modifier.weight(1f).testTag("lotGroup_$symbol").clickable {
+                                focusManager.clearFocus()
+                                detail = symbol
+                            }.heightIn(min=54.dp),verticalAlignment=Alignment.CenterVertically) {
+                                Box(Modifier.width(symbolW).padding(start=cellPad)) {
+                                    ExpandableSymbol(symbol,open,"expand_$symbol") {
+                                        focusManager.clearFocus()
+                                        expanded = if (open) expanded - symbol else expanded + symbol
+                                    }
+                                }
+                                Box(Modifier.weight(costWeight).padding(horizontal=cellPad),contentAlignment=Alignment.CenterEnd) {
+                                    Label(formatLotCost(java.math.BigDecimal.valueOf(position.avgCost)
+                                        .setScale(4,java.math.RoundingMode.HALF_UP).toDouble()),14,p.text,lines=2)
+                                }
+                                Box(Modifier.weight(sharesWeight).padding(horizontal=cellPad),contentAlignment=Alignment.CenterEnd) {
+                                    Label(decimal(groups.getValue(symbol).sumOf { BigDecimal.valueOf(it.shares) }.toDouble()),14,p.text,lines=2)
+                                }
+                                Box(Modifier.width(dateW).padding(horizontal=cellPad),contentAlignment=Alignment.CenterEnd) {
+                                    val count = groups.getValue(symbol).size
+                                    Label(ctx.resources.getQuantityString(R.plurals.csv_count,count,count),12,p.secondary)
+                                }
+                            }
+                            Spacer(Modifier.width(btnW))
+                        }
+                        Rule()
+                        return@itemsIndexed
+                    }
                     val (lotOrdinal, lotTotal) = ordinals.getValue(lot.id)
                     val trade = tradeDate(lot.symbol)
                     val parsedDate = parseIsoDate(lot.date)
@@ -641,7 +706,7 @@ internal fun LotTable(
                             },
                     ) {
                         LotRowContent(
-                            symbol = lot.symbol,
+                            symbol = lot.symbol.takeIf { canReorder },
                             currency = currency,
                             unwatched = unwatched,
                             onWatch = {
@@ -660,7 +725,7 @@ internal fun LotTable(
                             sharesError = sharesErr,
                             sharesLabel = ctx.getString(R.string.lot_cell_shares_a11y, lot.symbol, lotOrdinal),
                             sharesTag = "lotShares_${lot.id}",
-                            sharesImeAction = if (index == displayLots.lastIndex && tableState.drafts.isEmpty()) ImeAction.Done else ImeAction.Next,
+                            sharesImeAction = if (index == visibleLines.lastIndex && tableState.drafts.isEmpty()) ImeAction.Done else ImeAction.Next,
                             dateTexts = lotDateTexts(parsedDate, trade, chinese, compact, todayLabel),
                             dateColor = p.secondary,
                             dateLabel = ctx.getString(R.string.lot_cell_date_a11y, lot.symbol, lotOrdinal) + ", " + spokenDate,
@@ -669,6 +734,7 @@ internal fun LotTable(
                             onDateClick = { dateTarget = DateTarget.ForLot(lot) },
                             onDateLongClick = if (lot.history.isNotEmpty()) ({ splitDialogLot = lot }) else null,
                             symbolTag = "lotSymbol_${lot.id}",
+                            lotNumber = if (grouped) lotOrdinal else null,
                             showHandle = canReorder,
                             handleEnabled = true,
                             handleTag = "lotHandle_${lot.id}",
@@ -695,6 +761,16 @@ internal fun LotTable(
                             onFocusKey = { focusedItemKey = "lot-${lot.id}" },
                             onDone = { focusManager.clearFocus() },
                         )
+                        if (grouped && state.accounts.active.type == AccountType.Taxable) {
+                            val term = when (lot.longTerm(trade)) {
+                                true -> R.string.tax_long
+                                false -> R.string.tax_short
+                                null -> R.string.tax_unknown_date
+                            }
+                            val tax = estimate?.shares?.get(lot.id)?.total
+                            Label(ctx.getString(term)+"  ·  "+ctx.getString(R.string.tax_estimated)+" "+money(tax,"USD"),
+                                12,p.secondary,Modifier.padding(start=inset+cellPad,bottom=6.dp))
+                        }
                         if (rowError != null) {
                             Box(
                                 Modifier
@@ -761,6 +837,7 @@ internal fun LotTable(
                                 tableState = tableState.edit(draft.key) { it.copy(date = null) }
                             }) else null,
                             symbolTag = "lotDraftSymbol_${draft.key}",
+                            lotNumber = null,
                             showHandle = canReorder,
                             handleEnabled = false,
                             handleTag = "lotDraftHandle_${draft.key}",
@@ -825,25 +902,19 @@ internal fun LotTable(
                                 .padding(horizontal = inset),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Box(
+                            if (fixedSymbol == null) Box(
                                 Modifier.width(symbolW),
                                 contentAlignment = Alignment.CenterStart,
                             ) {
-                                if (fixedSymbol != null) {
-                                    Box(Modifier.padding(horizontal = cellPad)) {
-                                        Label(fixedSymbol, 16, p.secondary, weight = FontWeight.Bold)
-                                    }
-                                } else {
-                                    IconButton(
-                                        onClick = { picking = true },
-                                        modifier = Modifier
-                                            .size(48.dp)
-                                            .focusRequester(entrySearchFocus)
-                                            .testTag("lotEntrySearch")
-                                            .semantics { contentDescription = ctx.getString(R.string.lot_search_placeholder) },
-                                    ) {
-                                        Icon(Icons.Default.Search, null, Modifier.size(22.dp), tint = Color(p.accent))
-                                    }
+                                IconButton(
+                                    onClick = { picking = true },
+                                    modifier = Modifier
+                                        .size(48.dp)
+                                        .focusRequester(entrySearchFocus)
+                                        .testTag("lotEntrySearch")
+                                        .semantics { contentDescription = ctx.getString(R.string.lot_search_placeholder) },
+                                ) {
+                                    Icon(Icons.Default.Search, null, Modifier.size(22.dp), tint = Color(p.accent))
                                 }
                             }
                             InlineDecimalCell(
@@ -975,6 +1046,7 @@ internal fun LotTable(
                         onDateClick = {},
                         onDateLongClick = null,
                         symbolTag = "",
+                        lotNumber = null,
                         showHandle = canReorder,
                         handleEnabled = true,
                         handleTag = "",
@@ -1125,7 +1197,7 @@ internal fun LotTable(
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun LotRowContent(
-    symbol: String,
+    symbol: String?,
     currency: String,
     unwatched: Boolean,
     onWatch: (() -> Unit)?,
@@ -1154,6 +1226,7 @@ private fun LotRowContent(
     onDateClick: () -> Unit,
     onDateLongClick: (() -> Unit)?,
     symbolTag: String,
+    lotNumber: Int?,
     showHandle: Boolean,
     handleEnabled: Boolean,
     handleTag: String,
@@ -1185,27 +1258,30 @@ private fun LotRowContent(
             .padding(horizontal = inset),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-            // Symbol cell
-            val symMod = Modifier
-                .width(symbolW)
-                .heightIn(min = 48.dp)
-                .then(if (symbolTag.isNotEmpty()) Modifier.testTag(symbolTag) else Modifier)
-                .then(
-                    if (unwatched && onWatch != null) {
-                        Modifier.combinedClickable(onClick = {}, onLongClick = onWatch)
-                            .semantics {
-                                customActions = listOf(CustomAccessibilityAction(ctx.getString(R.string.positions_watch)) { onWatch(); true })
-                            }
-                    } else Modifier
-                )
-                .padding(horizontal = cellPad)
-            Row(symMod, verticalAlignment = Alignment.CenterVertically) {
-                Label(symbol, 16, p.text, Modifier.weight(1f, fill = false), FontWeight.Bold)
-                if (currency.isNotBlank() && currency != "USD") {
-                    Label(" $currency", 11, p.secondary)
-                }
-                if (unwatched) {
-                    Spacer(Modifier.padding(start = 4.dp).size(4.dp).background(Color(p.secondary), CircleShape))
+            if (lotNumber != null) {
+                Label("#$lotNumber", 13, p.secondary, Modifier.width(symbolW).padding(horizontal = cellPad))
+            } else if (symbol != null) {
+                val symMod = Modifier
+                    .width(symbolW)
+                    .heightIn(min = 48.dp)
+                    .then(if (symbolTag.isNotEmpty()) Modifier.testTag(symbolTag) else Modifier)
+                    .then(
+                        if (unwatched && onWatch != null) {
+                            Modifier.combinedClickable(onClick = {}, onLongClick = onWatch)
+                                .semantics {
+                                    customActions = listOf(CustomAccessibilityAction(ctx.getString(R.string.positions_watch)) { onWatch(); true })
+                                }
+                        } else Modifier
+                    )
+                    .padding(horizontal = cellPad)
+                Row(symMod, verticalAlignment = Alignment.CenterVertically) {
+                    Label(symbol, 16, p.text, Modifier.weight(1f, fill = false), FontWeight.Bold)
+                    if (currency.isNotBlank() && currency != "USD") {
+                        Label(" $currency", 11, p.secondary)
+                    }
+                    if (unwatched) {
+                        Spacer(Modifier.padding(start = 4.dp).size(4.dp).background(Color(p.secondary), CircleShape))
+                    }
                 }
             }
 

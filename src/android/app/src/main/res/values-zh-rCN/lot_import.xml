@@ -1,0 +1,19 @@
+<resources>
+    <string name="csv_lots_date">批次 / 日期</string>
+    <string name="csv_import">导入 Schwab 持仓批次 CSV</string>
+    <string name="csv_replace_title">替换 %1$s 的持仓批次？</string>
+    <string name="csv_replace_body">%1$s · 原有 %2$d 笔\nSchwab · %3$s\n\n导入 %4$d 笔，共 %5$s 股\n总成本 %6$s\n\n将替换此账户下这只股票的全部批次，包括手动修改的记录。</string>
+    <string name="csv_replace">替换批次</string>
+    <string name="csv_success">%1$s · %2$s\n已导入 %3$d 笔持仓</string>
+    <string name="csv_changed">账户或持仓已变化，请重新选择文件。</string>
+    <string name="csv_mismatch">文件中的股票是 %1$s，请选择 %2$s 的明细文件。</string>
+    <string name="csv_invalid_line">请检查 Schwab 批次文件的第 %1$d 行。持仓未修改。</string>
+    <string name="csv_invalid">请选择包含 Total 汇总行的完整 Schwab 批次 CSV，文件不超过 1 MB。</string>
+    <string name="csv_io">读取或保存失败，请检查文件权限后重试。</string>
+    <string name="csv_all">全部批次</string>
+    <string name="csv_by_symbol">按股票</string>
+    <string name="csv_expand">展开 %1$s 的批次</string>
+    <string name="csv_collapse">收起 %1$s 的批次</string>
+    <string name="tax_total">总税额</string>
+    <plurals name="csv_count"><item quantity="other">%1$d 笔</item></plurals>
+</resources>

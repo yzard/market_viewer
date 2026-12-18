@@ -204,7 +204,6 @@
     <string name="pos_section_title">"MY POSITION"</string>
     <string name="pos_add_cta">"Add position"</string>
     <string name="pos_add_subtitle">"Track cost basis, day P&amp;L, and unrealized return"</string>
-    <string name="pos_edit">"Edit"</string>
     <string name="pos_current_price">"Current price: %1$s"</string>
     <string name="pos_field_shares">"Shares"</string>
     <string name="pos_field_shares_hint">"e.g. 100 or 12.5"</string>
@@ -235,7 +234,7 @@
     <string name="range_1y">"1Y"</string>
     <string name="range_5y">"5Y"</string>
     <string name="live_updating">"Updating…"</string>
-    <string name="menu_edit_positions">"Edit Positions"</string>
+    <string name="edit_holdings">"Edit Positions"</string>
     <string name="positions_title">"Positions"</string>
     <string name="positions_section_held">"HELD · %1$d"</string>
     <string name="lot_col_symbol">"Symbol"</string>
@@ -246,7 +245,7 @@
     <string name="lot_search_placeholder">"Search a symbol to add a lot"</string>
     <string name="lot_date_today">"Today"</string>
     <string name="lot_date_set_today">"Set to today"</string>
-    <string name="lot_footnote">"Changes save automatically. Each row is one purchase; the P&amp;L page combines rows of the same symbol."</string>
+    <string name="lot_footnote">"Changes save automatically. Each row is a purchase. Portfolio groups purchases by symbol within each account."</string>
     <string name="lot_row_a11y">"%1$s, lot %2$d of %3$d, cost %4$s, %5$s shares, acquired %6$s"</string>
     <string name="lot_cell_cost_a11y">"Cost, %1$s lot %2$d"</string>
     <string name="lot_cell_shares_a11y">"Shares, %1$s lot %2$d"</string>
@@ -285,10 +284,9 @@
     <string name="chart_page_a11y">"%1$s, page %2$d of %3$d"</string>
     <string name="widget_session_awaiting_inline">"Awaiting"</string>
     <string name="news_footer_hint">"Tap any headline to open it in your browser"</string>
-    <string name="menu_pnl">"P&amp;L"</string>
+    <string name="portfolio">"Portfolio"</string>
     <string name="pnl_title">"P&amp;L"</string>
-    <string name="pnl_back_label">"P&amp;L"</string>
-    <string name="pnl_close">"Close P&amp;L"</string>
+    <string name="pnl_close">"Close Portfolio"</string>
     <string name="pnl_eyebrow">"PORTFOLIO · %1$d HOLDINGS"</string>
     <string name="pnl_total_value">"Total Value"</string>
     <string name="pnl_total_cost">"Cost %1$s"</string>

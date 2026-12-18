@@ -28,7 +28,7 @@ internal fun TaxSummary(account: InvestmentAccount, estimate: TaxEstimate?, year
     val kind = account.type
     val title = when (kind) {
         AccountType.Taxable -> R.string.tax_sale
-        AccountType.IRA -> R.string.tax_distribution
+        AccountType.IRA, AccountType.Traditional401k -> R.string.tax_distribution
         AccountType.Roth -> R.string.tax_qualified
     }
     val subtitle = when {
@@ -51,7 +51,7 @@ internal fun TaxSummary(account: InvestmentAccount, estimate: TaxEstimate?, year
             if (account.configured) Label(money(estimate?.total,"USD"),17,p.text,weight=FontWeight.Bold)
             else Label(ctx.getString(R.string.tax_setup),13,p.accent,weight=FontWeight.Medium)
             if (estimate != null && kind != AccountType.Roth) {
-                val ira = kind == AccountType.IRA
+                val ira = kind.preTaxRetirement
                 val after = if (ira) estimate.withdrawal - estimate.total else gain?.minus(estimate.total)
                 Label(ctx.getString(if (ira) R.string.tax_net else R.string.tax_after)+" "+money(after,"USD",!ira),12,p.secondary)
             }
@@ -80,28 +80,25 @@ internal fun TaxSwitcher(show: Boolean, change: (Boolean) -> Unit) {
 }
 
 @Composable
-internal fun TaxRow(ira: Boolean, row: Holding?, estimate: TaxEstimate?, scroll: ScrollState, invert: Boolean,
-                    open: () -> Unit) {
+internal fun TaxRow(ira: Boolean, line: PortfolioLine?, estimate: TaxEstimate?, scroll: ScrollState, invert: Boolean,
+                    toggle: () -> Unit, open: () -> Unit) {
+    val row = line?.holding
     val ctx = LocalContext.current
     val p = LocalPalette.current
     val allocation = row?.let { estimate?.forLots(it.lots) }
     val labels = if (ira) listOf(R.string.pnl_col_market_value,R.string.tax_withdraw,R.string.tax_ira)
-        else listOf(R.string.pnl_col_open_pnl,R.string.tax_st,R.string.tax_lt)
+        else listOf(R.string.pnl_col_open_pnl,R.string.tax_st,R.string.tax_lt,R.string.tax_total)
     val values = if (ira) listOf(row?.mark?.value,allocation?.withdrawal,allocation?.iraTax)
-        else listOf(row?.open?.amount,allocation?.short,allocation?.long)
-    val press = if (row == null) Modifier else Modifier.testTag("taxRow_${row.ticker.symbol}").clickable(onClick=open)
+        else listOf(row?.open?.amount,allocation?.short,allocation?.long,allocation?.total)
+    val press = if (line == null) Modifier else Modifier.testTag("taxRow_${line.key}").clickable(onClick=open)
     BoxWithConstraints(Modifier.fillMaxWidth().background(Color(p.canvas)).then(press).padding(horizontal=14.dp)) {
         val textScale = androidx.compose.ui.platform.LocalDensity.current.fontScale.coerceAtLeast(1f)
         val first = (maxWidth * .23f).coerceIn(76.dp,120.dp)
-        val width = ((maxWidth - first)/3).coerceAtLeast(76.dp * textScale)
+        val width = ((maxWidth - first)/labels.size).coerceAtLeast(68.dp * textScale)
         Row(Modifier.heightIn(min=if(row==null) 40.dp else 58.dp),verticalAlignment=Alignment.CenterVertically) {
             Column(Modifier.width(first)) {
-                if (row == null) Label(ctx.getString(R.string.pnl_col_symbol),12,p.secondary)
-                else {
-                    Label(row.ticker.symbol,15,p.text,weight=FontWeight.Bold)
-                    Label(ctx.resources.getQuantityString(R.plurals.tax_lot_count,row.lots.size,
-                        decimal(row.position.shares),row.lots.size),11,p.secondary,lines=2)
-                }
+                if (line == null) Label(ctx.getString(R.string.pnl_col_symbol),12,p.secondary)
+                else PortfolioSymbol(line,true,toggle)
             }
             Row(Modifier.weight(1f).horizontalScroll(scroll),verticalAlignment=Alignment.CenterVertically) {
                 labels.forEachIndexed { index,label ->
@@ -109,9 +106,11 @@ internal fun TaxRow(ira: Boolean, row: Holding?, estimate: TaxEstimate?, scroll:
                     val signed = index==0 && !ira
                     val color = if(signed && value != null) p.market(value,invert).stroke else p.text
                     Column(Modifier.width(width).padding(start=3.dp),horizontalAlignment=Alignment.End) {
-                        if (row == null) Label(ctx.getString(label),12,p.secondary,lines=2)
+                        if (row == null) Label(ctx.getString(label),if(width < 76.dp) 11 else 12,p.secondary,lines=2)
                         else {
-                            Label(money(value,if(index==0) row.currency else "USD",signed),13,color,weight=FontWeight.SemiBold,lines=2)
+                            val formatted = money(value,if(index==0) row.currency else "USD",signed)
+                            Label(formatted,if(width < 80.dp && formatted.length > 8) 11 else 13,color,
+                                weight=if(label == R.string.tax_total) FontWeight.Bold else FontWeight.SemiBold,lines=2)
                             if(signed) Label(gainPercent(row.open?.percent),11,p.secondary)
                         }
                     }
@@ -124,11 +123,13 @@ internal fun TaxRow(ira: Boolean, row: Holding?, estimate: TaxEstimate?, scroll:
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun HoldingLots(store: MarketStore, account: InvestmentAccount, ticker: Ticker, row: Holding?,
+internal fun HoldingLots(app: MarketApplication, state: MarketState, ticker: Ticker, row: Holding?,
                          tax: TaxEstimate?, invert: Boolean, close: () -> Unit, edit: () -> Unit, chart: () -> Unit) {
     val ctx = LocalContext.current
     val p = LocalPalette.current
     val scope = rememberCoroutineScope()
+    val account = state.accounts.active
+    val store = app.store
     var pending by rememberSaveable { mutableStateOf<String?>(null) }
     var deleted by remember { mutableStateOf<Pair<Int,Lot>?>(null) }
     val lots = row?.lots.orEmpty()
@@ -137,6 +138,7 @@ internal fun HoldingLots(store: MarketStore, account: InvestmentAccount, ticker:
         Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal=16.dp)) {
             Row(verticalAlignment=Alignment.CenterVertically) {
                 Label(ticker.symbol+" · "+ctx.getString(R.string.tax_details),19,p.text,Modifier.weight(1f),FontWeight.Bold)
+                LotImport(app,state,ticker.symbol) { deleted=null }
                 TextButton(onClick=close) { Text(ctx.getString(R.string.action_done)) }
             }
             Label(account.title(ctx)+" · "+ctx.getString(R.string.pnl_col_avg_cost)+" "+

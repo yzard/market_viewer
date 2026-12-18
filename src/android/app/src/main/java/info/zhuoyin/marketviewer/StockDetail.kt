@@ -33,11 +33,11 @@ private fun deltaText(change: Double, base: Double) =
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun StockDetail(app: MarketApplication, state: MarketState, ticker: Ticker, quote: Quote?, invert: Boolean, origin: String?, back: () -> Unit) {
+fun StockDetail(app: MarketApplication, state: MarketState, ticker: Ticker, quote: Quote?, invert: Boolean, origin: String?, openPortfolio: (String) -> Unit, back: () -> Unit) {
     val ctx = androidx.compose.ui.platform.LocalContext.current
     val locale = LocalAppLocale.current
     val p = LocalPalette.current
-    val backLabel = ctx.getString(when (origin) { "Stocks" -> R.string.stocks; "PnL" -> R.string.pnl_title; else -> R.string.action_search })
+    val backLabel = ctx.getString(when (origin) { "Stocks" -> R.string.stocks; "Portfolio" -> R.string.portfolio; else -> R.string.action_search })
     val symbol = ticker.symbol
     var range by rememberSaveable { mutableStateOf(ChartRange.Day) }
     var request by remember { mutableIntStateOf(0) }
@@ -190,7 +190,13 @@ fun StockDetail(app: MarketApplication, state: MarketState, ticker: Ticker, quot
                                 previous = reg.previous,marketTime = reg.time,print = print)
                         } ?: quote
                         val currency = current?.currency?.takeIf(String::isNotBlank) ?: quote?.currency.orEmpty()
-                        PositionCard(app, state, ticker, positionQuote, schedule, currency, invert)
+                        val accounts = remember(state.allLots, state.accounts, symbol) {
+                            val held = state.allLots.filter { it.symbol == symbol }.map { it.accountId }.toSet()
+                            state.accounts.entries.filter { it.id in held || it.id == state.accounts.selected }
+                        }
+                        for (account in accounts) key(account.id) {
+                            PositionCard(app, state, account, ticker, positionQuote, schedule, currency, invert, openPortfolio)
+                        }
                         DetailNews(app,symbol,compact,request)
                         val sources = listOfNotNull(quote?.source ?: "Yahoo Finance",print?.source).distinct().joinToString(" · ")
                         val attribution = if (schedule?.session?.active == true) sources else ctx.getString(R.string.detail_footer_pull,sources)

@@ -10,6 +10,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.*
 import java.time.*
@@ -28,24 +29,26 @@ internal fun money(value: Double?, currency: String, signed: Boolean = false, di
 @Composable internal fun PositionCard(
     app: MarketApplication,
     state: MarketState,
+    account: InvestmentAccount,
     ticker: Ticker,
     quote: Quote?,
     market: MarketSchedule?,
     currency: String,
     invert: Boolean,
+    openPortfolio: (String) -> Unit,
 ) {
     val hidden = LocalPositionsHidden.current
     val ctx = LocalContext.current
     val locale = LocalAppLocale.current
     val p = LocalPalette.current
     val scope = rememberCoroutineScope()
-    val lots = remember(state.lots, ticker.symbol) { state.lots.filter { it.symbol == ticker.symbol } }
+    val lots = remember(state.allLots, ticker.symbol, account.id) { state.allLots.filter { it.symbol == ticker.symbol && it.accountId == account.id } }
     val pos = remember(lots) { if (lots.isEmpty()) null else lots.mergedPosition() }
     var editing by rememberSaveable(ticker.symbol) { mutableStateOf(false) }
     var expanded by rememberSaveable { mutableStateOf(false) }
     val shape = RoundedCornerShape(14.dp)
     if (!hidden && state.accounts.entries.size > 1) {
-        Label(state.accounts.active.title(ctx),13,p.secondary,Modifier.padding(top=8.dp))
+        Label(account.title(ctx)+" · "+ctx.getString(account.type.labelId),13,p.secondary,Modifier.padding(top=8.dp))
     }
     if (!hidden && pos == null) {
         Row(Modifier.fillMaxWidth().padding(top = 8.dp).height(44.dp).border(.5.dp,Color(p.divider),shape)
@@ -58,12 +61,15 @@ internal fun money(value: Double?, currency: String, signed: Boolean = false, di
         val result = if (hidden) null else returns(lots, quote, market)
         val format = locale.dateFormat("MMM d, yyyy")
         Column(Modifier.fillMaxWidth().padding(top = 12.dp).background(Color(p.surface),shape)
-            .border(.5.dp,Color(p.divider),shape).padding(14.dp),verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            .border(.5.dp,Color(p.divider),shape)
+            .then(if (hidden) Modifier else Modifier.testTag("positionCard_${account.id}")
+                .clickable(onClickLabel = ctx.getString(R.string.portfolio)) { openPortfolio(account.id) })
+            .padding(14.dp),verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Label(ctx.getString(R.string.pos_section_title),11,p.secondary,Modifier.weight(1f),FontWeight.SemiBold)
                 result?.basisSession?.let { Label(ctx.getString(R.string.pos_basis_extended,it.title(ctx)),10,it.tint(p)) }
                 if (hidden) Spacer(Modifier.height(16.dp + with(androidx.compose.ui.platform.LocalDensity.current) { 15.6.sp.toDp() }))
-                else Label(ctx.getString(R.string.pos_edit),13,p.accent,Modifier.clickable { editing = true }.padding(8.dp))
+                else Label(ctx.getString(R.string.portfolio)+" ›",13,p.accent,Modifier.padding(8.dp))
             }
             Label(ctx.getString(R.string.pos_metric_market_value),12,p.secondary)
             Label(if (hidden) MASK else money(result?.value,currency),22,p.text,weight = FontWeight.Bold)
@@ -100,7 +106,7 @@ internal fun money(value: Double?, currency: String, signed: Boolean = false, di
                     Label(ctx.getString(id,decimal(event.numerator),decimal(event.denominator),LocalDate.parse(event.date).format(format)),12,p.text,lines = 3)
                     if (expanded) {
                         SplitHistory(pos,currency)
-                        TextButton(onClick = { scope.launch { app.store.dismissSplit(ticker.symbol, event.id) } }) {
+                        TextButton(onClick = { scope.launch { app.store.dismissSplit(account.id, ticker.symbol, event.id) } }) {
                             Text(ctx.getString(R.string.pos_split_dismiss))
                         }
                     }
@@ -129,11 +135,12 @@ internal fun SymbolLotsSheet(app: MarketApplication, state: MarketState, ticker:
         Column(Modifier.fillMaxWidth().heightIn(max = 540.dp).navigationBarsPadding().imePadding()) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 Label("${ctx.getString(R.string.positions_title)} · ${ticker.symbol}", 18, p.text, Modifier.weight(1f), FontWeight.Bold)
-                TextButton(onClick = close) { Text(ctx.getString(R.string.action_done)) }
+                LotImport(app,state,ticker.symbol) {}
+                TextButton(onClick = close,modifier=Modifier.testTag("finishSymbolLots")) { Text(ctx.getString(R.string.action_done)) }
             }
             Label(state.accounts.active.title(ctx),13,p.secondary,Modifier.padding(horizontal=16.dp))
             Rule()
-            LotTable(app = app, state = state, fixedSymbol = ticker.symbol, modifier = Modifier.weight(1f, fill = false))
+            LotTable(app = app, state = state, estimate = null, importedId = null, fixedSymbol = ticker.symbol, modifier = Modifier.weight(1f, fill = false))
         }
     }
 }

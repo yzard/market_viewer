@@ -110,7 +110,9 @@ class Round8DeviceTest {
     private fun menu() = ui.onNodeWithContentDescription("More").performClick()
     private fun openEditor() {
         menu()
-        ui.onNodeWithText("Edit Positions").performClick()
+        ui.onNodeWithText("Portfolio").performClick()
+        ui.onNodeWithTag("editHoldings").performClick()
+        ui.onNodeWithTag("lotViewMode").performClick()
         ui.onNodeWithText("NVDA").performClick()
     }
     @Test fun smallWidgetRowOpensTheAppAndRefreshesTheWatchlist() {
@@ -165,7 +167,7 @@ class Round8DeviceTest {
             menu()
             ui.onNodeWithText("Refresh Now").assertDoesNotExist()
             shot("overflow")
-            ui.onNodeWithText("P&L").performClick()
+            ui.onNodeWithText("Portfolio").performClick()
             ui.onNodeWithText("No positions yet").assertIsDisplayed()
             shot("pnl-empty")
             runBlocking {
@@ -179,10 +181,11 @@ class Round8DeviceTest {
             ui.waitUntil(8000) { runBlocking { app.store.state.first().yearEnds.containsKey("VOO") } }
             shot("pnl-en")
             ui.onNodeWithText("VOO").performClick()
-            ui.onNodeWithContentDescription("Back to P&L").performClick()
+            ui.onNodeWithText("View chart").performClick()
+            ui.onNodeWithContentDescription("Back to Portfolio").performClick()
             ui.onNodeWithText("Total Value").assertIsDisplayed()
             resize(1100,760)
-            ui.onNodeWithContentDescription("Close P&L").assertExists()
+            ui.onNodeWithContentDescription("Close Portfolio").assertExists()
             shot("pnl-two-pane")
             resize(393,852)
             language(Language.Chinese)
@@ -191,7 +194,9 @@ class Round8DeviceTest {
             language(Language.English)
             device.pressBack()
             menu()
-            ui.onNodeWithText("Edit Positions").performClick()
+            ui.onNodeWithText("Portfolio").performClick()
+            ui.onNodeWithTag("editHoldings").performClick()
+            ui.onNodeWithTag("lotViewMode").performClick()
             val vooId = runBlocking { app.store.state.first().lots.single { it.symbol == "VOO" }.id }
             ui.onNodeWithTag("lotSymbol_$vooId").assertIsDisplayed()
             shot("edit-all-positions")
@@ -200,6 +205,7 @@ class Round8DeviceTest {
             val restored = runBlocking { app.store.state.first() }
             assertEquals(25.0,restored.positions.getValue("VOO").shares,0.0)
             assertNotNull(returns(restored.positions.getValue("VOO"),restored.snapshot.quotes["VOO"],null).unrealized)
+            device.pressBack()
             device.pressBack()
             ui.onNodeWithContentDescription("NVDA,",substring=true).performClick()
             ui.onNodeWithTag("tradeDayPager").performTouchInput { swipeRight() }
@@ -346,7 +352,9 @@ class Round8DeviceTest {
             runBlocking { app.store.position("NVDA") { Position(10.0,125.0,"2026-12-07") } }
             ActivityScenario.launch(MainActivity::class.java).use { scenario ->
                 menu()
-                ui.onNodeWithText("Edit Positions").performClick()
+                ui.onNodeWithText("Portfolio").performClick()
+                ui.onNodeWithTag("editHoldings").performClick()
+                ui.onNodeWithTag("lotViewMode").performClick()
                 val lotId = runBlocking { app.store.state.first().lots.single { it.symbol == "NVDA" }.id }
                 val field = ui.onNodeWithTag("lotCost_$lotId")
                 field.performClick()

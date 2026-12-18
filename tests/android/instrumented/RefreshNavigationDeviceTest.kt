@@ -250,13 +250,13 @@ class RefreshNavigationDeviceTest {
             val lang = if (zh) "zh" else "en"
             val viewport = if (width == 345) "cover" else "inner"
             val ctx = app.localized(if (zh) Language.Chinese else Language.English)
-            val pnlTitle = ctx.getString(R.string.pnl_title)
+            val pnlTitle = ctx.getString(R.string.portfolio)
             val stocksHeader = ctx.getString(R.string.stocks)
             val footnote = ctx.getString(R.string.pnl_footnote)
 
             ActivityScenario.launch(MainActivity::class.java).use {
                 ui.onNodeWithContentDescription(ctx.getString(R.string.action_more)).performClick()
-                ui.onNodeWithText(ctx.getString(R.string.menu_pnl)).performClick()
+                ui.onNodeWithText(ctx.getString(R.string.portfolio)).performClick()
                 node("pnlEditColumns").assertIsDisplayed()
 
                 val pnlList = ui.onNode(hasScrollAction() and hasAnyDescendant(hasTestTag("pnlEditColumns")))
@@ -297,10 +297,10 @@ class RefreshNavigationDeviceTest {
             val lang = if (zh) "zh" else "en"
             val viewport = if (width == 345) "cover" else "inner"
             val ctx = app.localized(if (zh) Language.Chinese else Language.English)
-            val pnlTitle = ctx.getString(R.string.pnl_title)
+            val pnlTitle = ctx.getString(R.string.portfolio)
             val eyebrow = ctx.getString(R.string.pnl_eyebrow, symbols.size)
             val footnote = ctx.getString(R.string.pnl_footnote)
-            val posTitle = ctx.getString(R.string.positions_title)
+            val posTitle = ctx.getString(R.string.edit_holdings)
 
             ActivityScenario.launch(MainActivity::class.java).use {
                 ui.waitForIdle()
@@ -308,12 +308,12 @@ class RefreshNavigationDeviceTest {
                 var detailEditCenter: Offset? = null
                 if (width == 1100) {
                     ui.onNode(hasText(ChartRange.Day.title(ctx)) and isSelected()).assertExists()
-                    detailEditCenter = ui.onAllNodesWithText(ctx.getString(R.string.pos_edit))
+                    detailEditCenter = ui.onAllNodesWithTag("positionCard_default")
                         .fetchSemanticsNodes().firstOrNull()?.boundsInRoot?.center
                 }
 
                 ui.onNodeWithContentDescription(ctx.getString(R.string.action_more)).performClick()
-                ui.onNodeWithText(ctx.getString(R.string.menu_pnl)).performClick()
+                ui.onNodeWithText(ctx.getString(R.string.portfolio)).performClick()
                 node("pnlEditColumns").assertIsDisplayed()
 
                 // 1. Tap title text
@@ -367,14 +367,16 @@ class RefreshNavigationDeviceTest {
             val lang = if (zh) "zh" else "en"
             val viewport = if (width == 345) "cover" else "inner"
             val ctx = app.localized(if (zh) Language.Chinese else Language.English)
-            val posTitle = ctx.getString(R.string.positions_title)
+            val posTitle = ctx.getString(R.string.edit_holdings)
             val stocksHeader = ctx.getString(R.string.stocks)
             val discardTitle = ctx.getString(R.string.lot_discard_title)
             val discardKeep = ctx.getString(R.string.lot_discard_keep)
 
             ActivityScenario.launch(MainActivity::class.java).use {
                 ui.onNodeWithContentDescription(ctx.getString(R.string.action_more)).performClick()
-                ui.onNodeWithText(ctx.getString(R.string.menu_edit_positions)).performClick()
+                ui.onNodeWithText(ctx.getString(R.string.portfolio)).performClick()
+                node("editHoldings").performClick()
+                node("lotViewMode").performClick()
                 node("lotHeader_symbol").assertIsDisplayed()
 
                 // Add a draft row through lotEntrySearch -> pick AMD
@@ -450,8 +452,9 @@ class RefreshNavigationDeviceTest {
             ActivityScenario.launch(MainActivity::class.java).use {
                 ui.onAllNodesWithText("NVDA").onFirst().performClick()
                 ui.waitForIdle()
-                val editLabel = ctx.getString(R.string.pos_edit)
-                ui.onNodeWithText(editLabel).performScrollTo().performClick()
+                ui.onNodeWithTag("positionCard_default").performScrollTo().performClick()
+                node("pnlScrollRow_NVDA").performScrollTo().performClick()
+                ui.onNodeWithText(ctx.getString(R.string.account_edit_lots)).performClick()
                 ui.waitForIdle()
                 ui.onNodeWithText(sheetTitle).assertIsDisplayed()
 

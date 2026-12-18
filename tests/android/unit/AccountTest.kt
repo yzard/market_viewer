@@ -85,11 +85,23 @@ class AccountTest {
         assertEquals(0.0,estimateTax(taxable.copy(type=AccountType.Roth),rows,2026)!!.total,0.001)
     }
 
+    @Test fun renamingAnyAccountPreservesIdentifiersAndTaxInputs() {
+        for (type in AccountType.entries) {
+            val original = InvestmentAccount("plan","Plan",type)
+            val book = requireNotNull(AccountBook().save(original))
+            val renamed = requireNotNull(book.save(original.copy(name="New name")))
+            assertEquals(original.copy(name="New name"),renamed.active)
+            assertEquals(2,renamed.entries.size)
+            assertNull(renamed.save(original.copy(name="  ")))
+        }
+    }
+
     @Test fun iraTaxesDistributionsNotGainsAndHandlesExceptions() {
         val account = InvestmentAccount(DEFAULT_ACCOUNT,"IRA",AccountType.IRA,age=59.5,withdrawal=12000.0,taxableIncome=48000.0)
         val rows = listOf(row(Lot("a","X",100.0,100.0,"2025-01-01")),row(Lot("b","Y",100.0,120.0,"2024-06-01")))
         val bill = estimateTax(account,rows,2026)!!
         assertEquals(2400.0,bill.total,0.0)
+        assertEquals(bill,estimateTax(account.copy(type=AccountType.Traditional401k),rows,2026))
         assertEquals(1200.0,bill.shares.getValue("a").iraTax,0.0)
         assertEquals(3600.0,estimateTax(account.copy(age=59.0),rows,2026)!!.total,0.0)
         assertEquals(2400.0,estimateTax(account.copy(age=59.0,earlyException=true),rows,2026)!!.total,0.0)

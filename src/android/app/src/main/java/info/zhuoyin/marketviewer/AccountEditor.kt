@@ -26,12 +26,13 @@ internal fun InvestmentAccount.title(context: Context) = name.ifBlank { context.
 internal val AccountType.labelId get() = when (this) {
     AccountType.Taxable -> R.string.account_taxable
     AccountType.IRA -> R.string.account_ira
+    AccountType.Traditional401k -> R.string.account_401k
     AccountType.Roth -> R.string.account_roth
 }
 
 internal val AccountType.noteId get() = when (this) {
     AccountType.Taxable -> R.string.tax_agi_note
-    AccountType.IRA -> R.string.tax_ira_note
+    AccountType.IRA, AccountType.Traditional401k -> R.string.tax_ira_note
     AccountType.Roth -> R.string.tax_roth_note
 }
 
@@ -69,7 +70,7 @@ internal fun AccountEditor(store: MarketStore, book: AccountBook, creating: Bool
     val p = LocalPalette.current
     val scope = rememberCoroutineScope()
     val old = remember { book.active.takeUnless { creating } }
-    val id = rememberSaveable { old?.id ?: UUID.randomUUID().toString() }
+    val id = old?.id ?: rememberSaveable { UUID.randomUUID().toString() }
     var name by rememberSaveable { mutableStateOf(old?.title(ctx).orEmpty()) }
     var type by rememberSaveable { mutableStateOf(old?.type ?: AccountType.Taxable) }
     var joint by rememberSaveable { mutableStateOf(old?.joint ?: false) }
@@ -85,13 +86,13 @@ internal fun AccountEditor(store: MarketStore, book: AccountBook, creating: Bool
     val fields = InvestmentAccount(id,name.trim(),type)
     val draft = when (type) {
         AccountType.Taxable -> fields.copy(joint=joint,agi=amount(agi))
-        AccountType.IRA -> fields.copy(joint=joint,age=amount(age)?.takeIf { it <= 120 },
+        AccountType.IRA, AccountType.Traditional401k -> fields.copy(joint=joint,age=amount(age)?.takeIf { it <= 120 },
             withdrawal=amount(withdrawal),taxableIncome=amount(income),earlyException=exception)
         AccountType.Roth -> fields
     }
     val invalid = when (type) {
         AccountType.Taxable -> agi.isNotBlank() && draft.agi == null
-        AccountType.IRA -> age.isNotBlank() && draft.age == null || income.isNotBlank() && draft.taxableIncome == null ||
+        AccountType.IRA, AccountType.Traditional401k -> age.isNotBlank() && draft.age == null || income.isNotBlank() && draft.taxableIncome == null ||
             withdrawal.isNotBlank() && draft.withdrawal == null
         AccountType.Roth -> false
     }
@@ -119,8 +120,13 @@ internal fun AccountEditor(store: MarketStore, book: AccountBook, creating: Bool
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 AccountField("accountName",R.string.account_name,name) { name=it.take(32); dirty=true }
-                if (creating) ChoiceRow(AccountType.entries.map { it.labelId }, type.ordinal) {
-                    type=AccountType.entries[it]; dirty=true
+                if (creating) {
+                    for (options in AccountType.entries.chunked(2)) {
+                        ChoiceRow(options.map { it.labelId }, options.indexOf(type)) {
+                            type = options[it]
+                            dirty = true
+                        }
+                    }
                 } else Label(ctx.getString(type.labelId),14,p.text,weight=FontWeight.Bold)
                 if (type != AccountType.Roth) {
                     Label(ctx.getString(R.string.tax_filing,year),12,p.secondary)
@@ -128,7 +134,7 @@ internal fun AccountEditor(store: MarketStore, book: AccountBook, creating: Bool
                 }
                 if (type == AccountType.Taxable) {
                     AccountField("accountAGI",R.string.tax_agi,agi) { agi=it; dirty=true }
-                } else if (type == AccountType.IRA) {
+                } else if (type.preTaxRetirement) {
                     AccountField("iraAge",R.string.tax_age,age) { age=it; dirty=true }
                     AccountField("iraAmount",R.string.tax_amount,withdrawal) { withdrawal=it; dirty=true }
                     AccountField("iraIncome",R.string.tax_income,income) { income=it; dirty=true }
@@ -139,7 +145,7 @@ internal fun AccountEditor(store: MarketStore, book: AccountBook, creating: Bool
                 }
                 Label(ctx.getString(type.noteId),12,p.secondary,lines=8)
                 if (preview != null && type != AccountType.Roth) {
-                    val ira = type == AccountType.IRA
+                    val ira = type.preTaxRetirement
                     TaxPair(if (ira) R.string.tax_income_due else R.string.tax_st,preview.ordinaryTax)
                     TaxPair(if (ira) R.string.tax_extra else R.string.tax_lt,if (ira) preview.additionalTax else preview.capitalTax)
                     Rule()

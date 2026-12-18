@@ -1,17 +1,27 @@
-# Accounts and P&L
+# Portfolio
 
-- The first account is **Personal** (个人投资), a taxable account. A missing account ID on a stored lot resolves to `default`. Opening P&L does not rewrite existing v2 lots. Older v1 positions use the existing conversion.
-- The selected account persists across launches. P&L, Edit Positions and the stock detail card use its lots. The watchlist, quote cache and split feed are shared.
-- On a phone, use the account strip. On the inner screen, use the account list on the left. Tap **+** to create an account. The gear edits its name and tax inputs. The type is fixed at creation.
+- The first account is **Personal** (个人投资), a taxable account. A missing account ID on a stored lot resolves to `default`. Opening Portfolio does not rewrite existing v2 lots. Older v1 positions use the existing conversion.
+- The selected account persists across launches. The watchlist uses the active account. Stock detail shows a card for each account holding the symbol. Tapping a card opens Portfolio with that account selected. The watchlist, quote cache and split feed are shared.
+- On a phone, use the account strip. On the inner screen, use the account list on the left. The arrow at its bottom collapses or restores the list. Tap **+** to create an account. Tap the selected account again or use the gear to edit its name and tax inputs. Every account can be renamed, including Personal. Lot ownership uses stable IDs. The type is fixed at creation.
+- Open **Portfolio** (持仓) from the watchlist menu. The pencil opens an editor for the selected account over the existing view. **Done** and Back return to the same account and scroll position. Incomplete purchases require confirmation before discard.
+- The chevron at the right edge of the symbol column expands individual lots in Portfolio and Edit Positions. Expanded lots stay with their stock during sorting and switching between P&L and estimated tax. Account totals count only the parent rows.
 - Tap a holding to review individual purchases. Deleting a lot removes that record only. Undo restores it to its account. Edit opens the lot editor.
 - The eye hides account identities, tax inputs, symbols and balances. Editors and lot details are protected from screen capture.
+
+## Schwab Lot Details
+
+- In the account editor, tap a stock to manage its purchases. Use the right chevron to expand numbered lots in place. The single-stock editor shows the ticker once in its title. **All lots** keeps tickers visible when purchases from multiple stocks are mixed.
+- Use the upload arrow in Portfolio, Edit Positions, Lot Details or the single-symbol editor. Android opens the system file picker. The app reads one UTF-8 CSV locally. Only the ticker goes to the normal quote service.
+- The Schwab title supplies the symbol and reporting date. Required columns are Open Date, Quantity, Cost/Share and Cost Basis. The Total row must reconcile both shares and cost. The file limit is 1 MiB and 5,000 purchases.
+- A new symbol imports immediately. For an existing holding, review the account, date, number of lots, shares and cost before replacing it. Cancel preserves every record. The app rejects a different symbol in a single-stock editor, stale confirmations and incomplete files.
+- Each purchase keeps its acquisition date, even if other lots share it. The report date sets the split adjustment baseline. The importer ignores Price and Market Value. The app uses its own quotes for valuation, gains and estimated taxes. The taxable account uses each lot’s cost basis and holding period. **Total Tax** adds the allocated short-term and long-term amounts for the stock.
 
 ## Estimate assumptions
 
 Each account models a separate scenario. Summing estimates across accounts may give a different result from a joint calculation. Only priced USD holdings participate. Missing inputs or unsupported tax years leave estimates unavailable.
 
 - **Taxable** assumes a sale at current marks. Enter AGI before this sale, treated as ordinary income. The model applies the basic standard deduction. It nets losses within the account and allocates short- and long-term taxes to profitable lots by gain. Holding for more than one year qualifies as long term. See [IRS Topic 409](https://www.irs.gov/taxtopics/tc409).
-- **Traditional IRA** assumes pre-tax funds. Enter age at withdrawal, planned distribution and taxable income before the distribution. The estimate caps the distribution at priced value, allocates it by market value and includes a possible early withdrawal tax. See [IRS Topic 557](https://www.irs.gov/taxtopics/tc557).
+- **Traditional IRA and 401(k)** assume pre-tax funds. Enter age at withdrawal, planned distribution and taxable income before the distribution. The estimate caps the distribution at priced value, allocates it by market value and includes a possible early withdrawal tax. The estimate uses the same simplified withdrawal model for both. Check the exception option if a plan-specific exception applies. See [IRS Topic 557](https://www.irs.gov/taxtopics/tc557) and [Topic 558](https://www.irs.gov/taxtopics/tc558).
 - **Roth / Tax Free** assumes qualified tax-free withdrawals.
 
 The model uses US federal single and married filing jointly schedules for [2026](https://www.irs.gov/irb/2025-45_IRB) and [2027](https://www.irs.gov/pub/irs-drop/rp-26-35.pdf). It excludes state tax, NIIT, credits, other capital gains, loss carryovers and tax savings on a net loss.
