@@ -80,6 +80,7 @@ internal fun TaxSwitcher(show: Boolean, change: (Boolean) -> Unit) {
 @Composable
 internal fun TaxRow(ira: Boolean, line: PortfolioLine?, estimate: TaxEstimate?, scroll: ScrollState, invert: Boolean,
                     toggle: () -> Unit, open: () -> Unit) {
+    val isLot = line?.isLot == true
     val row = line?.holding
     val ctx = LocalContext.current
     val p = LocalPalette.current
@@ -89,7 +90,7 @@ internal fun TaxRow(ira: Boolean, line: PortfolioLine?, estimate: TaxEstimate?, 
     val values = if (ira) listOf(row?.mark?.value,allocation?.withdrawal,allocation?.iraTax)
         else listOf(row?.open?.amount,allocation?.short,allocation?.long,allocation?.total)
     val press = if (line == null) Modifier else Modifier.testTag("taxRow_${line.key}").clickable(onClick=open)
-    BoxWithConstraints(Modifier.fillMaxWidth().background(Color(p.canvas)).then(press).padding(horizontal=14.dp)) {
+    BoxWithConstraints(Modifier.fillMaxWidth().background(Color(if (isLot) p.lotBackground else p.canvas)).then(press).padding(horizontal=14.dp)) {
         val textScale = androidx.compose.ui.platform.LocalDensity.current.fontScale.coerceAtLeast(1f)
         val first = (maxWidth * .23f).coerceIn(76.dp,120.dp)
         val width = ((maxWidth - first)/labels.size).coerceAtLeast(68.dp * textScale)
@@ -102,21 +103,29 @@ internal fun TaxRow(ira: Boolean, line: PortfolioLine?, estimate: TaxEstimate?, 
                 labels.forEachIndexed { index,label ->
                     val value = values[index]
                     val signed = index==0 && !ira
-                    val color = if(signed && value != null) p.market(value,invert).stroke else p.text
+                    val color = when {
+                        signed && value != null -> p.market(value,invert).stroke
+                        isLot -> p.lotValue
+                        else -> p.text
+                    }
                     Column(Modifier.width(width).padding(start=3.dp),horizontalAlignment=Alignment.End) {
                         if (row == null) Label(ctx.getString(label),if(width < 76.dp) 11 else 12,p.secondary,lines=2)
                         else {
                             val formatted = money(value,if(index==0) row.currency else "USD",signed)
                             Label(formatted,if(width < 80.dp && formatted.length > 8) 11 else 13,color,
-                                weight=if(label == R.string.tax_total) FontWeight.Bold else FontWeight.SemiBold,lines=2)
-                            if(signed) Label(gainPercent(row.open?.percent),11,p.secondary)
+                                weight = when {
+                                    isLot -> FontWeight.Medium
+                                    label == R.string.tax_total -> FontWeight.Bold
+                                    else -> FontWeight.SemiBold
+                                }, lines=2)
+                            if(signed) Label(gainPercent(row.open?.percent),11,if (isLot) p.lotCaption else p.secondary)
                         }
                     }
                 }
             }
         }
     }
-    Rule()
+    HoldingRule(isLot)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

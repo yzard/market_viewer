@@ -20,7 +20,7 @@ class SchwabLotsTest {
         02/29/2024,0.5,99,2,1
         Total,"1,000.5",--,--,"1,235.56"
     """.trimIndent()
-    private fun parse(csv: String) = readSchwabLots(csv.byteInputStream(),DEFAULT_ACCOUNT,today)
+    private fun parse(csv: String) = readLotBatch(csv.byteInputStream(),DEFAULT_ACCOUNT,today)
 
     @Test fun preservesRowsBasisAndSplitCutoff() {
         val batch = parse("\uFEFF"+sample.replace("\n","\r\n"))
@@ -74,7 +74,40 @@ class SchwabLotsTest {
         }
     }
 
-    @Test fun atomicReplaceRejectsStaleConfirmationAndPreservesOtherAccounts() = runBlocking {
+    private val fidelity = """
+        XYZ (EXAMPLE COMPANY)
+        Individual (XXXX)
+
+        Acquired,Term,Current value,Quantity,Average cost basis,Cost basis total
+        03/10/2025,Long,--,3,1.23,3.70
+        03/10/2025,Long,--,3,1.23,3.70
+
+        The data and information in this spreadsheet is provided for reference.
+        Brokerage services are provided by Fidelity Brokerage Services.
+        Date downloaded Dec-18-2026 8:50 a.m ET
+    """.trimIndent()
+
+    @Test fun fidelityPreservesIdenticalPurchasesAndFlagsOverlapAcrossReports() {
+        val batch = parse(fidelity)
+        assertEquals("XYZ", batch.symbol)
+        assertEquals(today, batch.asOf)
+        assertEquals(2, batch.lots.distinctBy(Lot::id).size)
+        assertEquals("2025-03-10", batch.lots.first().date)
+        assertEquals("2026-12-18", batch.lots.first().basisDate)
+        assertEquals(7.4, batch.lots.mergedPosition().totalCost, 0.001)
+        assertTrue(batch.overlaps(parse(fidelity.replace("Dec-18", "Dec-17")).lots))
+        assertFalse(batch.overlaps(parse(sample).lots))
+    }
+
+    @Test fun rejectsIncompleteOrInvalidFidelityReports() {
+        for (bad in listOf(fidelity.substringBefore("Date downloaded"), fidelity.replace("Dec-18","Dec-19"),
+            fidelity.replace("03/10/2025","02/30/2025"), fidelity.replace("3.70","--"),
+            fidelity.replace("Cost basis total","Current value"), fidelity.replace("XYZ (","=XYZ ("))) {
+            assertThrows(InvalidLotFile::class.java) { parse(bad) }
+        }
+    }
+
+    @Test fun atomicAppendRejectsStaleConfirmationAndPreservesOtherAccounts() = runBlocking {
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
         try {
             val data = PreferenceDataStoreFactory.create(scope=scope) { temp.root.resolve("lots.preferences_pb") }
@@ -89,10 +122,14 @@ class SchwabLotsTest {
             store.addLot(same)
             assertFalse(store.importLots(DEFAULT_ACCOUNT,batch,batch.lots))
             store.selectAccount(DEFAULT_ACCOUNT)
-            val new = parse(sample)
+            assertFalse(store.importLots(DEFAULT_ACCOUNT, batch, batch.lots))
+            val new = parse(fidelity)
             assertTrue(store.importLots(DEFAULT_ACCOUNT,new,batch.lots))
             assertFalse(store.importLots(DEFAULT_ACCOUNT,batch,batch.lots))
-            assertEquals(listOf(other)+new.lots+same,store.state.first().allLots)
+            assertEquals(listOf(other)+batch.lots+same+new.lots,store.state.first().allLots)
+            val merged = store.state.first().lots.filter { it.symbol == "XYZ" }.mergedPosition()
+            assertEquals(1006.5, merged.shares, 0.001)
+            assertEquals(1242.96, merged.totalCost, 0.001)
         } finally { scope.cancel() }
     }
 }

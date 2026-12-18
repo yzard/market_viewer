@@ -1,14 +1,15 @@
 <resources>
     <string name="csv_lots_date">Lots / Date</string>
-    <string name="csv_import">Import Schwab Lot Details CSV</string>
-    <string name="csv_replace_title">Replace %1$s lots?</string>
-    <string name="csv_replace_body">%1$s · Existing lots %2$d\nSchwab · %3$s\n\nNew lots %4$d · Shares %5$s\nCost basis %6$s\n\nThis replaces all lots for this symbol in this account, including manual edits.</string>
-    <string name="csv_replace">Replace lots</string>
-    <string name="csv_success">%1$s · %2$s\nImported lots: %3$d</string>
+    <string name="csv_import">Import Schwab or Fidelity tax lots CSV</string>
+    <string name="csv_append_title">Append %1$s lots?</string>
+    <string name="csv_append_body">%1$s · Report date %3$s\n\nExisting lots · %2$d\nNew lots · %4$d\nAdditional shares · %5$s\nAdditional cost basis · %6$s\n\nTotal lots after import · %7$d\nAll existing lots will be kept.</string>
+    <string name="csv_append">Append lots</string>
+    <string name="csv_overlap">Some purchases match existing lots by date, shares and cost basis. Continuing will count them again.</string>
+    <string name="csv_success">%1$s · %2$s\nLots added · %3$d</string>
     <string name="csv_changed">Account or holdings changed. Select the file again.</string>
     <string name="csv_mismatch">The file contains %1$s. Select a file for %2$s.</string>
-    <string name="csv_invalid_line">Check row %1$d in the Schwab Lot Details CSV. No changes saved.</string>
-    <string name="csv_invalid">Choose a complete Schwab Lot Details CSV including Total, up to 1 MB.</string>
+    <string name="csv_invalid_line">Check row %1$d in the CSV. No changes saved.</string>
+    <string name="csv_invalid">Choose a complete Schwab Lot Details or Fidelity Tax Lots CSV up to 1 MB.</string>
     <string name="csv_io">Cannot read or save this file. Check access and try again.</string>
     <string name="csv_all">All lots</string>
     <string name="csv_by_symbol">By symbol</string>

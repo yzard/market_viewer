@@ -5,15 +5,17 @@
 - On a phone, use the account strip. On the inner screen, use the account list on the left. The arrow at its bottom collapses or restores the list. Tap **+** to create an account. The bottom-left close button returns to the previous screen even when the account list is collapsed. Every account can be renamed, including Personal. Lot ownership uses stable IDs. The type is fixed at creation.
 - Open **Portfolio** (持仓) from the watchlist menu. The pencil opens the selected account’s editor. Use **Account settings** for the name and tax inputs, and **Edit Columns** beside the Holdings heading in the P&L view for table preferences. **Done** and Back return to the same account and scroll position. Incomplete purchases require confirmation before discard.
 - The chevron at the right edge of the symbol column expands individual lots in Portfolio and Edit Positions. Expanded lots stay with their stock during sorting and switching between P&L and estimated tax. Account totals count only the parent rows.
+- In P&L, estimated tax and Edit Positions, summary rows use the canvas color. Expanded purchases use a grouped gray background, indigo numbered labels and inset separators. The gain and loss colors still reflect the selected market convention.
 - Tap a holding to review individual purchases. Deleting a lot removes that record only. Undo restores it to its account. Edit opens the lot editor.
 - The eye hides account identities, tax inputs, symbols and balances. Editors and lot details are protected from screen capture.
 
-## Schwab Lot Details
+## Schwab and Fidelity tax lots
 
 - In the account editor, tap a stock to manage its purchases. Use the right chevron to expand numbered lots in place. The single-stock editor shows the ticker once in its title. **All lots** keeps tickers visible when purchases from multiple stocks are mixed.
 - Use the upload arrow in Edit Positions or its single-symbol editor. Android opens the system file picker. The app reads one UTF-8 CSV locally. Only the ticker goes to the normal quote service.
 - The Schwab title supplies the symbol and reporting date. Required columns are Open Date, Quantity, Cost/Share and Cost Basis. The Total row must reconcile both shares and cost. The file limit is 1 MiB and 5,000 purchases.
-- A new symbol imports immediately. For an existing holding, review the account, date, number of lots, shares and cost before replacing it. Cancel preserves every record. The app rejects a different symbol in a single-stock editor, stale confirmations and incomplete files.
+- Fidelity Tax Lots uses the symbol from the title, the download date from the footer and the Acquired, Quantity, Average cost basis and Cost basis total columns.
+- A new symbol imports immediately. For an existing holding, review the account, date, shares, cost and batch counts before appending. All existing purchases and manual edits stay intact. A matching purchase date, share count and total cost trigger a warning. Confirming adds every row, including matches. Cancel preserves every record. The app rejects a different symbol in a single-stock editor, stale confirmations and incomplete files.
 - Each purchase keeps its acquisition date, even if other lots share it. The report date sets the split adjustment baseline. The importer ignores Price and Market Value. The app uses its own quotes for valuation, gains and estimated taxes. The taxable account uses each lot’s cost basis and holding period. **Total Tax** adds the allocated short-term and long-term amounts for the stock.
 
 ## Estimate assumptions

@@ -96,7 +96,7 @@ class MarketStore(
     }
 
     // Compare against the reviewed snapshot inside the same transaction as the replacement.
-    internal suspend fun importLots(accountId: String, batch: SchwabLots, expected: List<Lot>): Boolean {
+    internal suspend fun importLots(accountId: String, batch: LotBatch, expected: List<Lot>): Boolean {
         require(batch.lots.isNotEmpty() && batch.lots.all { it.symbol == batch.symbol && it.accountId == accountId })
         var applied = false
         data.edit { prefs ->
@@ -105,10 +105,9 @@ class MarketStore(
             val book = if (raw == null) prefs.lotBook() else decodeLots(raw) ?: return@edit
             fun matches(lot: Lot) = lot.accountId == accountId && lot.symbol == batch.symbol
             if (book.lots.filter(::matches) != expected) return@edit
-            val index = book.lots.indexOfFirst(::matches)
-            val updated = book.lots.filterNot(::matches).toMutableList()
-            updated.addAll(if (index < 0) updated.size else index, batch.lots)
-            prefs.writeLots(book.copy(lots = updated))
+            val ids = book.lots.mapTo(mutableSetOf(), Lot::id)
+            if (batch.lots.any { !ids.add(it.id) }) return@edit
+            prefs.writeLots(book.copy(lots = book.lots + batch.lots))
             applied = true
         }
         return applied

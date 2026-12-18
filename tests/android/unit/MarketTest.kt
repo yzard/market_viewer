@@ -2,6 +2,7 @@ package info.zhuoyin.marketviewer
 
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import java.io.File
+import kotlin.math.pow
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.first
 import org.junit.Assert.*
@@ -118,6 +119,28 @@ class MarketTest {
         assertEquals("0.00%", formatChange(0.0, true))
         assertEquals("-2.00", formatChange(-2.0, false))
     }
+    @Test fun lotDetailsHaveDistinctSurfacesAndReadableText() {
+        fun luminance(color: Int): Double {
+            fun channel(shift: Int): Double {
+                val value = (color ushr shift and 255) / 255.0
+                return if (value <= 0.04045) value / 12.92 else ((value + 0.055) / 1.055).pow(2.4)
+            }
+            return 0.2126 * channel(16) + 0.7152 * channel(8) + 0.0722 * channel(0)
+        }
+        fun contrast(first: Int, second: Int): Double {
+            val a = luminance(first)
+            val b = luminance(second)
+            return (maxOf(a,b) + 0.05) / (minOf(a,b) + 0.05)
+        }
+        for (dark in listOf(false,true)) {
+            val p = Palette(dark)
+            assertTrue(contrast(p.canvas, p.lotBackground) >= 1.1)
+            assertTrue(contrast(p.lotBadgeText, p.lotBadge) >= 4.5)
+            assertTrue(contrast(p.lotValue, p.lotBackground) >= 4.5)
+            assertTrue(contrast(p.lotCaption, p.lotBackground) >= 4.5)
+        }
+    }
+
     @Test fun invertSwapsGainAndLossButKeepsNeutral() {
         for (dark in listOf(false,true)) {
             val palette = Palette(dark)

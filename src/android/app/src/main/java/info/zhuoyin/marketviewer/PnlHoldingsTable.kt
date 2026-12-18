@@ -81,17 +81,18 @@ internal fun PnlHoldingRow(layout: PnlLayout, line: PortfolioLine, invert: Boole
                            waitingYear: Boolean, toggle: () -> Unit, open: () -> Unit) {
     val h = line.holding
     val key = line.key
-    Column {
+    val p = LocalPalette.current
+    Column(Modifier.background(Color(if (line.isLot) p.lotBackground else p.canvas))) {
         TableStrip(layout, Modifier.testTag("pnlScrollRow_$key").clickable(onClick = open)) { col ->
             Box(Modifier.width(layout.width(col)).heightIn(min = 48.dp).testTag("pnlCell_${key}_${col.id}")
                 .padding(horizontal = if (col.locked) 0.dp else 8.dp, vertical = 4.dp),
                 contentAlignment = if (col.locked) Alignment.CenterStart else Alignment.CenterEnd) {
                 if (col.locked) Box(Modifier.padding(start=6.dp)) {
                     PortfolioSymbol(line,false,toggle)
-                } else HoldingCell(col, h, invert, busy && h.mark.mark == null, waitingYear && h.ytd == null)
+                } else HoldingCell(col, line, invert, busy && h.mark.mark == null, waitingYear && h.ytd == null)
             }
         }
-        Rule()
+        HoldingRule(line.isLot)
     }
 }
 

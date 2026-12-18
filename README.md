@@ -8,7 +8,7 @@ Track stocks, ETFs, and portfolio returns on Android phones and foldables.
 - Hold and drag across a chart to inspect price and volume.
 - Long-press a watchlist row to reorder. Swipe left to remove it.
 - Open [Portfolio](docs/design/account-pnl.md) to manage accounts, edit lots and estimate federal taxes.
-- Import Schwab Lot Details CSV files from the holdings editor.
+- Append Schwab or Fidelity tax lots from CSV in the holdings editor.
 - Tap the eye to hide holdings before taking a screenshot.
 - Switch between English and Simplified Chinese.
 

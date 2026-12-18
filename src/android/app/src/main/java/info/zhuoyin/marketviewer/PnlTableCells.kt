@@ -117,8 +117,10 @@ internal fun FitText(
 }
 
 @Composable
-internal fun HoldingCell(col: PnlColumn, h: Holding, invert: Boolean, loading: Boolean, waitingYear: Boolean) {
+internal fun HoldingCell(col: PnlColumn, line: PortfolioLine, invert: Boolean, loading: Boolean, waitingYear: Boolean) {
+    val h = line.holding
     val p = LocalPalette.current
+    val caption = if (line.isLot) p.lotCaption else p.secondary
     val locale = LocalAppLocale.current
     val ctx = LocalContext.current
     if (col == PnlColumn.OPEN_DATE) {
@@ -131,7 +133,7 @@ internal fun HoldingCell(col: PnlColumn, h: Holding, invert: Boolean, loading: B
             else -> openDateSpoken(d, chinese)
         }
         FitText(texts, base = 13f, FontWeight.Medium,
-            color = if (h.openDate == null) p.market(null, false).stroke else p.secondary, spoken)
+            color = if (h.openDate == null) p.market(null, false).stroke else caption, spoken)
         return
     }
     val raw = col.number(h)
@@ -148,11 +150,11 @@ internal fun HoldingCell(col: PnlColumn, h: Holding, invert: Boolean, loading: B
     }
     val color = when {
         raw == null -> p.market(null, invert).stroke
-        col == PnlColumn.MARKET_VALUE -> p.text
-        gain == null || gain.amount == 0.0 -> p.secondary
+        col == PnlColumn.MARKET_VALUE -> if (line.isLot) p.lotValue else p.text
+        gain == null || gain.amount == 0.0 -> caption
         else -> p.market(gain.amount, invert).stroke
     }
-    val bold = col.ordinal >= PnlColumn.MARKET_VALUE.ordinal
+    val bold = !line.isLot && col.ordinal >= PnlColumn.MARKET_VALUE.ordinal
     val base = if (bold && col !in listOf(PnlColumn.TODAY_PCT, PnlColumn.YTD_PCT, PnlColumn.OPEN_PCT)) 13.5f else 13f
     val direction = when {
         raw == null || gain == null || gain.amount == 0.0 -> ""

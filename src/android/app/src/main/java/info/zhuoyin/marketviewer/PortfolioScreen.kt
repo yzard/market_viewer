@@ -394,7 +394,27 @@ internal fun MaskedLots() {
 }
 
 internal data class PortfolioLine(val holding: Holding, val number: Int, val expanded: Boolean) {
-    val key get() = if (number == 0) holding.ticker.symbol else "lot_${holding.lots.single().id}"
+    val isLot get() = number > 0
+    val key get() = if (!isLot) holding.ticker.symbol else "lot_${holding.lots.single().id}"
+}
+
+@Composable
+internal fun LotBadge(number: Int) {
+    val p = LocalPalette.current
+    Box(Modifier.background(Color(p.lotBadge), RoundedCornerShape(6.dp))
+        .widthIn(min = 32.dp).heightIn(min = 20.dp).padding(horizontal = 6.dp),
+        contentAlignment = Alignment.Center) {
+        Label("#$number", 12, p.lotBadgeText, weight = FontWeight.SemiBold)
+    }
+}
+
+@Composable
+internal fun HoldingRule(isLot: Boolean) {
+    if (isLot) {
+        val p = LocalPalette.current
+        HorizontalDivider(Modifier.background(Color(p.lotBackground)).padding(start = 20.dp),
+            thickness = .5.dp, color = Color(p.lotDivider))
+    } else Rule()
 }
 
 @Composable
@@ -419,16 +439,19 @@ internal fun PortfolioSymbol(line: PortfolioLine, tax: Boolean, toggle: () -> Un
     val row = line.holding
     val symbol = row.ticker.symbol
     Column(Modifier.fillMaxWidth()) {
-        if (line.number == 0) {
+        if (!line.isLot) {
             ExpandableSymbol(symbol,line.expanded,"expandHolding_$symbol",toggle)
             if (tax) Label(ctx.resources.getQuantityString(R.plurals.tax_lot_count,row.lots.size,
                 decimal(row.position.shares),row.lots.size),11,p.secondary,lines=2)
         } else {
             val lot = row.lots.single()
-            Label("#${line.number}",12,p.accent,weight=FontWeight.SemiBold)
-            FitText(listOf(lot.date),11f,FontWeight.Medium,p.secondary,align=TextAlign.Start)
-            if (tax) Label(ctx.getString(R.string.tax_basis,decimal(lot.shares),money(lot.unitCost,row.currency)),
-                11,p.secondary,lines=2)
+            Column(Modifier.padding(start = 4.dp, top = 2.dp, bottom = 2.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                LotBadge(line.number)
+                FitText(listOf(lot.date), 11f, FontWeight.Medium, p.lotCaption, align = TextAlign.Start)
+                if (tax) Label(ctx.getString(R.string.tax_basis,decimal(lot.shares),money(lot.unitCost,row.currency)),
+                    11,p.lotCaption,lines=2)
+            }
         }
     }
 }

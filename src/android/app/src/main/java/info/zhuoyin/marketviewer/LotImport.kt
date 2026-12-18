@@ -25,7 +25,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-private data class Replacement(val batch: SchwabLots, val previous: List<Lot>)
+private data class ImportReview(val batch: LotBatch, val previous: List<Lot>)
 
 @Composable
 internal fun LotImport(app: MarketApplication, state: MarketState, symbol: String?, imported: (String) -> Unit) {
@@ -36,12 +36,12 @@ internal fun LotImport(app: MarketApplication, state: MarketState, symbol: Strin
     val account = state.accounts.active
     var target by rememberSaveable { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
-    var pending by remember { mutableStateOf<Replacement?>(null) }
+    var pending by remember(account.id, symbol) { mutableStateOf<ImportReview?>(null) }
     var message by remember { mutableStateOf<String?>(null) }
 
-    suspend fun applyBatch(replacement: Replacement) {
-        val batch = replacement.batch
-        if (!app.store.importLots(account.id, batch, replacement.previous)) {
+    suspend fun applyBatch(review: ImportReview) {
+        val batch = review.batch
+        if (!app.store.importLots(account.id, batch, review.previous)) {
             message = ctx.getString(R.string.csv_changed)
             return
         }
@@ -77,14 +77,14 @@ internal fun LotImport(app: MarketApplication, state: MarketState, symbol: Strin
         runImport {
             val batch = withContext(Dispatchers.IO) {
                 val stream = ctx.contentResolver.openInputStream(uri) ?: throw IOException()
-                stream.use { readSchwabLots(it,account.id,LocalDate.now(app.clock.withZone(eastern))) }
+                stream.use { readLotBatch(it,account.id,LocalDate.now(app.clock.withZone(eastern))) }
             }
             if (symbol != null && symbol != batch.symbol) {
                 message = ctx.getString(R.string.csv_mismatch, batch.symbol, symbol)
                 return@runImport
             }
-            val replacement = Replacement(batch,state.lots.filter { it.symbol == batch.symbol })
-            if (replacement.previous.isEmpty()) applyBatch(replacement) else pending = replacement
+            val review = ImportReview(batch,state.lots.filter { it.symbol == batch.symbol })
+            if (review.previous.isEmpty()) applyBatch(review) else pending = review
         }
     }
     val tint = Color(LocalPalette.current.accent)
@@ -109,11 +109,16 @@ internal fun LotImport(app: MarketApplication, state: MarketState, symbol: Strin
     pending?.let { review ->
         val batch = review.batch
         AlertDialog(properties=secure,onDismissRequest={ pending=null },
-            title={ Text(ctx.getString(R.string.csv_replace_title,batch.symbol)) },
-            text={ Text(ctx.getString(R.string.csv_replace_body, account.title(ctx), review.previous.size,
-                batch.asOf.toString(), batch.lots.size, decimal(batch.lots.sumOf { java.math.BigDecimal.valueOf(it.shares) }.toDouble()),money(batch.lots.sumOf(Lot::totalCost),"USD"))) },
+            title={ Text(ctx.getString(R.string.csv_append_title,batch.symbol)) },
+            text={
+                val summary = ctx.getString(R.string.csv_append_body, account.title(ctx), review.previous.size,
+                    batch.asOf.toString(), batch.lots.size, decimal(batch.lots.sumOf { java.math.BigDecimal.valueOf(it.shares) }.toDouble()),
+                    money(batch.lots.sumOf(Lot::totalCost),"USD"), review.previous.size + batch.lots.size)
+                val overlap = remember(review) { batch.overlaps(review.previous) }
+                Text(if (overlap) summary + "\n\n" + ctx.getString(R.string.csv_overlap) else summary)
+            },
             confirmButton={ TextButton(onClick={ pending=null; runImport { applyBatch(review) } },
-                modifier=Modifier.testTag("replaceLots")) { Text(ctx.getString(R.string.csv_replace)) } },
+                modifier=Modifier.testTag("appendLots")) { Text(ctx.getString(R.string.csv_append)) } },
             dismissButton={ TextButton(onClick={ pending=null }) { Text(ctx.getString(R.string.action_cancel)) } })
     }
     message?.let { text ->

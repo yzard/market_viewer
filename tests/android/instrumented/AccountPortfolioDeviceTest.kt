@@ -1,5 +1,8 @@
 package info.zhuoyin.marketviewer
 
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.datastore.preferences.core.edit
@@ -25,7 +28,19 @@ class AccountPortfolioDeviceTest {
     private fun text(label: String) = ui.onNodeWithText(label).performClick()
     private fun enter(tag: String, value: String) = ui.onNodeWithTag(tag).performScrollTo().performTextReplacement(value)
 
+    private fun checkLotBadge(row: String, theme: Theme) {
+        val badge = ui.onNode(hasText("#1") and hasAnyAncestor(hasTestTag(row)), useUnmergedTree = true)
+        val layouts = mutableListOf<TextLayoutResult>()
+        badge.assertIsDisplayed().performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+        val result = layouts.single()
+        assertFalse("$row truncated", result.isLineEllipsized(0))
+        assertTrue("$row clipped", result.getLineRight(0) <= result.size.width + 1f)
+        assertFalse(result.didOverflowHeight)
+        assertEquals(Color(Palette(theme == Theme.Dark).lotBadgeText), result.layoutInput.style.color)
+    }
+
     @Test fun accountSwitchTaxEditingPrivacyAndLotUndo() {
+        val theme = if (InstrumentationRegistry.getArguments().getString("lotTheme") == "light") Theme.Light else Theme.Dark
         assumeTrue(UiDevice.getInstance(inst).executeShellCommand("getprop ro.kernel.qemu").trim() == "1")
         val saved = runBlocking { app.marketPreferences.data.first() }
         val clock = app.clock
@@ -52,7 +67,7 @@ class AccountPortfolioDeviceTest {
             }
             runBlocking {
                 app.marketPreferences.edit { it.clear() }
-                app.store.changeSettings { it.copy(language=Language.English,theme=Theme.Dark,interval=Interval.Manual) }
+                app.store.changeSettings { it.copy(language=Language.English,theme=theme,interval=Interval.Manual) }
                 app.store.editList { tickers }
                 app.store.addLot(Lot("long","NVDA",80.0,86.0,"2024-05-16"))
                 app.store.addLot(Lot("short","NVDA",60.0,98.0,"2026-03-09"))
@@ -89,7 +104,7 @@ class AccountPortfolioDeviceTest {
                 click("expand_NVDA")
                 ui.onNodeWithTag("lotRow_long").assertExists()
                 ui.onNodeWithTag("lotRow_short").assertExists()
-                ui.onNodeWithText("#1").assertExists()
+                checkLotBadge("lotRow_long", theme)
                 ui.onNodeWithTag("lotSymbol_long",useUnmergedTree=true).assertDoesNotExist()
                 ui.onAllNodesWithText("NVDA").assertCountEquals(1)
                 click("expand_NVDA")
@@ -115,11 +130,11 @@ class AccountPortfolioDeviceTest {
                 ui.onNodeWithText("LT Gain Tax").assertExists()
                 ui.onNodeWithText("Total Tax").assertExists()
                 click("expandHolding_NVDA")
-                ui.onNodeWithTag("taxRow_lot_long").assertExists()
+                checkLotBadge("taxRow_lot_long", theme)
                 ui.onNodeWithTag("taxRow_lot_short").assertExists()
                 click("returnsTab")
                 ui.onNodeWithTag("pnlEditColumns").assertIsDisplayed()
-                ui.onNodeWithTag("pnlScrollRow_lot_long").assertExists()
+                checkLotBadge("pnlScrollRow_lot_long", theme)
                 ui.onNodeWithTag("pnlScrollRow_lot_short").assertExists()
                 click("expandHolding_NVDA")
                 ui.onNodeWithTag("pnlScrollRow_lot_long").assertDoesNotExist()

@@ -289,7 +289,7 @@ internal fun LotTable(
         }
     }
     val imported = remember(importedId,lots) { lots.find { it.id == importedId }?.symbol }
-    LaunchedEffect(imported) {
+    LaunchedEffect(importedId, imported) {
         if (imported != null) {
             flat = false
             expanded = listOf(imported)
@@ -621,7 +621,7 @@ internal fun LotTable(
                     if (line.summary != null) {
                         val open = symbol in expanded
                         val position = line.summary
-                        Row(Modifier.fillMaxWidth().background(Color(p.surface))
+                        Row(Modifier.fillMaxWidth().background(Color(p.canvas))
                             .padding(horizontal=inset).heightIn(min=54.dp),verticalAlignment=Alignment.CenterVertically) {
                             Row(Modifier.weight(1f).testTag("lotGroup_$symbol").clickable {
                                 focusManager.clearFocus()
@@ -635,10 +635,10 @@ internal fun LotTable(
                                 }
                                 Box(Modifier.weight(costWeight).padding(horizontal=cellPad),contentAlignment=Alignment.CenterEnd) {
                                     Label(formatLotCost(java.math.BigDecimal.valueOf(position.avgCost)
-                                        .setScale(4,java.math.RoundingMode.HALF_UP).toDouble()),14,p.text,lines=2)
+                                        .setScale(4,java.math.RoundingMode.HALF_UP).toDouble()),14,p.text,weight=FontWeight.SemiBold,lines=2)
                                 }
                                 Box(Modifier.weight(sharesWeight).padding(horizontal=cellPad),contentAlignment=Alignment.CenterEnd) {
-                                    Label(decimal(groups.getValue(symbol).sumOf { BigDecimal.valueOf(it.shares) }.toDouble()),14,p.text,lines=2)
+                                    Label(decimal(groups.getValue(symbol).sumOf { BigDecimal.valueOf(it.shares) }.toDouble()),14,p.text,weight=FontWeight.SemiBold,lines=2)
                                 }
                                 Box(Modifier.width(dateW).padding(horizontal=cellPad),contentAlignment=Alignment.CenterEnd) {
                                     val count = groups.getValue(symbol).size
@@ -699,6 +699,7 @@ internal fun LotTable(
                             .fillMaxWidth()
                             .animateItem(fadeInSpec = tween(150), fadeOutSpec = tween(150), placementSpec = tween(180))
                             .alpha(if (picked?.id == lot.id) 0f else 1f)
+                            .then(if (grouped) Modifier.background(Color(p.lotBackground)) else Modifier)
                             .testTag("lotRow_${lot.id}")
                             .semantics(mergeDescendants = false) {
                                 contentDescription = rowA11y
@@ -727,7 +728,7 @@ internal fun LotTable(
                             sharesTag = "lotShares_${lot.id}",
                             sharesImeAction = if (index == visibleLines.lastIndex && tableState.drafts.isEmpty()) ImeAction.Done else ImeAction.Next,
                             dateTexts = lotDateTexts(parsedDate, trade, chinese, compact, todayLabel),
-                            dateColor = p.secondary,
+                            dateColor = if (grouped) p.lotCaption else p.secondary,
                             dateLabel = ctx.getString(R.string.lot_cell_date_a11y, lot.symbol, lotOrdinal) + ", " + spokenDate,
                             dateTag = "lotDate_${lot.id}",
                             hasSplit = lot.history.isNotEmpty(),
@@ -769,7 +770,7 @@ internal fun LotTable(
                             }
                             val tax = estimate?.shares?.get(lot.id)?.total
                             Label(ctx.getString(term)+"  ·  "+ctx.getString(R.string.tax_estimated)+" "+money(tax,"USD"),
-                                12,p.secondary,Modifier.padding(start=inset+cellPad,bottom=6.dp))
+                                12,p.lotCaption,Modifier.padding(start=inset+cellPad+4.dp,end=inset,bottom=8.dp),lines=2)
                         }
                         if (rowError != null) {
                             Box(
@@ -781,7 +782,7 @@ internal fun LotTable(
                                 Text(rowError, color = MaterialTheme.colorScheme.error, fontSize = 12.sp, lineHeight = 16.sp)
                             }
                         }
-                        Rule()
+                        HoldingRule(grouped)
                     }
                 }
 
@@ -918,6 +919,7 @@ internal fun LotTable(
                                 }
                             }
                             InlineDecimalCell(
+                                valueColor = p.text,
                                 value = e.cost,
                                 placeholder = ctx.getString(R.string.lot_col_cost),
                                 onValueChange = { v -> tableState = tableState.copy(entry = tableState.entry.copy(cost = v)) },
@@ -935,6 +937,7 @@ internal fun LotTable(
                                 onFocused = { focusedItemKey = "entry" },
                             )
                             InlineDecimalCell(
+                                valueColor = p.text,
                                 value = e.shares,
                                 placeholder = ctx.getString(R.string.lot_col_shares),
                                 onValueChange = { v -> tableState = tableState.copy(entry = tableState.entry.copy(shares = v)) },
@@ -1259,7 +1262,9 @@ private fun LotRowContent(
         verticalAlignment = Alignment.CenterVertically,
     ) {
             if (lotNumber != null) {
-                Label("#$lotNumber", 13, p.secondary, Modifier.width(symbolW).padding(horizontal = cellPad))
+                Box(Modifier.width(symbolW).padding(start = cellPad + 4.dp, end = cellPad)) {
+                    LotBadge(lotNumber)
+                }
             } else if (symbol != null) {
                 val symMod = Modifier
                     .width(symbolW)
@@ -1287,6 +1292,7 @@ private fun LotRowContent(
 
             // Cost cell
             InlineDecimalCell(
+                valueColor = if (lotNumber != null) p.lotValue else p.text,
                 value = costValue,
                 placeholder = costPlaceholder,
                 onValueChange = onCostChange,
@@ -1305,6 +1311,7 @@ private fun LotRowContent(
 
             // Shares cell
             InlineDecimalCell(
+                valueColor = if (lotNumber != null) p.lotValue else p.text,
                 value = sharesValue,
                 placeholder = sharesPlaceholder,
                 onValueChange = onSharesChange,
@@ -1385,6 +1392,7 @@ private fun LotRowContent(
 
 @Composable
 private fun InlineDecimalCell(
+    valueColor: Int,
     value: String,
     placeholder: String?,
     onValueChange: (String) -> Unit,
@@ -1409,7 +1417,11 @@ private fun InlineDecimalCell(
         focused -> Color(p.accent)
         else -> Color.Transparent
     }
-    val textColor = if (hasError) MaterialTheme.colorScheme.error else Color(p.text)
+    val textColor = when {
+        hasError -> MaterialTheme.colorScheme.error
+        focused -> Color(p.text)
+        else -> Color(valueColor)
+    }
 
     Box(
         modifier
