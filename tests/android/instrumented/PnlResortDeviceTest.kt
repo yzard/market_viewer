@@ -156,7 +156,7 @@ class PnlResortDeviceTest {
             app.store.editList { tickers }
             resetLots()
             app.store.saveSnapshot { Snapshot(quotes = initial, attempted = app.clock.millis()) }
-            app.store.updatePnlTable { PnlTablePrefs() }
+            app.store.updateTable(PortfolioTable.RETURNS) { PnlTablePrefs() }
             app.store.select("NVDA")
             app.store.changeSettings {
                 it.copy(
@@ -285,7 +285,7 @@ class PnlResortDeviceTest {
             app.store.editList { saved.tickers }
             app.store.saveSnapshot { saved.snapshot }
             app.store.changeSettings { saved.settings }
-            app.store.updatePnlTable { saved.pnlTable }
+            app.store.updateTable(PortfolioTable.RETURNS) { saved.pnlTable }
             saved.lastOpenedSymbol?.let { app.store.select(it) }
         }
     }

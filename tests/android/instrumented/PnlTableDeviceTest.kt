@@ -69,7 +69,7 @@ class PnlTableDeviceTest {
             saved.positions.keys.forEach { k -> app.store.position(k) { null } }
             symbols.forEachIndexed { i, k -> app.store.position(k) { Position(qty[i], costs[i], dates[i]) } }
             app.store.saveSnapshot { Snapshot(quotes = quotes, attempted = app.clock.millis()) }
-            app.store.updatePnlTable { PnlTablePrefs() }
+            app.store.updateTable(PortfolioTable.RETURNS) { PnlTablePrefs() }
         }
     }
 
@@ -85,7 +85,7 @@ class PnlTableDeviceTest {
             app.store.editList { saved.tickers }
             app.store.saveSnapshot { saved.snapshot }
             app.store.changeSettings { saved.settings }
-            app.store.updatePnlTable { saved.pnlTable }
+            app.store.updateTable(PortfolioTable.RETURNS) { saved.pnlTable }
             saved.lastOpenedSymbol?.let { app.store.select(it) }
         }
     }
@@ -117,7 +117,7 @@ class PnlTableDeviceTest {
             val viewport = if (width == 345) "cover" else "inner"
             val ctx = app.localized(if (zh) Language.Chinese else Language.English)
             ui.onNodeWithText(if (zh) "排序" else "Sort").assertDoesNotExist()
-            for (col in PnlColumn.entries) node("pnlHeader_${col.id}").assertContentDescriptionContains(ctx.getString(col.label), substring = true)
+            for (col in PnlColumn.returnsColumns) node("pnlHeader_${col.id}").assertContentDescriptionContains(ctx.getString(col.label), substring = true)
             node("pnlHeader_market_value").assertContentDescriptionContains(
                 ctx.getString(R.string.pnl_a11y_sorted_desc, ctx.getString(PnlColumn.MARKET_VALUE.label)))
             ui.onNodeWithTag("pnlEditColumns").assertIsDisplayed().assertTextEquals(if (zh) "编辑列" else "Edit Columns")
@@ -206,7 +206,7 @@ class PnlTableDeviceTest {
 
     @Test fun openDateHeaderSortsChronologically() {
         for (width in listOf(345, 1100)) for (zh in listOf(true, false)) {
-            runBlocking { app.store.updatePnlTable { PnlTablePrefs() } }
+            runBlocking { app.store.updateTable(PortfolioTable.RETURNS) { PnlTablePrefs() } }
             page(width, zh) { scenario ->
                 val lang = if (zh) "zh" else "en"
                 val viewport = if (width == 345) "cover" else "inner"
@@ -257,7 +257,7 @@ class PnlTableDeviceTest {
 
     @Test fun headerThirdTapRestoresDefault() {
         for ((width, zh) in listOf(345 to true, 1100 to false)) {
-            runBlocking { app.store.updatePnlTable { PnlTablePrefs() } }
+            runBlocking { app.store.updateTable(PortfolioTable.RETURNS) { PnlTablePrefs() } }
             page(width, zh) { scenario ->
                 val lang = if (zh) "zh" else "en"
                 val viewport = if (width == 345) "cover" else "inner"
@@ -312,7 +312,7 @@ class PnlTableDeviceTest {
     @Test fun narrowMoneyCellsShrinkThenCompactAndKeepExactSpokenValues() {
         runBlocking {
             app.store.position("AAPL") { it!!.copy(shares = 100000.0, totalCost = 22850000.0) }
-            app.store.updatePnlTable { it.move(PnlColumn.MARKET_VALUE, "shares").resize(PnlColumn.MARKET_VALUE, 72) }
+            app.store.updateTable(PortfolioTable.RETURNS) { it.move(PnlColumn.MARKET_VALUE, "shares").resize(PnlColumn.MARKET_VALUE, 72) }
         }
         for (zh in listOf(false, true)) page(345, zh) {
             fun layout(symbol: String): androidx.compose.ui.text.TextLayoutResult {

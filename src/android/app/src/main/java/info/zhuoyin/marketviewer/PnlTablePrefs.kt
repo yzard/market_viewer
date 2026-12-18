@@ -19,13 +19,23 @@ enum class PnlColumn(val label: Int, val defaultWidth: Int, val minWidth: Int, v
     YTD_PNL(R.string.pnl_col_ytd_pnl, 96, 72, 180),
     YTD_PCT(R.string.pnl_col_ytd_pct, 76, 56, 132),
     OPEN_PNL(R.string.pnl_col_open_pnl, 96, 72, 180),
-    OPEN_PCT(R.string.pnl_col_open_pct, 76, 56, 132);
+    OPEN_PCT(R.string.pnl_col_open_pct, 76, 56, 132),
+    ST_TAX(R.string.tax_st, 94, 68, 180),
+    LT_TAX(R.string.tax_lt, 94, 68, 180),
+    TOTAL_TAX(R.string.tax_total, 94, 68, 180),
+    WITHDRAWAL(R.string.tax_withdraw, 96, 72, 180),
+    IRA_TAX(R.string.tax_ira, 94, 68, 180);
 
     val id = name.lowercase(Locale.ROOT)
+    val taxAmount get() = when (this) {
+        ST_TAX, LT_TAX, TOTAL_TAX, WITHDRAWAL, IRA_TAX -> true
+        else -> false
+    }
     val locked get() = this == SYMBOL
     companion object {
         val byId = entries.associateBy { it.id }
-        val defaults = entries.map { it.id }
+        val returnsColumns = entries.filterNot { it.taxAmount }
+        val defaults = returnsColumns.map { it.id }
     }
 
     internal fun number(h: Holding): Double? = when (this) {
@@ -41,7 +51,26 @@ enum class PnlColumn(val label: Int, val defaultWidth: Int, val minWidth: Int, v
         YTD_PCT -> h.ytd?.percent
         OPEN_PNL -> h.open?.amount
         OPEN_PCT -> h.open?.percent
+        ST_TAX -> h.tax?.short
+        LT_TAX -> h.tax?.long
+        TOTAL_TAX -> h.tax?.total
+        WITHDRAWAL -> h.tax?.withdrawal
+        IRA_TAX -> h.tax?.iraTax
     }?.takeIf(Double::isFinite)
+}
+
+enum class PortfolioTable(val key: String, columns: List<PnlColumn>, val primarySort: PnlColumn) {
+    RETURNS("pnlTable.v1", PnlColumn.returnsColumns, PnlColumn.MARKET_VALUE),
+    TAXABLE("taxableTable.v1", listOf(PnlColumn.SYMBOL, PnlColumn.SHARES, PnlColumn.AVG_COST,
+        PnlColumn.OPEN_PNL, PnlColumn.OPEN_PCT, PnlColumn.ST_TAX, PnlColumn.LT_TAX, PnlColumn.TOTAL_TAX),
+        PnlColumn.TOTAL_TAX),
+    RETIREMENT("retirementTable.v1", listOf(PnlColumn.SYMBOL, PnlColumn.SHARES, PnlColumn.AVG_COST,
+        PnlColumn.OPEN_PNL, PnlColumn.OPEN_PCT, PnlColumn.MARKET_VALUE, PnlColumn.WITHDRAWAL, PnlColumn.IRA_TAX),
+        PnlColumn.MARKET_VALUE);
+
+    val ids = columns.map { it.id }
+    val byId = columns.associateBy { it.id }
+    fun defaults() = PnlTablePrefs(order = ids, sortColumn = primarySort.id, table = this)
 }
 
 @Serializable
@@ -52,15 +81,16 @@ data class PnlTablePrefs(
     val widthsDp: Map<String, Int> = emptyMap(),
     val sortColumn: String = PnlColumn.MARKET_VALUE.id,
     val sortAscending: Boolean = false,
+    @kotlinx.serialization.Transient val table: PortfolioTable = PortfolioTable.RETURNS,
 ) {
     fun normalized(): PnlTablePrefs {
-        val known = PnlColumn.byId
+        val known = table.byId
         val symbol = PnlColumn.SYMBOL.id
         val openDate = PnlColumn.OPEN_DATE.id
         // Migration 1 -> 2: decided on the RAW stored order, before any normalization.
-        val insertOpenDate = version < 2 && openDate !in order
+        val insertOpenDate = table == PortfolioTable.RETURNS && version < 2 && openDate !in order
         val base = (listOf(symbol) + order.filter(known::containsKey) +
-            PnlColumn.defaults.filterNot { insertOpenDate && it == openDate }).distinct()
+            table.ids.filterNot { insertOpenDate && it == openDate }).distinct()
         val ordered = if (!insertOpenDate) base
             else base.toMutableList().apply { add(indexOf(PnlColumn.AVG_COST.id) + 1, openDate) }
         val hiddenIds = hidden.intersect(known.keys) - symbol - (if (insertOpenDate) setOf(openDate) else emptySet())
@@ -70,14 +100,14 @@ data class PnlTablePrefs(
             val clamped = width.coerceIn(col.minWidth, col.maxWidth)
             if (clamped == col.defaultWidth) null else id to clamped
         }.toMap()
-        val fallback = if (PnlColumn.MARKET_VALUE.id in hiddenIds) symbol else PnlColumn.MARKET_VALUE.id
+        val fallback = if (table.primarySort.id in hiddenIds) symbol else table.primarySort.id
         val sort = sortColumn.takeIf { it in known && it !in hiddenIds } ?: fallback
         return copy(version = VERSION, order = ordered, hidden = hiddenIds, widthsDp = widths,
             sortColumn = sort, sortAscending = if (sort == sortColumn) sortAscending else sort == symbol)
     }
 
     fun defaultSort(): Pair<String, Boolean> =
-        if (PnlColumn.MARKET_VALUE.id in hidden) PnlColumn.SYMBOL.id to true else PnlColumn.MARKET_VALUE.id to false
+        if (table.primarySort.id in hidden) PnlColumn.SYMBOL.id to true else table.primarySort.id to false
 
     fun width(col: PnlColumn) = widthsDp[col.id] ?: col.defaultWidth
     fun resize(col: PnlColumn, dp: Int) = copy(widthsDp = widthsDp + (col.id to dp))
@@ -112,14 +142,14 @@ data class PnlTablePrefs(
         private val codec = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 
         /** Never throws. null -> defaults; corrupt -> defaults; missing "version" -> treated as 1. */
-        fun decode(raw: String?): PnlTablePrefs {
-            if (raw == null) return PnlTablePrefs()
+        fun decode(raw: String?, table: PortfolioTable): PnlTablePrefs {
+            if (raw == null) return table.defaults()
             return try {
                 val obj = codec.parseToJsonElement(raw).jsonObject
                 val versioned = if ("version" in obj) obj else JsonObject(obj + ("version" to JsonPrimitive(1)))
-                codec.decodeFromJsonElement(serializer(), versioned).normalized()
+                codec.decodeFromJsonElement(serializer(), versioned).copy(table = table).normalized()
             } catch (_: IllegalArgumentException) {
-                PnlTablePrefs()
+                table.defaults()
             }
         }
 

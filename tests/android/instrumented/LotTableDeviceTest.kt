@@ -145,7 +145,7 @@ class LotTableDeviceTest {
             app.store.editList { tickers }
             resetLots(fixtureLots())
             app.store.saveSnapshot { Snapshot(quotes = quotes, attempted = app.clock.millis()) }
-            app.store.updatePnlTable { PnlTablePrefs() }
+            app.store.updateTable(PortfolioTable.RETURNS) { PnlTablePrefs() }
         }
     }
 
@@ -163,7 +163,7 @@ class LotTableDeviceTest {
             app.store.editList { saved.tickers }
             app.store.saveSnapshot { saved.snapshot }
             app.store.changeSettings { saved.settings }
-            app.store.updatePnlTable { saved.pnlTable }
+            app.store.updateTable(PortfolioTable.RETURNS) { saved.pnlTable }
             saved.lastOpenedSymbol?.let { app.store.select(it) }
         }
     }

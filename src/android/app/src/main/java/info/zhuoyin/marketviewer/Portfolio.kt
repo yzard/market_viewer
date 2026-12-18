@@ -37,7 +37,7 @@ internal data class Gain(val amount: Double, val basis: Double) {
 }
 
 internal data class Holding(val ticker: Ticker, val lots: List<Lot>, val position: Position, val currency: String, val mark: Returns,
-    val today: Gain?, val ytd: Gain?, val open: Gain?, val date: LocalDate, val openedThisYear: Boolean) {
+    val today: Gain?, val ytd: Gain?, val open: Gain?, val date: LocalDate, val openedThisYear: Boolean, val tax: TaxShare?) {
     /** Position open date; null when entryDate is blank or not a real yyyy-MM-dd date. */
     val openDate: LocalDate? = parseIsoDate(position.entryDate)
 }
@@ -58,7 +58,7 @@ internal fun holding(ticker: Ticker, lots: List<Lot>, quote: Quote?, market: Mar
     val currency = quote?.currency?.takeIf(String::isNotBlank)
         ?: if (market?.venue?.kind == CalendarKind.US || ticker.symbol.endsWith("-USD")) "USD" else "?"
     return Holding(ticker, lots, pos, currency, mark, mark.day?.let { Gain(it, requireNotNull(value) - it) },
-        ytd, open, date, opened)
+        ytd, open, date, opened, null)
 }
 
 internal data class PortfolioTotals(val value: Double?, val cost: Double?, val today: Gain?, val ytd: Gain?, val open: Gain?)

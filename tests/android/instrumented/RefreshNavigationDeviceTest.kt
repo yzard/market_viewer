@@ -141,7 +141,7 @@ class RefreshNavigationDeviceTest {
         runBlocking {
             app.store.editList { tickers }
             app.store.saveSnapshot { Snapshot(quotes = initial, attempted = app.clock.millis()) }
-            app.store.updatePnlTable { PnlTablePrefs() }
+            app.store.updateTable(PortfolioTable.RETURNS) { PnlTablePrefs() }
             app.store.select("NVDA")
             app.store.changeSettings {
                 it.copy(
@@ -218,7 +218,7 @@ class RefreshNavigationDeviceTest {
             resetLots()
             val initial = quotesFor(0, app.clock, swappedAllowed = false)
             app.store.saveSnapshot { Snapshot(quotes = initial, attempted = app.clock.millis()) }
-            app.store.updatePnlTable { PnlTablePrefs() }
+            app.store.updateTable(PortfolioTable.RETURNS) { PnlTablePrefs() }
             app.store.select("NVDA")
         }
     }
@@ -238,7 +238,7 @@ class RefreshNavigationDeviceTest {
             app.store.editList { saved.tickers }
             app.store.saveSnapshot { saved.snapshot }
             app.store.changeSettings { saved.settings }
-            app.store.updatePnlTable { saved.pnlTable }
+            app.store.updateTable(PortfolioTable.RETURNS) { saved.pnlTable }
             saved.lastOpenedSymbol?.let { app.store.select(it) }
         }
     }

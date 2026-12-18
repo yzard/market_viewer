@@ -126,20 +126,45 @@ class AccountPortfolioDeviceTest {
                 click("saveAccount")
                 ui.waitUntil(5000) { state().accounts.active.agi==128000.0 }
                 click("finishHoldings")
-                ui.onNodeWithText("ST Gain Tax").assertExists()
-                ui.onNodeWithText("LT Gain Tax").assertExists()
-                ui.onNodeWithText("Total Tax").assertExists()
+                for (id in listOf("shares","avg_cost","open_pnl","open_pct","st_tax","lt_tax","total_tax")) {
+                    ui.onNodeWithTag("pnlHeader_$id").assertExists()
+                }
+                ui.onNodeWithTag("pnlEditColumns").assertIsDisplayed()
+                val prefs = state().pnlTable
+                click("pnlEditColumns")
+                ui.onNodeWithTag("pnlColCheck_symbol").assertIsNotEnabled()
+                ui.onNodeWithTag("pnlColUp_open_pct").performScrollTo().performClick()
+                ui.waitUntil(5000) { state().taxTable.order[3] == "open_pct" }
+                ui.onNodeWithTag("pnlColCheck_open_pct").performScrollTo().performClick()
+                ui.waitUntil(5000) { "open_pct" in state().taxTable.hidden }
+                click("finishColumns")
+                ui.onNodeWithTag("pnlHeader_open_pct").assertDoesNotExist()
+                assertEquals(prefs, state().pnlTable)
+                fun cell(tag: String, value: String) {
+                    ui.onNode(hasText(value) and hasAnyAncestor(hasTestTag("pnlCell_$tag")),
+                        useUnmergedTree = true).assertExists()
+                }
+                cell("NVDA_shares","180")
+                cell("NVDA_avg_cost","$95.78")
                 click("expandHolding_NVDA")
+                cell("lot_long_shares","80")
+                cell("lot_long_avg_cost","$86.00")
                 checkLotBadge("taxRow_lot_long", theme)
                 ui.onNodeWithTag("taxRow_lot_short").assertExists()
                 click("returnsTab")
+                ui.onNodeWithTag("pnlHeader_open_pct").assertExists()
                 ui.onNodeWithTag("pnlEditColumns").assertIsDisplayed()
                 checkLotBadge("pnlScrollRow_lot_long", theme)
                 ui.onNodeWithTag("pnlScrollRow_lot_short").assertExists()
                 click("expandHolding_NVDA")
                 ui.onNodeWithTag("pnlScrollRow_lot_long").assertDoesNotExist()
                 click("taxTab")
-                ui.onNodeWithTag("pnlEditColumns").assertDoesNotExist()
+                ui.onNodeWithTag("pnlEditColumns").assertIsDisplayed()
+                ui.onNodeWithTag("pnlHeader_open_pct").assertDoesNotExist()
+                click("pnlEditColumns")
+                click("pnlColReset")
+                click("finishColumns")
+                ui.onNodeWithTag("pnlHeader_open_pct").assertExists()
                 ui.onNodeWithTag("taxRow_NVDA").performScrollTo().performClick()
                 ui.onNodeWithTag("importLots").assertDoesNotExist()
                 click("removeLot_short")
@@ -159,8 +184,11 @@ class AccountPortfolioDeviceTest {
                 val ira = state().accounts.selected
                 assertTrue(state().lots.isEmpty())
                 runBlocking { app.store.addLot(Lot("ira","NVDA",100.0,99.0,"2026-05-06",accountId=ira)) }
-                ui.waitUntil(5000) { ui.onAllNodesWithText("ETA Tax").fetchSemanticsNodes().isNotEmpty() }
-                ui.onNodeWithText("ST Gain Tax").assertDoesNotExist()
+                ui.waitUntil(5000) { ui.onAllNodesWithTag("pnlHeader_ira_tax").fetchSemanticsNodes().isNotEmpty() }
+                ui.onNodeWithTag("pnlHeader_st_tax").assertDoesNotExist()
+                ui.onNodeWithTag("pnlHeader_withdrawal").assertExists()
+                ui.onNodeWithTag("pnlHeader_shares").assertExists()
+                ui.onNodeWithTag("pnlHeader_avg_cost").assertExists()
                 click("newAccount")
                 enter("accountName","Long term")
                 text("Roth / Tax Free")

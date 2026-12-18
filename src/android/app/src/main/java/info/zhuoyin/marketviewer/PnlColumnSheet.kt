@@ -67,7 +67,7 @@ internal fun PnlColumnSheet(prefs: PnlTablePrefs, update: UpdateTable, close: ()
                     Rule()
                 }
             }
-            TextButton(onClick = { update { PnlTablePrefs() }; feedback.performHapticFeedback(HapticFeedbackType.LongPress) },
+            TextButton(onClick = { update { it.table.defaults() }; feedback.performHapticFeedback(HapticFeedbackType.LongPress) },
                 modifier = Modifier.fillMaxWidth().testTag("pnlColReset")) { Text(ctx.getString(R.string.pnl_col_reset)) }
         }
     }

@@ -229,7 +229,7 @@ class PaneWidthDeviceTest {
             fixtureLots().forEach { app.store.addLot(it) }
             app.store.editList { tickers }
             app.store.saveSnapshot { Snapshot(quotes = quotes, attempted = app.clock.millis()) }
-            app.store.updatePnlTable { PnlTablePrefs() }
+            app.store.updateTable(PortfolioTable.RETURNS) { PnlTablePrefs() }
             app.store.select("GOOGL")
             app.store.changeSettings {
                 it.copy(
@@ -297,7 +297,7 @@ class PaneWidthDeviceTest {
             app.store.editList { saved.tickers }
             app.store.saveSnapshot { saved.snapshot }
             app.store.changeSettings { saved.settings }
-            app.store.updatePnlTable { saved.pnlTable }
+            app.store.updateTable(PortfolioTable.RETURNS) { saved.pnlTable }
             saved.lastOpenedSymbol?.let { app.store.select(it) }
         }
     }

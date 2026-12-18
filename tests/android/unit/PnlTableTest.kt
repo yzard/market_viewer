@@ -28,6 +28,41 @@ class PnlTableTest {
 
     private fun jsonArray(ids: List<String>) = ids.joinToString(",", "[", "]") { "\"$it\"" }
 
+    @Test fun taxTableLayoutsKeepOnlyTheirOwnColumns() {
+        for (table in listOf(PortfolioTable.TAXABLE, PortfolioTable.RETIREMENT)) {
+            val defaults = table.defaults()
+            assertEquals(listOf("symbol","shares","avg_cost","open_pnl","open_pct"), defaults.order.take(5))
+            val edited = defaults.move(PnlColumn.OPEN_PCT, "shares").toggle(PnlColumn.OPEN_PNL)
+                .resize(PnlColumn.SHARES, 88).sort(PnlColumn.OPEN_PCT)
+            assertEquals(edited, PnlTablePrefs.decode(PnlTablePrefs.encode(edited), table))
+            assertEquals(defaults, PnlTablePrefs.decode("{broken", table))
+            val hidden = edited.toggle(PnlColumn.OPEN_PCT).normalized()
+            assertEquals(table.primarySort.id, hidden.sortColumn)
+            assertEquals("symbol", hidden.toggle(table.primarySort).normalized().sortColumn)
+            assertEquals(defaults, defaults.copy(order = listOf("today_pct", "open_date")).normalized())
+        }
+        assertEquals("$1.23", PnlColumn.TOTAL_TAX.formats(1.23, "USD", false).first())
+        assertFalse("total_tax" in PortfolioTable.RETIREMENT.ids)
+        assertFalse("ira_tax" in PortfolioTable.TAXABLE.ids)
+    }
+
+    @Test fun taxTableKeepsLotPriceAndUsesExactWeightedBasisForTotal() {
+        val first = Lot("first","ABC",3.0,1.23,"2024-01-01",totalCost=3.70)
+        val second = Lot("second","ABC",1.0,6.30,"2026-01-01")
+        fun row(lots: List<Lot>) = holding(Ticker("ABC","ABC"), lots, Quote(5.0,4.0,emptyList(),1,currency="USD"),
+            null, LocalDate.of(2026,12,18), null)
+        val total = PortfolioLine(row(listOf(first, second)).copy(tax=TaxShare(1.0,2.0,0.0,0.0)),0,true)
+        val lot = PortfolioLine(row(listOf(first)),1,true)
+        assertEquals(1.23, lot.value(PnlColumn.AVG_COST))
+        assertEquals(2.50, total.value(PnlColumn.AVG_COST))
+        assertEquals(4.0, total.value(PnlColumn.SHARES))
+        assertEquals(100.0, total.value(PnlColumn.OPEN_PCT))
+        assertEquals(3.0, total.value(PnlColumn.TOTAL_TAX))
+        val lower = total.holding.copy(tax=TaxShare(0.0,0.5,0.0,0.0))
+        assertEquals(listOf(total.holding,lower,lot.holding),
+            PortfolioTable.TAXABLE.defaults().sorted(listOf(lot.holding,lower,total.holding)))
+    }
+
     @Test fun orderWidthsAndVisibilityNormalize() {
         val prefs = PnlTablePrefs(99, listOf("future", "price", "price", "symbol"),
             setOf("symbol", "avg_cost", "future"), mapOf("price" to 999, "shares" to -5, "symbol" to 76, "future" to 1),
@@ -66,7 +101,7 @@ class PnlTableTest {
                 when (stage) {
                     0 -> {
                         assertEquals(PnlTablePrefs(), store.state.first().pnlTable)
-                        store.updatePnlTable { wanted }
+                        store.updateTable(PortfolioTable.RETURNS) { wanted }
                     }
                     1 -> {
                         assertEquals(wanted, store.state.first().pnlTable)
@@ -74,7 +109,7 @@ class PnlTableTest {
                     }
                     2 -> {
                         assertEquals(PnlTablePrefs(), store.state.first().pnlTable)
-                        store.updatePnlTable { it.sort(PnlColumn.SYMBOL) }
+                        store.updateTable(PortfolioTable.RETURNS) { it.sort(PnlColumn.SYMBOL) }
                         assertEquals("symbol", store.state.first().pnlTable.sortColumn)
                     }
                 }
@@ -94,7 +129,7 @@ class PnlTableTest {
         val rows = listOf(z, b, a.copy(ticker = Ticker("C", "")), a)
         val ascending = listOf("ABCZ","BZAC","ZBAC","ABCZ","BACZ","BACZ","BACZ","ACBZ","BACZ","ACBZ","BACZ","ACBZ")
         val descending = listOf("ZCBA","ACZB","ACBZ","ABCZ","ACBZ","ACBZ","ACBZ","BACZ","ACBZ","BACZ","ACBZ","BACZ")
-        for ((i, col) in PnlColumn.entries.withIndex()) for (asc in listOf(true, false)) {
+        for ((i, col) in PnlColumn.returnsColumns.withIndex()) for (asc in listOf(true, false)) {
             val actual = PnlTablePrefs(sortColumn = col.id, sortAscending = asc).sorted(rows).joinToString("") { it.ticker.symbol }
             assertEquals("${col.id} ascending=$asc", (if (asc) ascending else descending)[i], actual)
         }
@@ -160,12 +195,12 @@ class PnlTableTest {
                 PnlTablePrefs(sortColumn = "open_date", sortAscending = false)),
         )
         for (c in cases) {
-            val actual = PnlTablePrefs.decode(c.raw)
+            val actual = PnlTablePrefs.decode(c.raw, PortfolioTable.RETURNS)
             assertEquals(c.name, c.expected, actual)
             assertEquals("${c.name} version", 2, actual.version)
             assertEquals("${c.name} idempotent", actual, actual.normalized())
             val encoded = PnlTablePrefs.encode(actual)
-            assertEquals("${c.name} round-trip", actual, PnlTablePrefs.decode(encoded))
+            assertEquals("${c.name} round-trip", actual, PnlTablePrefs.decode(encoded, PortfolioTable.RETURNS))
             val obj = Json.parseToJsonElement(encoded).jsonObject
             assertEquals("${c.name} encoded version", "2", obj["version"]?.jsonPrimitive?.content)
             assertEquals("${c.name} encoded order len", 12, obj["order"]?.jsonArray?.size)
@@ -186,7 +221,7 @@ class PnlTableTest {
         open { data, store ->
             data.edit { it[stringPreferencesKey("pnlTable.v1")] = m7Raw }
             assertEquals("open_date", store.state.first().pnlTable.order[4])
-            store.updatePnlTable { it.toggle(PnlColumn.OPEN_DATE) }
+            store.updateTable(PortfolioTable.RETURNS) { it.toggle(PnlColumn.OPEN_DATE) }
             val persisted = data.data.first()[stringPreferencesKey("pnlTable.v1")]!!
             assertTrue(persisted.contains("\"version\":2"))
             assertTrue(persisted.contains("\"open_date\""))
@@ -195,7 +230,7 @@ class PnlTableTest {
             val prefs = store.state.first().pnlTable
             assertTrue("open_date" in prefs.hidden)
             assertEquals("open_date", prefs.order[4])
-            store.updatePnlTable { it.move(PnlColumn.OPEN_DATE, "open_pct") }
+            store.updateTable(PortfolioTable.RETURNS) { it.move(PnlColumn.OPEN_DATE, "open_pct") }
         }
         open { _, store ->
             val prefs = store.state.first().pnlTable
@@ -293,11 +328,11 @@ class PnlTableTest {
         for (hidden in listOf(emptySet(), setOf("market_value"))) {
             val defCol = if ("market_value" in hidden) "symbol" else "market_value"
             val defAsc = defCol == "symbol"
-            for (startCol in PnlColumn.entries) {
+            for (startCol in PnlColumn.returnsColumns) {
                 if (startCol.id in hidden) continue
                 for (startAsc in listOf(true, false)) {
                     val start = PnlTablePrefs(hidden = hidden, sortColumn = startCol.id, sortAscending = startAsc)
-                    for (tap in PnlColumn.entries) {
+                    for (tap in PnlColumn.returnsColumns) {
                         if (tap.id in hidden) continue
                         val actual = start.sort(tap)
                         val expected = when {
@@ -324,7 +359,7 @@ class PnlTableTest {
             } finally { scope.coroutineContext.job.cancelAndJoin() }
         }
         open { data, store ->
-            repeat(3) { store.updatePnlTable { it.sort(PnlColumn.PRICE) } }
+            repeat(3) { store.updateTable(PortfolioTable.RETURNS) { it.sort(PnlColumn.PRICE) } }
             val raw = data.data.first()[stringPreferencesKey("pnlTable.v1")]!!
             assertTrue(raw.contains("\"sortColumn\":\"market_value\""))
             assertTrue(raw.contains("\"sortAscending\":false"))
@@ -425,7 +460,7 @@ class PnlTableTest {
             row("AAPL", 40.0, 245.10),
         )
         for (hidden in listOf(emptySet(), setOf(PnlColumn.MARKET_VALUE.id))) {
-            val visible = PnlColumn.entries.filterNot { it.id in hidden }
+            val visible = PnlColumn.returnsColumns.filterNot { it.id in hidden }
             for (startCol in visible) {
                 for (startAsc in listOf(true, false)) {
                     val p = PnlTablePrefs(

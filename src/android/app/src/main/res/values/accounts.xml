@@ -48,10 +48,6 @@
     <string name="tax_cap">Withdrawal capped at priced USD holdings.</string>
     <string name="tax_year_missing">No tax brackets available for %1$d.</string>
     <string name="tax_details">Lot details</string>
-    <plurals name="tax_lot_count">
-        <item quantity="one">%1$s sh · %2$d lot</item>
-        <item quantity="other">%1$s sh · %2$d lots</item>
-    </plurals>
     <string name="tax_estimated">Est. tax</string>
     <string name="tax_quote">View chart</string>
     <string name="tax_remove">Remove %1$s shares bought on %2$s? This only deletes the record.</string>

@@ -52,9 +52,8 @@ class MarketStore(
     private val lotsKey = stringPreferencesKey("positions.v2")
     private val corruptLotsKey = stringPreferencesKey("positions.v2.corrupt")
     private val yearEnds = stringPreferencesKey("yearEndCloses.v1")
-    private val pnlTableKey = stringPreferencesKey("pnlTable.v1")
-
-    private fun Preferences.pnlTable() = PnlTablePrefs.decode(this[pnlTableKey])
+    private fun Preferences.tablePrefs(table: PortfolioTable) =
+        PnlTablePrefs.decode(this[stringPreferencesKey(table.key)], table)
 
     private fun Preferences.lotBook(): LotBook =
         decodeLots(this[lotsKey])
@@ -77,11 +76,11 @@ class MarketStore(
         }
     }
 
-    suspend fun updatePnlTable(transform: (PnlTablePrefs) -> PnlTablePrefs) {
+    suspend fun updateTable(table: PortfolioTable, transform: (PnlTablePrefs) -> PnlTablePrefs) {
         data.edit { prefs ->
-            val current = prefs.pnlTable()
-            val next = transform(current).normalized()
-            if (next != current) prefs[pnlTableKey] = PnlTablePrefs.encode(next)
+            val current = prefs.tablePrefs(table)
+            val next = transform(current).copy(table = table).normalized()
+            if (next != current) prefs[stringPreferencesKey(table.key)] = PnlTablePrefs.encode(next)
         }
     }
 
@@ -241,8 +240,10 @@ class MarketStore(
         val accounts = it.accounts()
         val allLots = it.lotBook().lots
         val lots = allLots.filter { lot -> lot.accountId == accounts.selected }
+        val taxTable = if (accounts.active.type.preTaxRetirement) PortfolioTable.RETIREMENT else PortfolioTable.TAXABLE
         MarketState(it.read(watchlist, defaults), it.read(settings, Settings()), it.snapshot(),
-            it[selection], lots.merged(), it.read(yearEnds, emptyMap()), it.pnlTable(), lots, accounts, allLots)
+            it[selection], lots.merged(), it.read(yearEnds, emptyMap()), it.tablePrefs(PortfolioTable.RETURNS),
+            lots, accounts, allLots, it.tablePrefs(taxTable))
     }.flowOn(Dispatchers.Default)
 
     suspend fun select(symbol: String) {

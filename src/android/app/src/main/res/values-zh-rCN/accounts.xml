@@ -48,9 +48,6 @@
     <string name="tax_cap">提款估算已按可计入的美元市值封顶。</string>
     <string name="tax_year_missing">暂无 %1$d 年税率表。</string>
     <string name="tax_details">持仓明细</string>
-    <plurals name="tax_lot_count">
-        <item quantity="other">%1$s 股 · %2$d 笔</item>
-    </plurals>
     <string name="tax_estimated">预计税额</string>
     <string name="tax_quote">查看行情</string>
     <string name="tax_remove">删除 %2$s 买入的 %1$s 股？仅删除记录，不会提交卖单。</string>

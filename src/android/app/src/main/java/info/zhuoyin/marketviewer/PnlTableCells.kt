@@ -54,7 +54,7 @@ internal fun PnlColumn.formats(value: Double?, currency: String, chinese: Boolea
     val magnitude = abs(value)
     val price = this == PnlColumn.AVG_COST || this == PnlColumn.PRICE
     val pct = this in listOf(PnlColumn.TODAY_PCT, PnlColumn.YTD_PCT, PnlColumn.OPEN_PCT)
-    val signed = !price && this != PnlColumn.MARKET_VALUE
+    val signed = !price && this != PnlColumn.MARKET_VALUE && !taxAmount
     val values = mutableListOf(when {
         this == PnlColumn.SHARES -> shares(value, 6)
         pct -> gainPercent(value)
@@ -136,12 +136,13 @@ internal fun HoldingCell(col: PnlColumn, line: PortfolioLine, invert: Boolean, l
             color = if (h.openDate == null) p.market(null, false).stroke else caption, spoken)
         return
     }
-    val raw = col.number(h)
+    val raw = line.value(col)
     if (raw == null && (loading || waitingYear && col in listOf(PnlColumn.YTD_PNL, PnlColumn.YTD_PCT))) {
         LoadingBar(Modifier.size(44.dp, 13.dp))
         return
     }
-    val texts = remember(col, raw, h.currency, locale) { col.formats(raw, h.currency, locale.language == "zh") }
+    val currency = if (col.taxAmount) "USD" else h.currency
+    val texts = remember(col, raw, currency, locale) { col.formats(raw, currency, locale.language == "zh") }
     val gain = when (col) {
         PnlColumn.TODAY_PNL, PnlColumn.TODAY_PCT -> h.today
         PnlColumn.YTD_PNL, PnlColumn.YTD_PCT -> h.ytd
@@ -150,7 +151,7 @@ internal fun HoldingCell(col: PnlColumn, line: PortfolioLine, invert: Boolean, l
     }
     val color = when {
         raw == null -> p.market(null, invert).stroke
-        col == PnlColumn.MARKET_VALUE -> if (line.isLot) p.lotValue else p.text
+        col == PnlColumn.MARKET_VALUE || col.taxAmount -> if (line.isLot) p.lotValue else p.text
         gain == null || gain.amount == 0.0 -> caption
         else -> p.market(gain.amount, invert).stroke
     }
