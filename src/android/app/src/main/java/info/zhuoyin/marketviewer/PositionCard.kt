@@ -44,6 +44,9 @@ internal fun money(value: Double?, currency: String, signed: Boolean = false, di
     var editing by rememberSaveable(ticker.symbol) { mutableStateOf(false) }
     var expanded by rememberSaveable { mutableStateOf(false) }
     val shape = RoundedCornerShape(14.dp)
+    if (!hidden && state.accounts.entries.size > 1) {
+        Label(state.accounts.active.title(ctx),13,p.secondary,Modifier.padding(top=8.dp))
+    }
     if (!hidden && pos == null) {
         Row(Modifier.fillMaxWidth().padding(top = 8.dp).height(44.dp).border(.5.dp,Color(p.divider),shape)
             .clickable { editing = true }.padding(horizontal = 14.dp),verticalAlignment = Alignment.CenterVertically) {
@@ -128,6 +131,7 @@ internal fun SymbolLotsSheet(app: MarketApplication, state: MarketState, ticker:
                 Label("${ctx.getString(R.string.positions_title)} · ${ticker.symbol}", 18, p.text, Modifier.weight(1f), FontWeight.Bold)
                 TextButton(onClick = close) { Text(ctx.getString(R.string.action_done)) }
             }
+            Label(state.accounts.active.title(ctx),13,p.secondary,Modifier.padding(horizontal=16.dp))
             Rule()
             LotTable(app = app, state = state, fixedSymbol = ticker.symbol, modifier = Modifier.weight(1f, fill = false))
         }

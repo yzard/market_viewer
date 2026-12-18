@@ -1,0 +1,123 @@
+package info.zhuoyin.marketviewer
+
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.datastore.preferences.core.edit
+import androidx.test.core.app.ActivityScenario
+import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.uiautomator.UiDevice
+import java.time.Clock
+import java.time.LocalDate
+import java.time.ZoneId
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.*
+import org.junit.Assume.assumeTrue
+import org.junit.Rule
+import org.junit.Test
+
+class AccountPortfolioDeviceTest {
+    @get:Rule val ui = createEmptyComposeRule()
+    private val inst = InstrumentationRegistry.getInstrumentation()
+    private val app = inst.targetContext.applicationContext as FixtureApplication
+    private fun state() = runBlocking { app.store.state.first() }
+    private fun click(tag: String) = ui.onNodeWithTag(tag).performClick()
+    private fun text(label: String) = ui.onNodeWithText(label).performClick()
+    private fun enter(tag: String, value: String) = ui.onNodeWithTag(tag).performScrollTo().performTextReplacement(value)
+
+    @Test fun accountSwitchTaxEditingPrivacyAndLotUndo() {
+        assumeTrue(UiDevice.getInstance(inst).executeShellCommand("getprop ro.kernel.qemu").trim() == "1")
+        val saved = runBlocking { app.marketPreferences.data.first() }
+        val clock = app.clock
+        val source = app.testSource
+        val replay = app.replay
+        val priorLaunch = app.lastLaunchRefresh
+        try {
+            app.useReplay("2026-12-15T12:00")
+            app.lastLaunchRefresh = app.clock.millis()
+            val q = Quote(119.22,123.62, listOf(123.62,119.22),app.clock.millis(),venue=VenueInfo("NMS"),currency="USD")
+            val tickers = listOf("NVDA","AMD","AAPL","MSFT","QQQ").map { symbol ->
+                defaults.firstOrNull { it.symbol==symbol } ?: Ticker(symbol,symbol,exchangeCode="NMS")
+            }
+            val quotes = tickers.mapIndexed { i,t ->
+                t.symbol to q.copy(price=listOf(119.22,415.79,327.68,422.28,626.53)[i],
+                    previous=listOf(123.62,408.5,332.67,428.19,631.8)[i])
+            }.toMap()
+            app.testSource = object : MarketData by app.yahoo {
+                override suspend fun sessionQuotes(tickers: List<Ticker>,clock: Clock,liveOnly: Boolean) = if(liveOnly) emptyMap() else quotes
+                override suspend fun quote(ticker: Ticker) = quotes[ticker.symbol]
+                override suspend fun history(symbol: String,range: ChartRange) = app.replay
+                override suspend fun yearEnd(symbol: String,date: LocalDate,zone: ZoneId) = null
+                override suspend fun splits(symbol: String,from: LocalDate,zone: ZoneId,clock: Clock) = emptyList<SplitEvent>()
+            }
+            runBlocking {
+                app.marketPreferences.edit { it.clear() }
+                app.store.changeSettings { it.copy(language=Language.English,theme=Theme.Dark,interval=Interval.Manual) }
+                app.store.editList { tickers }
+                app.store.addLot(Lot("long","NVDA",80.0,86.0,"2024-05-16"))
+                app.store.addLot(Lot("short","NVDA",60.0,98.0,"2026-03-09"))
+                app.store.addLot(Lot("third","NVDA",40.0,112.0,"2026-10-12"))
+                app.store.addLot(Lot("two","AMD",35.0,296.0,"2025-02-10"))
+                app.store.addLot(Lot("three","AAPL",30.0,274.0,"2025-08-01"))
+                app.store.addLot(Lot("four","MSFT",24.0,439.0,"2026-08-07"))
+                app.store.addLot(Lot("five","QQQ",12.0,581.0,"2026-05-05"))
+                app.store.saveSnapshot { Snapshot(quotes=quotes,attempted=app.clock.millis()) }
+            }
+            ActivityScenario.launch(MainActivity::class.java).use {
+                ui.onNodeWithContentDescription("More").performClick()
+                text("P&L")
+                click("taxSummary")
+                enter("accountAGI","128000")
+                click("saveAccount")
+                ui.waitUntil(5000) { state().accounts.active.agi==128000.0 }
+                ui.onNodeWithText("ST Gain Tax").assertExists()
+                ui.onNodeWithText("LT Gain Tax").assertExists()
+                ui.onNodeWithTag("taxRow_NVDA").performScrollTo().performClick()
+                click("removeLot_short")
+                text("Delete")
+                ui.waitUntil(5000) { state().lots.size==6 }
+                text("Undo")
+                ui.waitUntil(5000) { state().lots.size==7 }
+                text("Done")
+                click("newAccount")
+                enter("accountName","Pension")
+                text("Traditional IRA")
+                enter("iraAge","55")
+                enter("iraAmount","5000")
+                enter("iraIncome","48000")
+                click("saveAccount")
+                ui.waitUntil(5000) { state().accounts.active.name=="Pension" }
+                val ira = state().accounts.selected
+                assertTrue(state().lots.isEmpty())
+                runBlocking { app.store.addLot(Lot("ira","NVDA",100.0,99.0,"2026-05-06",accountId=ira)) }
+                ui.waitUntil(5000) { ui.onAllNodesWithText("ETA Tax").fetchSemanticsNodes().isNotEmpty() }
+                ui.onNodeWithText("ST Gain Tax").assertDoesNotExist()
+                click("newAccount")
+                enter("accountName","Long term")
+                text("Roth / Tax Free")
+                ui.onNodeWithTag("accountAGI").assertDoesNotExist()
+                click("saveAccount")
+                ui.waitUntil(5000) { state().accounts.active.type==AccountType.Roth }
+                click("account_default")
+                ui.waitUntil(5000) { state().accounts.selected==DEFAULT_ACCOUNT }
+                assertEquals(7,state().lots.size)
+                ui.onNodeWithContentDescription("Hide positions").performClick()
+                ui.onNodeWithText("Pension").assertDoesNotExist()
+                ui.onNodeWithText("128,000",substring=true).assertDoesNotExist()
+                ui.onNodeWithTag("taxRow_NVDA").assertDoesNotExist()
+                ui.onNodeWithContentDescription("Show positions").performClick()
+                // Showing holdings waits for the protected frame to reach the window.
+                ui.waitUntil(5000) {
+                    ui.onAllNodesWithContentDescription("Hide positions").fetchSemanticsNodes().isNotEmpty()
+                }
+                ui.onNodeWithTag("taxRow_NVDA").assertExists()
+            }
+        } finally {
+            app.testSource=source
+            app.clock=clock
+            app.replay=replay
+            app.lastLaunchRefresh=priorLaunch
+            runBlocking { app.marketPreferences.updateData { saved } }
+        }
+    }
+}

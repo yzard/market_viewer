@@ -252,7 +252,9 @@ class PaneWidthDeviceTest {
     }
 
     private fun recordWidth(shotName: String, vpName: String, vpW: Int, vpH: Int, fs: Float, lang: String) {
-        val paneWidthPx = if (!isBefore && exists("watchlistPane")) {
+        val paneWidthPx = if (!isBefore && exists("accountRail")) {
+            bounds("accountRail").width
+        } else if (!isBefore && exists("watchlistPane")) {
             bounds("watchlistPane").width
         } else {
             ui.onNodeWithContentDescription("GOOGL, Alphabet", substring = true).fetchSemanticsNode().boundsInRoot.width
@@ -478,15 +480,17 @@ class PaneWidthDeviceTest {
                     ui.waitUntil(5_000) { exists("pnlEditColumns") }
                     ui.waitForIdle()
                     if (!isBefore) {
-                        val lp = bounds("watchlistPane")
-                        val rp = bounds("rightPane")
-                        assertEquals("$tag P&L watchlistPane width unchanged", detailLeftPx, lp.width, 0.5f)
-                        assertEquals("$tag P&L rightPane.left == sidebar + 1dp", lp.right + density, rp.left, 1.5f)
+                        val rail = bounds("accountRail")
+                        val content = bounds("accountContent")
+                        assertEquals("$tag P&L account rail width", bounds("rightPane").width * .28f, rail.width, 1f)
+                        assertEquals("$tag P&L panes meet", rail.right, content.left, 1f)
                     }
                     val shotPnl = "pane-width-r8k-$phase-${vp.name}-pnl-$lang"
                     recordWidth(shotPnl, vp.name, vp.width, vp.height, 1.0f, lang)
                     shoot(shotPnl, vp.width)
 
+                    // The account rail replaces the watchlist while viewing P&L.
+                    if (!isBefore) ui.onNodeWithContentDescription(ctx.getString(R.string.pnl_close)).performClick()
                     // Open Edit Positions
                     ui.onNodeWithContentDescription(ctx.getString(R.string.action_more)).performClick()
                     ui.onNodeWithText(ctx.getString(R.string.menu_edit_positions)).performClick()

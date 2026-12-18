@@ -25,7 +25,9 @@ import kotlinx.coroutines.launch
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun PortfolioScreen(app: MarketApplication, state: MarketState, edit: Boolean, pane: Boolean,
-    attemptFinished: Boolean, refresh: () -> Unit, close: () -> Unit, search: () -> Unit, detail: (Ticker) -> Unit) {
+    attemptFinished: Boolean, refresh: () -> Unit, close: () -> Unit, search: () -> Unit, detail: (Ticker) -> Unit,
+    switcher: @Composable () -> Unit, settings: @Composable () -> Unit, onDraftChange: (Int) -> Unit,
+    openSettings: () -> Unit, accountEditor: @Composable (List<Holding>, Int) -> Unit) {
     val ctx = LocalContext.current
     val p = LocalPalette.current
     val hidden = LocalPositionsHidden.current
@@ -41,6 +43,12 @@ internal fun PortfolioScreen(app: MarketApplication, state: MarketState, edit: B
         val date = market?.tradeDate ?: resolveVenue(ticker, info).tradeDate(clock.instant())
         holding(ticker, group, quote, market, date, state.yearEnds[ticker.symbol])
     }
+    val account = state.accounts.active
+    val year = rows.firstOrNull { it.currency == "USD" }?.date?.year ?: java.time.LocalDate.now(clock.withZone(eastern)).year
+    val estimate = remember(account,rows,year) { estimateTax(account,rows,year) }
+    var taxMode by rememberSaveable { mutableStateOf<Boolean?>(null) }
+    val showTax = !hidden && account.type != AccountType.Roth && (taxMode ?: account.configured)
+    var inspect by rememberSaveable { mutableStateOf<Ticker?>(null) }
     val busy by app.busy.collectAsState()
     val awaiting = remember { mutableStateMapOf<String,Boolean>() }
     var retry by remember { mutableIntStateOf(0) }
@@ -90,6 +98,7 @@ internal fun PortfolioScreen(app: MarketApplication, state: MarketState, edit: B
         val inset = if (maxWidth < 360.dp) 14.dp else 16.dp
         val viewport = maxWidth
         val scroll = rememberScrollState()
+        val taxScroll = rememberScrollState()
         val publicList = rememberLazyListState()
         val privateList = rememberLazyListState()
         val pnlList = if (hidden) publicList else privateList
@@ -98,17 +107,19 @@ internal fun PortfolioScreen(app: MarketApplication, state: MarketState, edit: B
         Column(Modifier.fillMaxSize()) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (!pane) TextButton(onClick = requestClose) { Text("‹ " + ctx.getString(R.string.stocks)) }
-                Label(ctx.getString(if (edit) R.string.positions_title else R.string.pnl_title), if (pane) 26 else 20,
+                Label(if (pane && !edit && !hidden) account.title(ctx) else ctx.getString(if (edit) R.string.positions_title else R.string.pnl_title), if (pane) 23 else 20,
                     p.text, Modifier.weight(1f).padding(start = 8.dp), FontWeight.Bold)
                 PositionVisibilityButton(Modifier)
+                settings()
                 if (pane) TextButton(onClick = requestClose) { Text("×", Modifier.semantics { contentDescription = ctx.getString(R.string.pnl_close) }) }
             }
             Rule()
+            switcher()
             if (edit) {
                 LotTable(
                     app = app,
                     state = state,
-                    onDraftCountChange = { draftCount = it },
+                    onDraftCountChange = { draftCount = it; onDraftChange(it) },
                     dismissDraftsSignal = dismissDraftsSignal,
                     modifier = Modifier.weight(1f),
                 )
@@ -153,6 +164,7 @@ internal fun PortfolioScreen(app: MarketApplication, state: MarketState, edit: B
                                 GainTiles(total.today,total.ytd,total.open,"USD",state.settings.invert,busy && total.value == null,awaiting.isNotEmpty())
                             }
                             if (hidden) return@item
+                            TaxSummary(account,estimate,year,total.open?.amount,openSettings)
                             val date = rows.first().date
                             val locale = LocalAppLocale.current
                             val yearEnd = generateSequence(date.withDayOfYear(1).minusDays(1)) { it.minusDays(1) }
@@ -168,7 +180,8 @@ internal fun PortfolioScreen(app: MarketApplication, state: MarketState, edit: B
                         Row(section.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                             Label(ctx.getString(R.string.pnl_holdings),
                                 12, p.secondary, Modifier.weight(1f), FontWeight.SemiBold)
-                            TextButton(onClick = { columnSheet = true }, modifier = Modifier.testTag("pnlEditColumns")
+                            if (account.type != AccountType.Roth) TaxSwitcher(showTax) { taxMode=it }
+                            if (!showTax) TextButton(onClick = { columnSheet = true }, modifier = Modifier.testTag("pnlEditColumns")
                                 .semantics { contentDescription = ctx.getString(R.string.pnl_a11y_edit_columns) }) {
                                 Icon(Icons.AutoMirrored.Filled.List, null, Modifier.size(14.dp))
                                 Spacer(Modifier.width(4.dp))
@@ -176,9 +189,24 @@ internal fun PortfolioScreen(app: MarketApplication, state: MarketState, edit: B
                             }
                         }
                     }
-                    if (rows.isNotEmpty()) stickyHeader(key = "pnl:tableHeader") { PnlTableHeader(layout, updateTable) }
+                    val ira = account.type == AccountType.IRA
+                    if (rows.isNotEmpty()) stickyHeader(key = "pnl:tableHeader") {
+                        if (showTax) TaxRow(ira,null,estimate,taxScroll,state.settings.invert) {}
+                        else PnlTableHeader(layout, updateTable)
+                    }
                     items(sorted, key = { it.ticker.symbol }) { h ->
-                        PnlHoldingRow(layout, h, state.settings.invert, busy, h.ticker.symbol in awaiting) { detail(h.ticker) }
+                        if (showTax) TaxRow(ira,h,estimate,taxScroll,state.settings.invert) { inspect=h.ticker }
+                        else PnlHoldingRow(layout,h,state.settings.invert,busy,h.ticker.symbol in awaiting) { inspect=h.ticker }
+                    }
+                    if (showTax && estimate != null) item(key="pnl:taxFooter") {
+                        Column(section.padding(vertical=10.dp),verticalArrangement=Arrangement.spacedBy(5.dp)) {
+                            val amounts = if (ira) ctx.getString(R.string.tax_ira)+" "+money(estimate.total,"USD")
+                                else ctx.getString(R.string.tax_st)+" "+money(estimate.ordinaryTax,"USD")+"    "+
+                                    ctx.getString(R.string.tax_lt)+" "+money(estimate.capitalTax,"USD")
+                            Label(amounts,14,p.text,weight=FontWeight.SemiBold,lines=2)
+                            Label(ctx.getString(if(ira) R.string.tax_ira_note else R.string.tax_note),12,p.secondary,lines=5)
+                            if (rows.any { it.currency!="USD" || it.mark.value==null }) Label(ctx.getString(R.string.tax_partial),12,p.secondary)
+                        }
                     }
                     if (rows.isNotEmpty()) item(key = "pnl:footer") {
                         Column(section.padding(vertical = 8.dp)) {
@@ -206,8 +234,16 @@ internal fun PortfolioScreen(app: MarketApplication, state: MarketState, edit: B
             }
         }
     }
+    if (!hidden) {
+        accountEditor(rows,year)
+        inspect?.let { ticker ->
+            HoldingLots(app.store,account,ticker,rows.find { it.ticker.symbol==ticker.symbol },estimate,
+                state.settings.invert,close={ inspect=null },edit={ inspect=null; editor=ticker },
+                chart={ inspect=null; detail(ticker) })
+        }
+    }
     if (columnSheet && !edit) PnlColumnSheet(state.pnlTable, updateTable) { columnSheet = false }
-    editor?.let { ticker ->
+    if (!hidden) editor?.let { ticker ->
         SymbolLotsSheet(app, state, ticker) { editor = null }
     }
     if (showDiscardDialog) {

@@ -231,7 +231,7 @@ internal suspend fun checkSplits(
     splitAttempts: MutableMap<String, Pair<String, List<Lot>>>,
 ) {
     val state = store.state.first()
-    for ((symbol, group) in state.lots.groupBy(Lot::symbol)) {
+    for ((symbol, group) in state.allLots.groupBy(Lot::symbol)) {
         val ticker = state.tickers.find { it.symbol == symbol } ?: Ticker(symbol, "")
         val venue = resolveVenue(ticker, state.snapshot.quotes[symbol]?.venue ?: VenueInfo())
         val date = splitTradeDate(state, symbol, clock)

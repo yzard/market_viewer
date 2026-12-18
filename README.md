@@ -7,6 +7,7 @@ Track stocks, ETFs, and portfolio returns on Android phones and foldables.
 - Follow regular and extended trading sessions.
 - Hold and drag across a chart to inspect price and volume.
 - Long-press a watchlist row to reorder. Swipe left to remove it.
+- Track lots and estimate federal taxes by [account](docs/design/account-pnl.md).
 - Tap the eye to hide holdings before taking a screenshot.
 - Switch between English and Simplified Chinese.
 

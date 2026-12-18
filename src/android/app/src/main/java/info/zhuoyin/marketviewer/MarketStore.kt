@@ -26,6 +26,28 @@ class MarketStore(
     private inline fun <reified T> Preferences.readOrNull(key: Preferences.Key<String>): T? =
         this[key]?.let { try { codec.decodeFromString<T>(it) } catch (_: IllegalArgumentException) { null } }
 
+    private val accountsKey = stringPreferencesKey("investmentAccounts.v1")
+    private fun Preferences.accounts() = read(accountsKey, AccountBook())
+
+    suspend fun selectAccount(id: String) {
+        data.edit { prefs ->
+            val accounts = prefs.accounts()
+            if (accounts.entries.any { it.id == id } && id != accounts.selected) {
+                prefs[accountsKey] = codec.encodeToString(accounts.copy(selected = id))
+            }
+        }
+    }
+
+    suspend fun saveAccount(account: InvestmentAccount): Boolean {
+        var saved = false
+        data.edit { prefs ->
+            val updated = prefs.accounts().save(account) ?: return@edit
+            prefs[accountsKey] = codec.encodeToString(updated)
+            saved = true
+        }
+        return saved
+    }
+
     private val positions = stringPreferencesKey("positions.v1")
     private val lotsKey = stringPreferencesKey("positions.v2")
     private val corruptLotsKey = stringPreferencesKey("positions.v2.corrupt")
@@ -65,7 +87,8 @@ class MarketStore(
 
     suspend fun saveYearEnd(symbol: String, expected: List<Lot>, close: YearEndClose) {
         data.edit {
-            if (it.lotBook().lots.filter { l -> l.symbol == symbol } == expected) {
+            val accountId = expected.firstOrNull()?.accountId ?: return@edit
+            if (it.lotBook().lots.filter { l -> l.accountId == accountId && l.symbol == symbol } == expected) {
                 val saved = it.read(yearEnds, emptyMap<String, YearEndClose>())
                 it[yearEnds] = codec.encodeToString(saved + (symbol to close))
             }
@@ -75,6 +98,8 @@ class MarketStore(
     suspend fun addLot(lot: Lot) {
         data.edit { prefs ->
             val book = prefs.lotBook()
+            require(prefs.accounts().entries.any { it.id == lot.accountId })
+            require(book.lots.none { it.id == lot.id })
             prefs.writeLots(book.copy(lots = book.lots + lot))
         }
     }
@@ -86,6 +111,7 @@ class MarketStore(
             if (index < 0) return@edit
             val old = book.lots[index]
             val next = transform(old)
+            require(next.accountId == old.accountId && next.id == id)
             if (next != old) {
                 val updated = book.lots.toMutableList().apply { set(index, next) }
                 prefs.writeLots(book.copy(lots = updated))
@@ -126,9 +152,10 @@ class MarketStore(
             val book = prefs.lotBook()
             val from = book.lots.indexOfFirst { it.id == id }
             if (from < 0) return@edit
-            val clamped = toIndex.coerceIn(0, book.lots.lastIndex)
-            if (from == clamped) return@edit
-            val moved = book.lots.toMutableList().apply { add(clamped, removeAt(from)) }
+            val indices = book.lots.indices.filter { book.lots[it].accountId == book.lots[from].accountId }
+            val target = indices[toIndex.coerceIn(0, indices.lastIndex)]
+            if (from == target) return@edit
+            val moved = book.lots.toMutableList().apply { add(target, removeAt(from)) }
             prefs.writeLots(book.copy(lots = moved))
         }
     }
@@ -136,9 +163,10 @@ class MarketStore(
     suspend fun dismissSplit(symbol: String, eventId: String) {
         data.edit { prefs ->
             val book = prefs.lotBook()
+            val accountId = prefs.accounts().selected
             var changed = false
             val updated = book.lots.map { lot ->
-                if (lot.symbol == symbol && lot.history.any { it.event.id == eventId } && lot.dismissed != eventId) {
+                if (lot.accountId == accountId && lot.symbol == symbol && lot.history.any { it.event.id == eventId } && lot.dismissed != eventId) {
                     changed = true
                     lot.copy(dismissed = eventId)
                 } else lot
@@ -151,26 +179,28 @@ class MarketStore(
     suspend fun position(symbol: String, transform: (Position?) -> Position?) {
         data.edit { prefs ->
             val book = prefs.lotBook()
-            val group = book.lots.filter { it.symbol == symbol }
+            val accountId = prefs.accounts().selected
+            fun matches(lot: Lot) = lot.accountId == accountId && lot.symbol == symbol
+            val group = book.lots.filter(::matches)
             val old = if (group.isEmpty()) null else group.mergedPosition()
             val next = transform(old)
             if (next == null) {
                 if (group.isEmpty()) return@edit
-                val remaining = book.lots.filterNot { it.symbol == symbol }
+                val remaining = book.lots.filterNot(::matches)
                 prefs.writeLots(book.copy(lots = remaining))
                 prefs[cache] = codec.encodeToString(prefs.snapshot()
                     .forList(prefs.read(watchlist, defaults), remaining.map(Lot::symbol).toSet()))
-                prefs[yearEnds] = codec.encodeToString(prefs.read(yearEnds, emptyMap<String, YearEndClose>()) - symbol)
+                if (remaining.none { it.symbol == symbol }) prefs[yearEnds] = codec.encodeToString(prefs.read(yearEnds, emptyMap<String, YearEndClose>()) - symbol)
             } else if (next != old || group.size != 1) {
-                val firstIndex = book.lots.indexOfFirst { it.symbol == symbol }
-                val id = group.firstOrNull()?.id ?: "v1-$symbol"
+                val firstIndex = book.lots.indexOfFirst(::matches)
+                val id = group.firstOrNull()?.id ?: "$accountId-v1-$symbol"
                 val date = parseIsoDate(next.entryDate)?.toString() ?: today().toString()
                 val lot = Lot(
                     id, symbol, next.shares, next.avgCost, date, next.totalCost,
                     next.history, next.dismissed, next.checkedDate,
-                    basisDate = group.singleOrNull()?.basisDate,
+                    basisDate = group.singleOrNull()?.basisDate, accountId = accountId,
                 )
-                val updated = book.lots.filterNot { it.symbol == symbol }.toMutableList()
+                val updated = book.lots.filterNot(::matches).toMutableList()
                 if (firstIndex >= 0) updated.add(firstIndex.coerceAtMost(updated.size), lot) else updated.add(lot)
                 prefs.writeLots(book.copy(lots = updated))
             }
@@ -191,9 +221,11 @@ class MarketStore(
     }
 
     val state = data.data.map {
-        val lots = it.lotBook().lots
+        val accounts = it.accounts()
+        val allLots = it.lotBook().lots
+        val lots = allLots.filter { lot -> lot.accountId == accounts.selected }
         MarketState(it.read(watchlist, defaults), it.read(settings, Settings()), it.snapshot(),
-            it[selection], lots.merged(), it.read(yearEnds, emptyMap()), it.pnlTable(), lots)
+            it[selection], lots.merged(), it.read(yearEnds, emptyMap()), it.pnlTable(), lots, accounts, allLots)
     }.flowOn(Dispatchers.Default)
 
     suspend fun select(symbol: String) {

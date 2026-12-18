@@ -150,7 +150,7 @@ private fun MarketScreen(app: MarketApplication, model: MarketState, fold: Foldi
         scope.launch {
             app.store.editList { current -> current.filterNot { it.symbol == ticker.symbol } }
             snack.currentSnackbarData?.dismiss()
-            if (snack.undo(ctx,ctx.getString(if (ticker.symbol in state.positions) R.string.list_removed_kept_snack else R.string.list_removed_snack, ticker.symbol),ctx.getString(R.string.action_undo)) == SnackbarResult.ActionPerformed) {
+            if (snack.undo(ctx,ctx.getString(if (state.allLots.any { it.symbol == ticker.symbol }) R.string.list_removed_kept_snack else R.string.list_removed_snack, ticker.symbol),ctx.getString(R.string.action_undo)) == SnackbarResult.ActionPerformed) {
                 app.addOrRestore(ticker,index,state.snapshot.quotes[ticker.symbol],reselect)
             }
         }
@@ -177,7 +177,7 @@ private fun MarketScreen(app: MarketApplication, model: MarketState, fold: Foldi
         var searchDetail by rememberSaveable { mutableStateOf<Ticker?>(null) }
         val visible = searchDetail ?: ticker?.takeIf { showDetail && page == "Stocks" }
         val watching = attemptFinished && (page == "Stocks" || page == "PnL" || searchDetail != null)
-        val liveSymbols = remember(visible,model.tickers,model.positions.keys) { (listOfNotNull(visible) + model.portfolioTickers()).distinctBy(Ticker::symbol) }
+        val liveSymbols = remember(visible,model.tickers,model.allLots,model.positions.keys) { (listOfNotNull(visible) + model.portfolioTickers()).distinctBy(Ticker::symbol) }
         LaunchedEffect(lifecycle, watching, liveSymbols, manual) {
             if (watching) lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 app.poll(poller,liveSymbols)
@@ -234,7 +234,7 @@ private fun MarketScreen(app: MarketApplication, model: MarketState, fold: Foldi
         Box(Modifier.fillMaxSize().safeDrawingPadding()) {
             val covered = page != "Stocks"
             val pnlPane = wide && (page == "PnL" || page == "Positions")
-            val hideList = covered && !pnlPane || (!wide && showDetail && ticker != null)
+            val hideList = page == "PnL" || covered && !pnlPane || (!wide && showDetail && ticker != null)
             Box((if (wide) Modifier.width(sidebar) else Modifier.fillMaxWidth()).fillMaxHeight()
                 .testTag("watchlistPane")
                 .then(if (hideList) Modifier.clearAndSetSemantics {} else Modifier)) {
@@ -287,13 +287,13 @@ private fun MarketScreen(app: MarketApplication, model: MarketState, fold: Foldi
             } else if (covered && page != "News") {
                 if (!pnlPane) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = .55f))
                     .clickable(interactionSource = null, indication = null, onClick = closePage))
-                val card = if (pnlPane) Modifier.padding(start = sidebar + gutter).testTag("rightPane") else if (wide) Modifier.align(Alignment.Center).padding(24.dp).widthIn(max = 560.dp)
+                val card = if (pnlPane) Modifier.padding(start = if (page == "PnL") 0.dp else sidebar + gutter).testTag("rightPane") else if (wide) Modifier.align(Alignment.Center).padding(24.dp).widthIn(max = 560.dp)
                     .heightIn(max = 720.dp).fillMaxHeight(.88f).clip(RoundedCornerShape(20.dp)) else Modifier
                 Box(card.fillMaxSize().background(Color(if (page == "Settings") p.grouped else p.canvas))
                     .pointerInput(Unit) {}) {
                     when (page) {
                         "PnL", "Positions" -> Box(if (searchDetail != null) Modifier.clearAndSetSemantics {} else Modifier) {
-                            PortfolioScreen(app,state,page == "Positions",pnlPane,attemptFinished,refresh,closePage,{ page = "Search" }) { searchDetail = it }
+                            AccountPortfolio(app,state,page == "Positions",pnlPane,attemptFinished,refresh,closePage,{ page = "Search" }) { searchDetail = it }
                         }
                         "Settings" -> SettingsScreen(state.settings, closePage) { change -> scope.launch { app.store.changeSettings(change) } }
                         "Search" -> Box(if (searchDetail != null) Modifier.clearAndSetSemantics {} else Modifier) {

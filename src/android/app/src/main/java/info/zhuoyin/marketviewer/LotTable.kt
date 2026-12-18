@@ -349,7 +349,7 @@ internal fun LotTable(
         val (lot, next) = tableState.commit(key, ::tradeDate) { UUID.randomUUID().toString() }
         if (lot != null) {
             val basis = splitTradeDate(state, lot.symbol, app.clock)
-            val stamped = lot.copy(basisDate = basis.toString())
+            val stamped = lot.copy(basisDate = basis.toString(), accountId = state.accounts.selected)
             tableState = next
             draftFocusRequesters.remove(key)
             scope.launch {
@@ -371,7 +371,7 @@ internal fun LotTable(
             requireNotNull(parsed).toString()
         } else today.toString()
         val basis = splitTradeDate(state, sym, app.clock)
-        val lot = Lot(UUID.randomUUID().toString(), sym, shares, cost, date, shares * cost, basisDate = basis.toString())
+        val lot = Lot(UUID.randomUUID().toString(), sym, shares, cost, date, shares * cost, basisDate = basis.toString(), accountId = state.accounts.selected)
         tableState = tableState.copy(entry = EntryState())
         scope.launch {
             app.store.addLot(lot)

@@ -36,6 +36,7 @@ data class Lot(
     val dismissed: String? = null,
     val checkedDate: String? = null,
     val basisDate: String? = null,
+    val accountId: String = DEFAULT_ACCOUNT,
 )
 
 @Serializable
