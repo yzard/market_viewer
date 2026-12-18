@@ -98,9 +98,19 @@ class PnlTableDeviceTest {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             ui.onNodeWithContentDescription(if (zh) "更多" else "More").performClick()
             ui.onNodeWithText(if (zh) "持仓" else "Portfolio").performClick()
-            node("pnlEditColumns").assertIsDisplayed()
+            node("holdingsHeader").assertIsDisplayed()
             block(scenario)
         }
+    }
+
+    private fun openColumns() {
+        node("editHoldings").performClick()
+        node("pnlEditColumns").performClick()
+    }
+
+    private fun finishColumns() {
+        node("finishColumns").performClick()
+        node("finishHoldings").performClick()
     }
 
     @Test fun defaultsLabelsAndEditorAtFoldWidths() {
@@ -113,7 +123,7 @@ class PnlTableDeviceTest {
             node("pnlHeader_market_value").assertContentDescriptionContains(
                 ctx.getString(R.string.pnl_a11y_sorted_desc, ctx.getString(PnlColumn.MARKET_VALUE.label)))
             shot("default-$viewport-$lang")
-            node("pnlEditColumns").performClick()
+            openColumns()
             node("pnlColCheck_symbol").assertIsOn().assertIsNotEnabled()
             node("pnlColUp_symbol").assertDoesNotExist()
             node("pnlColUp_shares").assertIsNotEnabled()
@@ -168,29 +178,29 @@ class PnlTableDeviceTest {
     }
 
     @Test fun editSheetShowsTogglesAndReordersOpenDate() = page(345, true) { scenario ->
-        node("pnlEditColumns").performClick()
+        openColumns()
         node("pnlColCheck_open_date").assertIsOn().assertIsEnabled()
         node("pnlColCheck_open_date").performClick()
         until { "open_date" in it.hidden }
-        ui.onNodeWithText("完成").performClick()
+        finishColumns()
         node("pnlHeader_open_date").assertDoesNotExist()
-        node("pnlEditColumns").performClick()
+        openColumns()
         node("pnlColCheck_open_date").performClick()
         until { "open_date" !in it.hidden }
-        ui.onNodeWithText("完成").performClick()
+        finishColumns()
         node("pnlHeader_open_date").assertIsDisplayed()
-        node("pnlEditColumns").performClick()
+        openColumns()
         node("pnlColUp_open_date").performClick()
         until { it.order[2] == "open_date" }
-        ui.onNodeWithText("完成").performClick()
+        finishColumns()
         assertTrue(bounds("pnlHeader_open_date").left < bounds("pnlHeader_avg_cost").left)
-        node("pnlEditColumns").performClick()
+        openColumns()
         repeat(2) { node("pnlColDown_open_date").performClick() }
         until { it.order[4] == "open_date" }
-        ui.onNodeWithText("完成").performClick()
+        finishColumns()
         scenario.recreate()
         assertEquals("open_date", prefs().order[4])
-        node("pnlEditColumns").performClick()
+        openColumns()
         node("pnlColReset").performClick()
         until { it == PnlTablePrefs() }
     }
@@ -285,18 +295,18 @@ class PnlTableDeviceTest {
     }
 
     @Test fun editorHidesMovesRestoresAndResets() = page(345, false) { scenario ->
-        node("pnlEditColumns").performClick()
+        openColumns()
         node("pnlColCheck_avg_cost").performClick()
         repeat(3) { node("pnlColUp_price").performClick() }
         until { it.order[1] == "price" && "avg_cost" in it.hidden }
-        ui.onNodeWithText("Done").performClick()
+        finishColumns()
         scenario.recreate()
         node("pnlHeader_avg_cost").assertDoesNotExist()
         assertTrue(bounds("pnlHeader_price").left < bounds("pnlHeader_shares").left)
-        node("pnlEditColumns").performClick()
+        openColumns()
         node("pnlColReset").performClick()
         until { it == PnlTablePrefs() }
-        ui.onNodeWithText("Done").performClick()
+        finishColumns()
         node("pnlHeader_avg_cost").assertIsDisplayed()
     }
 

@@ -522,7 +522,7 @@ internal fun LotTable(
     }
 
     detail?.let { symbol ->
-        SymbolLotsSheet(app,state,tickersBySymbol[symbol] ?: Ticker(symbol,"")) { detail=null }
+        SymbolLotsSheet(app,state,tickersBySymbol[symbol] ?: Ticker(symbol,""),allowImport=true) { detail=null }
     }
     BoxWithConstraints(modifier.fillMaxSize()) {
         val compact = maxWidth < 480.dp

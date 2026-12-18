@@ -26,7 +26,6 @@
     <string name="tax_sale">预计卖出税</string>
     <string name="tax_distribution">预计提款税</string>
     <string name="tax_qualified">合格提款免税</string>
-    <string name="tax_setup">设置估税</string>
     <string name="tax_unavailable">暂无法估税</string>
     <string name="tax_st">短期税</string>
     <string name="tax_lt">长期税</string>
@@ -59,5 +58,5 @@
     <string name="tax_none">已无持仓</string>
     <string name="tax_basis">%1$s 股 × %2$s</string>
     <string name="tax_unknown_date">请检查买入日期</string>
-    <string name="tax_need">填写税务设置后即可估税。</string>
+    <string name="tax_need">在「编辑持仓」的「账户设置」里填写税务信息。</string>
 </resources>

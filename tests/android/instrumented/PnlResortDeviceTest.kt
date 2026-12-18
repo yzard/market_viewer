@@ -110,7 +110,7 @@ class PnlResortDeviceTest {
     }
 
     private fun visibleOrder(): List<String> {
-        val pnlList = ui.onNode(hasScrollAction() and hasAnyDescendant(hasTestTag("pnlEditColumns")))
+        val pnlList = ui.onNode(hasScrollAction() and hasAnyDescendant(hasTestTag("holdingsHeader")))
         for (sym in symbols) {
             if (ui.onAllNodesWithTag("pnlScrollRow_$sym", useUnmergedTree = true).fetchSemanticsNodes().isEmpty()) {
                 pnlList.performScrollToNode(hasTestTag("pnlScrollRow_$sym"))
@@ -304,7 +304,7 @@ class PnlResortDeviceTest {
             ActivityScenario.launch(MainActivity::class.java).use {
                 ui.onNodeWithContentDescription(ctx.getString(R.string.action_more)).performClick()
                 ui.onNodeWithText(ctx.getString(R.string.portfolio)).performClick()
-                node("pnlEditColumns").assertIsDisplayed()
+                node("holdingsHeader").assertIsDisplayed()
                 ui.waitForIdle()
 
                 ensureColumnsVisible(width)

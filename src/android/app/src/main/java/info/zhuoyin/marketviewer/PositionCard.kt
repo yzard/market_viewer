@@ -115,13 +115,13 @@ internal fun money(value: Double?, currency: String, signed: Boolean = false, di
         }
     }
     if (!hidden && editing) {
-        SymbolLotsSheet(app, state, ticker) { editing = false }
+        SymbolLotsSheet(app, state, ticker, allowImport=false) { editing = false }
     }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun SymbolLotsSheet(app: MarketApplication, state: MarketState, ticker: Ticker, close: () -> Unit) {
+internal fun SymbolLotsSheet(app: MarketApplication, state: MarketState, ticker: Ticker, allowImport: Boolean, close: () -> Unit) {
     val ctx = LocalContext.current
     val p = LocalPalette.current
     ModalBottomSheet(
@@ -135,7 +135,7 @@ internal fun SymbolLotsSheet(app: MarketApplication, state: MarketState, ticker:
         Column(Modifier.fillMaxWidth().heightIn(max = 540.dp).navigationBarsPadding().imePadding()) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 Label("${ctx.getString(R.string.positions_title)} · ${ticker.symbol}", 18, p.text, Modifier.weight(1f), FontWeight.Bold)
-                LotImport(app,state,ticker.symbol) {}
+                if (allowImport) LotImport(app,state,ticker.symbol) {}
                 TextButton(onClick = close,modifier=Modifier.testTag("finishSymbolLots")) { Text(ctx.getString(R.string.action_done)) }
             }
             Label(state.accounts.active.title(ctx),13,p.secondary,Modifier.padding(horizontal=16.dp))

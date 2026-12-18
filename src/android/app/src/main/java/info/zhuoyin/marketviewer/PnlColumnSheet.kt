@@ -30,7 +30,7 @@ internal fun PnlColumnSheet(prefs: PnlTablePrefs, update: UpdateTable, close: ()
         Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Label(ctx.getString(R.string.pnl_edit_columns_title), 20, p.text, Modifier.weight(1f), FontWeight.Bold)
-                TextButton(onClick = close) { Text(ctx.getString(R.string.action_done)) }
+                TextButton(onClick = close,modifier=Modifier.testTag("finishColumns")) { Text(ctx.getString(R.string.action_done)) }
             }
             Label(ctx.getString(R.string.pnl_edit_columns_subtitle), 12, p.secondary, lines = 2)
             Rule()

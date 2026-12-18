@@ -477,7 +477,7 @@ class PaneWidthDeviceTest {
                     // Open P&L
                     ui.onNodeWithContentDescription(ctx.getString(R.string.action_more)).performClick()
                     ui.onNodeWithText(ctx.getString(R.string.portfolio)).performClick()
-                    ui.waitUntil(5_000) { exists("pnlEditColumns") }
+                    ui.waitUntil(5_000) { exists("holdingsHeader") }
                     ui.waitForIdle()
                     if (!isBefore) {
                         val rail = bounds("accountRail")

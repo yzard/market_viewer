@@ -22,7 +22,7 @@ import androidx.compose.ui.window.SecureFlagPolicy
 import kotlinx.coroutines.launch
 
 @Composable
-internal fun TaxSummary(account: InvestmentAccount, estimate: TaxEstimate?, year: Int, gain: Double?, open: () -> Unit) {
+internal fun TaxSummary(account: InvestmentAccount, estimate: TaxEstimate?, year: Int, gain: Double?) {
     val p = LocalPalette.current
     val ctx = LocalContext.current
     val kind = account.type
@@ -41,7 +41,7 @@ internal fun TaxSummary(account: InvestmentAccount, estimate: TaxEstimate?, year
         else -> ctx.getString(R.string.tax_age_value,decimal(requireNotNull(account.age))) + " · " + money(estimate.withdrawal,"USD")
     }
     Row(Modifier.fillMaxWidth().testTag("taxSummary").background(Color(p.surface),RoundedCornerShape(12.dp))
-        .clickable(onClick=open).padding(12.dp),verticalAlignment=Alignment.CenterVertically) {
+        .padding(12.dp),verticalAlignment=Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Label(ctx.getString(title),14,p.text,weight=FontWeight.SemiBold,lines=2)
             Label(subtitle,12,p.secondary,lines=2)
@@ -49,14 +49,12 @@ internal fun TaxSummary(account: InvestmentAccount, estimate: TaxEstimate?, year
         Spacer(Modifier.width(6.dp))
         Column(horizontalAlignment=Alignment.End) {
             if (account.configured) Label(money(estimate?.total,"USD"),17,p.text,weight=FontWeight.Bold)
-            else Label(ctx.getString(R.string.tax_setup),13,p.accent,weight=FontWeight.Medium)
             if (estimate != null && kind != AccountType.Roth) {
                 val ira = kind.preTaxRetirement
                 val after = if (ira) estimate.withdrawal - estimate.total else gain?.minus(estimate.total)
                 Label(ctx.getString(if (ira) R.string.tax_net else R.string.tax_after)+" "+money(after,"USD",!ira),12,p.secondary)
             }
         }
-        Label("›",20,p.accent,Modifier.padding(start=7.dp))
     }
     if (estimate != null && estimate.withdrawal < (account.withdrawal ?: 0.0)) {
         Label(ctx.getString(R.string.tax_cap),12,p.secondary,lines=2)
@@ -138,7 +136,6 @@ internal fun HoldingLots(app: MarketApplication, state: MarketState, ticker: Tic
         Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal=16.dp)) {
             Row(verticalAlignment=Alignment.CenterVertically) {
                 Label(ticker.symbol+" · "+ctx.getString(R.string.tax_details),19,p.text,Modifier.weight(1f),FontWeight.Bold)
-                LotImport(app,state,ticker.symbol) { deleted=null }
                 TextButton(onClick=close) { Text(ctx.getString(R.string.action_done)) }
             }
             Label(account.title(ctx)+" · "+ctx.getString(R.string.pnl_col_avg_cost)+" "+

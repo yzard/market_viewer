@@ -257,9 +257,9 @@ class RefreshNavigationDeviceTest {
             ActivityScenario.launch(MainActivity::class.java).use {
                 ui.onNodeWithContentDescription(ctx.getString(R.string.action_more)).performClick()
                 ui.onNodeWithText(ctx.getString(R.string.portfolio)).performClick()
-                node("pnlEditColumns").assertIsDisplayed()
+                node("holdingsHeader").assertIsDisplayed()
 
-                val pnlList = ui.onNode(hasScrollAction() and hasAnyDescendant(hasTestTag("pnlEditColumns")))
+                val pnlList = ui.onNode(hasScrollAction() and hasAnyDescendant(hasTestTag("holdingsHeader")))
                 pnlList.performScrollToNode(hasText(footnote))
                 ui.waitForIdle()
 
@@ -314,13 +314,13 @@ class RefreshNavigationDeviceTest {
 
                 ui.onNodeWithContentDescription(ctx.getString(R.string.action_more)).performClick()
                 ui.onNodeWithText(ctx.getString(R.string.portfolio)).performClick()
-                node("pnlEditColumns").assertIsDisplayed()
+                node("holdingsHeader").assertIsDisplayed()
 
                 // 1. Tap title text
                 ui.onNodeWithText(pnlTitle).performTouchInput { click() }
                 ui.waitForIdle()
                 ui.onNodeWithText(pnlTitle).assertIsDisplayed()
-                node("pnlEditColumns").assertIsDisplayed()
+                node("holdingsHeader").assertIsDisplayed()
 
                 // 2. Tap summary eyebrow
                 ui.onNodeWithText(eyebrow).performTouchInput { click() }
@@ -335,14 +335,14 @@ class RefreshNavigationDeviceTest {
                 }
                 ui.waitForIdle()
                 ui.onNodeWithText(pnlTitle).assertIsDisplayed()
-                node("pnlEditColumns").assertIsDisplayed()
+                node("holdingsHeader").assertIsDisplayed()
 
                 if (width == 1100 && detailEditCenter != null) {
                     val target = detailEditCenter
                     ui.onRoot().performTouchInput { click(target) }
                     ui.waitForIdle()
                     ui.onNodeWithText(pnlTitle).assertIsDisplayed()
-                    node("pnlEditColumns").assertIsDisplayed()
+                    node("holdingsHeader").assertIsDisplayed()
                 }
 
                 shot("pnl-after-tap-empty-$viewport-$lang")

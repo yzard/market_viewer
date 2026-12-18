@@ -323,7 +323,6 @@
     <string name="pnl_col_ytd_pct">YTD%</string>
     <string name="pnl_col_open_pnl">开仓盈亏</string>
     <string name="pnl_col_open_pct">开仓%</string>
-    <string name="pnl_edit_columns">编辑</string>
     <string name="pnl_edit_columns_title">编辑列</string>
     <string name="pnl_edit_columns_subtitle">勾选显示列，点击箭头调整从左到右的顺序</string>
     <string name="pnl_col_locked">已固定</string>

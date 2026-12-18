@@ -324,7 +324,6 @@
     <string name="pnl_col_ytd_pct">YTD %</string>
     <string name="pnl_col_open_pnl">Since open</string>
     <string name="pnl_col_open_pct">Since open %</string>
-    <string name="pnl_edit_columns">Edit</string>
     <string name="pnl_edit_columns_title">Edit Columns</string>
     <string name="pnl_edit_columns_subtitle">Show, hide, or reorder columns left to right</string>
     <string name="pnl_col_locked">Locked</string>

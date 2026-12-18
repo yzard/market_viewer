@@ -67,10 +67,18 @@ class AccountPortfolioDeviceTest {
                 ui.onNodeWithContentDescription("More").performClick()
                 ui.onNodeWithText("Edit Positions").assertDoesNotExist()
                 text("Portfolio")
+                ui.onNodeWithTag("importLots").assertDoesNotExist()
+                ui.onNodeWithTag("accountSettings").assertDoesNotExist()
+                ui.onNodeWithTag("pnlEditColumns").assertDoesNotExist()
+                ui.onNodeWithTag("taxSummary").assertHasNoClickAction()
+                val exit = ui.onNodeWithTag("portfolioExit").fetchSemanticsNode().boundsInRoot
+                val device = UiDevice.getInstance(inst)
+                assertTrue(exit.center.x < device.displayWidth * .15f && exit.center.y > device.displayHeight * .8f)
                 if (ui.onAllNodesWithTag("toggleRail").fetchSemanticsNodes().isNotEmpty()) {
                     val before = ui.onNodeWithTag("accountContent").fetchSemanticsNode().boundsInRoot.width
                     click("toggleRail")
                     ui.onNodeWithTag("account_default").assertDoesNotExist()
+                    assertEquals(exit,ui.onNodeWithTag("portfolioExit").fetchSemanticsNode().boundsInRoot)
                     assertTrue(ui.onNodeWithTag("accountContent").fetchSemanticsNode().boundsInRoot.width > before)
                     click("toggleRail")
                     ui.onNodeWithTag("account_default").assertExists()
@@ -96,12 +104,13 @@ class AccountPortfolioDeviceTest {
                     useUnmergedTree=true).assertDoesNotExist()
                 ui.onNodeWithTag("lotCost_long").assertExists()
                 click("finishSymbolLots")
-                click("finishHoldings")
-                click("taxSummary")
+                ui.onNodeWithTag("pnlEditColumns").assertIsDisplayed()
+                click("accountSettings")
                 enter("accountName","Core")
                 enter("accountAGI","128000")
                 click("saveAccount")
                 ui.waitUntil(5000) { state().accounts.active.agi==128000.0 }
+                click("finishHoldings")
                 ui.onNodeWithText("ST Gain Tax").assertExists()
                 ui.onNodeWithText("LT Gain Tax").assertExists()
                 ui.onNodeWithText("Total Tax").assertExists()
@@ -115,6 +124,7 @@ class AccountPortfolioDeviceTest {
                 ui.onNodeWithTag("pnlScrollRow_lot_long").assertDoesNotExist()
                 click("taxTab")
                 ui.onNodeWithTag("taxRow_NVDA").performScrollTo().performClick()
+                ui.onNodeWithTag("importLots").assertDoesNotExist()
                 click("removeLot_short")
                 text("Delete")
                 ui.waitUntil(5000) { state().lots.size==6 }
@@ -151,9 +161,13 @@ class AccountPortfolioDeviceTest {
                 assertEquals(7,state().lots.size)
                 assertEquals("Core",state().accounts.active.name)
                 click("account_default")
+                ui.onNodeWithTag("accountName").assertDoesNotExist()
+                click("editHoldings")
+                click("accountSettings")
                 enter("accountName","Family")
                 click("saveAccount")
                 ui.waitUntil(5000) { state().accounts.active.name=="Family" }
+                click("finishHoldings")
                 assertEquals(DEFAULT_ACCOUNT,state().accounts.selected)
                 assertEquals("Pension",state().accounts.entries.single { it.id == ira }.name)
                 assertEquals(7,state().lots.size)
@@ -168,7 +182,7 @@ class AccountPortfolioDeviceTest {
                     ui.onAllNodesWithContentDescription("Hide positions").fetchSemanticsNodes().isNotEmpty()
                 }
                 ui.onNodeWithTag("taxRow_NVDA").assertExists()
-                UiDevice.getInstance(inst).pressBack()
+                click("portfolioExit")
                 click("stockRow_NVDA")
                 ui.onNodeWithTag("positionCard_$ira").performScrollTo().performClick()
                 ui.waitUntil(5000) { state().accounts.selected==ira }

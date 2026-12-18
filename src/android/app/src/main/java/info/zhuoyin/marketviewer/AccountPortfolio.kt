@@ -11,7 +11,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -53,14 +53,13 @@ internal fun AccountPortfolio(app: MarketApplication, state: MarketState, pane: 
     val scope = rememberCoroutineScope()
     val ctx = LocalContext.current
     val p = LocalPalette.current
-    var editor by rememberSaveable { mutableStateOf<String?>(null) }
+    var creating by rememberSaveable { mutableStateOf(false) }
     var collapsed by rememberSaveable { mutableStateOf(false) }
     var editingLots by rememberSaveable { mutableStateOf(false) }
     val choose: (String) -> Unit = { id ->
-        if (id == tabs.selected) editor = "edit"
-        else scope.launch { app.store.selectAccount(id) }
+        if (id != tabs.selected) scope.launch { app.store.selectAccount(id) }
     }
-    val add: () -> Unit = { editor = "new" }
+    val add: () -> Unit = { creating = true }
     Row(Modifier.fillMaxSize().then(if (editingLots) Modifier.clearAndSetSemantics {} else Modifier)) {
         if (pane) {
             val width = if (collapsed) Modifier.width(48.dp) else Modifier.fillMaxWidth(.28f)
@@ -77,35 +76,49 @@ internal fun AccountPortfolio(app: MarketApplication, state: MarketState, pane: 
                     }
                 }
                 Rule()
-                IconButton(onClick={ collapsed = !collapsed },
-                    modifier=Modifier.align(Alignment.End).testTag("toggleRail")) {
-                    Icon(if (collapsed) Icons.AutoMirrored.Filled.KeyboardArrowRight else Icons.AutoMirrored.Filled.KeyboardArrowLeft,
-                        ctx.getString(if (collapsed) R.string.show_accounts else R.string.hide_accounts),tint=Color(p.accent))
+                val toggle: @Composable () -> Unit = {
+                    IconButton(onClick={ collapsed = !collapsed },modifier=Modifier.testTag("toggleRail")) {
+                        Icon(if (collapsed) Icons.AutoMirrored.Filled.KeyboardArrowRight else Icons.AutoMirrored.Filled.KeyboardArrowLeft,
+                            ctx.getString(if (collapsed) R.string.show_accounts else R.string.hide_accounts),tint=Color(p.accent))
+                    }
+                }
+                if (collapsed) {
+                    toggle()
+                    PortfolioExit(close)
+                } else Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
+                    PortfolioExit(close)
+                    toggle()
                 }
             }
         }
-        Box(Modifier.weight(1f).testTag("accountContent")) {
+        Column(Modifier.weight(1f).fillMaxHeight().testTag("accountContent")) {
             saved.SaveableStateProvider(visibleId) {
-                PortfolioScreen(app,state,pane,attemptFinished,refresh,close,search,detail,
+                PortfolioScreen(app,state,pane,attemptFinished,refresh,search,detail,
                     switcher = {
                         if (!hidden && !pane) AccountTabs(tabs,choose,add)
                     },
-                    settings = {
-                        if (!hidden) IconButton(onClick={ editor="edit" }, modifier=Modifier.testTag("accountSettings")) {
-                            Icon(Icons.Default.Settings,ctx.getString(R.string.account_settings),tint=Color(p.accent))
-                        }
-                    },
                     editHoldings={ editingLots=true },
-                    openSettings={ editor="edit" },
+                    modifier=Modifier.weight(1f),
                     rows=rows,year=year,estimate=estimate)
+            }
+            if (!pane) {
+                Rule()
+                PortfolioExit(close)
             }
         }
     }
     // Creating an account changes the active ID. Keep this draft out of per-account saved state.
-    if (!hidden && editor != null) {
-        AccountEditor(app.store,tabs,editor=="new",rows,year) { editor=null }
+    if (!hidden && creating) {
+        AccountEditor(app.store,tabs,true,rows,year) { creating=false }
     }
-    if (editingLots) HoldingsEditor(app,state,estimate) { editingLots=false }
+    if (editingLots) HoldingsEditor(app,state,rows,year,estimate) { editingLots=false }
+}
+
+@Composable
+private fun PortfolioExit(close: () -> Unit) {
+    IconButton(onClick=close,modifier=Modifier.testTag("portfolioExit")) {
+        Icon(Icons.Default.Close,LocalContext.current.getString(R.string.pnl_close),tint=Color(LocalPalette.current.accent))
+    }
 }
 
 @Composable

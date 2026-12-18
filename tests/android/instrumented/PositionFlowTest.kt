@@ -34,6 +34,7 @@ class PositionFlowTest {
             ActivityScenario.launch(MainActivity::class.java).use {
                 ui.onNodeWithContentDescription("NVDA,", substring = true).performClick()
                 click("Add position")
+                ui.onNodeWithTag("importLots").assertDoesNotExist()
                 ui.onNodeWithTag("lotEntryCost").performTextInput("1184")
                 ui.onNodeWithTag("lotEntryShares").performTextInput("10")
                 ui.onNodeWithTag("lotEntryShares").performImeAction()
@@ -54,7 +55,7 @@ class PositionFlowTest {
                 ui.onNodeWithTag("lotDelete_$lotId").performClick()
                 ui.waitUntil(6000) { runBlocking { app.store.state.first().lots.none { it.symbol == "NVDA" } } }
                 ui.onNodeWithTag("finishHoldings").performClick()
-                ui.onNodeWithContentDescription("Back").performClick()
+                ui.onNodeWithTag("portfolioExit").performClick()
                 ui.onNodeWithText("Add position").performScrollTo().assertIsDisplayed()
             }
         } finally {
