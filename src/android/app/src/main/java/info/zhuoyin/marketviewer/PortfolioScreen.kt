@@ -10,7 +10,6 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -30,7 +29,7 @@ private fun MarketApplication.editColumns(transform: (PnlTablePrefs) -> PnlTable
     scope.launch(Dispatchers.Main.immediate) { store.updatePnlTable(transform) }
 }
 
-@OptIn(ExperimentalFoundationApi::class)
+@OptIn(ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
 @Composable
 internal fun PortfolioScreen(app: MarketApplication, state: MarketState, pane: Boolean,
     attemptFinished: Boolean, refresh: () -> Unit, search: () -> Unit, detail: (Ticker) -> Unit,
@@ -63,6 +62,7 @@ internal fun PortfolioScreen(app: MarketApplication, state: MarketState, pane: B
             awaiting.remove(ticker.symbol)
         }
     }
+    var columnSheet by rememberSaveable { mutableStateOf(false) }
     var editor by rememberSaveable { mutableStateOf<Ticker?>(null) }
     var reorder by remember { mutableIntStateOf(0) }
     val explicitRefresh: () -> Unit = {
@@ -150,9 +150,20 @@ internal fun PortfolioScreen(app: MarketApplication, state: MarketState, pane: B
                     item { MaskedPnlTable(layout) }
                 }
                 if (rows.isNotEmpty()) item(key = "pnl:holdingsHeader") {
-                    Row(section.fillMaxWidth().heightIn(min=48.dp).testTag("holdingsHeader"), verticalAlignment = Alignment.CenterVertically) {
-                        Label(ctx.getString(R.string.pnl_holdings),
-                            12, p.secondary, Modifier.weight(1f), FontWeight.SemiBold)
+                    FlowRow(section.fillMaxWidth().testTag("holdingsHeader"),
+                        horizontalArrangement = Arrangement.SpaceBetween) {
+                        Row(Modifier.heightIn(min=48.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Label(ctx.getString(R.string.pnl_holdings), 12, p.secondary, weight=FontWeight.SemiBold)
+                            if (!showTax && !hidden) TextButton(
+                                onClick = { columnSheet = true },
+                                modifier = Modifier.testTag("pnlEditColumns")
+                                    .semantics { contentDescription = ctx.getString(R.string.pnl_a11y_edit_columns) }
+                            ) {
+                                Icon(Icons.Default.Edit, null, Modifier.size(16.dp))
+                                Spacer(Modifier.width(4.dp))
+                                Text(ctx.getString(R.string.pnl_edit_columns_title))
+                            }
+                        }
                         if (account.type != AccountType.Roth) TaxSwitcher(showTax) { taxMode=it }
                     }
                 }
@@ -223,6 +234,9 @@ internal fun PortfolioScreen(app: MarketApplication, state: MarketState, pane: B
                 chart={ inspect=null; detail(ticker) })
         }
     }
+    if (!hidden && columnSheet) {
+        PnlColumnSheet(state.pnlTable,app::editColumns) { columnSheet=false }
+    }
     if (!hidden) editor?.let { ticker ->
         SymbolLotsSheet(app, state, ticker, allowImport=false) { editor = null }
     }
@@ -234,7 +248,6 @@ internal fun HoldingsEditor(app: MarketApplication, state: MarketState, rows: Li
     val p = LocalPalette.current
     val hidden = LocalPositionsHidden.current
     var accountSheet by rememberSaveable { mutableStateOf(false) }
-    var columnSheet by rememberSaveable { mutableStateOf(false) }
     var draftCount by remember { mutableIntStateOf(0) }
     var showDiscardDialog by rememberSaveable { mutableStateOf(false) }
     var dismissDraftsSignal by remember { mutableIntStateOf(0) }
@@ -259,12 +272,6 @@ internal fun HoldingsEditor(app: MarketApplication, state: MarketState, rows: Li
             TextButton(onClick={ accountSheet=true },modifier=Modifier.testTag("accountSettings")) {
                 Text(ctx.getString(R.string.account_settings))
             }
-            TextButton(onClick={ columnSheet=true },modifier=Modifier.testTag("pnlEditColumns")
-                .semantics { contentDescription=ctx.getString(R.string.pnl_a11y_edit_columns) }) {
-                Icon(Icons.AutoMirrored.Filled.List,null,Modifier.size(16.dp))
-                Spacer(Modifier.width(4.dp))
-                Text(ctx.getString(R.string.pnl_edit_columns_title))
-            }
         }
         Rule()
         LotTable(
@@ -279,9 +286,6 @@ internal fun HoldingsEditor(app: MarketApplication, state: MarketState, rows: Li
     }
     if (!hidden && accountSheet) {
         AccountEditor(app.store,state.accounts,false,rows,year) { accountSheet=false }
-    }
-    if (!hidden && columnSheet) {
-        PnlColumnSheet(state.pnlTable,app::editColumns) { columnSheet=false }
     }
     if (showDiscardDialog) {
         AlertDialog(

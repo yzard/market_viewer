@@ -104,13 +104,11 @@ class PnlTableDeviceTest {
     }
 
     private fun openColumns() {
-        node("editHoldings").performClick()
-        node("pnlEditColumns").performClick()
+        node("pnlEditColumns").assert(hasAnyAncestor(hasTestTag("holdingsHeader"))).performClick()
     }
 
     private fun finishColumns() {
         node("finishColumns").performClick()
-        node("finishHoldings").performClick()
     }
 
     @Test fun defaultsLabelsAndEditorAtFoldWidths() {
@@ -122,6 +120,7 @@ class PnlTableDeviceTest {
             for (col in PnlColumn.entries) node("pnlHeader_${col.id}").assertContentDescriptionContains(ctx.getString(col.label), substring = true)
             node("pnlHeader_market_value").assertContentDescriptionContains(
                 ctx.getString(R.string.pnl_a11y_sorted_desc, ctx.getString(PnlColumn.MARKET_VALUE.label)))
+            ui.onNodeWithTag("pnlEditColumns").assertIsDisplayed().assertTextEquals(if (zh) "编辑列" else "Edit Columns")
             shot("default-$viewport-$lang")
             openColumns()
             node("pnlColCheck_symbol").assertIsOn().assertIsNotEnabled()
