@@ -86,6 +86,12 @@ internal fun AccountEditor(store: MarketStore, book: AccountBook, creating: Bool
     val age = if (type.is401k) planAge else iraAge
     var residence by rememberSaveable { mutableStateOf(old?.residence ?: Residence.FederalOnly) }
     var residentIncome by rememberSaveable { mutableStateOf(old?.residentIncome?.let(::decimal).orEmpty()) }
+    var prior by rememberSaveable { mutableStateOf(old?.pension?.prior?.takeIf { it > 0 }?.let(::decimal).orEmpty()) }
+    var basis by rememberSaveable { mutableStateOf(old?.pension?.njBasis?.takeIf { it > 0 }?.let(::decimal).orEmpty()) }
+    var other by rememberSaveable { mutableStateOf(old?.pension?.njOther?.takeIf { it > 0 }?.let(::decimal).orEmpty()) }
+    var periodic by rememberSaveable { mutableStateOf(old?.pension?.periodic ?: false) }
+    var njEligible by rememberSaveable { mutableStateOf(old?.pension?.njEligible ?: false) }
+    var caException by rememberSaveable { mutableStateOf(old?.pension?.caException ?: false) }
     var qualified by rememberSaveable { mutableStateOf(old?.fiveYearsMet ?: false) }
     var income by rememberSaveable { mutableStateOf(old?.taxableIncome?.let(::decimal).orEmpty()) }
     var withdrawal by rememberSaveable { mutableStateOf(old?.withdrawal?.let(::decimal).orEmpty()) }
@@ -94,18 +100,36 @@ internal fun AccountEditor(store: MarketStore, book: AccountBook, creating: Bool
     var confirm by rememberSaveable { mutableStateOf(false) }
     var saving by remember { mutableStateOf(false) }
     var error by remember { mutableIntStateOf(0) }
-    val fields = InvestmentAccount(id,name.trim(),type)
+    val retirement = type.preTaxRetirement
+    val ny = retirement && (residence == Residence.NewYork || residence == Residence.NewYorkCity)
+    val nj = retirement && residence == Residence.NewJersey
+    val caEarly = retirement && residence == Residence.California && (amount(age) ?: 0.0) < 59.5
+    val fields = InvestmentAccount(id,name.trim(),type,
+        residence=if (type.taxFree) Residence.FederalOnly else residence,
+        residentIncome=amount(residentIncome).takeIf { !type.taxFree && residence.hasIncomeTax })
+    val pension = PensionSettings(
+        prior=if (ny || nj) amount(prior) ?: 0.0 else 0.0,
+        periodic=ny && type.is401k && periodic,
+        njBasis=if (nj) amount(basis) ?: 0.0 else 0.0,
+        njEligible=nj && njEligible,
+        njOther=if (nj) amount(other) ?: 0.0 else 0.0,
+        caException=caEarly && caException
+    )
     val draft = when (type) {
-        AccountType.Taxable -> fields.copy(joint=joint,agi=amount(agi),residence=residence,
-            residentIncome=amount(residentIncome).takeIf { residence.hasIncomeTax })
-        AccountType.IRA, AccountType.Traditional401k -> fields.copy(joint=joint,age=amount(age)?.takeIf { it <= 120 },
+        AccountType.Taxable -> fields.copy(joint=joint,agi=amount(agi))
+        AccountType.IRA, AccountType.Traditional401k -> fields.copy(joint=joint,pension=pension,age=amount(age)?.takeIf { it <= 120 },
             withdrawal=amount(withdrawal),taxableIncome=amount(income),earlyException=exception && (amount(age) ?: 0.0) < 59.5)
         AccountType.Roth401k -> fields.copy(age=amount(planAge)?.takeIf { it <= 120 },fiveYearsMet=qualified)
         AccountType.Roth -> fields
     }
-    val invalid = when (type) {
-        AccountType.Taxable -> agi.isNotBlank() && draft.agi == null ||
-            residence.hasIncomeTax && residentIncome.isNotBlank() && draft.residentIncome == null
+    val invalidLocal = !type.taxFree && residence.hasIncomeTax && residentIncome.isNotBlank() && draft.residentIncome == null ||
+        (ny || nj) && prior.isNotBlank() && amount(prior) == null ||
+        ny && pension.prior > 20000 ||
+        nj && (basis.isNotBlank() && amount(basis) == null || other.isNotBlank() && amount(other) == null ||
+            pension.njBasis > (draft.withdrawal ?: 0.0) ||
+            pension.prior + pension.njOther > (draft.residentIncome ?: Double.MAX_VALUE))
+    val invalid = invalidLocal || when (type) {
+        AccountType.Taxable -> agi.isNotBlank() && draft.agi == null
         AccountType.IRA, AccountType.Traditional401k -> (type.is401k || age.isNotBlank()) && draft.age == null || income.isNotBlank() && draft.taxableIncome == null ||
             withdrawal.isNotBlank() && draft.withdrawal == null
         AccountType.Roth401k -> draft.age == null
@@ -150,16 +174,6 @@ internal fun AccountEditor(store: MarketStore, book: AccountBook, creating: Bool
                 }
                 if (type == AccountType.Taxable) {
                     AccountField("accountAGI",R.string.tax_agi,agi,R.string.help_agi) { agi=it; dirty=true }
-                    ResidencePicker(residence) {
-                        if (residence != it) residentIncome = ""
-                        residence=it
-                        dirty=true
-                    }
-                    if (residence.hasIncomeTax) {
-                        AccountField("residentIncome",R.string.state_income,residentIncome,R.string.help_state_income) {
-                            residentIncome=it; dirty=true
-                        }
-                    }
                 }
                 if (type.is401k || type == AccountType.IRA) {
                     AccountField("iraAge",R.string.tax_age,age,
@@ -190,15 +204,49 @@ internal fun AccountEditor(store: MarketStore, book: AccountBook, creating: Bool
                 } else if (type == AccountType.Roth) {
                     Row(verticalAlignment=Alignment.CenterVertically) {
                         Label(ctx.getString(R.string.tax_qualified),13,p.text,Modifier.weight(1f),lines=2)
-                        HelpIcon("roth", R.string.account_roth, R.string.help_roth)
+                        HelpIcon("roth", R.string.account_roth, R.string.help_roth_ira)
                     }
+                }
+                if (!type.taxFree) {
+                    ResidencePicker(residence) {
+                        if (residence != it) {
+                            residentIncome=""; prior=""; basis=""; other=""
+                            periodic=false; njEligible=false; caException=false
+                        }
+                        residence=it
+                        dirty=true
+                    }
+                    if (residence.hasIncomeTax) {
+                        AccountField("residentIncome",if (retirement) R.string.pension_income else R.string.state_income,
+                            residentIncome,if (retirement) R.string.help_pension_income else R.string.help_state_income) {
+                            residentIncome=it; dirty=true
+                        }
+                    }
+                    if (ny && type.is401k) HelpCheck("periodic",R.string.ny_periodic,R.string.help_ny_periodic,periodic) {
+                        periodic=it; dirty=true
+                    }
+                    if (ny || nj) {
+                        AccountField("priorPension",if (ny) R.string.ny_prior else R.string.nj_prior,prior,
+                            if (ny) R.string.help_ny_prior else R.string.help_nj_prior) { prior=it; dirty=true }
+                    }
+                    if (nj) {
+                        if ((draft.age ?: 0.0) < 62) HelpCheck("njEligible",R.string.nj_eligible,R.string.help_nj_eligible,njEligible) {
+                            njEligible=it; dirty=true
+                        }
+                        AccountField("njBasis",R.string.nj_basis,basis,R.string.help_nj_basis) { basis=it; dirty=true }
+                        AccountField("njOther",R.string.nj_other,other,R.string.help_nj_other) { other=it; dirty=true }
+                    }
+                    if (caEarly) HelpCheck("caException",R.string.ca_exception,R.string.help_ca_exception,caException) {
+                        caException=it; dirty=true
+                    }
+                    if (invalidLocal) Text(ctx.getString(R.string.invalid_local),color=MaterialTheme.colorScheme.error)
                 }
                 Label(ctx.getString(type.noteId),12,p.secondary,lines=8)
                 if (preview != null && !type.taxFree && !invalid) {
                     val ira = type.preTaxRetirement
                     TaxPair(if (ira) R.string.tax_income_due else R.string.tax_st,preview.ordinaryTax)
                     TaxPair(if (ira) R.string.tax_extra else R.string.tax_lt,if (ira) preview.additionalTax else preview.capitalTax)
-                    if (!ira) ResidentBreakdown(draft, preview, year)
+                    ResidentBreakdown(draft, preview, year)
                     Rule()
                     TaxPair(R.string.tax_estimate,preview.total)
                     if (ira && preview.withdrawal < requireNotNull(draft.withdrawal)) Label(ctx.getString(R.string.tax_cap),12,p.secondary,lines=3)
@@ -219,7 +267,7 @@ internal fun AccountEditor(store: MarketStore, book: AccountBook, creating: Bool
 }
 
 @Composable
-private fun TaxPair(label: Int, amount: Double) {
+internal fun TaxPair(label: Int, amount: Double) {
     val p = LocalPalette.current
     Row(verticalAlignment = Alignment.CenterVertically) {
         Label(LocalContext.current.getString(label),13,p.secondary,Modifier.weight(1f),lines=2)
@@ -291,6 +339,8 @@ private fun ResidencePicker(residence: Residence, change: (Residence) -> Unit) {
 @Composable
 internal fun ResidentBreakdown(account: InvestmentAccount, estimate: TaxEstimate, year: Int) {
     if (account.residence == Residence.FederalOnly) return
+    if (account.type.preTaxRetirement && estimate.exclusionChange != 0.0)
+        TaxPair(R.string.exclusion_change,estimate.exclusionChange)
     TaxPair(R.string.tax_state,estimate.stateTax)
     if (account.residence == Residence.NewYorkCity) TaxPair(R.string.tax_city,estimate.cityTax)
     if (year == 2027) Label(LocalContext.current.getString(R.string.state_projection),12,LocalPalette.current.secondary,lines=4)

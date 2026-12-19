@@ -52,6 +52,7 @@ internal data class TaxEstimate(
     val withdrawal: Double,
     val stateTax: Double,
     val cityTax: Double,
+    val exclusionChange: Double,
 ) {
     val total get() = ordinaryTax + capitalTax + additionalTax + stateTax + cityTax
     fun forLots(lots: List<Lot>): TaxShare? {
@@ -83,7 +84,7 @@ internal fun estimateTax(account: InvestmentAccount, rows: List<Holding>, year: 
     val lots = eligible.flatMap { it.lots }
     if (lots.any { it.accountId != account.id }) return null
     if (account.type.taxFree) {
-        return TaxEstimate(lots.associate { it.id to TaxShare(0.0,0.0,0.0,0.0,0.0,0.0) },0.0,0.0,0.0,0.0,0.0,0.0)
+        return TaxEstimate(lots.associate { it.id to TaxShare(0.0,0.0,0.0,0.0,0.0,0.0) },0.0,0.0,0.0,0.0,0.0,0.0,0.0)
     }
     val schedule = schedules[year to account.joint] ?: return null
     if (account.type.preTaxRetirement) {
@@ -94,11 +95,15 @@ internal fun estimateTax(account: InvestmentAccount, rows: List<Holding>, year: 
         val base = requireNotNull(account.taxableIncome)
         val incomeTax = (schedule.ordinary(base + amount) - schedule.ordinary(base)).cents()
         val extra = if (requireNotNull(account.age) < 59.5 && !account.earlyException) (amount * .10).cents() else 0.0
+        val local = pensionTax(account, amount, year, schedule.deduction)
+        val state = allocate(local.state, values)
+        val city = allocate(local.city, values)
         val withdrawn = allocate(amount, values)
         val taxes = allocate(incomeTax + extra, values)
         return TaxEstimate(values.keys.associateWith {
-            TaxShare(0.0,0.0,withdrawn[it] ?: 0.0,taxes[it] ?: 0.0,0.0,0.0)
-        }, incomeTax, 0.0, extra, amount, 0.0, 0.0)
+            TaxShare(0.0,0.0,withdrawn[it] ?: 0.0,taxes[it] ?: 0.0,
+                state[it] ?: 0.0, city[it] ?: 0.0)
+        }, incomeTax, 0.0, extra, amount, local.state, local.city, local.exclusionChange)
     }
     val short = mutableMapOf<String, Double>()
     val long = mutableMapOf<String, Double>()
@@ -127,5 +132,5 @@ internal fun estimateTax(account: InvestmentAccount, rows: List<Holding>, year: 
         val id = lot.id
         id to TaxShare(stTax[id] ?: 0.0, ltTax[id] ?: 0.0, 0.0, 0.0, state[id] ?: 0.0, city[id] ?: 0.0)
     }
-    return TaxEstimate(shares, incomeTax, capitalTax, 0.0, 0.0, local.state, local.city)
+    return TaxEstimate(shares, incomeTax, capitalTax, 0.0, 0.0, local.state, local.city, 0.0)
 }

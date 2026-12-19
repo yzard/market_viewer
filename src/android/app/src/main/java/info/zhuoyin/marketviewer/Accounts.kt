@@ -17,6 +17,16 @@ enum class AccountType { Taxable, IRA, Roth, Traditional401k, Roth401k;
 }
 
 @Serializable
+data class PensionSettings(
+    val prior: Double = 0.0,
+    val periodic: Boolean = false,
+    val njBasis: Double = 0.0,
+    val njEligible: Boolean = false,
+    val njOther: Double = 0.0,
+    val caException: Boolean = false,
+)
+
+@Serializable
 data class InvestmentAccount(
     val id: String,
     val name: String,
@@ -30,6 +40,7 @@ data class InvestmentAccount(
     val residence: Residence = Residence.FederalOnly,
     val residentIncome: Double? = null,
     val fiveYearsMet: Boolean = false,
+    val pension: PensionSettings = PensionSettings(),
 ) {
     val configured get() = when (type) {
         AccountType.Taxable -> agi != null

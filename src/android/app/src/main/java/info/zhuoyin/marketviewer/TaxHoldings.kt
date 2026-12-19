@@ -40,7 +40,8 @@ internal fun TaxSummary(account: InvestmentAccount, estimate: TaxEstimate?, year
         kind == AccountType.Taxable -> "AGI " + money(account.agi,"USD",digits=0) + " · " +
             ctx.getString(if(account.joint) R.string.tax_joint else R.string.tax_single) +
             "\n" + ctx.getString(account.residence.labelId)
-        else -> ctx.getString(R.string.tax_age_value,decimal(requireNotNull(account.age))) + " · " + money(estimate.withdrawal,"USD")
+        else -> ctx.getString(R.string.tax_age_value,decimal(requireNotNull(account.age))) + " · " + money(estimate.withdrawal,"USD") +
+            "\n" + ctx.getString(account.residence.labelId)
     }
     Row(Modifier.fillMaxWidth().testTag("taxSummary").background(Color(p.surface),RoundedCornerShape(12.dp))
         .padding(12.dp),verticalAlignment=Alignment.CenterVertically) {

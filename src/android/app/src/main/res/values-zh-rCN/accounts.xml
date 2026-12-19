@@ -35,7 +35,7 @@
     <string name="tax_withdraw">分摊提款</string>
     <string name="tax_after">税后盈亏</string>
     <string name="tax_net">提款净额</string>
-    <string name="tax_income_due">提款所得税</string>
+    <string name="tax_income_due">联邦提款所得税</string>
     <string name="tax_extra">提前提款附加税</string>
     <string name="tax_age_value">%1$s 岁</string>
     <string name="tax_filing">%1$d 年申报身份</string>
@@ -68,7 +68,7 @@
     <string name="state_fl">佛罗里达州</string>
     <string name="state_projection">2027 年按 2026 年州及市税规则推算，纽约州低税档采用更新税率。</string>
     <string name="field_help">了解%1$s</string>
-    <string name="help_residence">按全年税务居住地选择，与券商所在地无关。纽约市居民同时计入州税和市税。佛州无个人所得税。「仅联邦税」不计州税和市税。估算用联邦 AGI 近似当地收入，年中搬家、跨州工作或特殊扣除可能影响结果。</string>
+    <string name="help_residence">按全年税务居住地选择，与券商所在地无关。纽约市居民同时计入州税和市税。佛州无个人所得税。「仅联邦税」不计州税和市税。可填写州收入提高估算精度。年中搬家、跨州工作或特殊扣除可能影响结果。</string>
     <string name="help_agi">填写本次卖出前的预计全年联邦调整后总收入（AGI），单位为美元，尚未减去标准扣除额。夫妻合报请填双方合计金额。不要重复计入本页持仓的盈利。</string>
     <string name="help_age">填写预计提款时的年龄。59 岁半填 59.5。一般从这个年龄起免征联邦 10% 提前提款附加税。退休时间可自行安排，能否提款还取决于计划条款。</string>
     <string name="help_amount">填写今年计划从该账户提取的税前美元总额。估算以本账户有报价的美元持仓市值为上限。</string>
@@ -84,4 +84,23 @@
     <string name="help_roth">Roth 401(k) 请填写预计提款年龄。从该计划首次 Roth 缴款当年的 1 月 1 日起算五个纳税年度。例如 2022 年首次缴款，2027 年 1 月 1 日起满足五年条件。按一般年龄规则还需年满 59 岁半。其他免税账户按合格提款估算。</string>
     <string name="state_income">州收入（选填）</string>
     <string name="help_state_income">留空沿用联邦 AGI。可填写本次卖出前的纽约州或加州调整后总收入，或新泽西州总收入。单位为美元，未减扣除额及免税额。切换居住地后此项会清空。</string>
+    <string name="pension_income">提款前州收入（美元）</string>
+    <string name="help_pension_income">填提款前、标准扣除前的州收入。纽约填已减去此前免税额的州 AGI，新泽西填第 27 行免税前总收入，加州填州 AGI。留空时用联邦应税收入加基本标准扣除额估算，联邦应税收入为零时按零估算。接近收入门槛时请填实际金额。</string>
+    <string name="ny_periodic">符合条件的 401(k) 定期提款</string>
+    <string name="help_ny_periodic">仅当年满 59½ 岁后定期领取、且款项来自退休前供款时勾选。一次性领取请勿勾选。免税额同时降低纽约州和纽约市的应税收入。</string>
+    <string name="ny_prior">纽约本年已用免税额（美元）</string>
+    <string name="help_ny_prior">填本人今年在各养老金及 IRA 已用的免税额，最多 20,000 美元。夫妻额度独立。假设供款来自退休前，满 59½ 岁后符合条件的 IRA 一次性提款也可享受。留空按零计算。</string>
+    <string name="nj_prior">新泽西其他合格退休收入（美元）</string>
+    <string name="help_nj_prior">填提款前收入中符合条件的其他应税养老金和 IRA 提款，按免税前金额填写。合报时计入符合条件的配偶。全年总收入不超过 10 万美元时，单身最多免 7.5 万、合报最多免 10 万。超过 10 万按比例减免，超过 15 万取消，可能减少已享额度。</string>
+    <string name="nj_eligible">年底符合新泽西退休免税条件</string>
+    <string name="help_nj_eligible">若在 12 月 31 日前或当天满 62 岁，或符合社保规定的失明或残障条件，请勾选。其他收入使用剩余额度仍需年满 62 岁。</string>
+    <string name="nj_basis">本次已缴新泽西税的本金（美元）</string>
+    <string name="help_nj_basis">只填本次提款中已缴过新泽西所得税的本金，可按新泽西 IRA 工作表计算。全部税前供款填零。仅从州收入扣除。提款受市值限制时，请按实际提款调整。</string>
+    <string name="nj_other">新泽西其他可免收入（美元）</string>
+    <string name="help_nj_other">选填。仅当年底满 62 岁且按工作表 D 合计的工资和经营收入不超过 3,000 美元时，填州总收入中其他可免收入。不要计入养老金或不符合条件的配偶收入。留空不使用此项。</string>
+    <string name="ca_exception">适用加州提前提款例外</string>
+    <string name="help_ca_exception">加州通常对未满 59½ 岁的提款加收 2.5% 附加税。仅在整笔提款符合 FTB 3805P 例外条件时勾选，与联邦例外分别确认。</string>
+    <string name="invalid_local">请核对州税金额。纽约已用额度最多 2 万美元。新泽西已税本金不得超过提款额，其他收入合计不得超过州收入。</string>
+    <string name="exclusion_change">退休收入免税额变化</string>
+    <string name="help_roth_ira">支持地区的 Roth IRA 合格提款免联邦、州和纽约市所得税。通常需满 59½ 岁，且从首次向任一 Roth IRA 供款的纳税年度起已满五个纳税年度。提前取出普通供款、转换资金与收益的规则不同。本页仅估算合格提款。</string>
 </resources>

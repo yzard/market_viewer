@@ -195,13 +195,20 @@ class AccountPortfolioDeviceTest {
                 enter("iraAge","55")
                 enter("iraAmount","5000")
                 enter("iraIncome","48000")
+                ui.onNodeWithTag("residence").performScrollTo().performClick()
+                click("residence_NewYorkCity")
+                enter("residentIncome","60000")
+                enter("priorPension","2500")
                 click("saveAccount")
                 ui.waitUntil(5000) { state().accounts.active.name=="Pension" }
+                assertEquals(2500.0,state().accounts.active.pension.prior,0.0)
                 val ira = state().accounts.selected
                 assertTrue(state().lots.isEmpty())
                 runBlocking { app.store.addLot(Lot("ira","NVDA",100.0,99.0,"2026-05-06",accountId=ira)) }
                 ui.waitUntil(5000) { ui.onAllNodesWithTag("pnlHeader_ira_tax").fetchSemanticsNodes().isNotEmpty() }
                 ui.onNodeWithTag("pnlHeader_st_tax").assertDoesNotExist()
+                ui.onNodeWithTag("pnlHeader_state_tax").assertExists()
+                ui.onNodeWithTag("pnlHeader_city_tax").assertExists()
                 ui.onNodeWithTag("pnlHeader_withdrawal").assertExists()
                 ui.onNodeWithTag("pnlHeader_shares").assertExists()
                 ui.onNodeWithTag("pnlHeader_avg_cost").assertExists()
@@ -221,9 +228,15 @@ class AccountPortfolioDeviceTest {
                 click("closeHelp")
                 ui.onNodeWithTag("exception").assertIsOff()
                 ui.onNodeWithTag("planStandard").performScrollTo().performClick()
+                ui.onNodeWithTag("residence").performScrollTo().performClick()
+                click("residence_NewYork")
+                ui.onNodeWithTag("periodic").performScrollTo().performClick()
+                enter("priorPension","5000")
                 click("saveAccount")
                 ui.waitUntil(5000) { state().accounts.active.type==AccountType.Traditional401k }
                 assertEquals(59.5,state().accounts.active.age!!,0.0)
+                assertTrue(state().accounts.active.pension.periodic)
+                assertEquals(Residence.NewYork,state().accounts.active.residence)
                 click("newAccount")
                 enter("accountName","Roth plan")
                 ui.onNodeWithText("Roth 401(k)").performScrollTo().performClick()

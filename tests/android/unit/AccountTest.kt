@@ -140,6 +140,50 @@ class AccountTest {
         assertEquals(0.0,estimateTax(account.copy(fiveYearsMet=true),rows,2026)!!.total,0.0)
     }
 
+    @Test fun nyPensionExclusionIsSharedAnd401kRequiresPeriodicPayments() {
+        val account = InvestmentAccount(DEFAULT_ACCOUNT,"Plan",AccountType.Traditional401k,age=60.0,
+            withdrawal=30000.0,taxableIncome=150000.0,residence=Residence.NewYorkCity,residentIncome=170000.0)
+        val rows = listOf(row(Lot("a","X",100.0,80.0,"2022-01-01"),Lot("b","X",200.0,90.0,"2022-01-01")))
+        fun bill(plan: InvestmentAccount) = requireNotNull(estimateTax(plan,rows,2026))
+        assertEquals(1770.0,bill(account).stateTax,0.001)
+        val ira = account.copy(type=AccountType.IRA)
+        assertEquals(590.0,bill(ira).stateTax,0.001)
+        assertEquals(364.8,bill(ira).cityTax,0.001)
+        assertEquals(0.0,bill(ira.copy(age=59.49)).exclusionChange,0.001)
+        val plan = account.copy(age=59.5,pension=PensionSettings(periodic=true,prior=5000.0))
+        val estimate = bill(plan)
+        assertEquals(15000.0,estimate.exclusionChange,0.001)
+        assertEquals(885.0,estimate.stateTax,0.001)
+        assertEquals(547.2,estimate.cityTax,0.001)
+        assertEquals(estimate.total,estimate.shares.values.sumOf { it.total },0.001)
+        assertEquals(295.0,estimate.shares.getValue("a").state,0.001)
+        assertEquals(0.0,bill(plan.copy(residence=Residence.Florida)).stateTax,0.001)
+        assertEquals(0.0,bill(plan.copy(residence=Residence.NewYork)).cityTax,0.001)
+    }
+
+    @Test fun njExclusionRecalculatesEarlierIncomeWhenCrossingThresholds() {
+        val account = InvestmentAccount(DEFAULT_ACCOUNT,"Plan",AccountType.IRA,age=62.0,
+            taxableIncome=50000.0,residence=Residence.NewJersey,residentIncome=90000.0)
+        fun local(plan: InvestmentAccount, amount: Double) = pensionTax(plan,amount,2026,16100)
+        assertEquals(10000.0,local(account,10000.0).exclusionChange,0.001)
+        assertEquals(0.0,local(account.copy(age=61.0),10000.0).exclusionChange,0.001)
+        assertEquals(13125.0,local(account,35000.0).exclusionChange,0.001)
+        assertEquals(11250.0,local(account,60000.0).exclusionChange,0.001)
+        assertEquals(15000.0,local(account.copy(joint=true),60000.0).exclusionChange,0.001)
+        assertEquals(0.0,local(account,60001.0).exclusionChange,0.001)
+        val prior = account.copy(pension=PensionSettings(prior=40000.0,njBasis=1000.0))
+        assertEquals(0.0,local(prior,11000.0).state,0.001)
+        assertEquals(-40000.0,local(prior,61001.0).exclusionChange,0.001)
+        assertEquals(0.0,local(account.copy(pension=PensionSettings(njOther=90000.0)),10000.0).exclusionChange,0.001)
+    }
+
+    @Test fun californiaEarlyTaxHasAnIndependentException() {
+        val plan = InvestmentAccount(DEFAULT_ACCOUNT,"Plan",AccountType.Traditional401k,age=55.0,
+            taxableIncome=100000.0,residence=Residence.California,earlyException=true)
+        assertEquals(1180.0,pensionTax(plan,10000.0,2026,16100).state,0.001)
+        assertEquals(930.0,pensionTax(plan.copy(pension=PensionSettings(caException=true)),10000.0,2026,16100).state,0.001)
+    }
+
     @Test fun iraTaxesDistributionsNotGainsAndHandlesExceptions() {
         val account = InvestmentAccount(DEFAULT_ACCOUNT,"IRA",AccountType.IRA,age=59.5,withdrawal=12000.0,taxableIncome=48000.0)
         val rows = listOf(row(Lot("a","X",100.0,100.0,"2025-01-01")),row(Lot("b","Y",100.0,120.0,"2024-06-01")))

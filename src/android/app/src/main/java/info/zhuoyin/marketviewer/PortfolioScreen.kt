@@ -196,12 +196,15 @@ internal fun PortfolioScreen(app: MarketApplication, state: MarketState, pane: B
                 }
                 if (showTax && estimate != null) item(key="pnl:taxFooter") {
                     Column(section.padding(vertical=10.dp),verticalArrangement=Arrangement.spacedBy(5.dp)) {
-                        val amounts = if (ira) ctx.getString(R.string.tax_ira)+" "+money(estimate.total,"USD")
-                            else ctx.getString(R.string.tax_st)+" "+money(estimate.ordinaryTax,"USD")+"    "+
-                                ctx.getString(R.string.tax_lt)+" "+money(estimate.capitalTax,"USD")
-                        Label(amounts,14,p.text,weight=FontWeight.SemiBold,lines=2)
-                        if (!ira) ResidentBreakdown(account, estimate, year)
-                        if (!ira) Label(ctx.getString(R.string.tax_total)+" "+money(estimate.total,"USD"),
+                        if (ira) {
+                            TaxPair(R.string.tax_income_due,estimate.ordinaryTax)
+                            TaxPair(R.string.tax_extra,estimate.additionalTax)
+                        } else {
+                            TaxPair(R.string.tax_st,estimate.ordinaryTax)
+                            TaxPair(R.string.tax_lt,estimate.capitalTax)
+                        }
+                        ResidentBreakdown(account, estimate, year)
+                        Label(ctx.getString(R.string.tax_total)+" "+money(estimate.total,"USD"),
                             15,p.text,weight=FontWeight.Bold)
                         Label(ctx.getString(if(ira) R.string.tax_ira_note else R.string.tax_note),12,p.secondary,lines=5)
                         if (rows.any { it.currency!="USD" || it.mark.value==null }) Label(ctx.getString(R.string.tax_partial),12,p.secondary)

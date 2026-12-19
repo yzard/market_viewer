@@ -35,7 +35,7 @@
     <string name="tax_withdraw">Withdrawal</string>
     <string name="tax_after">After-tax gain</string>
     <string name="tax_net">Net withdrawal</string>
-    <string name="tax_income_due">Income tax</string>
+    <string name="tax_income_due">Federal income tax</string>
     <string name="tax_extra">Additional tax</string>
     <string name="tax_age_value">Age %1$s</string>
     <string name="tax_filing">Filing status · %1$d</string>
@@ -68,7 +68,7 @@
     <string name="state_fl">Florida</string>
     <string name="state_projection">2027 projection uses 2026 state and city assumptions with updated NY lower rates.</string>
     <string name="field_help">About %1$s</string>
-    <string name="help_residence">Choose where you live for the full tax year, regardless of your broker. NYC includes both state and resident city tax. Florida has no personal income tax. Federal only excludes local estimates. The calculation uses federal AGI as a proxy for local income. Moving, working across states or claiming special deductions may change the result.</string>
+    <string name="help_residence">Choose where you live for the full tax year, regardless of your broker. NYC includes both state and resident city tax. Florida has no personal income tax. Federal only excludes local estimates. Use the income field to refine the estimate. Moving, working across states or claiming special deductions may change the result.</string>
     <string name="help_agi">Enter estimated annual federal adjusted gross income in USD before this sale and before the standard deduction. Include income for both spouses if filing jointly. Do not add gains from the lots shown here.</string>
     <string name="help_age">Enter your age when you plan to take the money out. Use 59.5 for 59½. This is the general threshold for avoiding the federal 10 percent additional tax, not a mandatory retirement age. Check your plan for withdrawal eligibility.</string>
     <string name="help_amount">Enter the gross pre-tax distribution planned for this year in USD. The estimate caps it at the priced USD holdings in this account.</string>
@@ -84,4 +84,23 @@
     <string name="help_roth">For a Roth 401(k), enter your age at withdrawal. Count five tax years from January 1 of your first contribution year in this plan. For example, a first contribution in 2022 meets the five-year test on January 1, 2027. The standard qualified withdrawal also requires age 59½. Other tax-free accounts assume a qualified withdrawal.</string>
     <string name="state_income">State income (optional)</string>
     <string name="help_state_income">Leave blank to use federal AGI. For a closer estimate enter pre-sale NY or California adjusted gross income, or NJ gross income, in USD before deductions and exemptions. Changing residence clears this override.</string>
+    <string name="pension_income">State income before withdrawal (USD)</string>
+    <string name="help_pension_income">Enter state income before this withdrawal and before the standard deduction. For NY, use NY AGI after prior exclusions. For NJ, use total income on line 27 before exclusions. For CA, use state AGI. Blank estimates income from federal taxable income plus the basic standard deduction, or zero for zero taxable income. Enter an actual amount near income limits.</string>
+    <string name="ny_periodic">Qualifying periodic 401(k) payments</string>
+    <string name="help_ny_periodic">Check for qualifying periodic payments received at age 59½ or later from contributions made before retirement. Leave off for a lump sum. The exclusion reduces NY state and NYC taxable income.</string>
+    <string name="ny_prior">NY exclusion already used (USD)</string>
+    <string name="help_ny_prior">Enter your own exclusion already used this year across all eligible pensions and IRAs, from 0 to 20,000. Spouses have separate limits. Eligible IRA lump sums also qualify from age 59½. Assumes pre-retirement contributions. Blank means zero.</string>
+    <string name="nj_prior">Other eligible NJ pensions (USD)</string>
+    <string name="help_nj_prior">Enter other eligible taxable pensions and IRA withdrawals included in pre-withdrawal income, before exclusions. Include an eligible spouse when filing jointly. Annual total income up to $100,000 allows up to $75,000 single or $100,000 joint. Partial relief ends above $150,000. Crossing a threshold can reduce a prior exclusion.</string>
+    <string name="nj_eligible">NJ eligibility by year-end</string>
+    <string name="help_nj_eligible">Check if you will be 62 by December 31 or qualify as blind or disabled under Social Security rules. Unused exclusion for other income requires age 62.</string>
+    <string name="nj_basis">NJ already-taxed principal (USD)</string>
+    <string name="help_nj_basis">Enter the portion of this withdrawal already taxed by NJ, using the NJ IRA worksheet if applicable. Enter zero for fully pre-tax funds. Excludes this portion only from NJ income. Adjust if the withdrawal is capped.</string>
+    <string name="nj_other">Other eligible NJ income (USD)</string>
+    <string name="help_nj_other">Optional. Enter other eligible income included in NJ total only if age 62 by year-end and combined wages and business income are at most $3,000 under Worksheet D. Exclude pensions and any ineligible spouse’s income. Blank skips this exclusion.</string>
+    <string name="ca_exception">California early withdrawal exception</string>
+    <string name="help_ca_exception">California generally adds 2.5 percent for withdrawals before 59½. Check only if the entire withdrawal qualifies under FTB 3805P. Confirm separately from the federal exception.</string>
+    <string name="invalid_local">Check state amounts. NY prior exclusion cannot exceed $20,000. NJ principal cannot exceed the withdrawal and other income must fit within state income.</string>
+    <string name="exclusion_change">Change in retirement exclusion</string>
+    <string name="help_roth_ira">A qualified Roth IRA withdrawal is free of federal, state and NYC income tax in supported locations. Generally you must be 59½ and five tax years must have passed since your first Roth IRA contribution year. Regular contributions, conversions and earnings follow different early withdrawal rules. Only qualified withdrawals are modeled.</string>
 </resources>

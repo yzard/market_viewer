@@ -59,7 +59,7 @@ enum class PnlColumn(val label: Int, val defaultWidth: Int, val minWidth: Int, v
         CITY_TAX -> h.tax?.city
         TOTAL_TAX -> h.tax?.total
         WITHDRAWAL -> h.tax?.withdrawal
-        IRA_TAX -> h.tax?.iraTax
+        IRA_TAX -> h.tax?.total
     }?.takeIf(Double::isFinite)
 }
 
@@ -71,7 +71,8 @@ enum class PortfolioTable(val key: String, columns: List<PnlColumn>, val primary
         PnlColumn.OPEN_DATE, PnlColumn.PRICE, PnlColumn.MARKET_VALUE),
         PnlColumn.TOTAL_TAX),
     RETIREMENT("retirementTable.v1", listOf(PnlColumn.SYMBOL, PnlColumn.SHARES, PnlColumn.AVG_COST,
-        PnlColumn.OPEN_PNL, PnlColumn.OPEN_PCT, PnlColumn.MARKET_VALUE, PnlColumn.WITHDRAWAL, PnlColumn.IRA_TAX,
+        PnlColumn.OPEN_PNL, PnlColumn.OPEN_PCT, PnlColumn.MARKET_VALUE, PnlColumn.WITHDRAWAL,
+        PnlColumn.STATE_TAX, PnlColumn.CITY_TAX, PnlColumn.IRA_TAX,
         PnlColumn.OPEN_DATE, PnlColumn.PRICE),
         PnlColumn.MARKET_VALUE);
 
@@ -119,7 +120,7 @@ data class PnlTablePrefs(
     }
 
     fun forResidence(residence: Residence): PnlTablePrefs {
-        if (table != PortfolioTable.TAXABLE || residence == Residence.NewYorkCity) return this
+        if (table == PortfolioTable.RETURNS || residence == Residence.NewYorkCity) return this
         val excluded = if (residence == Residence.FederalOnly) setOf("state_tax","city_tax") else setOf("city_tax")
         val visible = copy(order = order.filterNot(excluded::contains))
         if (sortColumn !in excluded) return visible

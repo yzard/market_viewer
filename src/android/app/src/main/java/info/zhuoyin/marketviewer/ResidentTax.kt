@@ -3,23 +3,65 @@ package info.zhuoyin.marketviewer
 import kotlin.math.ceil
 import kotlin.math.round
 
-internal data class ResidentTax(val state: Double, val city: Double)
+internal data class ResidentTax(val state: Double, val city: Double, val exclusionChange: Double = 0.0)
 
 // Full-year resident estimates. Use the same filing status and pre-sale income on both sides.
 internal fun residentTax(account: InvestmentAccount, gain: Double, year: Int): ResidentTax {
-    val federal = requireNotNull(account.agi)
-    val before = account.residentIncome ?: federal
-    val after = before + gain.coerceAtLeast(0.0)
+    return incrementalTax(account, requireNotNull(account.agi), gain.coerceAtLeast(0.0), year, 0.0)
+}
+
+// Compare annual tax before and after a withdrawal. The federal amount can differ from local income.
+internal fun pensionTax(account: InvestmentAccount, amount: Double, year: Int, deduction: Int): ResidentTax {
+    val taxable = requireNotNull(account.taxableIncome)
+    val federal = if (taxable == 0.0) 0.0 else taxable + deduction
+    val age = requireNotNull(account.age)
+    val settings = account.pension
     val joint = account.joint
-    fun increase(tax: (Double, Double) -> Double) = (tax(after, federal + (after - before)) - tax(before, federal)).coerceAtLeast(0.0).cents()
+    val before = account.residentIncome ?: federal
+    if (account.residence == Residence.NewJersey) {
+        val basis = minOf(amount, settings.njBasis)
+        val after = before + amount - basis
+        val prior = minOf(before, settings.prior)
+        val senior = age >= 65
+        fun exclusion(total: Double, pension: Double): Double {
+            if (age < 62 && !settings.njEligible) return 0.0
+            val eligible = minOf(total, pension + settings.njOther)
+            return when {
+                total <= 100000 -> minOf(eligible, if (joint) 100000.0 else 75000.0)
+                total <= 125000 -> eligible * if (joint) .50 else .375
+                total <= 150000 -> eligible * if (joint) .25 else .1875
+                else -> 0.0
+            }
+        }
+        val old = exclusion(before, prior)
+        val updated = exclusion(after, prior + amount - basis)
+        val delta = newJersey(after, joint, updated, senior) - newJersey(before, joint, old, senior)
+        return ResidentTax(delta.coerceAtLeast(0.0).cents(), 0.0, (updated - old).cents())
+    }
+    val ny = account.residence == Residence.NewYork || account.residence == Residence.NewYorkCity
+    val eligible = ny && age >= 59.5 && (account.type == AccountType.IRA || settings.periodic)
+    val excluded = if (eligible) minOf(amount, (20000.0 - settings.prior).coerceAtLeast(0.0)) else 0.0
+    val result = incrementalTax(account, federal, amount, year, excluded)
+    if (account.residence == Residence.California && age < 59.5 && !settings.caException) {
+        return result.copy(state = (result.state + amount * .025).cents())
+    }
+    return result
+}
+
+private fun incrementalTax(account: InvestmentAccount, federal: Double, amount: Double, year: Int, excluded: Double): ResidentTax {
+    val before = account.residentIncome ?: federal
+    val after = before + amount - excluded
+    val joint = account.joint
+    fun increase(tax: (Double, Double) -> Double) =
+        (tax(after, federal + amount) - tax(before, federal)).coerceAtLeast(0.0).cents()
     val state = when (account.residence) {
         Residence.FederalOnly, Residence.Florida -> 0.0
         Residence.NewYork, Residence.NewYorkCity -> increase { income, _ -> newYork(income, joint, year) }
-        Residence.NewJersey -> increase { income, _ -> newJersey(income, joint) }
+        Residence.NewJersey -> increase { income, _ -> newJersey(income, joint, 0.0, false) }
         Residence.California -> increase { income, agi -> california(income, agi, joint) }
     }
     val city = if (account.residence == Residence.NewYorkCity) increase { income, agi -> newYorkCity(income, agi, joint) } else 0.0
-    return ResidentTax(state, city)
+    return ResidentTax(state, city, excluded)
 }
 
 private fun progressive(income: Double, ends: IntArray, rates: DoubleArray): Double {
@@ -72,9 +114,10 @@ private fun newYorkCity(agi: Double, federal: Double, joint: Boolean): Double {
     return gross - fixed - reduction
 }
 
-private fun newJersey(gross: Double, joint: Boolean): Double {
+private fun newJersey(gross: Double, joint: Boolean, exclusion: Double, senior: Boolean): Double {
     if (gross <= (if (joint) 20000 else 10000)) return 0.0
-    val taxable = gross - if (joint) 2000 else 1000
+    val exemptions = (if (joint) 2000 else 1000) + (if (senior) 1000 else 0)
+    val taxable = (gross - exclusion - exemptions).coerceAtLeast(0.0)
     return if (joint) progressive(taxable, intArrayOf(20000,50000,70000,80000,150000,500000,1000000),
         doubleArrayOf(.014,.0175,.0245,.035,.05525,.0637,.0897,.1075))
     else progressive(taxable, intArrayOf(20000,35000,40000,75000,500000,1000000),
