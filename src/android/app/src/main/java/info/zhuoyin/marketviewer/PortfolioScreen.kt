@@ -7,6 +7,7 @@ import androidx.compose.foundation.lazy.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.ui.text.style.TextAlign
@@ -30,12 +31,13 @@ import kotlinx.coroutines.launch
 internal fun PortfolioScreen(app: MarketApplication, state: MarketState, pane: Boolean,
     attemptFinished: Boolean, refresh: () -> Unit, search: () -> Unit, detail: (Ticker) -> Unit,
     switcher: @Composable () -> Unit, editHoldings: () -> Unit,
-    modifier: Modifier, rows: List<Holding>, year: Int, estimate: TaxEstimate?) {
+    modifier: Modifier, rows: List<Holding>, year: Int, estimate: TaxEstimate?, rowsByAccount: Map<String,List<Holding>>) {
     val ctx = LocalContext.current
     val p = LocalPalette.current
     val hidden = LocalPositionsHidden.current
     val clock = displayClock()
-    val account = state.accounts.active
+    val account = state.accounts.profile(year).applyTo(state.accounts.active)
+    var taxSettings by rememberSaveable { mutableStateOf(false) }
     var taxMode by rememberSaveable { mutableStateOf<Boolean?>(null) }
     val showTax = !hidden && !account.type.taxFree && (taxMode ?: account.configured)
     var expanded by rememberSaveable { mutableStateOf(listOf<String>()) }
@@ -94,6 +96,9 @@ internal fun PortfolioScreen(app: MarketApplication, state: MarketState, pane: B
             Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Label(if (pane) (if (hidden) MASK else account.title(ctx)) else ctx.getString(R.string.portfolio), if (pane) 23 else 20,
                     p.text, Modifier.weight(1f).padding(start = 8.dp), FontWeight.Bold)
+                if (!hidden) IconButton(onClick={ taxSettings=true },modifier=Modifier.testTag("taxSettings")) {
+                    Icon(Icons.Default.Settings,ctx.getString(R.string.household_settings),tint=Color(p.accent))
+                }
                 PositionVisibilityButton(Modifier)
                 if (!hidden) IconButton(onClick = editHoldings, modifier = Modifier.testTag("editHoldings")) {
                     Icon(Icons.Default.Edit, ctx.getString(R.string.edit_holdings), tint = Color(p.accent))
@@ -141,7 +146,9 @@ internal fun PortfolioScreen(app: MarketApplication, state: MarketState, pane: B
                             GainTiles(total.today,total.ytd,total.open,"USD",state.settings.invert,busy && total.value == null,awaiting.isNotEmpty())
                         }
                         if (hidden) return@item
-                        if (state.accounts.taxConflict(year)) {
+                        if (state.accounts.outsideFiling(year)) {
+                            Label(ctx.getString(R.string.outside_filing),13,p.secondary,lines=5)
+                        } else if (state.accounts.taxConflict(year)) {
                             Label(ctx.getString(R.string.shared_conflict),13,p.secondary,lines=5)
                         } else TaxSummary(account,estimate,year,total.open?.amount)
                         val date = rows.first().date
@@ -245,6 +252,7 @@ internal fun PortfolioScreen(app: MarketApplication, state: MarketState, pane: B
                 chart={ inspect=null; detail(ticker) })
         }
     }
+    if (!hidden && taxSettings) HouseholdEditor(app.store,state.accounts,year,rowsByAccount) { taxSettings=false }
     if (!hidden && columnSheet) {
         PnlColumnSheet(prefs,updateColumns) { columnSheet=false }
     }

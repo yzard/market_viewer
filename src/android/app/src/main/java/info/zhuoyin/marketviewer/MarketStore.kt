@@ -38,6 +38,13 @@ class MarketStore(
         }
     }
 
+    suspend fun saveHousehold(profile: Household) {
+        data.edit { prefs ->
+            val book = prefs.accounts()
+            prefs[accountsKey] = codec.encodeToString(book.copy(household=profile))
+        }
+    }
+
     suspend fun saveAccount(account: InvestmentAccount): Boolean {
         var saved = false
         data.edit { prefs ->

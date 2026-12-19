@@ -47,7 +47,7 @@ class SchwabLotsTest {
             assertEquals(10005.0,requireNotNull(row.mark.value),0.001)
             assertEquals(8769.44,requireNotNull(row.open).amount,0.001)
             val account = InvestmentAccount(DEFAULT_ACCOUNT,"Main",AccountType.Taxable,agi=128000.0)
-            assertEquals(1315.42,requireNotNull(estimateTax(account,listOf(row),2026)).total,0.001)
+            assertEquals(1315.42,requireNotNull(AccountBook(account.id,listOf(account)).portfolioTax(mapOf(account.id to listOf(row)),2026)).total,0.001)
         }
     }
 
@@ -55,7 +55,7 @@ class SchwabLotsTest {
         val batch = parse(sample.replace("02/29/2024,0.5","12/18/2025,0.5"))
         val row = holding(Ticker("XYZ","XYZ"), batch.lots, Quote(10.0,9.0,emptyList(),1,currency="USD"),null,today,null)
         val account = InvestmentAccount(DEFAULT_ACCOUNT,"Main",AccountType.Taxable,agi=128000.0)
-        val estimate = requireNotNull(estimateTax(account,listOf(row),2026))
+        val estimate = requireNotNull(AccountBook(account.id,listOf(account)).portfolioTax(mapOf(account.id to listOf(row)),2026))
         val share = requireNotNull(estimate.forLots(batch.lots))
         assertEquals(0.96,share.short,0.001)
         assertEquals(1314.82,share.long,0.001)

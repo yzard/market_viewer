@@ -38,7 +38,7 @@ internal fun AccountPortfolio(app: MarketApplication, state: MarketState, pane: 
     val tabs = state.accounts
     val clock = displayClock()
     val rowsByAccount = remember(state.allLots,state.tickers,state.snapshot,state.yearEnds,tabs,clock.millis()/60000) {
-        val included = tabs.entries.filter { it.type.preTaxRetirement || it.id == tabs.selected }.map { it.id }.toSet()
+        val included = tabs.entries.filter { !it.type.taxFree || it.id == tabs.selected }.map { it.id }.toSet()
         val tickers = state.portfolioTickers()
         state.allLots.filter { it.accountId in included }.groupBy(Lot::accountId).mapValues { (_,lots) ->
             val groups = lots.groupBy(Lot::symbol)
@@ -53,7 +53,7 @@ internal fun AccountPortfolio(app: MarketApplication, state: MarketState, pane: 
         }
     }
     val rows = rowsByAccount[tabs.selected].orEmpty()
-    val year = java.time.LocalDate.now(clock.withZone(eastern)).year
+    val year = tabs.taxYear(java.time.LocalDate.now(clock.withZone(eastern)).year)
     val estimate = remember(tabs,rowsByAccount,year) { tabs.portfolioTax(rowsByAccount,year) }
     val scope = rememberCoroutineScope()
     val ctx = LocalContext.current
@@ -104,7 +104,7 @@ internal fun AccountPortfolio(app: MarketApplication, state: MarketState, pane: 
                     },
                     editHoldings={ editingLots=true },
                     modifier=Modifier.weight(1f),
-                    rows=rows,year=year,estimate=estimate)
+                    rows=rows,year=year,estimate=estimate,rowsByAccount=rowsByAccount)
             }
             if (!pane) {
                 Rule()

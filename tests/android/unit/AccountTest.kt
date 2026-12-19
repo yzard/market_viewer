@@ -13,6 +13,9 @@ class AccountTest {
     @get:Rule val temp = TemporaryFolder()
     private val date = LocalDate.of(2026,12,15)
     private val taxable = InvestmentAccount(DEFAULT_ACCOUNT,"Main",AccountType.Taxable,agi=128000.0)
+    private fun estimateTax(account: InvestmentAccount,rows: List<Holding>,year: Int) =
+        AccountBook(account.id,listOf(account)).portfolioTax(mapOf(account.id to rows),year)
+
     private fun row(vararg lots: Lot): Holding {
         val symbol = lots.first().symbol
         return holding(Ticker(symbol,symbol),lots.toList(),Quote(100.0,90.0,emptyList(),1,currency="USD"),null,date,null)
@@ -194,19 +197,21 @@ class AccountTest {
         assertTrue(book.taxConflict(2026))
         val rows = book.entries.associate { it.id to listOf(row(Lot(it.id,"X",100.0,20.0,"2022-01-01",accountId=it.id))) }
         assertNull(book.portfolioTax(rows,2026))
-        val synced = book.save(plan)!!
+        val synced = book.copy(household=AccountBook(plan.id,listOf(plan)).profile(2026))
         assertFalse(synced.taxConflict(2026))
-        assertEquals(ira.copy(taxableIncome=48000.0),synced.entries[1])
+        assertEquals(ira,synced.entries[1])
+        assertEquals(48000.0,synced.profile(2026).applyTo(ira).taxableIncome!!,0.0)
         assertEquals(listOf(spouse,solo,taxable),synced.entries.drop(2))
         val first = synced.portfolioTax(rows,2026)!!
-        assertEquals(2,first.combined!!.accounts)
+        assertEquals(3,first.combined!!.accounts)
         assertEquals(0.0,first.additionalTax,0.0)
         assertEquals(5000.0,first.combined!!.withdrawal,0.0)
         val second = synced.copy(selected="b").portfolioTax(rows,2026)!!
         val exempt = synced.save(plan.copy(pension=plan.pension.copy(caException=true)))!!
         assertEquals(75.0,first.stateTax-exempt.portfolioTax(rows,2026)!!.stateTax,0.001)
         assertEquals(second.stateTax,exempt.copy(selected="b").portfolioTax(rows,2026)!!.stateTax,0.001)
-        assertEquals(2000.0,synced.copy(selected="c").portfolioTax(rows,2026)!!.combined!!.withdrawal,0.0)
+        assertNull(synced.copy(selected="c").portfolioTax(rows,2026))
+        assertEquals(2000.0,synced.copy(selected="d").portfolioTax(rows,2026)!!.combined!!.withdrawal,0.0)
     }
 
     @Test fun njCombinedIncomeCrossesThresholdAndCapsBasisPerPlan() {
@@ -248,7 +253,11 @@ class AccountTest {
     @Test fun njExclusionRecalculatesEarlierIncomeWhenCrossingThresholds() {
         val account = InvestmentAccount(DEFAULT_ACCOUNT,"Plan",AccountType.IRA,age=62.0,
             taxableIncome=50000.0,residence=Residence.NewJersey,residentIncome=90000.0)
-        fun local(plan: InvestmentAccount, amount: Double) = pensionTax(plan,amount,2026,16100,0.0,minOf(amount,plan.pension.njBasis))
+        fun local(plan: InvestmentAccount, amount: Double): ResidentTax {
+            val net = (amount-plan.pension.njBasis).coerceAtLeast(0.0)
+            return newJerseyBill(plan.residentIncome!!,0.0,net,net,plan.pension.prior+plan.pension.njOther,
+                plan.joint,0,plan.age!!>=62)
+        }
         assertEquals(10000.0,local(account,10000.0).exclusionChange,0.001)
         assertEquals(0.0,local(account.copy(age=61.0),10000.0).exclusionChange,0.001)
         assertEquals(13125.0,local(account,35000.0).exclusionChange,0.001)
