@@ -119,7 +119,11 @@ class AccountPortfolioDeviceTest {
                     ui.onNodeWithTag("account_default").assertExists()
                 }
                 click("editHoldings")
-                ui.onNodeWithTag("importLots").assertExists()
+                click("importLots")
+                ui.onNodeWithText("Charles Schwab").assertIsDisplayed()
+                ui.onNodeWithText("Fidelity").assertIsDisplayed()
+                ui.onNodeWithText("Cancel").performClick()
+                ui.onNodeWithTag("holdingsEditor").assertIsDisplayed()
                 ui.onNodeWithTag("lotRow_long").assertDoesNotExist()
                 click("expand_NVDA")
                 ui.onNodeWithTag("lotRow_long").assertExists()

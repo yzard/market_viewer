@@ -9,6 +9,12 @@ import java.time.format.ResolverStyle
 import java.util.Locale
 import java.util.UUID
 
+internal enum class LotBroker(val title: String, val report: String) {
+    Schwab("Charles Schwab", "Lot Details"),
+    Fidelity("Fidelity", "Tax Lots"),
+}
+
+internal class WrongLotBroker(val detected: LotBroker) : Exception()
 internal class InvalidLotFile(val line: Int) : Exception()
 internal data class LotBatch(val symbol: String, val asOf: LocalDate, val lots: List<Lot>) {
     fun overlaps(existing: List<Lot>): Boolean {
@@ -64,7 +70,7 @@ private fun amount(value: String, line: Int, money: Boolean): BigDecimal {
 private val fidelityTitle = Regex("""([A-Z][A-Z0-9.-]{0,14}) \(.+\)""")
 private val fidelityDate = DateTimeFormatter.ofPattern("MMM-d-uuuu", Locale.US).withResolverStyle(ResolverStyle.STRICT)
 
-internal fun readLotBatch(input: InputStream, accountId: String, today: LocalDate): LotBatch {
+internal fun readLotBatch(input: InputStream, accountId: String, today: LocalDate, broker: LotBroker): LotBatch {
     val buffer = ByteArray(1024 * 1024 + 1)
     var size = 0
     while (size < buffer.size) {
@@ -81,6 +87,13 @@ internal fun readLotBatch(input: InputStream, accountId: String, today: LocalDat
     if (records.size >= 5010) throw InvalidLotFile(0)
     val (first, title) = records.first()
     val schwab = schwabTitle.matchEntire(title.first())
+    val fidelity = fidelityTitle.matchEntire(title.first())
+    val detected = when {
+        schwab != null -> LotBroker.Schwab
+        fidelity != null -> LotBroker.Fidelity
+        else -> throw InvalidLotFile(first)
+    }
+    if (detected != broker) throw WrongLotBroker(detected)
     val symbol: String
     val asOf: LocalDate
     val headerIndex: Int
@@ -91,7 +104,7 @@ internal fun readLotBatch(input: InputStream, accountId: String, today: LocalDat
         headerIndex = 1
         end = records.size
     } else {
-        symbol = fidelityTitle.matchEntire(title.first())?.groupValues?.get(1) ?: throw InvalidLotFile(first)
+        symbol = requireNotNull(fidelity).groupValues[1]
         headerIndex = 2
         end = records.size - 3
         if (end <= headerIndex + 1 ||

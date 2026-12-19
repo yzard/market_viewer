@@ -20,10 +20,10 @@ class SchwabLotsTest {
         02/29/2024,0.5,99,2,1
         Total,"1,000.5",--,--,"1,235.56"
     """.trimIndent()
-    private fun parse(csv: String) = readLotBatch(csv.byteInputStream(),DEFAULT_ACCOUNT,today)
+    private fun parseSchwab(csv: String) = readLotBatch(csv.byteInputStream(),DEFAULT_ACCOUNT,today,LotBroker.Schwab)
 
     @Test fun preservesRowsBasisAndSplitCutoff() {
-        val batch = parse("\uFEFF"+sample.replace("\n","\r\n"))
+        val batch = parseSchwab("\uFEFF"+sample.replace("\n","\r\n"))
         assertEquals("XYZ",batch.symbol)
         assertEquals(2,batch.lots.size)
         assertEquals(2,batch.lots.distinctBy(Lot::id).size)
@@ -38,9 +38,9 @@ class SchwabLotsTest {
         val stale = sample.replace(",\"Price\",",",Price,Market Value,")
             .replace(",99,",",9999,9999999,").replace(",--,--,",",--,--,--,")
         val invalid = stale.replace(",9999,9999999,",",unavailable,--,")
-        val expected = parse(sample).lots.map { it.asPosition() }
+        val expected = parseSchwab(sample).lots.map { it.asPosition() }
         for (csv in listOf(required,stale,invalid)) {
-            val lots = parse(csv).lots
+            val lots = parseSchwab(csv).lots
             assertEquals(expected,lots.map { it.asPosition() })
             val quote = Quote(10.0,9.0,emptyList(),1,currency="USD")
             val row = holding(Ticker("XYZ","XYZ"),lots,quote,null,today,null)
@@ -52,7 +52,7 @@ class SchwabLotsTest {
     }
 
     @Test fun importedMixedTermsUseExactBasisAndSumToTotalTax() {
-        val batch = parse(sample.replace("02/29/2024,0.5","12/18/2025,0.5"))
+        val batch = parseSchwab(sample.replace("02/29/2024,0.5","12/18/2025,0.5"))
         val row = holding(Ticker("XYZ","XYZ"), batch.lots, Quote(10.0,9.0,emptyList(),1,currency="USD"),null,today,null)
         val account = InvestmentAccount(DEFAULT_ACCOUNT,"Main",AccountType.Taxable,agi=128000.0)
         val estimate = requireNotNull(AccountBook(account.id,listOf(account)).portfolioTax(mapOf(account.id to listOf(row)),2026))
@@ -70,9 +70,11 @@ class SchwabLotsTest {
             sample.replace("02/29/2024","02/29/2025"),sample.replace("Cost Basis","Value"),
             sample.replace("0.5,99","-1,99"),sample.replace("1,235.56","1,235.00"),
             sample.replace("1,000.5","1,000.6"),sample.replace("1,000","1,00"),sample.replace("12/15/2026","12/25/2026"))) {
-            assertThrows(InvalidLotFile::class.java) { parse(bad) }
+            assertThrows(InvalidLotFile::class.java) { parseSchwab(bad) }
         }
     }
+
+    private fun parseFidelity(csv: String) = readLotBatch(csv.byteInputStream(),DEFAULT_ACCOUNT,today,LotBroker.Fidelity)
 
     private val fidelity = """
         XYZ (EXAMPLE COMPANY)
@@ -88,22 +90,28 @@ class SchwabLotsTest {
     """.trimIndent()
 
     @Test fun fidelityPreservesIdenticalPurchasesAndFlagsOverlapAcrossReports() {
-        val batch = parse(fidelity)
+        val batch = parseFidelity(fidelity)
         assertEquals("XYZ", batch.symbol)
         assertEquals(today, batch.asOf)
         assertEquals(2, batch.lots.distinctBy(Lot::id).size)
         assertEquals("2025-03-10", batch.lots.first().date)
         assertEquals("2026-12-18", batch.lots.first().basisDate)
         assertEquals(7.4, batch.lots.mergedPosition().totalCost, 0.001)
-        assertTrue(batch.overlaps(parse(fidelity.replace("Dec-18", "Dec-17")).lots))
-        assertFalse(batch.overlaps(parse(sample).lots))
+        assertTrue(batch.overlaps(parseFidelity(fidelity.replace("Dec-18", "Dec-17")).lots))
+        assertFalse(batch.overlaps(parseSchwab(sample).lots))
+    }
+
+    @Test fun wrongBrokerReportsTheDetectedFormatBeforeImport() {
+        assertEquals(LotBroker.Fidelity,assertThrows(WrongLotBroker::class.java) { parseSchwab(fidelity) }.detected)
+        assertEquals(LotBroker.Schwab,assertThrows(WrongLotBroker::class.java) { parseFidelity(sample) }.detected)
+        assertThrows(InvalidLotFile::class.java) { parseFidelity("unrecognized") }
     }
 
     @Test fun rejectsIncompleteOrInvalidFidelityReports() {
         for (bad in listOf(fidelity.substringBefore("Date downloaded"), fidelity.replace("Dec-18","Dec-19"),
             fidelity.replace("03/10/2025","02/30/2025"), fidelity.replace("3.70","--"),
             fidelity.replace("Cost basis total","Current value"), fidelity.replace("XYZ (","=XYZ ("))) {
-            assertThrows(InvalidLotFile::class.java) { parse(bad) }
+            assertThrows(InvalidLotFile::class.java) { parseFidelity(bad) }
         }
     }
 
@@ -112,18 +120,18 @@ class SchwabLotsTest {
         try {
             val data = PreferenceDataStoreFactory.create(scope=scope) { temp.root.resolve("lots.preferences_pb") }
             val store = MarketStore(data) { today }
-            val batch = parse(sample)
+            val batch = parseSchwab(sample)
             val other = Lot("first","ABC",5.0,2.0,"2025-03-12")
             store.addLot(other)
             assertTrue(store.importLots(DEFAULT_ACCOUNT,batch,emptyList()))
-            assertFalse(store.importLots(DEFAULT_ACCOUNT,parse(sample),emptyList()))
+            assertFalse(store.importLots(DEFAULT_ACCOUNT,parseSchwab(sample),emptyList()))
             store.saveAccount(InvestmentAccount("other","Other",AccountType.Roth))
             val same = other.copy(id="second",symbol="XYZ",accountId="other")
             store.addLot(same)
             assertFalse(store.importLots(DEFAULT_ACCOUNT,batch,batch.lots))
             store.selectAccount(DEFAULT_ACCOUNT)
             assertFalse(store.importLots(DEFAULT_ACCOUNT, batch, batch.lots))
-            val new = parse(fidelity)
+            val new = parseFidelity(fidelity)
             assertTrue(store.importLots(DEFAULT_ACCOUNT,new,batch.lots))
             assertFalse(store.importLots(DEFAULT_ACCOUNT,batch,batch.lots))
             assertEquals(listOf(other)+batch.lots+same+new.lots,store.state.first().allLots)

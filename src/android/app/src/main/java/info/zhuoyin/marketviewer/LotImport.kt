@@ -3,6 +3,9 @@ package info.zhuoyin.marketviewer
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -34,6 +37,8 @@ internal fun LotImport(app: MarketApplication, state: MarketState, symbol: Strin
     val focus = LocalFocusManager.current
     val scope = rememberCoroutineScope()
     val account = state.accounts.active
+    var choosingBroker by rememberSaveable(account.id, symbol) { mutableStateOf(false) }
+    var selectedBroker by rememberSaveable { mutableStateOf<LotBroker?>(null) }
     var target by rememberSaveable { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
     var pending by remember(account.id, symbol) { mutableStateOf<ImportReview?>(null) }
@@ -55,6 +60,8 @@ internal fun LotImport(app: MarketApplication, state: MarketState, symbol: Strin
         scope.launch {
             try {
                 action()
+            } catch (error: WrongLotBroker) {
+                message = ctx.getString(R.string.csv_wrong_broker,error.detected.title)
             } catch (error: InvalidLotFile) {
                 message = if (error.line > 0) ctx.getString(R.string.csv_invalid_line,error.line)
                     else ctx.getString(R.string.csv_invalid)
@@ -69,15 +76,17 @@ internal fun LotImport(app: MarketApplication, state: MarketState, symbol: Strin
     }
 
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        val broker = selectedBroker
+        selectedBroker = null
         if (uri == null) return@rememberLauncherForActivityResult
-        if (target != account.id) {
+        if (broker == null || target != account.id) {
             message = ctx.getString(R.string.csv_changed)
             return@rememberLauncherForActivityResult
         }
         runImport {
             val batch = withContext(Dispatchers.IO) {
                 val stream = ctx.contentResolver.openInputStream(uri) ?: throw IOException()
-                stream.use { readLotBatch(it,account.id,LocalDate.now(app.clock.withZone(eastern))) }
+                stream.use { readLotBatch(it,account.id,LocalDate.now(app.clock.withZone(eastern)),broker) }
             }
             if (symbol != null && symbol != batch.symbol) {
                 message = ctx.getString(R.string.csv_mismatch, batch.symbol, symbol)
@@ -90,8 +99,7 @@ internal fun LotImport(app: MarketApplication, state: MarketState, symbol: Strin
     val tint = Color(LocalPalette.current.accent)
     IconButton(onClick = {
         focus.clearFocus()
-        target = account.id
-        picker.launch(arrayOf("text/*","application/csv","application/vnd.ms-excel","application/octet-stream"))
+        choosingBroker = true
     }, enabled = !busy, modifier = Modifier.testTag("importLots")) {
         if (busy) CircularProgressIndicator(Modifier.size(20.dp),strokeWidth=2.dp)
         else Canvas(Modifier.size(22.dp).semantics { contentDescription = ctx.getString(R.string.csv_import) }) {
@@ -106,6 +114,29 @@ internal fun LotImport(app: MarketApplication, state: MarketState, symbol: Strin
         }
     }
     val secure = DialogProperties(securePolicy = SecureFlagPolicy.SecureOn)
+    if (choosingBroker) {
+        AlertDialog(properties=secure, onDismissRequest={ choosingBroker=false },
+            title={ Text(ctx.getString(R.string.csv_choose_broker)) },
+            text={
+                Column {
+                    LotBroker.entries.forEachIndexed { index, broker ->
+                        if (index > 0) HorizontalDivider()
+                        ListItem(
+                            headlineContent={ Text(broker.title) },
+                            supportingContent={ Text("${broker.report} · CSV") },
+                            colors=ListItemDefaults.colors(containerColor=Color.Transparent),
+                            modifier=Modifier.fillMaxWidth().clickable {
+                                choosingBroker = false
+                                target = account.id
+                                selectedBroker = broker
+                                picker.launch(arrayOf("text/*","application/csv","application/vnd.ms-excel","application/octet-stream"))
+                            },
+                        )
+                    }
+                }
+            },
+            confirmButton={ TextButton(onClick={ choosingBroker=false }) { Text(ctx.getString(R.string.action_cancel)) } })
+    }
     pending?.let { review ->
         val batch = review.batch
         AlertDialog(properties=secure,onDismissRequest={ pending=null },

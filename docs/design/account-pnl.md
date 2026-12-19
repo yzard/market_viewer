@@ -14,7 +14,7 @@
 ## Schwab and Fidelity tax lots
 
 - In the account editor, tap a stock to manage its purchases. Use the right chevron to expand numbered lots in place. The single-stock editor shows the ticker once in its title. **All lots** keeps tickers visible when purchases from multiple stocks are mixed.
-- Use the upload arrow in Edit Positions or its single-symbol editor. Android opens the system file picker. The app reads one UTF-8 CSV locally. Only the ticker goes to the normal quote service.
+- Use the upload arrow in Edit Positions or its single-symbol editor. Choose **Charles Schwab** (Lot Details) or **Fidelity** (Tax Lots) before selecting the CSV in Android. A mismatched report leaves the account unchanged and identifies the detected brokerage. The app reads one UTF-8 CSV locally. Only the ticker goes to the normal quote service.
 - The Schwab title supplies the symbol and reporting date. Required columns are Open Date, Quantity, Cost/Share and Cost Basis. The Total row must reconcile both shares and cost. The file limit is 1 MiB and 5,000 purchases.
 - Fidelity Tax Lots uses the symbol from the title, the download date from the footer and the Acquired, Quantity, Average cost basis and Cost basis total columns.
 - A new symbol imports immediately. For an existing holding, review the account, date, shares, cost and batch counts before appending. All existing purchases and manual edits stay intact. A matching purchase date, share count and total cost trigger a warning. Confirming adds every row, including matches. Cancel preserves every record. The app rejects a different symbol in a single-stock editor, stale confirmations and incomplete files.

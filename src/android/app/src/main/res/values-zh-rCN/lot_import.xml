@@ -1,4 +1,6 @@
 <resources>
+    <string name="csv_choose_broker">选择券商</string>
+    <string name="csv_wrong_broker">这份 CSV 看起来来自 %1$s。请重新选择 %1$s 后导入。持仓未修改。</string>
     <string name="csv_lots_date">批次 / 日期</string>
     <string name="csv_import">导入 Schwab 或 Fidelity 持仓批次 CSV</string>
     <string name="csv_append_title">追加 %1$s 的持仓批次？</string>
