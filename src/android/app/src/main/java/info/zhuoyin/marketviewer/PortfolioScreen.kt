@@ -7,7 +7,6 @@ import androidx.compose.foundation.lazy.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.ui.text.style.TextAlign
@@ -30,14 +29,13 @@ import kotlinx.coroutines.launch
 @Composable
 internal fun PortfolioScreen(app: MarketApplication, state: MarketState, pane: Boolean,
     attemptFinished: Boolean, refresh: () -> Unit, search: () -> Unit, detail: (Ticker) -> Unit,
-    switcher: @Composable () -> Unit, editHoldings: () -> Unit,
-    modifier: Modifier, rows: List<Holding>, year: Int, estimate: TaxEstimate?, rowsByAccount: Map<String,List<Holding>>) {
+    switcher: @Composable () -> Unit, editHoldings: () -> Unit, openTaxes: () -> Unit,
+    modifier: Modifier, rows: List<Holding>, year: Int, estimate: TaxEstimate?) {
     val ctx = LocalContext.current
     val p = LocalPalette.current
     val hidden = LocalPositionsHidden.current
     val clock = displayClock()
     val account = state.accounts.profile(year).applyTo(state.accounts.active)
-    var taxSettings by rememberSaveable { mutableStateOf(false) }
     var taxMode by rememberSaveable { mutableStateOf<Boolean?>(null) }
     val showTax = !hidden && !account.type.taxFree && (taxMode ?: account.configured)
     var expanded by rememberSaveable { mutableStateOf(listOf<String>()) }
@@ -94,10 +92,12 @@ internal fun PortfolioScreen(app: MarketApplication, state: MarketState, pane: B
         val section = Modifier.padding(horizontal = inset)
         Column(Modifier.fillMaxSize()) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Label(if (pane) (if (hidden) MASK else account.title(ctx)) else ctx.getString(R.string.portfolio), if (pane) 23 else 20,
-                    p.text, Modifier.weight(1f).padding(start = 8.dp), FontWeight.Bold)
-                if (!hidden) IconButton(onClick={ taxSettings=true },modifier=Modifier.testTag("taxSettings")) {
-                    Icon(Icons.Default.Settings,ctx.getString(R.string.household_settings),tint=Color(p.accent))
+                if (pane) {
+                    Label(if (hidden) MASK else account.title(ctx),23,p.text,
+                        Modifier.weight(1f).padding(start=8.dp),FontWeight.Bold)
+                } else {
+                    Spacer(Modifier.width(8.dp))
+                    PortfolioTitle(20,openTaxes)
                 }
                 PositionVisibilityButton(Modifier)
                 if (!hidden) IconButton(onClick = editHoldings, modifier = Modifier.testTag("editHoldings")) {
@@ -252,7 +252,6 @@ internal fun PortfolioScreen(app: MarketApplication, state: MarketState, pane: B
                 chart={ inspect=null; detail(ticker) })
         }
     }
-    if (!hidden && taxSettings) HouseholdEditor(app.store,state.accounts,year,rowsByAccount) { taxSettings=false }
     if (!hidden && columnSheet) {
         PnlColumnSheet(prefs,updateColumns) { columnSheet=false }
     }

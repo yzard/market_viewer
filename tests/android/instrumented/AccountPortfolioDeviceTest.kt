@@ -86,13 +86,20 @@ class AccountPortfolioDeviceTest {
                 ui.onNodeWithTag("accountSettings").assertDoesNotExist()
                 ui.onNodeWithTag("pnlEditColumns").assertIsDisplayed()
                 ui.onNodeWithTag("taxSummary").assertHasNoClickAction()
+                val title = ui.onNodeWithTag("portfolioTitle").fetchSemanticsNode().boundsInRoot
+                val gear = ui.onNodeWithTag("taxSettings").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+                assertTrue(gear.left >= title.right && gear.left - title.right < gear.width / 4)
+                assertTrue(gear.center.y in title.top..title.bottom)
                 val exit = ui.onNodeWithTag("portfolioExit").fetchSemanticsNode().boundsInRoot
                 val device = UiDevice.getInstance(inst)
                 assertTrue(exit.center.x < device.displayWidth * .15f && exit.center.y > device.displayHeight * .8f)
                 if (ui.onAllNodesWithTag("toggleRail").fetchSemanticsNodes().isNotEmpty()) {
+                    ui.onNode(hasTestTag("taxSettings") and hasAnyAncestor(hasTestTag("accountRail"))).assertIsDisplayed()
                     val before = ui.onNodeWithTag("accountContent").fetchSemanticsNode().boundsInRoot.width
                     click("toggleRail")
                     ui.onNodeWithTag("account_default").assertDoesNotExist()
+                    ui.onNodeWithTag("portfolioTitle").assertDoesNotExist()
+                    ui.onNode(hasTestTag("taxSettings") and hasAnyAncestor(hasTestTag("accountRail"))).assertIsDisplayed()
                     assertEquals(exit,ui.onNodeWithTag("portfolioExit").fetchSemanticsNode().boundsInRoot)
                     assertTrue(ui.onNodeWithTag("accountContent").fetchSemanticsNode().boundsInRoot.width > before)
                     click("toggleRail")

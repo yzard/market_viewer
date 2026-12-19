@@ -9,6 +9,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Close
@@ -58,6 +59,8 @@ internal fun AccountPortfolio(app: MarketApplication, state: MarketState, pane: 
     val scope = rememberCoroutineScope()
     val ctx = LocalContext.current
     val p = LocalPalette.current
+    var taxSettings by rememberSaveable { mutableStateOf(false) }
+    val openTaxes: () -> Unit = { taxSettings=true }
     var creating by rememberSaveable { mutableStateOf(false) }
     var collapsed by rememberSaveable { mutableStateOf(false) }
     var editingLots by rememberSaveable { mutableStateOf(false) }
@@ -67,17 +70,19 @@ internal fun AccountPortfolio(app: MarketApplication, state: MarketState, pane: 
     val add: () -> Unit = { creating = true }
     Row(Modifier.fillMaxSize().then(if (editingLots) Modifier.clearAndSetSemantics {} else Modifier)) {
         if (pane) {
-            val width = if (collapsed) Modifier.width(48.dp) else Modifier.fillMaxWidth(.28f)
+            val width = if (collapsed) Modifier.width(48.dp) else Modifier.widthIn(min=216.dp).fillMaxWidth(.28f)
             Column(width.testTag("accountRail").fillMaxHeight().background(Color(p.grouped))) {
-                Box(Modifier.weight(1f).padding(horizontal=10.dp)) {
-                    if (!collapsed) Column {
-                        Row(verticalAlignment=Alignment.CenterVertically) {
-                            Label(ctx.getString(R.string.portfolio),23,p.text,Modifier.weight(1f).padding(start=8.dp),FontWeight.Bold)
+                Box(Modifier.weight(1f)) {
+                    if (collapsed) {
+                        if (!hidden) TaxSettingsButton(openTaxes)
+                    } else Column {
+                        Row(Modifier.fillMaxWidth().padding(start=10.dp,end=4.dp),verticalAlignment=Alignment.CenterVertically) {
+                            PortfolioTitle(23,openTaxes)
                             if (!hidden) IconButton(onClick=add,modifier=Modifier.testTag("newAccount")) {
                                 Icon(Icons.Default.Add,ctx.getString(R.string.account_new),tint=Color(p.accent))
                             }
                         }
-                        if (!hidden) AccountRail(state,choose)
+                        if (!hidden) Box(Modifier.padding(horizontal=10.dp)) { AccountRail(state,choose) }
                     }
                 }
                 Rule()
@@ -102,9 +107,9 @@ internal fun AccountPortfolio(app: MarketApplication, state: MarketState, pane: 
                     switcher = {
                         if (!hidden && !pane) AccountTabs(tabs,choose,add)
                     },
-                    editHoldings={ editingLots=true },
+                    editHoldings={ editingLots=true },openTaxes=openTaxes,
                     modifier=Modifier.weight(1f),
-                    rows=rows,year=year,estimate=estimate,rowsByAccount=rowsByAccount)
+                    rows=rows,year=year,estimate=estimate)
             }
             if (!pane) {
                 Rule()
@@ -112,11 +117,28 @@ internal fun AccountPortfolio(app: MarketApplication, state: MarketState, pane: 
             }
         }
     }
+    if (!hidden && taxSettings) HouseholdEditor(app.store,tabs,year,rowsByAccount) { taxSettings=false }
     // Creating an account changes the active ID. Keep this draft out of per-account saved state.
     if (!hidden && creating) {
         AccountEditor(app.store,tabs,true,rowsByAccount,year) { creating=false }
     }
     if (editingLots) HoldingsEditor(app,state,rowsByAccount,year,estimate) { editingLots=false }
+}
+
+@Composable
+internal fun RowScope.PortfolioTitle(size: Int, openTaxes: () -> Unit) {
+    Row(Modifier.weight(1f),verticalAlignment=Alignment.CenterVertically) {
+        Label(LocalContext.current.getString(R.string.portfolio),size,LocalPalette.current.text,
+            Modifier.weight(1f,fill=false).testTag("portfolioTitle"),FontWeight.Bold)
+        if (!LocalPositionsHidden.current) TaxSettingsButton(openTaxes)
+    }
+}
+
+@Composable
+private fun TaxSettingsButton(openTaxes: () -> Unit) {
+    IconButton(onClick=openTaxes,modifier=Modifier.testTag("taxSettings")) {
+        Icon(Icons.Default.Settings,LocalContext.current.getString(R.string.household_settings),tint=Color(LocalPalette.current.accent))
+    }
 }
 
 @Composable

@@ -19,7 +19,7 @@ Track stocks, ETFs, and portfolio returns on Android phones and foldables.
 
 ## Household taxes
 
-- Open **Portfolio → Tax Settings** (gear). Set the tax year, filing status, residence and income before planned sales and withdrawals.
+- Tap the gear beside **Portfolio** to open **Tax Settings**. Set the tax year, filing status, residence and income before planned sales and withdrawals.
 - Enter each person’s age or birth date and any retirement exclusions used outside the app.
 - Joint estimates combine both spouses’ taxable gains, losses and traditional IRA and 401(k) withdrawals. New York’s $20,000 exclusion stays separate for each eligible spouse.
 - Review federal, state and NYC estimates for the household, each account and each lot. Supported states include NY, NJ, CA and FL.
