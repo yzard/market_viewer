@@ -19,9 +19,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -72,32 +74,23 @@ internal fun AccountPortfolio(app: MarketApplication, state: MarketState, pane: 
         if (pane) {
             val width = if (collapsed) Modifier.width(48.dp) else Modifier.widthIn(min=216.dp).fillMaxWidth(.28f)
             Column(width.testTag("accountRail").fillMaxHeight().background(Color(p.grouped))) {
-                Box(Modifier.weight(1f)) {
-                    if (collapsed) {
-                        if (!hidden) TaxSettingsButton(openTaxes)
-                    } else Column {
-                        Row(Modifier.fillMaxWidth().padding(start=10.dp,end=4.dp),verticalAlignment=Alignment.CenterVertically) {
-                            PortfolioTitle(23,openTaxes)
-                            if (!hidden) IconButton(onClick=add,modifier=Modifier.testTag("newAccount")) {
-                                Icon(Icons.Default.Add,ctx.getString(R.string.account_new),tint=Color(p.accent))
-                            }
-                        }
-                        if (!hidden) Box(Modifier.padding(horizontal=10.dp)) { AccountRail(state,choose) }
+                if (collapsed) {
+                    PortfolioExit(close)
+                    if (!hidden) TaxSettingsButton(openTaxes)
+                    Spacer(Modifier.weight(1f))
+                } else {
+                    Row(Modifier.fillMaxWidth().padding(start=10.dp,end=4.dp),verticalAlignment=Alignment.CenterVertically) {
+                        PortfolioTitle(23,openTaxes)
+                        PortfolioExit(close)
+                    }
+                    Box(Modifier.weight(1f).padding(horizontal=10.dp)) {
+                        if (!hidden) AccountRail(state,choose,add)
                     }
                 }
                 Rule()
-                val toggle: @Composable () -> Unit = {
-                    IconButton(onClick={ collapsed = !collapsed },modifier=Modifier.testTag("toggleRail")) {
-                        Icon(if (collapsed) Icons.AutoMirrored.Filled.KeyboardArrowRight else Icons.AutoMirrored.Filled.KeyboardArrowLeft,
-                            ctx.getString(if (collapsed) R.string.show_accounts else R.string.hide_accounts),tint=Color(p.accent))
-                    }
-                }
-                if (collapsed) {
-                    toggle()
-                    PortfolioExit(close)
-                } else Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
-                    PortfolioExit(close)
-                    toggle()
+                IconButton(onClick={ collapsed = !collapsed },modifier=Modifier.align(Alignment.Start).testTag("toggleRail")) {
+                    Icon(if (collapsed) Icons.AutoMirrored.Filled.KeyboardArrowRight else Icons.AutoMirrored.Filled.KeyboardArrowLeft,
+                        ctx.getString(if (collapsed) R.string.show_accounts else R.string.hide_accounts),tint=Color(p.accent))
                 }
             }
         }
@@ -107,13 +100,9 @@ internal fun AccountPortfolio(app: MarketApplication, state: MarketState, pane: 
                     switcher = {
                         if (!hidden && !pane) AccountTabs(tabs,choose,add)
                     },
-                    editHoldings={ editingLots=true },openTaxes=openTaxes,
+                    editHoldings={ editingLots=true },openTaxes=openTaxes,closePortfolio=close,
                     modifier=Modifier.weight(1f),
                     rows=rows,year=year,estimate=estimate)
-            }
-            if (!pane) {
-                Rule()
-                PortfolioExit(close)
             }
         }
     }
@@ -142,7 +131,7 @@ private fun TaxSettingsButton(openTaxes: () -> Unit) {
 }
 
 @Composable
-private fun PortfolioExit(close: () -> Unit) {
+internal fun PortfolioExit(close: () -> Unit) {
     IconButton(onClick=close,modifier=Modifier.testTag("portfolioExit")) {
         Icon(Icons.Default.Close,LocalContext.current.getString(R.string.pnl_close),tint=Color(LocalPalette.current.accent))
     }
@@ -182,7 +171,7 @@ private fun AccountTabs(book: AccountBook, choose: (String) -> Unit, add: () -> 
 }
 
 @Composable
-private fun AccountRail(state: MarketState, choose: (String) -> Unit) {
+private fun AccountRail(state: MarketState, choose: (String) -> Unit, add: () -> Unit) {
     val p = LocalPalette.current
     val ctx = LocalContext.current
     val clock = displayClock()
@@ -192,7 +181,8 @@ private fun AccountRail(state: MarketState, choose: (String) -> Unit) {
         val index = state.accounts.entries.indexOfFirst { it.id == state.accounts.selected }
         if (scroll.layoutInfo.visibleItemsInfo.none { it.index == index }) scroll.scrollToItem(index)
     }
-    LazyColumn(state=scroll,verticalArrangement=Arrangement.spacedBy(5.dp)) {
+    LazyColumn(Modifier.testTag("accountList"),state=scroll,verticalArrangement=Arrangement.spacedBy(5.dp),
+        contentPadding=PaddingValues(bottom=8.dp)) {
         items(state.accounts.entries,key={it.id}) { account ->
             val current = account.id == state.accounts.selected
             val lots = groups[account.id].orEmpty()
@@ -209,6 +199,14 @@ private fun AccountRail(state: MarketState, choose: (String) -> Unit) {
                 Label(account.title(ctx),16,if(current) p.accent else p.text,weight=FontWeight.Bold)
                 Label(ctx.getString(account.type.labelId),12,p.secondary)
                 Label(money(if(lots.isEmpty()) 0.0 else values.reduceOrNull(Double::plus),"USD"),15,p.text,weight=FontWeight.Medium)
+            }
+        }
+        item {
+            Box(Modifier.fillMaxWidth().height(48.dp).testTag("newAccount")
+                .clip(RoundedCornerShape(12.dp)).background(Color(p.accent).copy(alpha=.08f))
+                .clickable(role=Role.Button,onClick=add),
+                contentAlignment=Alignment.Center) {
+                Icon(Icons.Default.Add,ctx.getString(R.string.account_new),tint=Color(p.accent))
             }
         }
     }

@@ -25,6 +25,12 @@ class AccountPortfolioDeviceTest {
     private val app = inst.targetContext.applicationContext as FixtureApplication
     private fun state() = runBlocking { app.store.state.first() }
     private fun click(tag: String) = ui.onNodeWithTag(tag).performClick()
+    private fun addAccount() {
+        if (ui.onAllNodesWithTag("accountList").fetchSemanticsNodes().isNotEmpty()) {
+            ui.onNodeWithTag("accountList").performScrollToIndex(state().accounts.entries.size)
+        }
+        ui.onNodeWithTag("newAccount").assertIsDisplayed().performClick()
+    }
     private fun text(label: String) = ui.onNodeWithText(label).performClick()
     private fun enter(tag: String, value: String) = ui.onNodeWithTag(tag).performScrollTo().performTextReplacement(value)
 
@@ -91,16 +97,23 @@ class AccountPortfolioDeviceTest {
                 assertTrue(gear.left >= title.right && gear.left - title.right < gear.width / 4)
                 assertTrue(gear.center.y in title.top..title.bottom)
                 val exit = ui.onNodeWithTag("portfolioExit").fetchSemanticsNode().boundsInRoot
-                val device = UiDevice.getInstance(inst)
-                assertTrue(exit.center.x < device.displayWidth * .15f && exit.center.y > device.displayHeight * .8f)
+                assertTrue(exit.left >= gear.right && exit.center.y in title.top..title.bottom)
                 if (ui.onAllNodesWithTag("toggleRail").fetchSemanticsNodes().isNotEmpty()) {
                     ui.onNode(hasTestTag("taxSettings") and hasAnyAncestor(hasTestTag("accountRail"))).assertIsDisplayed()
+                    val rail = ui.onNodeWithTag("accountRail").fetchSemanticsNode().boundsInRoot
+                    val toggle = ui.onNodeWithTag("toggleRail").fetchSemanticsNode().boundsInRoot
+                    assertTrue(exit.right <= rail.right && toggle.center.y > rail.bottom - toggle.height)
+                    val add = ui.onNodeWithTag("newAccount").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+                    assertTrue(add.top >= ui.onNodeWithTag("account_default").fetchSemanticsNode().boundsInRoot.bottom)
                     val before = ui.onNodeWithTag("accountContent").fetchSemanticsNode().boundsInRoot.width
                     click("toggleRail")
                     ui.onNodeWithTag("account_default").assertDoesNotExist()
                     ui.onNodeWithTag("portfolioTitle").assertDoesNotExist()
                     ui.onNode(hasTestTag("taxSettings") and hasAnyAncestor(hasTestTag("accountRail"))).assertIsDisplayed()
-                    assertEquals(exit,ui.onNodeWithTag("portfolioExit").fetchSemanticsNode().boundsInRoot)
+                    ui.onNodeWithTag("newAccount").assertDoesNotExist()
+                    val collapsedExit = ui.onNodeWithTag("portfolioExit").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+                    assertEquals(exit.top,collapsedExit.top,1f)
+                    assertTrue(collapsedExit.bottom <= ui.onNodeWithTag("taxSettings").fetchSemanticsNode().boundsInRoot.top)
                     assertTrue(ui.onNodeWithTag("accountContent").fetchSemanticsNode().boundsInRoot.width > before)
                     click("toggleRail")
                     ui.onNodeWithTag("account_default").assertExists()
@@ -203,7 +216,7 @@ class AccountPortfolioDeviceTest {
                 text("Undo")
                 ui.waitUntil(5000) { state().lots.size==7 }
                 text("Done")
-                click("newAccount")
+                addAccount()
                 enter("accountName","Pension")
                 text("Traditional IRA")
                 enter("iraAge","55")
@@ -223,13 +236,13 @@ class AccountPortfolioDeviceTest {
                 ui.onNodeWithTag("pnlHeader_withdrawal").assertExists()
                 ui.onNodeWithTag("pnlHeader_shares").assertExists()
                 ui.onNodeWithTag("pnlHeader_avg_cost").assertExists()
-                click("newAccount")
+                addAccount()
                 enter("accountName","Long term")
                 text("Roth / Tax Free")
                 ui.onNodeWithTag("accountAGI").assertDoesNotExist()
                 click("saveAccount")
                 ui.waitUntil(5000) { state().accounts.active.type==AccountType.Roth }
-                click("newAccount")
+                addAccount()
                 enter("accountName","Employer")
                 text("401(k)")
                 ui.onNodeWithTag("iraAge").assertTextContains("59.5")
@@ -263,7 +276,7 @@ class AccountPortfolioDeviceTest {
                 click("saveAccount")
                 click("finishHoldings")
                 runBlocking { app.store.deleteLot("plan") }
-                click("newAccount")
+                addAccount()
                 enter("accountName","Roth plan")
                 ui.onNodeWithText("Roth 401(k)").performScrollTo().performClick()
                 ui.onNodeWithTag("fiveYearsInfo").performScrollTo().performClick()

@@ -29,7 +29,7 @@ import kotlinx.coroutines.launch
 @Composable
 internal fun PortfolioScreen(app: MarketApplication, state: MarketState, pane: Boolean,
     attemptFinished: Boolean, refresh: () -> Unit, search: () -> Unit, detail: (Ticker) -> Unit,
-    switcher: @Composable () -> Unit, editHoldings: () -> Unit, openTaxes: () -> Unit,
+    switcher: @Composable () -> Unit, editHoldings: () -> Unit, openTaxes: () -> Unit, closePortfolio: () -> Unit,
     modifier: Modifier, rows: List<Holding>, year: Int, estimate: TaxEstimate?) {
     val ctx = LocalContext.current
     val p = LocalPalette.current
@@ -103,6 +103,7 @@ internal fun PortfolioScreen(app: MarketApplication, state: MarketState, pane: B
                 if (!hidden) IconButton(onClick = editHoldings, modifier = Modifier.testTag("editHoldings")) {
                     Icon(Icons.Default.Edit, ctx.getString(R.string.edit_holdings), tint = Color(p.accent))
                 }
+                if (!pane) PortfolioExit(closePortfolio)
             }
             Rule()
             switcher()

@@ -48,3 +48,7 @@ Keep the watchlist open while exploring a stock.
 Screenshots use Yahoo Finance data from December 15, 2026. Holdings are illustrative.
 
 [Data sources](docs/data-sources.md) · [Market hours](docs/market-schedule.md) · [Screenshot privacy](docs/design/screenshot-privacy.md)
+
+## License
+
+[MIT License](LICENSE)
