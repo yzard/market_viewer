@@ -7,10 +7,25 @@ Track stocks, ETFs, and portfolio returns on Android phones and foldables.
 - Follow regular and extended trading sessions.
 - Hold and drag across a chart to inspect price and volume.
 - Long-press a watchlist row to reorder. Swipe left to remove it.
-- Open [Portfolio](docs/design/account-pnl.md) to manage accounts, edit lots and estimate federal taxes.
-- Append Schwab or Fidelity tax lots from CSV in the holdings editor.
 - Tap the eye to hide holdings before taking a screenshot.
 - Switch between English and Simplified Chinese.
+
+## Portfolio
+
+- Open **Portfolio** from the watchlist menu or tap a position on a stock’s detail page.
+- Switch between **P&L** and **Est. tax**. Expand a symbol to see each lot. Use **Edit Columns** to customize each view.
+- Tap the pencil to edit positions or append Schwab and Fidelity CSV lots.
+- In **Account settings**, choose the owner and enter planned retirement withdrawals.
+
+## Household taxes
+
+- Open **Portfolio → Tax Settings** (gear). Set the tax year, filing status, residence and income before planned sales and withdrawals.
+- Enter each person’s age or birth date and any retirement exclusions used outside the app.
+- Joint estimates combine both spouses’ taxable gains, losses and traditional IRA and 401(k) withdrawals. New York’s $20,000 exclusion stays separate for each eligible spouse.
+- Review federal, state and NYC estimates for the household, each account and each lot. Supported states include NY, NJ, CA and FL.
+- Upgrading keeps your accounts and lots. Review conflicting income or residency settings before saving.
+
+[How estimates work and what they exclude](docs/design/account-pnl.md#household-tax-estimates)
 
 ## Foldable layout
 
