@@ -26,11 +26,12 @@ enum class PnlColumn(val label: Int, val defaultWidth: Int, val minWidth: Int, v
     CITY_TAX(R.string.tax_city, 92, 64, 180),
     TOTAL_TAX(R.string.tax_total, 94, 68, 180),
     WITHDRAWAL(R.string.tax_withdraw, 96, 72, 180),
+    RETIREMENT_FEDERAL(R.string.retirement_federal, 104, 72, 180),
     IRA_TAX(R.string.tax_ira, 94, 68, 180);
 
     val id = name.lowercase(Locale.ROOT)
     val taxAmount get() = when (this) {
-        ST_TAX, LT_TAX, STATE_TAX, CITY_TAX, TOTAL_TAX, WITHDRAWAL, IRA_TAX -> true
+        ST_TAX, LT_TAX, STATE_TAX, CITY_TAX, TOTAL_TAX, WITHDRAWAL, RETIREMENT_FEDERAL, IRA_TAX -> true
         else -> false
     }
     val locked get() = this == SYMBOL
@@ -59,6 +60,7 @@ enum class PnlColumn(val label: Int, val defaultWidth: Int, val minWidth: Int, v
         CITY_TAX -> h.tax?.city
         TOTAL_TAX -> h.tax?.total
         WITHDRAWAL -> h.tax?.withdrawal
+        RETIREMENT_FEDERAL -> h.tax?.iraTax
         IRA_TAX -> h.tax?.total
     }?.takeIf(Double::isFinite)
 }
@@ -70,6 +72,10 @@ enum class PortfolioTable(val key: String, columns: List<PnlColumn>, val primary
         PnlColumn.STATE_TAX, PnlColumn.CITY_TAX, PnlColumn.TOTAL_TAX,
         PnlColumn.OPEN_DATE, PnlColumn.PRICE, PnlColumn.MARKET_VALUE),
         PnlColumn.TOTAL_TAX),
+    ALL_ACCOUNTS("allAccountsTable.v1", listOf(PnlColumn.SYMBOL, PnlColumn.SHARES, PnlColumn.AVG_COST,
+        PnlColumn.OPEN_PNL, PnlColumn.OPEN_PCT, PnlColumn.TOTAL_TAX, PnlColumn.ST_TAX, PnlColumn.LT_TAX,
+        PnlColumn.RETIREMENT_FEDERAL, PnlColumn.STATE_TAX, PnlColumn.CITY_TAX, PnlColumn.WITHDRAWAL,
+        PnlColumn.OPEN_DATE, PnlColumn.PRICE, PnlColumn.MARKET_VALUE), PnlColumn.TOTAL_TAX),
     RETIREMENT("retirementTable.v1", listOf(PnlColumn.SYMBOL, PnlColumn.SHARES, PnlColumn.AVG_COST,
         PnlColumn.OPEN_PNL, PnlColumn.OPEN_PCT, PnlColumn.MARKET_VALUE, PnlColumn.WITHDRAWAL,
         PnlColumn.STATE_TAX, PnlColumn.CITY_TAX, PnlColumn.IRA_TAX,
@@ -79,7 +85,7 @@ enum class PortfolioTable(val key: String, columns: List<PnlColumn>, val primary
     val ids = columns.map { it.id }
     val byId = columns.associateBy { it.id }
     val optional = when (key) {
-        "taxableTable.v1" -> setOf("open_date", "price", "market_value")
+        "allAccountsTable.v1", "taxableTable.v1" -> setOf("open_date", "price", "market_value")
         "retirementTable.v1" -> setOf("open_date", "price")
         else -> emptySet()
     }

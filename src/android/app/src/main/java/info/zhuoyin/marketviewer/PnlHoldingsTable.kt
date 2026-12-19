@@ -83,7 +83,7 @@ internal fun PnlHoldingRow(layout: PnlLayout, line: PortfolioLine, invert: Boole
     val key = line.key
     val rowTag = if (layout.prefs.table == PortfolioTable.RETURNS) "pnlScrollRow_$key" else "taxRow_$key"
     val p = LocalPalette.current
-    Column(Modifier.background(Color(if (line.isLot) p.lotBackground else p.canvas))) {
+    Column(Modifier.background(Color(if (line.isDetail) p.lotBackground else p.canvas))) {
         TableStrip(layout, Modifier.testTag(rowTag).clickable(onClick = open)) { col ->
             Box(Modifier.width(layout.width(col)).heightIn(min = 48.dp).testTag("pnlCell_${key}_${col.id}")
                 .padding(horizontal = if (col.locked) 0.dp else 8.dp, vertical = 4.dp),
@@ -93,7 +93,7 @@ internal fun PnlHoldingRow(layout: PnlLayout, line: PortfolioLine, invert: Boole
                 } else HoldingCell(col, line, invert, busy && h.mark.mark == null, waitingYear && h.ytd == null)
             }
         }
-        HoldingRule(line.isLot)
+        HoldingRule(line.isDetail)
     }
 }
 

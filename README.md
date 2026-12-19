@@ -12,6 +12,7 @@ Track stocks, ETFs, and portfolio returns on Android phones and foldables.
 
 ## Portfolio
 
+- Choose **All accounts** to combine P&L and tax estimates by symbol. Expand a symbol to compare accounts.
 - Open **Portfolio** from the watchlist menu or tap a position on a stock’s detail page.
 - Switch between **P&L** and **Est. tax**. Expand a symbol to see each lot. Use **Edit Columns** to customize each view.
 - Tap the pencil to edit positions or append Schwab and Fidelity CSV lots.

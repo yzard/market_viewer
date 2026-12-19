@@ -43,7 +43,13 @@ class AccountTest {
             store.moveLot("another",0)
             assertEquals(listOf("another","new"),store.state.first().lots.map(Lot::id))
             store.saveSnapshot { Snapshot(mapOf("X" to Quote(50.0,42.0,emptyList(),1))) }
+            val combined = store.state.first().lots + old
+            val prior = YearEndClose(2025,"2025-12-31",42.0,date.toString())
+            store.saveYearEnd("X",combined,prior)
+            assertEquals(prior,store.state.first().yearEnds["X"])
             val deleted = requireNotNull(store.deleteLot("new"))
+            store.saveYearEnd("X",combined,prior.copy(close=45.0))
+            assertEquals(prior,store.state.first().yearEnds["X"])
             store.selectAccount(DEFAULT_ACCOUNT)
             store.restoreLot(deleted.first,deleted.second)
             assertEquals(listOf(old),store.state.first().lots)

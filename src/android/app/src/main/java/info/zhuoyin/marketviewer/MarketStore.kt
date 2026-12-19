@@ -93,8 +93,10 @@ class MarketStore(
 
     suspend fun saveYearEnd(symbol: String, expected: List<Lot>, close: YearEndClose) {
         data.edit {
-            val accountId = expected.firstOrNull()?.accountId ?: return@edit
-            if (it.lotBook().lots.filter { l -> l.accountId == accountId && l.symbol == symbol } == expected) {
+            if (expected.isEmpty()) return@edit
+            val accounts = expected.groupBy(Lot::accountId)
+            val current = it.lotBook().lots.filter { lot -> lot.accountId in accounts && lot.symbol == symbol }
+            if (current.groupBy(Lot::accountId) == accounts) {
                 val saved = it.read(yearEnds, emptyMap<String, YearEndClose>())
                 it[yearEnds] = codec.encodeToString(saved + (symbol to close))
             }
@@ -250,7 +252,7 @@ class MarketStore(
         val taxTable = if (accounts.active.type.preTaxRetirement) PortfolioTable.RETIREMENT else PortfolioTable.TAXABLE
         MarketState(it.read(watchlist, defaults), it.read(settings, Settings()), it.snapshot(),
             it[selection], lots.merged(), it.read(yearEnds, emptyMap()), it.tablePrefs(PortfolioTable.RETURNS),
-            lots, accounts, allLots, it.tablePrefs(taxTable))
+            lots, accounts, allLots, it.tablePrefs(taxTable), it.tablePrefs(PortfolioTable.ALL_ACCOUNTS))
     }.flowOn(Dispatchers.Default)
 
     suspend fun select(symbol: String) {

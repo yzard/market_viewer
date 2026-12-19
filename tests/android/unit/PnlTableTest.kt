@@ -67,8 +67,8 @@ class PnlTableTest {
         val second = Lot("second","ABC",1.0,6.30,"2026-01-01")
         fun row(lots: List<Lot>) = holding(Ticker("ABC","ABC"), lots, Quote(5.0,4.0,emptyList(),1,currency="USD"),
             null, LocalDate.of(2026,12,18), null)
-        val total = PortfolioLine(row(listOf(first, second)).copy(tax=TaxShare(1.0,2.0,0.0,0.0,0.0,0.0)),0,true)
-        val lot = PortfolioLine(row(listOf(first)),1,true)
+        val total = PortfolioLine(row(listOf(first, second)).copy(tax=TaxShare(1.0,2.0,0.0,0.0,0.0,0.0)),0,true,null)
+        val lot = PortfolioLine(row(listOf(first)),1,true,null)
         assertEquals(1.23, lot.value(PnlColumn.AVG_COST))
         assertEquals(2.50, total.value(PnlColumn.AVG_COST))
         assertEquals(4.0, total.value(PnlColumn.SHARES))

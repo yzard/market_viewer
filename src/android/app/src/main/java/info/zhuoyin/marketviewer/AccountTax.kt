@@ -238,12 +238,32 @@ private fun localTax(profile: Household, people: List<Taxpayer>, entries: List<T
     allocate(local.city,taxable).forEach { (id,tax) -> bills.getValue(id).city += tax }
 }
 
-internal fun AccountBook.portfolioTax(rows: Map<String,List<Holding>>, year: Int): TaxEstimate? {
+internal fun AccountBook.portfolioTax(rows: Map<String,List<Holding>>, year: Int): TaxEstimate? =
+    filingEstimates(rows,year,false)?.get(selected)
+
+internal fun AccountBook.allEstimates(rows: Map<String,List<Holding>>, year: Int): Map<String,TaxEstimate> {
+    // Each filing group runs once. Legacy separate plans and tax-free accounts stand alone.
+    val joint = profile(year).joint
+    val groups = entries.filter { !rows[it.id].isNullOrEmpty() }.distinctBy {
+        when {
+            it.type.taxFree || it.pension.taxpayer == Taxpayer.Separate -> "account:${it.id}"
+            !joint -> "owner:${it.pension.taxpayer}"
+            else -> "joint"
+        }
+    }
+    return buildMap {
+        for (account in groups) {
+            copy(selected=account.id).filingEstimates(rows,year,true)?.let { putAll(it) }
+        }
+    }
+}
+
+private fun AccountBook.filingEstimates(rows: Map<String,List<Holding>>, year: Int, all: Boolean): Map<String,TaxEstimate>? {
     if (active.type.taxFree) {
         if (!active.configured) return null
         val lots = rows[selected].orEmpty().filter { it.currency == "USD" && it.mark.mark != null }.flatMap { it.lots }
         if (lots.isEmpty() || lots.any { it.accountId != selected }) return null
-        return TaxEstimate(lots.associate { it.id to TaxShare(0.0,0.0,0.0,0.0,0.0,0.0) },0.0,0.0,0.0,0.0,0.0,0.0,0.0,null)
+        return mapOf(selected to TaxEstimate(lots.associate { it.id to TaxShare(0.0,0.0,0.0,0.0,0.0,0.0) },0.0,0.0,0.0,0.0,0.0,0.0,0.0,null))
     }
     if (taxConflict(year) || outsideFiling(year)) return null
     val separate = active.pension.taxpayer == Taxpayer.Separate
@@ -276,7 +296,7 @@ internal fun AccountBook.portfolioTax(rows: Map<String,List<Holding>>, year: Int
         position(account,eligible) ?: return null
     }
     val bills = positions.associate { it.id to Bill(it) }
-    val bill = bills[selected] ?: return null
+    if (bills.isEmpty() || !all && selected !in bills) return null
     val gains = federalTax(inputs,schedule,positions,bills)
     val local = LocalTotals()
     if (inputs.split) {
@@ -290,5 +310,5 @@ internal fun AccountBook.portfolioTax(rows: Map<String,List<Holding>>, year: Int
     val city = bills.values.sumOf { it.city }.cents()
     val combined = CombinedTax(positions.size,positions.sumOf { it.withdrawal }.cents(),(federal+state+city).cents(),
         local.limit,local.used,partial,federal,state,city,local.nyUsed,gains.short,gains.long)
-    return bill.estimate(combined)
+    return bills.filterKeys { all || it == selected }.mapValues { it.value.estimate(combined) }
 }

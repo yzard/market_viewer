@@ -120,7 +120,7 @@ internal fun FitText(
 internal fun HoldingCell(col: PnlColumn, line: PortfolioLine, invert: Boolean, loading: Boolean, waitingYear: Boolean) {
     val h = line.holding
     val p = LocalPalette.current
-    val caption = if (line.isLot) p.lotCaption else p.secondary
+    val caption = if (line.isDetail) p.lotCaption else p.secondary
     val locale = LocalAppLocale.current
     val ctx = LocalContext.current
     if (col == PnlColumn.OPEN_DATE) {
@@ -151,11 +151,11 @@ internal fun HoldingCell(col: PnlColumn, line: PortfolioLine, invert: Boolean, l
     }
     val color = when {
         raw == null -> p.market(null, invert).stroke
-        col == PnlColumn.MARKET_VALUE || col.taxAmount -> if (line.isLot) p.lotValue else p.text
+        col == PnlColumn.MARKET_VALUE || col.taxAmount -> if (line.isDetail) p.lotValue else p.text
         gain == null || gain.amount == 0.0 -> caption
         else -> p.market(gain.amount, invert).stroke
     }
-    val bold = !line.isLot && col.ordinal >= PnlColumn.MARKET_VALUE.ordinal
+    val bold = !line.isDetail && col.ordinal >= PnlColumn.MARKET_VALUE.ordinal
     val base = if (bold && col !in listOf(PnlColumn.TODAY_PCT, PnlColumn.YTD_PCT, PnlColumn.OPEN_PCT)) 13.5f else 13f
     val direction = when {
         raw == null || gain == null || gain.amount == 0.0 -> ""

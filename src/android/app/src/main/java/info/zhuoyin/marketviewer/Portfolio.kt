@@ -68,3 +68,34 @@ internal fun totals(rows: List<Holding>): PortfolioTotals {
     return PortfolioTotals(priced.mapNotNull { it.mark.value }.reduceOrNull(Double::plus),
         priced.map { it.position.totalCost }.reduceOrNull(Double::plus), sum(Holding::today), sum(Holding::ytd), sum(Holding::open))
 }
+
+internal data class AccountHolding(val account: InvestmentAccount, val row: Holding)
+
+internal data class AllAccounts(
+    val rows: List<Holding>,
+    val details: Map<String,List<AccountHolding>>,
+    val tax: TaxShare?,
+    val partial: Boolean,
+)
+
+internal fun AccountBook.overview(
+    holdings: Map<String,List<Holding>>, year: Int, merge: (Holding,List<Lot>) -> Holding,
+): AllAccounts {
+    val estimates = allEstimates(holdings,year)
+    val details = entries.flatMap { account ->
+        val estimate = estimates[account.id]
+        holdings[account.id].orEmpty().map { row ->
+            AccountHolding(account,row.copy(tax=estimate?.forLots(row.lots)))
+        }
+    }.groupBy { it.row.ticker.symbol }
+    val rows = details.values.map { children ->
+        val first = children.first().row
+        if (children.size == 1) first else {
+            val tax = children.mapNotNull { it.row.tax }.reduceOrNull(TaxShare::plus)
+            merge(first,children.flatMap { it.row.lots }).copy(tax=tax)
+        }
+    }
+    val partial = details.values.any { group -> group.any { it.row.tax == null } } ||
+        estimates.values.any { it.combined?.partial == true }
+    return AllAccounts(rows,details,rows.mapNotNull(Holding::tax).reduceOrNull(TaxShare::plus),partial)
+}

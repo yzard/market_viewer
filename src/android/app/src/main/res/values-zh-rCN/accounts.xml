@@ -141,4 +141,8 @@
     <string name="outside_filing">单身申报不包含配偶及共同持有的账户。请核对申报身份或账户归属。</string>
     <string name="self_remaining">本人纽约剩余额度</string>
     <string name="spouse_remaining">配偶纽约剩余额度</string>
+    <string name="all_accounts">全部账户</string>
+    <string name="retirement_federal">提款联邦税</string>
+    <string name="all_tax_partial">部分估税 · 未能估税的账户或持仓未计入合计。</string>
+    <string name="all_empty">请选择一个账户添加持仓。</string>
 </resources>

@@ -60,7 +60,8 @@ data class MarketState(val tickers: List<Ticker> = defaults, val settings: Setti
     val pnlTable: PnlTablePrefs = PnlTablePrefs(), val lots: List<Lot> = emptyList(),
     val accounts: AccountBook = AccountBook(), val allLots: List<Lot> = lots,
     val taxTable: PnlTablePrefs = if (accounts.active.type.preTaxRetirement) PortfolioTable.RETIREMENT.defaults()
-        else PortfolioTable.TAXABLE.defaults())
+        else PortfolioTable.TAXABLE.defaults(),
+    val allTaxTable: PnlTablePrefs = PortfolioTable.ALL_ACCOUNTS.defaults())
 
 internal fun MarketState.closeLabel(market: MarketSchedule, compact: Boolean = false): String {
     val stamp = tickers.mapNotNull { ticker ->

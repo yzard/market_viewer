@@ -30,14 +30,16 @@ import kotlinx.coroutines.launch
 internal fun PortfolioScreen(app: MarketApplication, state: MarketState, pane: Boolean,
     attemptFinished: Boolean, refresh: () -> Unit, search: () -> Unit, detail: (Ticker) -> Unit,
     switcher: @Composable () -> Unit, editHoldings: () -> Unit, openTaxes: () -> Unit, closePortfolio: () -> Unit,
-    modifier: Modifier, rows: List<Holding>, year: Int, estimate: TaxEstimate?) {
+    modifier: Modifier, rows: List<Holding>, year: Int, estimate: TaxEstimate?,
+    overview: AllAccounts?, choose: (String) -> Unit) {
     val ctx = LocalContext.current
     val p = LocalPalette.current
     val hidden = LocalPositionsHidden.current
     val clock = displayClock()
     val account = state.accounts.profile(year).applyTo(state.accounts.active)
     var taxMode by rememberSaveable { mutableStateOf<Boolean?>(null) }
-    val showTax = !hidden && !account.type.taxFree && (taxMode ?: account.configured)
+    val all = overview != null
+    val showTax = !hidden && (all || !account.type.taxFree) && (taxMode ?: (!all && account.configured))
     var expanded by rememberSaveable { mutableStateOf(listOf<String>()) }
     var inspect by rememberSaveable { mutableStateOf<Ticker?>(null) }
     val busy by app.busy.collectAsState()
@@ -65,18 +67,22 @@ internal fun PortfolioScreen(app: MarketApplication, state: MarketState, pane: B
         reorder++
         refresh()
     }
-    val prefs = if (showTax) state.taxTable.forResidence(account.residence) else state.pnlTable
+    val prefs = when {
+        !showTax -> state.pnlTable
+        all -> state.allTaxTable
+        else -> state.taxTable.forResidence(account.residence)
+    }
     val updateColumns: UpdateTable = { transform ->
         app.scope.launch(Dispatchers.Main.immediate) { app.store.updateTable(prefs.table, transform) }
     }
     val tableRows = remember(showTax, rows, estimate) {
-        if (showTax) rows.map { it.copy(tax = estimate?.forLots(it.lots)) } else rows
+        if (showTax && !all) rows.map { it.copy(tax = estimate?.forLots(it.lots)) } else rows
     }
     val order = remember(prefs.table, prefs.orderKey(tableRows), reorder) {
         prefs.sorted(tableRows).map { it.ticker.symbol }
     }
     val sorted = tableRows.inOrder(order)
-    val unheld = if (hidden || rows.isNotEmpty()) emptyList() else state.tickers.filterNot { it.symbol in state.positions }
+    val unheld = if (hidden || all || rows.isNotEmpty()) emptyList() else state.tickers.filterNot { it.symbol in state.positions }
     val total = totals(rows)
     BoxWithConstraints(modifier.fillMaxSize().background(Color(p.canvas)).pointerInput(Unit) {}) {
         val wideSummary = maxWidth >= 600.dp
@@ -93,14 +99,14 @@ internal fun PortfolioScreen(app: MarketApplication, state: MarketState, pane: B
         Column(Modifier.fillMaxSize()) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (pane) {
-                    Label(if (hidden) MASK else account.title(ctx),23,p.text,
+                    Label(if (hidden) MASK else if (all) ctx.getString(R.string.all_accounts) else account.title(ctx),23,p.text,
                         Modifier.weight(1f).padding(start=8.dp),FontWeight.Bold)
                 } else {
                     Spacer(Modifier.width(8.dp))
                     PortfolioTitle(20,openTaxes)
                 }
                 PositionVisibilityButton(Modifier)
-                if (!hidden) IconButton(onClick = editHoldings, modifier = Modifier.testTag("editHoldings")) {
+                if (!hidden && !all) IconButton(onClick = editHoldings, modifier = Modifier.testTag("editHoldings")) {
                     Icon(Icons.Default.Edit, ctx.getString(R.string.edit_holdings), tint = Color(p.accent))
                 }
                 if (!pane) PortfolioExit(closePortfolio)
@@ -114,8 +120,8 @@ internal fun PortfolioScreen(app: MarketApplication, state: MarketState, pane: B
                 if (!hidden && rows.isEmpty()) item(key = "pnl:empty") {
                     Column(Modifier.fillMaxWidth().then(section).padding(vertical = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                         Label(ctx.getString(R.string.pnl_empty_title), 20, p.text, weight = FontWeight.Bold)
-                        Label(ctx.getString(R.string.pnl_empty_body), 14, p.secondary, Modifier.padding(12.dp), lines = 4)
-                        if (unheld.isEmpty()) TextButton(onClick = search) { Text(ctx.getString(R.string.empty_search_cta)) }
+                        Label(ctx.getString(if (all) R.string.all_empty else R.string.pnl_empty_body), 14, p.secondary, Modifier.padding(12.dp), lines = 4)
+                        if (!all && unheld.isEmpty()) TextButton(onClick = search) { Text(ctx.getString(R.string.empty_search_cta)) }
                     }
                 } else item(key = "pnl:summary") {
                     Column(Modifier.fillMaxWidth().then(section).padding(vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -147,7 +153,11 @@ internal fun PortfolioScreen(app: MarketApplication, state: MarketState, pane: B
                             GainTiles(total.today,total.ytd,total.open,"USD",state.settings.invert,busy && total.value == null,awaiting.isNotEmpty())
                         }
                         if (hidden) return@item
-                        if (state.accounts.outsideFiling(year)) {
+                        if (overview != null) {
+                            Label(ctx.getString(R.string.tax_total)+"  "+money(overview.tax?.total,"USD"),
+                                16,p.text,Modifier.testTag("allTaxTotal"),FontWeight.SemiBold)
+                            if (overview.partial) Label(ctx.getString(R.string.all_tax_partial),13,p.secondary,lines=3)
+                        } else if (state.accounts.outsideFiling(year)) {
                             Label(ctx.getString(R.string.outside_filing),13,p.secondary,lines=5)
                         } else if (state.accounts.taxConflict(year)) {
                             Label(ctx.getString(R.string.shared_conflict),13,p.secondary,lines=5)
@@ -178,7 +188,7 @@ internal fun PortfolioScreen(app: MarketApplication, state: MarketState, pane: B
                                 Text(ctx.getString(R.string.pnl_edit_columns_title))
                             }
                         }
-                        if (!account.type.taxFree) TaxSwitcher(showTax) { taxMode=it }
+                        if (all || !account.type.taxFree) TaxSwitcher(showTax) { taxMode=it }
                     }
                 }
                 val ira = account.type.preTaxRetirement
@@ -189,19 +199,42 @@ internal fun PortfolioScreen(app: MarketApplication, state: MarketState, pane: B
                     val symbol = parent.ticker.symbol
                     val isOpen = symbol in expanded
                     val toggle = { expanded = if (isOpen) expanded - symbol else expanded + symbol }
-                    val count = if (isOpen) parent.lots.size + 1 else 1
+                    val accounts = overview?.details?.get(symbol)
+                    val count = if (isOpen) (accounts?.size ?: parent.lots.size) + 1 else 1
                     items(count, key = { index ->
-                        if (index == 0) symbol else "lot:${parent.lots[index-1].id}"
+                        when {
+                            index == 0 -> symbol
+                            accounts != null -> "account:$symbol:${accounts[index-1].account.id}"
+                            else -> "lot:${parent.lots[index-1].id}"
+                        }
                     }) { index ->
-                        val row = if (index == 0) parent else {
+                        val childAccount = accounts?.getOrNull(index-1)
+                        val row = if (index == 0) parent else childAccount?.row ?: run {
                             val quote = state.snapshot.quotes[symbol]
                             val market = marketSchedule(parent.ticker,quote?.venue ?: VenueInfo(),clock)
                             val lot = parent.lots[index - 1]
                             val child = holding(parent.ticker,listOf(lot),quote,market,parent.date,state.yearEnds[symbol])
                             if (showTax) child.copy(tax = estimate?.shares?.get(lot.id)) else child
                         }
-                        val line = PortfolioLine(row,index,isOpen)
-                        PnlHoldingRow(layout,line,state.settings.invert,busy,symbol in awaiting,toggle) { inspect=parent.ticker }
+                        val line = PortfolioLine(row,index,isOpen,childAccount?.account)
+                        PnlHoldingRow(layout,line,state.settings.invert,busy,symbol in awaiting,toggle) {
+                            when {
+                                childAccount != null -> choose(childAccount.account.id)
+                                all -> toggle()
+                                else -> inspect=parent.ticker
+                            }
+                        }
+                    }
+                }
+                if (showTax && overview?.tax != null) item(key="pnl:allTaxes") {
+                    val tax = overview.tax
+                    Column(section.padding(vertical=10.dp),verticalArrangement=Arrangement.spacedBy(5.dp)) {
+                        TaxPair(R.string.tax_st,tax.short)
+                        TaxPair(R.string.tax_lt,tax.long)
+                        TaxPair(R.string.retirement_federal,tax.iraTax)
+                        TaxPair(R.string.tax_state,tax.state)
+                        TaxPair(R.string.tax_city,tax.city)
+                        TaxPair(R.string.tax_total,tax.total)
                     }
                 }
                 if (showTax && estimate != null) item(key="pnl:taxFooter") {
@@ -412,11 +445,15 @@ internal fun MaskedLots() {
     }
 }
 
-internal data class PortfolioLine(val holding: Holding, val number: Int, val expanded: Boolean) {
-    val isLot get() = number > 0
+internal data class PortfolioLine(val holding: Holding, val number: Int, val expanded: Boolean, val account: InvestmentAccount?) {
+    val isDetail get() = number > 0
     fun value(column: PnlColumn): Double? =
-        if (isLot && column == PnlColumn.AVG_COST) holding.lots.single().unitCost else column.number(holding)
-    val key get() = if (!isLot) holding.ticker.symbol else "lot_${holding.lots.single().id}"
+        if (isDetail && account == null && column == PnlColumn.AVG_COST) holding.lots.single().unitCost else column.number(holding)
+    val key get() = when {
+        !isDetail -> holding.ticker.symbol
+        account != null -> "account_${holding.ticker.symbol}_${account.id}"
+        else -> "lot_${holding.lots.single().id}"
+    }
 }
 
 @Composable
@@ -459,7 +496,13 @@ internal fun PortfolioSymbol(line: PortfolioLine, toggle: () -> Unit) {
     val row = line.holding
     val symbol = row.ticker.symbol
     Column(Modifier.fillMaxWidth()) {
-        if (!line.isLot) {
+        if (line.account != null) {
+            val ctx = LocalContext.current
+            Column(Modifier.padding(start=4.dp)) {
+                Label(line.account.title(ctx),13,p.lotBadgeText,weight=FontWeight.SemiBold,lines=2)
+                Label(ctx.getString(line.account.type.labelId),11,p.lotCaption)
+            }
+        } else if (!line.isDetail) {
             ExpandableSymbol(symbol,line.expanded,"expandHolding_$symbol",toggle)
         } else {
             val lot = row.lots.single()

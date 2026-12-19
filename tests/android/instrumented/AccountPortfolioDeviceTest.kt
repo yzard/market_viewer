@@ -27,7 +27,7 @@ class AccountPortfolioDeviceTest {
     private fun click(tag: String) = ui.onNodeWithTag(tag).performClick()
     private fun addAccount() {
         if (ui.onAllNodesWithTag("accountList").fetchSemanticsNodes().isNotEmpty()) {
-            ui.onNodeWithTag("accountList").performScrollToIndex(state().accounts.entries.size)
+            ui.onNodeWithTag("accountList").performScrollToIndex(state().accounts.entries.size + 1)
         }
         ui.onNodeWithTag("newAccount").assertIsDisplayed().performClick()
     }
@@ -275,6 +275,23 @@ class AccountPortfolioDeviceTest {
                 ui.onNodeWithText("$25,000.00").performScrollTo().assertIsDisplayed()
                 click("saveAccount")
                 click("finishHoldings")
+                ui.onNode(hasTestTag("accountList") or hasTestTag("accountStrip")).performScrollToIndex(0)
+                click("allAccounts")
+                ui.onNodeWithTag("editHoldings").assertDoesNotExist()
+                ui.onNodeWithTag("allTaxTotal").assertExists()
+                ui.onNodeWithTag("pnlScrollRow_NVDA").performScrollTo()
+                cell("NVDA_shares","380")
+                click("expandHolding_NVDA")
+                cell("account_NVDA_default_shares","180")
+                cell("account_NVDA_${ira}_shares","100")
+                cell("account_NVDA_${employer}_shares","100")
+                ui.onNodeWithTag("taxTab").performScrollTo().performClick()
+                ui.onNodeWithTag("taxRow_NVDA").performScrollTo()
+                cell("NVDA_shares","380")
+                ui.onNodeWithTag("pnlHeader_retirement_federal").assertExists()
+                assertEquals(employer,state().accounts.selected)
+                ui.onNodeWithTag("taxRow_account_NVDA_$employer").performScrollTo().performClick()
+                ui.onNodeWithTag("editHoldings").assertExists()
                 runBlocking { app.store.deleteLot("plan") }
                 addAccount()
                 enter("accountName","Roth plan")

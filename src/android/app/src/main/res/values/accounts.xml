@@ -141,4 +141,8 @@
     <string name="outside_filing">Single filing excludes spouse and joint accounts. Choose joint filing or check account ownership.</string>
     <string name="self_remaining">My unused NY ceiling</string>
     <string name="spouse_remaining">Spouse’s unused NY ceiling</string>
+    <string name="all_accounts">All accounts</string>
+    <string name="retirement_federal">Retirement fed.</string>
+    <string name="all_tax_partial">Partial estimate · Accounts or holdings without estimates are excluded.</string>
+    <string name="all_empty">Select an account to add holdings.</string>
 </resources>

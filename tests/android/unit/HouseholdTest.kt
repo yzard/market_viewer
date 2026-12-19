@@ -31,6 +31,38 @@ class HouseholdTest {
         "joint" to rows(lot("f","joint",530.0,"2026-03-01"))
     )
 
+    @Test fun overviewMergesLotsAndCountsEachTaxAllocationOnce() {
+        val roth = InvestmentAccount("roth","Roth",AccountType.Roth)
+        val accounts = book.copy(selected=roth.id,entries=book.entries+roth)
+        val holdings = positions + (roth.id to rows(Lot("g","X",50.0,300.0,"2024-01-01",accountId=roth.id)))
+        val all = accounts.overview(holdings,2026) { _,lots -> rows(*lots.toTypedArray()).single() }
+        val row = all.rows.single()
+        assertEquals(650.0,row.position.shares,0.0)
+        assertEquals(265000.0 / 650,row.position.avgCost,0.001)
+        assertEquals(60000.0,row.open!!.amount,0.001)
+        assertEquals(11908.79,row.tax!!.total,0.001)
+        assertEquals(row.tax,all.tax)
+        assertFalse(all.partial)
+        val children = all.details.getValue("X")
+        assertEquals(accounts.entries,children.map { it.account })
+        for ((account,child) in children) {
+            val estimate = accounts.copy(selected=account.id).portfolioTax(holdings,2026)!!
+            assertEquals(estimate.total,child.tax!!.total,0.001)
+        }
+    }
+
+    @Test fun overviewRetainsExcludedHoldingsWithoutInventingTax() {
+        val single = book.copy(selected=plan.id,household=profile.copy(joint=false))
+        val all = single.overview(positions,2026) { _,lots -> rows(*lots.toTypedArray()).single() }
+        assertTrue(all.partial)
+        assertEquals(600.0,all.rows.single().position.shares,0.0)
+        assertNull(all.details.getValue("X").single { it.account == plan }.row.tax)
+        assertEquals(single.copy(selected=ira.id).portfolioTax(positions,2026)!!.combined!!.total,all.tax!!.total,0.001)
+        val unavailable = single.overview(mapOf(plan.id to positions.getValue(plan.id)),2026) { _,_ -> error("one row") }
+        assertNull(unavailable.tax)
+        assertTrue(unavailable.partial)
+    }
+
     @Test fun jointBracketsIncludeBothPensionsAndCrossAccountNetGains() {
         val results = book.entries.map { book.copy(selected=it.id).portfolioTax(positions,2026)!! }
         val totals = results.first().combined!!
