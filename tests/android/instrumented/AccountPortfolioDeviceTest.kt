@@ -1,5 +1,10 @@
 package info.zhuoyin.marketviewer
 
+import android.app.Activity
+import android.app.Instrumentation
+import android.content.ClipData
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.text.TextLayoutResult
@@ -43,6 +48,62 @@ class AccountPortfolioDeviceTest {
         assertTrue("$row clipped", result.getLineRight(0) <= result.size.width + 1f)
         assertFalse(result.didOverflowHeight)
         assertEquals(Color(Palette(theme == Theme.Dark).lotBadgeText), result.layoutInput.style.color)
+    }
+
+    private fun checkMultiFileImport() {
+        val first = app.cacheDir.resolve("sample-one.csv")
+        val second = app.cacheDir.resolve("sample-two.csv")
+        first.writeText("""
+            "NVDA Lot Details for Demo as of 1:00 PM ET, 12/14/2026"
+            Open Date,Quantity,Cost/Share,Cost Basis
+            05/06/2026,100,99,9900
+            Total,100,--,9900
+        """.trimIndent())
+        second.writeText("invalid")
+        val monitor = object : Instrumentation.ActivityMonitor() {
+            override fun onStartActivity(intent: Intent): Instrumentation.ActivityResult? {
+                if (intent.action != Intent.ACTION_OPEN_DOCUMENT) return null
+                assertTrue(intent.getBooleanExtra(Intent.EXTRA_ALLOW_MULTIPLE,false))
+                val selection = ClipData.newRawUri("lots",Uri.fromFile(first))
+                selection.addItem(ClipData.Item(Uri.fromFile(second)))
+                return Instrumentation.ActivityResult(Activity.RESULT_OK,Intent().apply { clipData=selection })
+            }
+        }
+        inst.addMonitor(monitor)
+        try {
+            val before = state()
+            click("importLots")
+            text("Auto-detect")
+            ui.waitUntil(5000) { ui.onAllNodesWithText("File 2",substring=true).fetchSemanticsNodes().isNotEmpty() }
+            ui.onNode(hasText("Done") and hasAnyAncestor(isDialog())).performClick()
+            assertEquals(before.allLots,state().allLots)
+            second.writeText("""
+                AMD (EXAMPLE)
+                Test account
+                Acquired,Quantity,Average cost basis,Cost basis total
+                06/01/2026,1.25,100,125
+                The data and information in this spreadsheet is provided for reference.
+                Brokerage services are provided by Fidelity Brokerage Services.
+                Date downloaded Dec-14-2026 8:50 a.m ET
+            """.trimIndent())
+            click("importLots")
+            text("Auto-detect")
+            ui.waitUntil(5000) { ui.onAllNodesWithTag("appendLots").fetchSemanticsNodes().isNotEmpty() }
+            ui.onNodeWithText("Files to append · 2").assertExists()
+            assertEquals(before.allLots,state().allLots)
+            click("appendLots")
+            ui.waitUntil(5000) { state().lots.size == before.lots.size + 2 }
+            val added = state().allLots.drop(before.allLots.size)
+            assertEquals(listOf("NVDA","AMD"),added.map(Lot::symbol))
+            assertTrue(added.all { it.accountId == before.accounts.selected })
+            assertEquals(before.allLots,state().allLots.take(before.allLots.size))
+            ui.waitUntil(5000) { ui.onAllNodesWithText("Lots added",substring=true).fetchSemanticsNodes().isNotEmpty() }
+            ui.onNode(hasText("Done") and hasAnyAncestor(isDialog())).performClick()
+        } finally {
+            inst.removeMonitor(monitor)
+            first.delete()
+            second.delete()
+        }
     }
 
     @Test fun accountSwitchTaxEditingPrivacyAndLotUndo() {
@@ -120,6 +181,7 @@ class AccountPortfolioDeviceTest {
                 }
                 click("editHoldings")
                 click("importLots")
+                ui.onNodeWithText("Auto-detect").assertIsDisplayed()
                 ui.onNodeWithText("Charles Schwab").assertIsDisplayed()
                 ui.onNodeWithText("Fidelity").assertIsDisplayed()
                 ui.onNodeWithText("Cancel").performClick()
@@ -283,6 +345,23 @@ class AccountPortfolioDeviceTest {
                 click("allAccounts")
                 ui.onNodeWithTag("editHoldings").assertDoesNotExist()
                 ui.onNodeWithTag("allTaxTotal").assertExists()
+                ui.onNodeWithTag("overviewByAccount").assertIsSelected()
+                click("overview_default")
+                ui.onNodeWithTag("overview_default").assertIsSelected()
+                click("overviewBySymbol")
+                ui.onNodeWithTag("overview_NVDA").performScrollTo().performClick()
+                ui.onNodeWithTag("overview_NVDA").assertIsSelected()
+                ui.onNodeWithContentDescription("Hide positions").performClick()
+                ui.onNodeWithTag("allocation").assertDoesNotExist()
+                ui.onNodeWithText("Core").assertDoesNotExist()
+                ui.onNodeWithText("NVDA").assertDoesNotExist()
+                ui.onNodeWithContentDescription("Show positions").performClick()
+                ui.waitUntil(5000) { ui.onAllNodesWithTag("overview_NVDA").fetchSemanticsNodes().isNotEmpty() }
+                click("overviewClose")
+                assertEquals(employer,state().accounts.selected)
+                ui.onNode(hasTestTag("accountList") or hasTestTag("accountStrip")).performScrollToIndex(0)
+                click("allAccounts")
+                ui.onNodeWithTag("overviewDetails").assertIsDisplayed().performClick()
                 ui.onNodeWithTag("pnlScrollRow_NVDA").performScrollTo()
                 cell("NVDA_shares","380")
                 click("expandHolding_NVDA")
@@ -344,6 +423,7 @@ class AccountPortfolioDeviceTest {
                 click("expand_NVDA")
                 ui.onNodeWithTag("lotRow_ira").assertExists()
                 ui.onNodeWithTag("lotRow_long").assertDoesNotExist()
+                checkMultiFileImport()
                 click("finishHoldings")
                 ui.onNodeWithText("ETA Tax").assertExists()
             }

@@ -1,4 +1,10 @@
 <resources>
+    <string name="csv_auto">Auto-detect</string>
+    <string name="csv_multi">Select one or more Schwab or Fidelity CSV files</string>
+    <string name="csv_file_error">File %1$d · %2$s</string>
+    <string name="csv_multi_title">Files to append · %1$d</string>
+    <string name="csv_multi_summary">%1$s · Symbols %2$d · New lots %3$d</string>
+    <string name="csv_report">%1$d. %2$s · %3$s\nLots %4$d · Shares %5$s · Cost %6$s</string>
     <string name="csv_choose_broker">Choose a brokerage</string>
     <string name="csv_wrong_broker">This CSV looks like a %1$s report. Select %1$s and try again. No holdings changed.</string>
     <string name="csv_lots_date">Lots / Date</string>
@@ -6,7 +12,7 @@
     <string name="csv_append_title">Append %1$s lots?</string>
     <string name="csv_append_body">%1$s · Report date %3$s\n\nExisting lots · %2$d\nNew lots · %4$d\nAdditional shares · %5$s\nAdditional cost basis · %6$s\n\nTotal lots after import · %7$d\nAll existing lots will be kept.</string>
     <string name="csv_append">Append lots</string>
-    <string name="csv_overlap">Some purchases match existing lots by date, shares and cost basis. Continuing will count them again.</string>
+    <string name="csv_overlap">Some purchases match existing lots or another file by date, shares and cost basis. Continuing will count them again.</string>
     <string name="csv_success">%1$s · %2$s\nLots added · %3$d</string>
     <string name="csv_changed">Account or holdings changed. Select the file again.</string>
     <string name="csv_mismatch">The file contains %1$s. Select a file for %2$s.</string>

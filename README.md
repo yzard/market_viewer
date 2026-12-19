@@ -12,10 +12,10 @@ Track stocks, ETFs, and portfolio returns on Android phones and foldables.
 
 ## Portfolio
 
-- Choose **All accounts** to combine P&L and tax estimates by symbol. Expand a symbol to compare accounts.
+- Open **Account overview** to compare value, cost, returns and estimated taxes by account or symbol. Expand a row for details.
 - Open **Portfolio** from the watchlist menu or tap a position on a stock’s detail page.
 - Switch between **P&L** and **Est. tax**. Expand a symbol to see each lot. Use **Edit Columns** to customize each view.
-- Tap the pencil, then the upload arrow. Choose **Charles Schwab** (Lot Details) or **Fidelity** (Tax Lots) to append a CSV.
+- Tap the pencil, then the upload arrow. Select one or more **Charles Schwab** or **Fidelity** CSVs. Use **Auto-detect** for mixed reports and review the batch before appending.
 - In **Account settings**, choose the owner and enter planned retirement withdrawals.
 
 ## Household taxes

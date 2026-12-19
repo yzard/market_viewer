@@ -99,3 +99,30 @@ internal fun AccountBook.overview(
         estimates.values.any { it.combined?.partial == true }
     return AllAccounts(rows,details,rows.mapNotNull(Holding::tax).reduceOrNull(TaxShare::plus),partial)
 }
+
+internal data class OverviewGroup(
+    val account: InvestmentAccount?,
+    val symbol: String?,
+    val totals: PortfolioTotals,
+    val tax: Double?,
+    val holdings: List<AccountHolding>,
+) {
+    val key get() = account?.id ?: requireNotNull(symbol)
+}
+
+internal fun AllAccounts.distribution(accounts: List<InvestmentAccount>, bySymbol: Boolean): List<OverviewGroup> {
+    val groups = if (bySymbol) rows.map { row ->
+        val symbol = row.ticker.symbol
+        OverviewGroup(null,symbol,totals(listOf(row)),row.tax?.total,details.getValue(symbol))
+    } else {
+        val holdings = details.values.flatten().groupBy { it.account.id }
+        accounts.map { account ->
+            val children = holdings[account.id].orEmpty()
+            val total = if (children.isEmpty()) PortfolioTotals(0.0,0.0,null,null,Gain(0.0,0.0))
+                else totals(children.map { it.row })
+            val tax = if (children.isEmpty()) 0.0 else children.mapNotNull { it.row.tax?.total }.reduceOrNull(Double::plus)
+            OverviewGroup(account,null,total,tax,children)
+        }
+    }
+    return groups.sortedByDescending { it.totals.value }
+}

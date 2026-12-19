@@ -45,6 +45,14 @@ class HouseholdTest {
         assertFalse(all.partial)
         val children = all.details.getValue("X")
         assertEquals(accounts.entries,children.map { it.account })
+        val distribution = all.distribution(accounts.entries,false)
+        assertEquals(325000.0,distribution.sumOf { it.totals.value!! },0.001)
+        assertEquals(265000.0,distribution.sumOf { it.totals.cost!! },0.001)
+        assertEquals(11908.79,distribution.sumOf { it.tax!! },0.001)
+        val symbol = all.distribution(accounts.entries,true).single()
+        assertEquals(60000.0,symbol.totals.open!!.amount,0.001)
+        assertEquals(children,symbol.holdings)
+        assertEquals(11908.79,symbol.tax!!,0.001)
         for ((account,child) in children) {
             val estimate = accounts.copy(selected=account.id).portfolioTax(holdings,2026)!!
             assertEquals(estimate.total,child.tax!!.total,0.001)
@@ -60,6 +68,9 @@ class HouseholdTest {
         assertEquals(single.copy(selected=ira.id).portfolioTax(positions,2026)!!.combined!!.total,all.tax!!.total,0.001)
         val unavailable = single.overview(mapOf(plan.id to positions.getValue(plan.id)),2026) { _,_ -> error("one row") }
         assertNull(unavailable.tax)
+        val groups = unavailable.distribution(single.entries,false)
+        assertNull(groups.single { it.account == plan }.tax)
+        assertEquals(0.0,groups.single { it.account == ira }.totals.value!!,0.0)
         assertTrue(unavailable.partial)
     }
 

@@ -4,6 +4,9 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
@@ -28,7 +31,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-private data class ImportReview(val batch: LotBatch, val previous: List<Lot>)
+private class SymbolMismatch(val actual: String, val expected: String) : Exception()
 
 @Composable
 internal fun LotImport(app: MarketApplication, state: MarketState, symbol: String?, imported: (String) -> Unit) {
@@ -41,18 +44,22 @@ internal fun LotImport(app: MarketApplication, state: MarketState, symbol: Strin
     var selectedBroker by rememberSaveable { mutableStateOf<LotBroker?>(null) }
     var target by rememberSaveable { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
-    var pending by remember(account.id, symbol) { mutableStateOf<ImportReview?>(null) }
+    var pending by remember(account.id, symbol) { mutableStateOf<LotImportPlan?>(null) }
     var message by remember { mutableStateOf<String?>(null) }
 
-    suspend fun applyBatch(review: ImportReview) {
-        val batch = review.batch
-        if (!app.store.importLots(account.id, batch, review.previous)) {
+    suspend fun applyBatch(plan: LotImportPlan) {
+        if (!app.store.importLots(account.id, plan)) {
             message = ctx.getString(R.string.csv_changed)
             return
         }
-        imported(batch.lots.first().id)
-        message = ctx.getString(R.string.csv_success, account.title(ctx), batch.symbol, batch.lots.size)
-        app.scope.launch { app.refresh(batch.symbol) }
+        imported(plan.batches.first().lots.first().id)
+        message = ctx.getString(R.string.csv_success, account.title(ctx), plan.symbols.joinToString(), plan.count)
+        app.scope.launch { app.refresh(plan.symbols.singleOrNull()) }
+    }
+
+    var fileNumber by remember { mutableIntStateOf(0) }
+    fun fail(reason: String) {
+        message = if (fileNumber == 0) reason else ctx.getString(R.string.csv_file_error,fileNumber,reason)
     }
 
     fun runImport(action: suspend () -> Unit) {
@@ -60,40 +67,46 @@ internal fun LotImport(app: MarketApplication, state: MarketState, symbol: Strin
         scope.launch {
             try {
                 action()
+            } catch (error: SymbolMismatch) {
+                fail(ctx.getString(R.string.csv_mismatch,error.actual,error.expected))
             } catch (error: WrongLotBroker) {
-                message = ctx.getString(R.string.csv_wrong_broker,error.detected.title)
+                fail(ctx.getString(R.string.csv_wrong_broker,error.detected.title))
             } catch (error: InvalidLotFile) {
-                message = if (error.line > 0) ctx.getString(R.string.csv_invalid_line,error.line)
-                    else ctx.getString(R.string.csv_invalid)
+                fail(if (error.line > 0) ctx.getString(R.string.csv_invalid_line,error.line)
+                    else ctx.getString(R.string.csv_invalid))
             } catch (_: IOException) {
-                message = ctx.getString(R.string.csv_io)
+                fail(ctx.getString(R.string.csv_io))
             } catch (_: SecurityException) {
-                message = ctx.getString(R.string.csv_io)
+                fail(ctx.getString(R.string.csv_io))
             } finally {
+                fileNumber = 0
                 busy = false
             }
         }
     }
 
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
         val broker = selectedBroker
         selectedBroker = null
-        if (uri == null) return@rememberLauncherForActivityResult
-        if (broker == null || target != account.id) {
+        if (uris.isEmpty()) return@rememberLauncherForActivityResult
+        if (target != account.id) {
             message = ctx.getString(R.string.csv_changed)
             return@rememberLauncherForActivityResult
         }
         runImport {
-            val batch = withContext(Dispatchers.IO) {
-                val stream = ctx.contentResolver.openInputStream(uri) ?: throw IOException()
-                stream.use { readLotBatch(it,account.id,LocalDate.now(app.clock.withZone(eastern)),broker) }
+            val today = LocalDate.now(app.clock.withZone(eastern))
+            val reports = uris.mapIndexed { index, uri ->
+                fileNumber = if (uris.size > 1) index + 1 else 0
+                val batch = withContext(Dispatchers.IO) {
+                    val stream = ctx.contentResolver.openInputStream(uri) ?: throw IOException()
+                    stream.use { readLotBatch(it,account.id,today,broker) }
+                }
+                if (symbol != null && symbol != batch.symbol) throw SymbolMismatch(batch.symbol,symbol)
+                batch
             }
-            if (symbol != null && symbol != batch.symbol) {
-                message = ctx.getString(R.string.csv_mismatch, batch.symbol, symbol)
-                return@runImport
-            }
-            val review = ImportReview(batch,state.lots.filter { it.symbol == batch.symbol })
-            if (review.previous.isEmpty()) applyBatch(review) else pending = review
+            fileNumber = 0
+            val plan = withContext(Dispatchers.Default) { LotImportPlan(reports,state.lots) }
+            if (reports.size == 1 && plan.previous.isEmpty()) applyBatch(plan) else pending = plan
         }
     }
     val tint = Color(LocalPalette.current.accent)
@@ -119,11 +132,11 @@ internal fun LotImport(app: MarketApplication, state: MarketState, symbol: Strin
             title={ Text(ctx.getString(R.string.csv_choose_broker)) },
             text={
                 Column {
-                    LotBroker.entries.forEachIndexed { index, broker ->
+                    (listOf(null) + LotBroker.entries).forEachIndexed { index, broker ->
                         if (index > 0) HorizontalDivider()
                         ListItem(
-                            headlineContent={ Text(broker.title) },
-                            supportingContent={ Text("${broker.report} · CSV") },
+                            headlineContent={ Text(broker?.title ?: ctx.getString(R.string.csv_auto)) },
+                            supportingContent={ Text(broker?.let { "${it.report} · CSV" } ?: ctx.getString(R.string.csv_multi)) },
                             colors=ListItemDefaults.colors(containerColor=Color.Transparent),
                             modifier=Modifier.fillMaxWidth().clickable {
                                 choosingBroker = false
@@ -138,22 +151,40 @@ internal fun LotImport(app: MarketApplication, state: MarketState, symbol: Strin
             confirmButton={ TextButton(onClick={ choosingBroker=false }) { Text(ctx.getString(R.string.action_cancel)) } })
     }
     pending?.let { review ->
-        val batch = review.batch
+        val title = if (review.batches.size == 1) ctx.getString(R.string.csv_append_title,review.batches.single().symbol)
+            else ctx.getString(R.string.csv_multi_title,review.batches.size)
         AlertDialog(properties=secure,onDismissRequest={ pending=null },
-            title={ Text(ctx.getString(R.string.csv_append_title,batch.symbol)) },
-            text={
-                val summary = ctx.getString(R.string.csv_append_body, account.title(ctx), review.previous.size,
-                    batch.asOf.toString(), batch.lots.size, decimal(batch.lots.sumOf { java.math.BigDecimal.valueOf(it.shares) }.toDouble()),
-                    money(batch.lots.sumOf(Lot::totalCost),"USD"), review.previous.size + batch.lots.size)
-                val overlap = remember(review) { batch.overlaps(review.previous) }
-                Text(if (overlap) summary + "\n\n" + ctx.getString(R.string.csv_overlap) else summary)
-            },
+            title={ Text(title) },
+            text={ LotReview(review,account.title(ctx)) },
             confirmButton={ TextButton(onClick={ pending=null; runImport { applyBatch(review) } },
                 modifier=Modifier.testTag("appendLots")) { Text(ctx.getString(R.string.csv_append)) } },
             dismissButton={ TextButton(onClick={ pending=null }) { Text(ctx.getString(R.string.action_cancel)) } })
     }
     message?.let { text ->
-        AlertDialog(properties=secure,onDismissRequest={ message=null }, text={ Text(text) },
+        AlertDialog(properties=secure,onDismissRequest={ message=null }, text={ Text(text,Modifier.verticalScroll(rememberScrollState())) },
             confirmButton={ TextButton(onClick={ message=null }) { Text(ctx.getString(R.string.action_done)) } })
+    }
+}
+
+@Composable
+private fun LotReview(plan: LotImportPlan, account: String) {
+    val ctx = LocalContext.current
+    Column(Modifier.verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(10.dp)) {
+        if (plan.batches.size > 1) {
+            Text(ctx.getString(R.string.csv_multi_summary,account,plan.symbols.size,plan.count),
+                style=MaterialTheme.typography.titleMedium)
+        }
+        plan.batches.forEachIndexed { index,batch ->
+            val shares = decimal(batch.lots.sumOf { java.math.BigDecimal.valueOf(it.shares) }.toDouble())
+            val cost = money(batch.lots.sumOf(Lot::totalCost),"USD")
+            if (plan.batches.size == 1) {
+                Text(ctx.getString(R.string.csv_append_body,account,plan.previous.size,batch.asOf.toString(),
+                    plan.count,shares,cost,plan.previous.size+plan.count))
+            } else {
+                HorizontalDivider()
+                Text(ctx.getString(R.string.csv_report,index+1,batch.symbol,batch.asOf.toString(),batch.lots.size,shares,cost))
+            }
+            if (plan.overlaps[index]) Text(ctx.getString(R.string.csv_overlap),color=MaterialTheme.colorScheme.error)
+        }
     }
 }

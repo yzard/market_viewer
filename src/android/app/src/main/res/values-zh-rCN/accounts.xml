@@ -141,8 +141,24 @@
     <string name="outside_filing">单身申报不包含配偶及共同持有的账户。请核对申报身份或账户归属。</string>
     <string name="self_remaining">本人纽约剩余额度</string>
     <string name="spouse_remaining">配偶纽约剩余额度</string>
-    <string name="all_accounts">全部账户</string>
+    <string name="all_accounts">账户总览</string>
+    <string name="overview_by_account">按账户</string>
+    <string name="overview_by_symbol">按股票</string>
+    <string name="overview_accounts">账户分布</string>
+    <string name="overview_symbols">持仓分布</string>
+    <string name="overview_cost">总成本</string>
+    <string name="overview_gain">持仓总盈亏</string>
+    <string name="overview_tax">预估总税额</string>
+    <string name="overview_account">账户</string>
+    <string name="overview_value">市值 / 占比</string>
+    <string name="overview_basis">成本</string>
+    <string name="overview_details">持仓明细</string>
+    <string name="overview_open">打开%1$s</string>
+    <string name="overview_year">%1$d 年估税 · 美元</string>
+    <string name="overview_partial">合计仅包含有报价的美元持仓。</string>
+    <string name="overview_close">关闭账户总览</string>
     <string name="retirement_federal">提款联邦税</string>
     <string name="all_tax_partial">部分估税 · 未能估税的账户或持仓未计入合计。</string>
     <string name="all_empty">请选择一个账户添加持仓。</string>
+    <string name="overview_count">%1$d 个账户</string>
 </resources>

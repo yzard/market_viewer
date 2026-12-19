@@ -239,7 +239,7 @@ internal fun AccountEditor(store: MarketStore, book: AccountBook, creating: Bool
 }
 
 @Composable
-internal fun TaxPair(label: Int, amount: Double) {
+internal fun TaxPair(label: Int, amount: Double?) {
     val p = LocalPalette.current
     Row(verticalAlignment = Alignment.CenterVertically) {
         Label(LocalContext.current.getString(label),13,p.secondary,Modifier.weight(1f),lines=2)

@@ -1,5 +1,6 @@
 package info.zhuoyin.marketviewer
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -67,8 +68,8 @@ internal fun AccountPortfolio(app: MarketApplication, state: MarketState, pane: 
             holding(first.ticker,lots,quote,market,first.date,state.yearEnds[symbol])
         }
     } else null
-    val rows = overview?.rows ?: rowsByAccount[tabs.selected].orEmpty()
-    val estimate = if (all) null else remember(tabs,rowsByAccount,year) { tabs.portfolioTax(rowsByAccount,year) }
+    val rows = rowsByAccount[tabs.selected].orEmpty()
+    val estimate = remember(tabs,rowsByAccount,year) { tabs.portfolioTax(rowsByAccount,year) }
     val scope = rememberCoroutineScope()
     val ctx = LocalContext.current
     val p = LocalPalette.current
@@ -85,7 +86,7 @@ internal fun AccountPortfolio(app: MarketApplication, state: MarketState, pane: 
         }
     }
     val add: () -> Unit = { creating = true }
-    Row(Modifier.fillMaxSize().then(if (editingLots) Modifier.clearAndSetSemantics {} else Modifier)) {
+    Row(Modifier.fillMaxSize().then(if (editingLots || all) Modifier.clearAndSetSemantics {} else Modifier)) {
         if (pane) {
             val width = if (collapsed) Modifier.width(48.dp) else Modifier.widthIn(min=216.dp).fillMaxWidth(.28f)
             Column(width.testTag("accountRail").fillMaxHeight().background(Color(p.grouped))) {
@@ -99,7 +100,7 @@ internal fun AccountPortfolio(app: MarketApplication, state: MarketState, pane: 
                         PortfolioExit(close)
                     }
                     Box(Modifier.weight(1f).padding(horizontal=10.dp)) {
-                        if (!hidden) AccountRail(state,all,choose,add)
+                        if (!hidden) AccountRail(state,choose,add)
                     }
                 }
                 Rule()
@@ -110,14 +111,30 @@ internal fun AccountPortfolio(app: MarketApplication, state: MarketState, pane: 
             }
         }
         Column(Modifier.weight(1f).fillMaxHeight().testTag("accountContent")) {
-            saved.SaveableStateProvider(if (all) OVERVIEW else visibleId) {
+            saved.SaveableStateProvider(visibleId) {
                 PortfolioScreen(app,state,pane,attemptFinished,refresh,search,detail,
                     switcher = {
-                        if (!hidden && !pane) AccountTabs(tabs,all,choose,add)
+                        if (!hidden && !pane) AccountTabs(tabs,choose,add)
                     },
                     editHoldings={ editingLots=true },openTaxes=openTaxes,closePortfolio=close,
                     modifier=Modifier.weight(1f),
-                    rows=rows,year=year,estimate=estimate,overview=overview,choose=choose)
+                    rows=rows,year=year,estimate=estimate,overview=null,choose=choose)
+            }
+        }
+    }
+    if (overview != null) {
+        var detailed by rememberSaveable { mutableStateOf(false) }
+        val back: () -> Unit = { if (detailed) detailed = false else all = false }
+        BackHandler(onBack=back)
+        if (detailed) {
+            Box(Modifier.fillMaxSize()) {
+                PortfolioScreen(app,state,false,attemptFinished,refresh,search,detail,
+                    switcher={},editHoldings={},openTaxes=openTaxes,closePortfolio=back,
+                    modifier=Modifier.fillMaxSize(),rows=overview.rows,year=year,estimate=null,overview=overview,choose=choose)
+            }
+        } else {
+            saved.SaveableStateProvider(OVERVIEW) {
+                AccountOverview(overview,tabs.entries,state.settings.invert,year,choose,{ detailed=true },back)
             }
         }
     }
@@ -153,21 +170,21 @@ internal fun PortfolioExit(close: () -> Unit) {
 }
 
 @Composable
-private fun AccountTabs(book: AccountBook, all: Boolean, choose: (String) -> Unit, add: () -> Unit) {
+private fun AccountTabs(book: AccountBook, choose: (String) -> Unit, add: () -> Unit) {
     val ctx = LocalContext.current
     val p = LocalPalette.current
     val scroll = rememberLazyListState()
-    LaunchedEffect(book.selected,all) {
-        val index = if (all) 0 else 1 + book.entries.indexOfFirst { it.id == book.selected }
+    LaunchedEffect(book.selected) {
+        val index = 1 + book.entries.indexOfFirst { it.id == book.selected }
         if (scroll.layoutInfo.visibleItemsInfo.none { it.index == index && it.offset + it.size <= scroll.layoutInfo.viewportEndOffset })
             scroll.scrollToItem(index)
     }
     Row(Modifier.fillMaxWidth().padding(start=12.dp), verticalAlignment=Alignment.CenterVertically) {
         LazyRow(Modifier.testTag("accountStrip").weight(1f).background(Color(p.surface),RoundedCornerShape(11.dp)).padding(3.dp),
             state=scroll,horizontalArrangement=Arrangement.spacedBy(4.dp)) {
-            item(key=OVERVIEW) { OverviewButton(all,false) { choose(OVERVIEW) } }
+            item(key=OVERVIEW) { OverviewButton(false) { choose(OVERVIEW) } }
             items(book.entries,key={it.id}) { account ->
-                val current = !all && account.id == book.selected
+                val current = account.id == book.selected
                 Box(Modifier.heightIn(min=42.dp).widthIn(max=200.dp).testTag("account_${account.id}")
                     .semantics { selected=current }
                     .background(if (current) Color(p.elevated) else Color.Transparent,RoundedCornerShape(9.dp))
@@ -187,21 +204,21 @@ private fun AccountTabs(book: AccountBook, all: Boolean, choose: (String) -> Uni
 }
 
 @Composable
-private fun AccountRail(state: MarketState, all: Boolean, choose: (String) -> Unit, add: () -> Unit) {
+private fun AccountRail(state: MarketState, choose: (String) -> Unit, add: () -> Unit) {
     val p = LocalPalette.current
     val ctx = LocalContext.current
     val clock = displayClock()
     val groups = remember(state.allLots) { state.allLots.groupBy { it.accountId } }
     val scroll = rememberLazyListState()
-    LaunchedEffect(state.accounts.selected,all) {
-        val index = if (all) 0 else 1 + state.accounts.entries.indexOfFirst { it.id == state.accounts.selected }
+    LaunchedEffect(state.accounts.selected) {
+        val index = 1 + state.accounts.entries.indexOfFirst { it.id == state.accounts.selected }
         if (scroll.layoutInfo.visibleItemsInfo.none { it.index == index }) scroll.scrollToItem(index)
     }
     LazyColumn(Modifier.testTag("accountList"),state=scroll,verticalArrangement=Arrangement.spacedBy(5.dp),
         contentPadding=PaddingValues(bottom=8.dp)) {
-        item(key=OVERVIEW) { OverviewButton(all,true) { choose(OVERVIEW) } }
+        item(key=OVERVIEW) { OverviewButton(true) { choose(OVERVIEW) } }
         items(state.accounts.entries,key={it.id}) { account ->
-            val current = !all && account.id == state.accounts.selected
+            val current = account.id == state.accounts.selected
             val lots = groups[account.id].orEmpty()
             val values = lots.groupBy(Lot::symbol).mapNotNull { (symbol,group) ->
                 val quote = state.snapshot.quotes[symbol] ?: return@mapNotNull null
@@ -230,16 +247,23 @@ private fun AccountRail(state: MarketState, all: Boolean, choose: (String) -> Un
 }
 
 @Composable
-private fun OverviewButton(current: Boolean, rail: Boolean, select: () -> Unit) {
+private fun OverviewButton(rail: Boolean, select: () -> Unit) {
     val p = LocalPalette.current
-    val shape = RoundedCornerShape(if (rail) 12.dp else 9.dp)
-    val highlight = if (rail) Color(p.accent).copy(alpha=.17f) else Color(p.elevated)
-    Box(Modifier.then(if (rail) Modifier.fillMaxWidth() else Modifier.heightIn(min=46.dp))
-        .testTag("allAccounts").semantics { selected=current }
-        .clip(shape).background(if (current) highlight else Color.Transparent)
-        .clickable(onClick=select).padding(horizontal=12.dp,vertical=10.dp),
-        contentAlignment=Alignment.CenterStart) {
+    Row(Modifier.then(if (rail) Modifier.fillMaxWidth() else Modifier)
+        .heightIn(min=48.dp).testTag("allAccounts").clip(RoundedCornerShape(12.dp))
+        .background(if (rail) Color(p.surface) else Color(p.accent).copy(alpha=.10f))
+        .clickable(role=Role.Button,onClick=select).padding(horizontal=12.dp),
+        verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+        Canvas(Modifier.size(18.dp)) {
+            val side = size.width * .42f
+            for (x in listOf(0f,size.width-side)) for (y in listOf(0f,size.height-side)) {
+                drawRoundRect(Color(p.accent),androidx.compose.ui.geometry.Offset(x,y),
+                    androidx.compose.ui.geometry.Size(side,side),androidx.compose.ui.geometry.CornerRadius(2.dp.toPx()),
+                    style=androidx.compose.ui.graphics.drawscope.Stroke(1.6.dp.toPx()))
+            }
+        }
         Label(LocalContext.current.getString(R.string.all_accounts),if (rail) 16 else 14,
-            if (current) p.accent else p.text,weight=FontWeight.Bold)
+            p.accent,if (rail) Modifier.weight(1f) else Modifier,FontWeight.SemiBold,lines=2)
+        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight,null,Modifier.size(18.dp),tint=Color(p.accent))
     }
 }

@@ -1,4 +1,10 @@
 <resources>
+    <string name="csv_auto">自动识别</string>
+    <string name="csv_multi">可多选 Schwab 和 Fidelity 的 CSV 文件</string>
+    <string name="csv_file_error">第 %1$d 个文件 · %2$s</string>
+    <string name="csv_multi_title">追加 %1$d 份报表？</string>
+    <string name="csv_multi_summary">%1$s · %2$d 只股票 · 新增 %3$d 笔</string>
+    <string name="csv_report">%1$d. %2$s · %3$s\n%4$d 笔 · %5$s 股 · 成本 %6$s</string>
     <string name="csv_choose_broker">选择券商</string>
     <string name="csv_wrong_broker">这份 CSV 看起来来自 %1$s。请重新选择 %1$s 后导入。持仓未修改。</string>
     <string name="csv_lots_date">批次 / 日期</string>
@@ -6,7 +12,7 @@
     <string name="csv_append_title">追加 %1$s 的持仓批次？</string>
     <string name="csv_append_body">%1$s · 原有 %2$d 笔\n报表日期 %3$s\n\n新增 %4$d 笔，共 %5$s 股\n新增成本 %6$s\n\n保留全部原有批次，追加后共 %7$d 笔。</string>
     <string name="csv_append">追加批次</string>
-    <string name="csv_overlap">部分记录与已有批次的买入日期、股数和总成本相同。继续追加会重复计入。</string>
+    <string name="csv_overlap">部分记录与已有批次或其他文件的买入日期、股数和总成本相同。继续追加会重复计入。</string>
     <string name="csv_success">%1$s · %2$s\n已新增 %3$d 笔持仓</string>
     <string name="csv_changed">账户或持仓已变化，请重新选择文件。</string>
     <string name="csv_mismatch">文件中的股票是 %1$s，请选择 %2$s 的明细文件。</string>

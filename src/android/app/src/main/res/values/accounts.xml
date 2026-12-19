@@ -141,8 +141,24 @@
     <string name="outside_filing">Single filing excludes spouse and joint accounts. Choose joint filing or check account ownership.</string>
     <string name="self_remaining">My unused NY ceiling</string>
     <string name="spouse_remaining">Spouse’s unused NY ceiling</string>
-    <string name="all_accounts">All accounts</string>
+    <string name="all_accounts">Account overview</string>
+    <string name="overview_by_account">By account</string>
+    <string name="overview_by_symbol">By symbol</string>
+    <string name="overview_accounts">Accounts</string>
+    <string name="overview_symbols">Holdings</string>
+    <string name="overview_cost">Total cost</string>
+    <string name="overview_gain">Open P&amp;L</string>
+    <string name="overview_tax">Estimated tax</string>
+    <string name="overview_account">Account</string>
+    <string name="overview_value">Value / %</string>
+    <string name="overview_basis">Cost</string>
+    <string name="overview_details">Holdings details</string>
+    <string name="overview_open">Open %1$s</string>
+    <string name="overview_year">Tax year %1$d · USD</string>
+    <string name="overview_partial">Totals include only USD positions with quotes.</string>
+    <string name="overview_close">Close overview</string>
     <string name="retirement_federal">Retirement fed.</string>
     <string name="all_tax_partial">Partial estimate · Accounts or holdings without estimates are excluded.</string>
     <string name="all_empty">Select an account to add holdings.</string>
+    <string name="overview_count">Accounts · %1$d</string>
 </resources>

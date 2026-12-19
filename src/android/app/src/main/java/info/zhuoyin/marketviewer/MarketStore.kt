@@ -103,19 +103,22 @@ class MarketStore(
         }
     }
 
-    // Compare against the reviewed snapshot inside the same transaction as the replacement.
-    internal suspend fun importLots(accountId: String, batch: LotBatch, expected: List<Lot>): Boolean {
-        require(batch.lots.isNotEmpty() && batch.lots.all { it.symbol == batch.symbol && it.accountId == accountId })
+    // Compare every affected symbol with the review snapshot in one append transaction.
+    internal suspend fun importLots(accountId: String, plan: LotImportPlan): Boolean {
+        require(plan.batches.all { batch ->
+            batch.lots.isNotEmpty() && batch.lots.all { it.symbol == batch.symbol && it.accountId == accountId }
+        })
+        val additions = plan.batches.flatMap(LotBatch::lots)
         var applied = false
         data.edit { prefs ->
             if (prefs.accounts().selected != accountId) return@edit
             val raw = prefs[lotsKey]
             val book = if (raw == null) prefs.lotBook() else decodeLots(raw) ?: return@edit
-            fun matches(lot: Lot) = lot.accountId == accountId && lot.symbol == batch.symbol
-            if (book.lots.filter(::matches) != expected) return@edit
+            fun matches(lot: Lot) = lot.accountId == accountId && lot.symbol in plan.symbols
+            if (book.lots.filter(::matches) != plan.previous) return@edit
             val ids = book.lots.mapTo(mutableSetOf(), Lot::id)
-            if (batch.lots.any { !ids.add(it.id) }) return@edit
-            prefs.writeLots(book.copy(lots = book.lots + batch.lots))
+            if (additions.any { !ids.add(it.id) }) return@edit
+            prefs.writeLots(book.copy(lots = book.lots + additions))
             applied = true
         }
         return applied

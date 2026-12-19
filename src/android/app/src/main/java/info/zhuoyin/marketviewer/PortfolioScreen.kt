@@ -98,8 +98,8 @@ internal fun PortfolioScreen(app: MarketApplication, state: MarketState, pane: B
         val section = Modifier.padding(horizontal = inset)
         Column(Modifier.fillMaxSize()) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (pane) {
-                    Label(if (hidden) MASK else if (all) ctx.getString(R.string.all_accounts) else account.title(ctx),23,p.text,
+                if (pane || all) {
+                    Label(if (hidden) MASK else if (all) ctx.getString(R.string.overview_details) else account.title(ctx),23,p.text,
                         Modifier.weight(1f).padding(start=8.dp),FontWeight.Bold)
                 } else {
                     Spacer(Modifier.width(8.dp))

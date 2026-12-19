@@ -97,8 +97,8 @@ class SchwabLotsTest {
         assertEquals("2025-03-10", batch.lots.first().date)
         assertEquals("2026-12-18", batch.lots.first().basisDate)
         assertEquals(7.4, batch.lots.mergedPosition().totalCost, 0.001)
-        assertTrue(batch.overlaps(parseFidelity(fidelity.replace("Dec-18", "Dec-17")).lots))
-        assertFalse(batch.overlaps(parseSchwab(sample).lots))
+        assertTrue(LotImportPlan(listOf(batch),parseFidelity(fidelity.replace("Dec-18", "Dec-17")).lots).overlaps.single())
+        assertFalse(LotImportPlan(listOf(batch),parseSchwab(sample).lots).overlaps.single())
     }
 
     @Test fun wrongBrokerReportsTheDetectedFormatBeforeImport() {
@@ -115,6 +115,36 @@ class SchwabLotsTest {
         }
     }
 
+    @Test fun multiFileReviewDetectsSymbolsAndChecksOverlapOnlyBetweenReports() {
+        val reports = listOf(sample, fidelity.replace("XYZ (","ABC ("), fidelity, fidelity).map {
+            readLotBatch(it.byteInputStream(),DEFAULT_ACCOUNT,today,null)
+        }
+        val plan = LotImportPlan(reports,emptyList())
+        assertEquals(setOf("XYZ","ABC"),plan.symbols)
+        assertEquals(listOf(false,false,false,true),plan.overlaps)
+        assertEquals(8,plan.count)
+        assertEquals(listOf(false,true,false,true),LotImportPlan(reports,reports[1].lots).overlaps)
+    }
+
+    @Test fun multiSymbolAppendIsAtomicIfAnyReviewedPositionChanges() = runBlocking {
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        try {
+            val data = PreferenceDataStoreFactory.create(scope=scope) { temp.root.resolve("multi.preferences_pb") }
+            val store = MarketStore(data) { today }
+            val batches = listOf(parseSchwab(sample),parseFidelity(fidelity.replace("XYZ (","ABC (")),parseFidelity(fidelity))
+            val stale = LotImportPlan(batches,emptyList())
+            val existing = Lot("first","ABC",5.0,2.0,"2025-03-12")
+            store.addLot(existing)
+            assertFalse(store.importLots(DEFAULT_ACCOUNT,stale))
+            assertEquals(listOf(existing),store.state.first().lots)
+            val plan = LotImportPlan(batches,listOf(existing))
+            assertTrue(store.importLots(DEFAULT_ACCOUNT,plan))
+            assertEquals(listOf(existing)+batches.flatMap { it.lots },store.state.first().lots)
+            assertFalse(store.importLots(DEFAULT_ACCOUNT,plan))
+            assertEquals(7,store.state.first().lots.size)
+        } finally { scope.cancel() }
+    }
+
     @Test fun atomicAppendRejectsStaleConfirmationAndPreservesOtherAccounts() = runBlocking {
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
         try {
@@ -123,17 +153,17 @@ class SchwabLotsTest {
             val batch = parseSchwab(sample)
             val other = Lot("first","ABC",5.0,2.0,"2025-03-12")
             store.addLot(other)
-            assertTrue(store.importLots(DEFAULT_ACCOUNT,batch,emptyList()))
-            assertFalse(store.importLots(DEFAULT_ACCOUNT,parseSchwab(sample),emptyList()))
+            assertTrue(store.importLots(DEFAULT_ACCOUNT,LotImportPlan(listOf(batch),emptyList())))
+            assertFalse(store.importLots(DEFAULT_ACCOUNT,LotImportPlan(listOf(parseSchwab(sample)),emptyList())))
             store.saveAccount(InvestmentAccount("other","Other",AccountType.Roth))
             val same = other.copy(id="second",symbol="XYZ",accountId="other")
             store.addLot(same)
-            assertFalse(store.importLots(DEFAULT_ACCOUNT,batch,batch.lots))
+            assertFalse(store.importLots(DEFAULT_ACCOUNT,LotImportPlan(listOf(batch),batch.lots)))
             store.selectAccount(DEFAULT_ACCOUNT)
-            assertFalse(store.importLots(DEFAULT_ACCOUNT, batch, batch.lots))
+            assertFalse(store.importLots(DEFAULT_ACCOUNT,LotImportPlan(listOf(batch),batch.lots)))
             val new = parseFidelity(fidelity)
-            assertTrue(store.importLots(DEFAULT_ACCOUNT,new,batch.lots))
-            assertFalse(store.importLots(DEFAULT_ACCOUNT,batch,batch.lots))
+            assertTrue(store.importLots(DEFAULT_ACCOUNT,LotImportPlan(listOf(new),batch.lots)))
+            assertFalse(store.importLots(DEFAULT_ACCOUNT,LotImportPlan(listOf(batch),batch.lots)))
             assertEquals(listOf(other)+batch.lots+same+new.lots,store.state.first().allLots)
             val merged = store.state.first().lots.filter { it.symbol == "XYZ" }.mergedPosition()
             assertEquals(1006.5, merged.shares, 0.001)

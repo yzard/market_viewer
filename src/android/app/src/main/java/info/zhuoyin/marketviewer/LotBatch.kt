@@ -16,11 +16,30 @@ internal enum class LotBroker(val title: String, val report: String) {
 
 internal class WrongLotBroker(val detected: LotBroker) : Exception()
 internal class InvalidLotFile(val line: Int) : Exception()
+private fun Lot.purchaseKey() = Triple(date, shares, totalCost)
+
 internal data class LotBatch(val symbol: String, val asOf: LocalDate, val lots: List<Lot>) {
-    fun overlaps(existing: List<Lot>): Boolean {
-        fun key(lot: Lot) = Triple(lot.date, lot.shares, lot.totalCost)
-        val previous = existing.mapTo(mutableSetOf(), ::key)
-        return lots.any { key(it) in previous }
+
+    fun checkAndRecord(seen: MutableSet<Triple<String, Double, Double>>): Boolean {
+        // Repeated purchases within one report are valid. Compare only against earlier reports.
+        val overlap = lots.any { it.purchaseKey() in seen }
+        lots.mapTo(seen, Lot::purchaseKey)
+        return overlap
+    }
+}
+
+internal class LotImportPlan(val batches: List<LotBatch>, existing: List<Lot>) {
+    val symbols = batches.mapTo(linkedSetOf(), LotBatch::symbol)
+    val previous = existing.filter { it.symbol in symbols }
+    val count = batches.sumOf { it.lots.size }
+    val overlaps: List<Boolean>
+
+    init {
+        require(batches.isNotEmpty())
+        val seen = previous.groupBy(Lot::symbol).mapValues { (_, lots) ->
+            lots.mapTo(mutableSetOf(), Lot::purchaseKey)
+        }.toMutableMap()
+        overlaps = batches.map { it.checkAndRecord(seen.getOrPut(it.symbol) { mutableSetOf() }) }
     }
 }
 
@@ -70,7 +89,7 @@ private fun amount(value: String, line: Int, money: Boolean): BigDecimal {
 private val fidelityTitle = Regex("""([A-Z][A-Z0-9.-]{0,14}) \(.+\)""")
 private val fidelityDate = DateTimeFormatter.ofPattern("MMM-d-uuuu", Locale.US).withResolverStyle(ResolverStyle.STRICT)
 
-internal fun readLotBatch(input: InputStream, accountId: String, today: LocalDate, broker: LotBroker): LotBatch {
+internal fun readLotBatch(input: InputStream, accountId: String, today: LocalDate, broker: LotBroker?): LotBatch {
     val buffer = ByteArray(1024 * 1024 + 1)
     var size = 0
     while (size < buffer.size) {
@@ -93,7 +112,7 @@ internal fun readLotBatch(input: InputStream, accountId: String, today: LocalDat
         fidelity != null -> LotBroker.Fidelity
         else -> throw InvalidLotFile(first)
     }
-    if (detected != broker) throw WrongLotBroker(detected)
+    if (broker != null && detected != broker) throw WrongLotBroker(detected)
     val symbol: String
     val asOf: LocalDate
     val headerIndex: Int
