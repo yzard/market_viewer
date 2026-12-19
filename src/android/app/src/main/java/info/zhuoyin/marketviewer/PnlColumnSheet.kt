@@ -54,7 +54,7 @@ internal fun PnlColumnSheet(prefs: PnlTablePrefs, update: UpdateTable, close: ()
                             val delta = if (left) -1 else 1
                             IconButton(onClick = {
                                 update { current ->
-                                    val to = current.order.getOrNull(current.order.indexOf(id) + delta)
+                                    val to = prefs.order.getOrNull(index + delta)
                                     if (to == null) current else current.move(col, to)
                                 }
                                 feedback.performHapticFeedback(HapticFeedbackType.TextHandleMove)

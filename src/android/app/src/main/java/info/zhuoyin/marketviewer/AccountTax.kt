@@ -37,10 +37,11 @@ internal fun Lot.longTerm(on: LocalDate): Boolean? {
     return on > purchase.plusYears(1)
 }
 
-internal data class TaxShare(val short: Double, val long: Double, val withdrawal: Double, val iraTax: Double) {
-    val total get() = short + long + iraTax
+internal data class TaxShare(val short: Double, val long: Double, val withdrawal: Double, val iraTax: Double,
+                             val state: Double, val city: Double) {
+    val total get() = short + long + iraTax + state + city
     operator fun plus(other: TaxShare) = TaxShare(short + other.short, long + other.long,
-        withdrawal + other.withdrawal, iraTax + other.iraTax)
+        withdrawal + other.withdrawal, iraTax + other.iraTax, state + other.state, city + other.city)
 }
 
 internal data class TaxEstimate(
@@ -49,16 +50,18 @@ internal data class TaxEstimate(
     val capitalTax: Double,
     val additionalTax: Double,
     val withdrawal: Double,
+    val stateTax: Double,
+    val cityTax: Double,
 ) {
-    val total get() = ordinaryTax + capitalTax + additionalTax
+    val total get() = ordinaryTax + capitalTax + additionalTax + stateTax + cityTax
     fun forLots(lots: List<Lot>): TaxShare? {
-        var result = TaxShare(0.0,0.0,0.0,0.0)
+        var result = TaxShare(0.0,0.0,0.0,0.0,0.0,0.0)
         for (lot in lots) result += shares[lot.id] ?: return null
         return result
     }
 }
 
-private fun Double.cents() = BigDecimal.valueOf(this).setScale(2, RoundingMode.HALF_UP).toDouble()
+internal fun Double.cents() = BigDecimal.valueOf(this).setScale(2, RoundingMode.HALF_UP).toDouble()
 
 // Round cumulative shares to keep allocations and the displayed account total in sync.
 private fun allocate(amount: Double, weights: Map<String, Double>): Map<String, Double> {
@@ -79,8 +82,8 @@ internal fun estimateTax(account: InvestmentAccount, rows: List<Holding>, year: 
     if (eligible.isEmpty()) return null
     val lots = eligible.flatMap { it.lots }
     if (lots.any { it.accountId != account.id }) return null
-    if (account.type == AccountType.Roth) {
-        return TaxEstimate(lots.associate { it.id to TaxShare(0.0,0.0,0.0,0.0) },0.0,0.0,0.0,0.0)
+    if (account.type.taxFree) {
+        return TaxEstimate(lots.associate { it.id to TaxShare(0.0,0.0,0.0,0.0,0.0,0.0) },0.0,0.0,0.0,0.0,0.0,0.0)
     }
     val schedule = schedules[year to account.joint] ?: return null
     if (account.type.preTaxRetirement) {
@@ -94,8 +97,8 @@ internal fun estimateTax(account: InvestmentAccount, rows: List<Holding>, year: 
         val withdrawn = allocate(amount, values)
         val taxes = allocate(incomeTax + extra, values)
         return TaxEstimate(values.keys.associateWith {
-            TaxShare(0.0,0.0,withdrawn[it] ?: 0.0,taxes[it] ?: 0.0)
-        }, incomeTax, 0.0, extra, amount)
+            TaxShare(0.0,0.0,withdrawn[it] ?: 0.0,taxes[it] ?: 0.0,0.0,0.0)
+        }, incomeTax, 0.0, extra, amount, 0.0, 0.0)
     }
     val short = mutableMapOf<String, Double>()
     val long = mutableMapOf<String, Double>()
@@ -116,6 +119,13 @@ internal fun estimateTax(account: InvestmentAccount, rows: List<Holding>, year: 
     val capitalTax = (schedule.capital(base + netShort + netLong) - schedule.capital(ordinary)).cents()
     val stTax = allocate(incomeTax, short.filterValues { it > 0 })
     val ltTax = allocate(capitalTax, long.filterValues { it > 0 })
-    return TaxEstimate(lots.associate { it.id to TaxShare(stTax[it.id] ?: 0.0,ltTax[it.id] ?: 0.0,0.0,0.0) },
-        incomeTax, capitalTax, 0.0, 0.0)
+    val local = residentTax(account, netShort + netLong, year)
+    val gains = (short + long).filterValues { it > 0 }
+    val state = allocate(local.state, gains)
+    val city = allocate(local.city, gains)
+    val shares = lots.associate { lot ->
+        val id = lot.id
+        id to TaxShare(stTax[id] ?: 0.0, ltTax[id] ?: 0.0, 0.0, 0.0, state[id] ?: 0.0, city[id] ?: 0.0)
+    }
+    return TaxEstimate(shares, incomeTax, capitalTax, 0.0, 0.0, local.state, local.city)
 }

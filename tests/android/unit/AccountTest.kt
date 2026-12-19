@@ -96,6 +96,50 @@ class AccountTest {
         }
     }
 
+    @Test fun stateBracketsAndCityCreditsApplyOnlyToIncrementalGains() {
+        fun local(place: Residence, income: Double, gain: Double, joint: Boolean) =
+            residentTax(taxable.copy(agi=income,residence=place,joint=joint),gain,2026)
+        assertEquals(ResidentTax(0.0,0.0),local(Residence.Florida,200000.0,10000.0,false))
+        assertEquals(ResidentTax(590.0,0.0),local(Residence.NewYork,170000.0,10000.0,false))
+        assertEquals(ResidentTax(590.0,364.8),local(Residence.NewYorkCity,170000.0,10000.0,false))
+        assertEquals(ResidentTax(540.0,364.8),local(Residence.NewYorkCity,160000.0,10000.0,true))
+        assertEquals(99.48,local(Residence.NewYorkCity,250000.0,1000.0,false).city,0.001)
+        assertEquals(637.0,local(Residence.NewJersey,100000.0,10000.0,false).state,0.001)
+        assertEquals(552.50,local(Residence.NewJersey,100000.0,10000.0,true).state,0.001)
+        assertEquals(0.0,local(Residence.NewJersey,9000.0,1000.0,false).state,0.001)
+        assertEquals(126.01,local(Residence.NewJersey,10000.0,1.0,false).state,0.001)
+        assertEquals(930.0,local(Residence.California,120000.0,10000.0,false).state,0.001)
+        assertEquals(1330.0,local(Residence.California,1100000.0,10000.0,false).state,0.001)
+        assertEquals(0.0,local(Residence.California,0.0,12000.0,false).state,0.001)
+        assertEquals(0.0,local(Residence.NewYorkCity,190000.0,-10000.0,false).city,0.001)
+    }
+
+    @Test fun recaptureStateOverrideAndTaxAllocationsReconcile() {
+        val plan = taxable.copy(residence=Residence.NewYorkCity,agi=107650.0)
+        val recapture = residentTax(plan,50000.0,2026)
+        assertTrue(recapture.state > 3500 && recapture.state < 3520)
+        val account = plan.copy(residentIncome=180000.0)
+        val short = Lot("one","X",10.0,20.0,"2026-08-02")
+        val long = Lot("two","X",10.0,25.0,"2022-06-07")
+        val loss = Lot("loss","Y",10.0,155.0,"2025-01-01")
+        val rows = listOf(row(short,long),row(loss))
+        val estimate = requireNotNull(estimateTax(account,rows,2026))
+        assertEquals(59.0,estimate.stateTax,0.001)
+        assertEquals(36.48,estimate.cityTax,0.001)
+        assertEquals(estimate.total,estimate.shares.values.sumOf { it.total },0.001)
+        assertEquals(0.0,estimate.shares.getValue("loss").total,0.001)
+        assertEquals(estimate.total - 95.48,estimateTax(taxable.copy(agi=plan.agi),rows,2026)!!.total,0.001)
+        assertEquals(58.0,residentTax(account,1000.0,2027).state,0.001)
+    }
+
+    @Test fun rothPlanRequiresAgeAndFiveYearConfirmation() {
+        val account = InvestmentAccount(DEFAULT_ACCOUNT,"Plan",AccountType.Roth401k,age=59.5)
+        val rows = listOf(row(Lot("a","X",10.0,80.0,"2023-01-01")))
+        assertNull(estimateTax(account,rows,2026))
+        assertNull(estimateTax(account.copy(age=55.0,fiveYearsMet=true),rows,2026))
+        assertEquals(0.0,estimateTax(account.copy(fiveYearsMet=true),rows,2026)!!.total,0.0)
+    }
+
     @Test fun iraTaxesDistributionsNotGainsAndHandlesExceptions() {
         val account = InvestmentAccount(DEFAULT_ACCOUNT,"IRA",AccountType.IRA,age=59.5,withdrawal=12000.0,taxableIncome=48000.0)
         val rows = listOf(row(Lot("a","X",100.0,100.0,"2025-01-01")),row(Lot("b","Y",100.0,120.0,"2024-06-01")))

@@ -29,27 +29,29 @@ internal fun TaxSummary(account: InvestmentAccount, estimate: TaxEstimate?, year
     val title = when (kind) {
         AccountType.Taxable -> R.string.tax_sale
         AccountType.IRA, AccountType.Traditional401k -> R.string.tax_distribution
-        AccountType.Roth -> R.string.tax_qualified
+        AccountType.Roth, AccountType.Roth401k -> if (account.configured) R.string.tax_qualified else R.string.roth_review
     }
     val subtitle = when {
+        kind == AccountType.Roth401k && !account.configured -> ctx.getString(R.string.roth_unconfirmed)
         !account.configured -> ctx.getString(R.string.tax_need)
-        kind == AccountType.Roth -> ctx.getString(kind.labelId)
+        kind.taxFree -> ctx.getString(kind.labelId)
         year !in 2026..2027 -> ctx.getString(R.string.tax_year_missing,year)
         estimate == null -> ctx.getString(R.string.tax_unavailable)
         kind == AccountType.Taxable -> "AGI " + money(account.agi,"USD",digits=0) + " · " +
-            ctx.getString(if(account.joint) R.string.tax_joint else R.string.tax_single)
+            ctx.getString(if(account.joint) R.string.tax_joint else R.string.tax_single) +
+            "\n" + ctx.getString(account.residence.labelId)
         else -> ctx.getString(R.string.tax_age_value,decimal(requireNotNull(account.age))) + " · " + money(estimate.withdrawal,"USD")
     }
     Row(Modifier.fillMaxWidth().testTag("taxSummary").background(Color(p.surface),RoundedCornerShape(12.dp))
         .padding(12.dp),verticalAlignment=Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Label(ctx.getString(title),14,p.text,weight=FontWeight.SemiBold,lines=2)
-            Label(subtitle,12,p.secondary,lines=2)
+            Label(subtitle,12,p.secondary,lines=4)
         }
         Spacer(Modifier.width(6.dp))
         Column(horizontalAlignment=Alignment.End) {
             if (account.configured) Label(money(estimate?.total,"USD"),17,p.text,weight=FontWeight.Bold)
-            if (estimate != null && kind != AccountType.Roth) {
+            if (estimate != null && !kind.taxFree) {
                 val ira = kind.preTaxRetirement
                 val after = if (ira) estimate.withdrawal - estimate.total else gain?.minus(estimate.total)
                 Label(ctx.getString(if (ira) R.string.tax_net else R.string.tax_after)+" "+money(after,"USD",!ira),12,p.secondary)
@@ -122,7 +124,7 @@ internal fun HoldingLots(app: MarketApplication, state: MarketState, ticker: Tic
                         }
                         Column(Modifier.weight(1f),horizontalAlignment=Alignment.End) {
                             Label(money(profit,row.currency,true),15,p.market(profit,invert).stroke,weight=FontWeight.SemiBold,lines=2)
-                            if(account.type!=AccountType.Roth) Label(ctx.getString(R.string.tax_estimated)+" "+
+                            if(!account.type.taxFree) Label(ctx.getString(R.string.tax_estimated)+" "+
                                 money(tax?.shares?.get(lot.id)?.total,"USD"),12,p.secondary,lines=2)
                         }
                         IconButton(onClick={ pending=lot.id },modifier=Modifier.testTag("removeLot_${lot.id}")) {

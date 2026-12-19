@@ -22,13 +22,15 @@ enum class PnlColumn(val label: Int, val defaultWidth: Int, val minWidth: Int, v
     OPEN_PCT(R.string.pnl_col_open_pct, 76, 56, 132),
     ST_TAX(R.string.tax_st, 94, 68, 180),
     LT_TAX(R.string.tax_lt, 94, 68, 180),
+    STATE_TAX(R.string.tax_state, 92, 64, 180),
+    CITY_TAX(R.string.tax_city, 92, 64, 180),
     TOTAL_TAX(R.string.tax_total, 94, 68, 180),
     WITHDRAWAL(R.string.tax_withdraw, 96, 72, 180),
     IRA_TAX(R.string.tax_ira, 94, 68, 180);
 
     val id = name.lowercase(Locale.ROOT)
     val taxAmount get() = when (this) {
-        ST_TAX, LT_TAX, TOTAL_TAX, WITHDRAWAL, IRA_TAX -> true
+        ST_TAX, LT_TAX, STATE_TAX, CITY_TAX, TOTAL_TAX, WITHDRAWAL, IRA_TAX -> true
         else -> false
     }
     val locked get() = this == SYMBOL
@@ -53,6 +55,8 @@ enum class PnlColumn(val label: Int, val defaultWidth: Int, val minWidth: Int, v
         OPEN_PCT -> h.open?.percent
         ST_TAX -> h.tax?.short
         LT_TAX -> h.tax?.long
+        STATE_TAX -> h.tax?.state
+        CITY_TAX -> h.tax?.city
         TOTAL_TAX -> h.tax?.total
         WITHDRAWAL -> h.tax?.withdrawal
         IRA_TAX -> h.tax?.iraTax
@@ -62,15 +66,23 @@ enum class PnlColumn(val label: Int, val defaultWidth: Int, val minWidth: Int, v
 enum class PortfolioTable(val key: String, columns: List<PnlColumn>, val primarySort: PnlColumn) {
     RETURNS("pnlTable.v1", PnlColumn.returnsColumns, PnlColumn.MARKET_VALUE),
     TAXABLE("taxableTable.v1", listOf(PnlColumn.SYMBOL, PnlColumn.SHARES, PnlColumn.AVG_COST,
-        PnlColumn.OPEN_PNL, PnlColumn.OPEN_PCT, PnlColumn.ST_TAX, PnlColumn.LT_TAX, PnlColumn.TOTAL_TAX),
+        PnlColumn.OPEN_PNL, PnlColumn.OPEN_PCT, PnlColumn.ST_TAX, PnlColumn.LT_TAX,
+        PnlColumn.STATE_TAX, PnlColumn.CITY_TAX, PnlColumn.TOTAL_TAX,
+        PnlColumn.OPEN_DATE, PnlColumn.PRICE, PnlColumn.MARKET_VALUE),
         PnlColumn.TOTAL_TAX),
     RETIREMENT("retirementTable.v1", listOf(PnlColumn.SYMBOL, PnlColumn.SHARES, PnlColumn.AVG_COST,
-        PnlColumn.OPEN_PNL, PnlColumn.OPEN_PCT, PnlColumn.MARKET_VALUE, PnlColumn.WITHDRAWAL, PnlColumn.IRA_TAX),
+        PnlColumn.OPEN_PNL, PnlColumn.OPEN_PCT, PnlColumn.MARKET_VALUE, PnlColumn.WITHDRAWAL, PnlColumn.IRA_TAX,
+        PnlColumn.OPEN_DATE, PnlColumn.PRICE),
         PnlColumn.MARKET_VALUE);
 
     val ids = columns.map { it.id }
     val byId = columns.associateBy { it.id }
-    fun defaults() = PnlTablePrefs(order = ids, sortColumn = primarySort.id, table = this)
+    val optional = when (key) {
+        "taxableTable.v1" -> setOf("open_date", "price", "market_value")
+        "retirementTable.v1" -> setOf("open_date", "price")
+        else -> emptySet()
+    }
+    fun defaults() = PnlTablePrefs(order = ids, hidden = optional, sortColumn = primarySort.id, table = this)
 }
 
 @Serializable
@@ -93,7 +105,7 @@ data class PnlTablePrefs(
             table.ids.filterNot { insertOpenDate && it == openDate }).distinct()
         val ordered = if (!insertOpenDate) base
             else base.toMutableList().apply { add(indexOf(PnlColumn.AVG_COST.id) + 1, openDate) }
-        val hiddenIds = hidden.intersect(known.keys) - symbol - (if (insertOpenDate) setOf(openDate) else emptySet())
+        val hiddenIds = (hidden + (table.optional - order.toSet())).intersect(known.keys) - symbol - (if (insertOpenDate) setOf(openDate) else emptySet())
         val widths = widthsDp.mapNotNull { (id, width) ->
             val col = known[id] ?: return@mapNotNull null
             if (insertOpenDate && id == openDate) return@mapNotNull null
@@ -104,6 +116,15 @@ data class PnlTablePrefs(
         val sort = sortColumn.takeIf { it in known && it !in hiddenIds } ?: fallback
         return copy(version = VERSION, order = ordered, hidden = hiddenIds, widthsDp = widths,
             sortColumn = sort, sortAscending = if (sort == sortColumn) sortAscending else sort == symbol)
+    }
+
+    fun forResidence(residence: Residence): PnlTablePrefs {
+        if (table != PortfolioTable.TAXABLE || residence == Residence.NewYorkCity) return this
+        val excluded = if (residence == Residence.FederalOnly) setOf("state_tax","city_tax") else setOf("city_tax")
+        val visible = copy(order = order.filterNot(excluded::contains))
+        if (sortColumn !in excluded) return visible
+        val (column, ascending) = defaultSort()
+        return visible.copy(sortColumn = column, sortAscending = ascending)
     }
 
     fun defaultSort(): Pair<String, Boolean> =

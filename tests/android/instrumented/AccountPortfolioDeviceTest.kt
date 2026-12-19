@@ -123,10 +123,17 @@ class AccountPortfolioDeviceTest {
                 click("accountSettings")
                 enter("accountName","Core")
                 enter("accountAGI","128000")
+                ui.onNodeWithTag("residenceInfo").performScrollTo().performClick()
+                click("closeHelp")
+                ui.onNodeWithTag("residence").performScrollTo().performClick()
+                click("residence_NewYorkCity")
+                enter("residentIncome","129000")
                 click("saveAccount")
                 ui.waitUntil(5000) { state().accounts.active.agi==128000.0 }
+                assertEquals(Residence.NewYorkCity,state().accounts.active.residence)
+                assertEquals(129000.0,state().accounts.active.residentIncome!!,0.0)
                 click("finishHoldings")
-                for (id in listOf("shares","avg_cost","open_pnl","open_pct","st_tax","lt_tax","total_tax")) {
+                for (id in listOf("shares","avg_cost","open_pnl","open_pct","st_tax","lt_tax","state_tax","city_tax","total_tax")) {
                     ui.onNodeWithTag("pnlHeader_$id").assertExists()
                 }
                 ui.onNodeWithTag("pnlEditColumns").assertIsDisplayed()
@@ -137,7 +144,16 @@ class AccountPortfolioDeviceTest {
                 ui.waitUntil(5000) { state().taxTable.order[3] == "open_pct" }
                 ui.onNodeWithTag("pnlColCheck_open_pct").performScrollTo().performClick()
                 ui.waitUntil(5000) { "open_pct" in state().taxTable.hidden }
+                for (id in listOf("open_date","price","market_value")) {
+                    ui.onNode(hasScrollToIndexAction() and hasAnyAncestor(hasTestTag("pnlColumnSheet")))
+                        .performScrollToKey(id)
+                    ui.onNodeWithTag("pnlColCheck_$id").assertIsOff().performClick()
+                    ui.waitUntil(5000) { id !in state().taxTable.hidden }
+                }
                 click("finishColumns")
+                for (id in listOf("open_date","price","market_value")) {
+                    ui.onNodeWithTag("pnlHeader_$id").assertExists()
+                }
                 ui.onNodeWithTag("pnlHeader_open_pct").assertDoesNotExist()
                 assertEquals(prefs, state().pnlTable)
                 fun cell(tag: String, value: String) {
@@ -198,10 +214,28 @@ class AccountPortfolioDeviceTest {
                 click("newAccount")
                 enter("accountName","Employer")
                 text("401(k)")
-                ui.onNodeWithTag("iraAge").assertExists()
+                ui.onNodeWithTag("iraAge").assertTextContains("59.5")
+                ui.onNodeWithTag("plan55").performScrollTo().performClick()
+                ui.onNodeWithTag("iraAge").assertTextContains("55")
+                ui.onNodeWithTag("exceptionInfo").performScrollTo().performClick()
+                click("closeHelp")
+                ui.onNodeWithTag("exception").assertIsOff()
+                ui.onNodeWithTag("planStandard").performScrollTo().performClick()
                 click("saveAccount")
                 ui.waitUntil(5000) { state().accounts.active.type==AccountType.Traditional401k }
-                ui.onNodeWithTag("account_default").performScrollTo().performClick()
+                assertEquals(59.5,state().accounts.active.age!!,0.0)
+                click("newAccount")
+                enter("accountName","Roth plan")
+                ui.onNodeWithText("Roth 401(k)").performScrollTo().performClick()
+                ui.onNodeWithTag("fiveYearsInfo").performScrollTo().performClick()
+                click("closeHelp")
+                ui.onNodeWithTag("fiveYears").performClick()
+                click("saveAccount")
+                ui.waitUntil(5000) { state().accounts.active.type==AccountType.Roth401k }
+                assertTrue(state().accounts.active.configured)
+                val selectedAccount = hasTestTag("account_${state().accounts.selected}")
+                ui.onNode(hasScrollToIndexAction() and hasAnyDescendant(selectedAccount)).performScrollToKey(DEFAULT_ACCOUNT)
+                click("account_default")
                 ui.waitUntil(5000) { state().accounts.selected==DEFAULT_ACCOUNT }
                 assertEquals(7,state().lots.size)
                 assertEquals("Core",state().accounts.active.name)

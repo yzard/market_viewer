@@ -4,7 +4,14 @@ import kotlinx.serialization.Serializable
 
 const val DEFAULT_ACCOUNT = "default"
 
-enum class AccountType { Taxable, IRA, Roth, Traditional401k;
+enum class Residence { FederalOnly, NewYork, NewYorkCity, NewJersey, Florida, California;
+    val hasIncomeTax get() = this != FederalOnly && this != Florida
+}
+
+enum class AccountType { Taxable, IRA, Roth, Traditional401k, Roth401k;
+
+    val taxFree get() = this == Roth || this == Roth401k
+    val is401k get() = this == Traditional401k || this == Roth401k
 
     val preTaxRetirement get() = this == IRA || this == Traditional401k
 }
@@ -20,11 +27,15 @@ data class InvestmentAccount(
     val withdrawal: Double? = null,
     val taxableIncome: Double? = null,
     val earlyException: Boolean = false,
+    val residence: Residence = Residence.FederalOnly,
+    val residentIncome: Double? = null,
+    val fiveYearsMet: Boolean = false,
 ) {
     val configured get() = when (type) {
         AccountType.Taxable -> agi != null
         AccountType.IRA, AccountType.Traditional401k -> age != null && withdrawal != null && taxableIncome != null
         AccountType.Roth -> true
+        AccountType.Roth401k -> fiveYearsMet && (age ?: 0.0) >= 59.5
     }
 }
 

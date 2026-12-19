@@ -37,7 +37,7 @@ internal fun PortfolioScreen(app: MarketApplication, state: MarketState, pane: B
     val clock = displayClock()
     val account = state.accounts.active
     var taxMode by rememberSaveable { mutableStateOf<Boolean?>(null) }
-    val showTax = !hidden && account.type != AccountType.Roth && (taxMode ?: account.configured)
+    val showTax = !hidden && !account.type.taxFree && (taxMode ?: account.configured)
     var expanded by rememberSaveable { mutableStateOf(listOf<String>()) }
     var inspect by rememberSaveable { mutableStateOf<Ticker?>(null) }
     val busy by app.busy.collectAsState()
@@ -65,7 +65,7 @@ internal fun PortfolioScreen(app: MarketApplication, state: MarketState, pane: B
         reorder++
         refresh()
     }
-    val prefs = if (showTax) state.taxTable else state.pnlTable
+    val prefs = if (showTax) state.taxTable.forResidence(account.residence) else state.pnlTable
     val updateColumns: UpdateTable = { transform ->
         app.scope.launch(Dispatchers.Main.immediate) { app.store.updateTable(prefs.table, transform) }
     }
@@ -168,7 +168,7 @@ internal fun PortfolioScreen(app: MarketApplication, state: MarketState, pane: B
                                 Text(ctx.getString(R.string.pnl_edit_columns_title))
                             }
                         }
-                        if (account.type != AccountType.Roth) TaxSwitcher(showTax) { taxMode=it }
+                        if (!account.type.taxFree) TaxSwitcher(showTax) { taxMode=it }
                     }
                 }
                 val ira = account.type.preTaxRetirement
@@ -200,6 +200,7 @@ internal fun PortfolioScreen(app: MarketApplication, state: MarketState, pane: B
                             else ctx.getString(R.string.tax_st)+" "+money(estimate.ordinaryTax,"USD")+"    "+
                                 ctx.getString(R.string.tax_lt)+" "+money(estimate.capitalTax,"USD")
                         Label(amounts,14,p.text,weight=FontWeight.SemiBold,lines=2)
+                        if (!ira) ResidentBreakdown(account, estimate, year)
                         if (!ira) Label(ctx.getString(R.string.tax_total)+" "+money(estimate.total,"USD"),
                             15,p.text,weight=FontWeight.Bold)
                         Label(ctx.getString(if(ira) R.string.tax_ira_note else R.string.tax_note),12,p.secondary,lines=5)

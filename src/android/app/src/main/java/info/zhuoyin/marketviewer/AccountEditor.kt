@@ -5,6 +5,9 @@ import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -27,19 +30,22 @@ internal val AccountType.labelId get() = when (this) {
     AccountType.Taxable -> R.string.account_taxable
     AccountType.IRA -> R.string.account_ira
     AccountType.Traditional401k -> R.string.account_401k
+    AccountType.Roth401k -> R.string.account_roth401k
     AccountType.Roth -> R.string.account_roth
 }
 
 internal val AccountType.noteId get() = when (this) {
     AccountType.Taxable -> R.string.tax_agi_note
     AccountType.IRA, AccountType.Traditional401k -> R.string.tax_ira_note
+    AccountType.Roth401k -> R.string.roth_plan_note
     AccountType.Roth -> R.string.tax_roth_note
 }
 
 @Composable
-private fun AccountField(tag: String, title: Int, value: String, change: (String) -> Unit) {
+private fun AccountField(tag: String, title: Int, value: String, help: Int?, change: (String) -> Unit) {
     OutlinedTextField(value = value, onValueChange = change, singleLine = true,
         modifier = Modifier.fillMaxWidth().testTag(tag), label = { Text(LocalContext.current.getString(title)) },
+        trailingIcon = if (help == null) null else { { HelpIcon(tag, title, help) } },
         keyboardOptions = KeyboardOptions(keyboardType = if (tag == "accountName") KeyboardType.Text else KeyboardType.Decimal))
 }
 
@@ -75,7 +81,12 @@ internal fun AccountEditor(store: MarketStore, book: AccountBook, creating: Bool
     var type by rememberSaveable { mutableStateOf(old?.type ?: AccountType.Taxable) }
     var joint by rememberSaveable { mutableStateOf(old?.joint ?: false) }
     var agi by rememberSaveable { mutableStateOf(old?.agi?.let(::decimal).orEmpty()) }
-    var age by rememberSaveable { mutableStateOf(old?.age?.let(::decimal).orEmpty()) }
+    var iraAge by rememberSaveable { mutableStateOf(old?.age?.let(::decimal).orEmpty()) }
+    var planAge by rememberSaveable { mutableStateOf(old?.age?.let(::decimal) ?: "59.5") }
+    val age = if (type.is401k) planAge else iraAge
+    var residence by rememberSaveable { mutableStateOf(old?.residence ?: Residence.FederalOnly) }
+    var residentIncome by rememberSaveable { mutableStateOf(old?.residentIncome?.let(::decimal).orEmpty()) }
+    var qualified by rememberSaveable { mutableStateOf(old?.fiveYearsMet ?: false) }
     var income by rememberSaveable { mutableStateOf(old?.taxableIncome?.let(::decimal).orEmpty()) }
     var withdrawal by rememberSaveable { mutableStateOf(old?.withdrawal?.let(::decimal).orEmpty()) }
     var exception by rememberSaveable { mutableStateOf(old?.earlyException ?: false) }
@@ -85,15 +96,19 @@ internal fun AccountEditor(store: MarketStore, book: AccountBook, creating: Bool
     var error by remember { mutableIntStateOf(0) }
     val fields = InvestmentAccount(id,name.trim(),type)
     val draft = when (type) {
-        AccountType.Taxable -> fields.copy(joint=joint,agi=amount(agi))
+        AccountType.Taxable -> fields.copy(joint=joint,agi=amount(agi),residence=residence,
+            residentIncome=amount(residentIncome).takeIf { residence.hasIncomeTax })
         AccountType.IRA, AccountType.Traditional401k -> fields.copy(joint=joint,age=amount(age)?.takeIf { it <= 120 },
-            withdrawal=amount(withdrawal),taxableIncome=amount(income),earlyException=exception)
+            withdrawal=amount(withdrawal),taxableIncome=amount(income),earlyException=exception && (amount(age) ?: 0.0) < 59.5)
+        AccountType.Roth401k -> fields.copy(age=amount(planAge)?.takeIf { it <= 120 },fiveYearsMet=qualified)
         AccountType.Roth -> fields
     }
     val invalid = when (type) {
-        AccountType.Taxable -> agi.isNotBlank() && draft.agi == null
-        AccountType.IRA, AccountType.Traditional401k -> age.isNotBlank() && draft.age == null || income.isNotBlank() && draft.taxableIncome == null ||
+        AccountType.Taxable -> agi.isNotBlank() && draft.agi == null ||
+            residence.hasIncomeTax && residentIncome.isNotBlank() && draft.residentIncome == null
+        AccountType.IRA, AccountType.Traditional401k -> (type.is401k || age.isNotBlank()) && draft.age == null || income.isNotBlank() && draft.taxableIncome == null ||
             withdrawal.isNotBlank() && draft.withdrawal == null
+        AccountType.Roth401k -> draft.age == null
         AccountType.Roth -> false
     }
     val preview = remember(rows,draft,year) { if (creating) null else estimateTax(draft,rows,year) }
@@ -119,35 +134,71 @@ internal fun AccountEditor(store: MarketStore, book: AccountBook, creating: Bool
         title = { Text(ctx.getString(if (creating) R.string.account_new else R.string.account_settings)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                AccountField("accountName",R.string.account_name,name) { name=it.take(32); dirty=true }
+                AccountField("accountName",R.string.account_name,name,null) { name=it.take(32); dirty=true }
                 if (creating) {
                     for (options in AccountType.entries.chunked(2)) {
                         ChoiceRow(options.map { it.labelId }, options.indexOf(type)) {
+                            if (type != options[it]) exception = false
                             type = options[it]
                             dirty = true
                         }
                     }
                 } else Label(ctx.getString(type.labelId),14,p.text,weight=FontWeight.Bold)
-                if (type != AccountType.Roth) {
+                if (!type.taxFree) {
                     Label(ctx.getString(R.string.tax_filing,year),12,p.secondary)
                     ChoiceRow(listOf(R.string.tax_single,R.string.tax_joint),if (joint) 1 else 0) { joint=it==1; dirty=true }
                 }
                 if (type == AccountType.Taxable) {
-                    AccountField("accountAGI",R.string.tax_agi,agi) { agi=it; dirty=true }
-                } else if (type.preTaxRetirement) {
-                    AccountField("iraAge",R.string.tax_age,age) { age=it; dirty=true }
-                    AccountField("iraAmount",R.string.tax_amount,withdrawal) { withdrawal=it; dirty=true }
-                    AccountField("iraIncome",R.string.tax_income,income) { income=it; dirty=true }
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Checkbox(exception,{ exception=it; dirty=true })
-                        Label(ctx.getString(R.string.tax_exception),13,p.text,lines=3)
+                    AccountField("accountAGI",R.string.tax_agi,agi,R.string.help_agi) { agi=it; dirty=true }
+                    ResidencePicker(residence) {
+                        if (residence != it) residentIncome = ""
+                        residence=it
+                        dirty=true
+                    }
+                    if (residence.hasIncomeTax) {
+                        AccountField("residentIncome",R.string.state_income,residentIncome,R.string.help_state_income) {
+                            residentIncome=it; dirty=true
+                        }
+                    }
+                }
+                if (type.is401k || type == AccountType.IRA) {
+                    AccountField("iraAge",R.string.tax_age,age,
+                        if (type == AccountType.Roth401k) R.string.help_roth else R.string.help_age) {
+                        if (type.is401k) planAge=it else iraAge=it
+                        dirty=true
+                    }
+                    if (type.is401k) Row {
+                        TextButton(onClick={ planAge="59.5"; exception=false; dirty=true }, modifier=Modifier.testTag("planStandard")) {
+                            Text(ctx.getString(R.string.age_standard))
+                        }
+                        if (type == AccountType.Traditional401k) TextButton(
+                            onClick={ planAge="55"; exception=false; dirty=true }, modifier=Modifier.testTag("plan55")) {
+                            Text(ctx.getString(R.string.age_55))
+                        }
+                    }
+                }
+                if (type.preTaxRetirement) {
+                    AccountField("iraAmount",R.string.tax_amount,withdrawal,R.string.help_amount) { withdrawal=it; dirty=true }
+                    AccountField("iraIncome",R.string.tax_income,income,R.string.help_income) { income=it; dirty=true }
+                    if ((draft.age ?: 0.0) < 59.5) HelpCheck("exception", R.string.tax_exception,
+                        if (type.is401k) R.string.help_exception else R.string.help_ira_exception, exception) {
+                        exception=it; dirty=true
+                    }
+                } else if (type == AccountType.Roth401k) {
+                    HelpCheck("fiveYears", R.string.roth_five, R.string.help_roth, qualified) { qualified=it; dirty=true }
+                    Label(ctx.getString(if (draft.configured) R.string.tax_qualified else R.string.roth_unconfirmed),13,p.text,lines=4)
+                } else if (type == AccountType.Roth) {
+                    Row(verticalAlignment=Alignment.CenterVertically) {
+                        Label(ctx.getString(R.string.tax_qualified),13,p.text,Modifier.weight(1f),lines=2)
+                        HelpIcon("roth", R.string.account_roth, R.string.help_roth)
                     }
                 }
                 Label(ctx.getString(type.noteId),12,p.secondary,lines=8)
-                if (preview != null && type != AccountType.Roth) {
+                if (preview != null && !type.taxFree && !invalid) {
                     val ira = type.preTaxRetirement
                     TaxPair(if (ira) R.string.tax_income_due else R.string.tax_st,preview.ordinaryTax)
                     TaxPair(if (ira) R.string.tax_extra else R.string.tax_lt,if (ira) preview.additionalTax else preview.capitalTax)
+                    if (!ira) ResidentBreakdown(draft, preview, year)
                     Rule()
                     TaxPair(R.string.tax_estimate,preview.total)
                     if (ira && preview.withdrawal < requireNotNull(draft.withdrawal)) Label(ctx.getString(R.string.tax_cap),12,p.secondary,lines=3)
@@ -174,4 +225,73 @@ private fun TaxPair(label: Int, amount: Double) {
         Label(LocalContext.current.getString(label),13,p.secondary,Modifier.weight(1f),lines=2)
         Label(money(amount,"USD"),14,p.text,weight=FontWeight.SemiBold)
     }
+}
+
+internal val Residence.labelId get() = when (this) {
+    Residence.FederalOnly -> R.string.state_none
+    Residence.NewYork -> R.string.state_ny
+    Residence.NewYorkCity -> R.string.state_nyc
+    Residence.NewJersey -> R.string.state_nj
+    Residence.California -> R.string.state_ca
+    Residence.Florida -> R.string.state_fl
+}
+
+@Composable
+private fun HelpIcon(tag: String, title: Int, help: Int) {
+    val ctx = LocalContext.current
+    var visible by rememberSaveable(tag,help) { mutableStateOf(false) }
+    IconButton(onClick={ visible=true }, modifier=Modifier.testTag("${tag}Info")) {
+        Icon(Icons.Outlined.Info, ctx.getString(R.string.field_help, ctx.getString(title)),
+            tint=Color(LocalPalette.current.accent), modifier=Modifier.size(20.dp))
+    }
+    if (visible) AlertDialog(onDismissRequest={ visible=false },
+        properties=DialogProperties(securePolicy=SecureFlagPolicy.SecureOn),
+        title={ Text(ctx.getString(title)) },
+        text={ Text(ctx.getString(help), Modifier.verticalScroll(rememberScrollState())) },
+        confirmButton={ TextButton(onClick={ visible=false }, modifier=Modifier.testTag("closeHelp")) {
+            Text(ctx.getString(R.string.action_done))
+        } })
+}
+
+@Composable
+private fun HelpCheck(tag: String, title: Int, help: Int, checked: Boolean, change: (Boolean) -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Checkbox(checked,change,modifier=Modifier.testTag(tag))
+        Label(LocalContext.current.getString(title),13,LocalPalette.current.text,Modifier.weight(1f),lines=4)
+        HelpIcon(tag,title,help)
+    }
+}
+
+@Composable
+private fun ResidencePicker(residence: Residence, change: (Residence) -> Unit) {
+    val ctx = LocalContext.current
+    var expanded by remember { mutableStateOf(false) }
+    Row(verticalAlignment=Alignment.CenterVertically) {
+        Box(Modifier.weight(1f)) {
+            OutlinedButton(onClick={ expanded=true }, shape=RoundedCornerShape(10.dp),
+                modifier=Modifier.fillMaxWidth().testTag("residence")) {
+                Column(Modifier.weight(1f)) {
+                    Label(ctx.getString(R.string.tax_residence),12,LocalPalette.current.secondary)
+                    Label(ctx.getString(residence.labelId),14,LocalPalette.current.text,lines=3)
+                }
+                Icon(Icons.Default.ArrowDropDown,null)
+            }
+            DropdownMenu(expanded=expanded,onDismissRequest={ expanded=false }) {
+                Residence.entries.forEach { option ->
+                    DropdownMenuItem(text={ Text(ctx.getString(option.labelId)) },
+                        modifier=Modifier.testTag("residence_${option.name}"),
+                        onClick={ expanded=false; change(option) })
+                }
+            }
+        }
+        HelpIcon("residence", R.string.tax_residence, R.string.help_residence)
+    }
+}
+
+@Composable
+internal fun ResidentBreakdown(account: InvestmentAccount, estimate: TaxEstimate, year: Int) {
+    if (account.residence == Residence.FederalOnly) return
+    TaxPair(R.string.tax_state,estimate.stateTax)
+    if (account.residence == Residence.NewYorkCity) TaxPair(R.string.tax_city,estimate.cityTax)
+    if (year == 2027) Label(LocalContext.current.getString(R.string.state_projection),12,LocalPalette.current.secondary,lines=4)
 }

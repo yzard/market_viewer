@@ -39,11 +39,27 @@ class PnlTableTest {
             val hidden = edited.toggle(PnlColumn.OPEN_PCT).normalized()
             assertEquals(table.primarySort.id, hidden.sortColumn)
             assertEquals("symbol", hidden.toggle(table.primarySort).normalized().sortColumn)
-            assertEquals(defaults, defaults.copy(order = listOf("today_pct", "open_date")).normalized())
+            assertEquals(defaults, defaults.copy(order = listOf("today_pct", "unknown_column")).normalized())
         }
         assertEquals("$1.23", PnlColumn.TOTAL_TAX.formats(1.23, "USD", false).first())
         assertFalse("total_tax" in PortfolioTable.RETIREMENT.ids)
         assertFalse("ira_tax" in PortfolioTable.TAXABLE.ids)
+    }
+
+    @Test fun additionalTaxColumnsAreOptionalAndMigrateWithoutChangingPriorChoices() {
+        for (table in listOf(PortfolioTable.TAXABLE, PortfolioTable.RETIREMENT)) {
+            val defaults = table.defaults()
+            assertTrue(defaults.order.containsAll(listOf("open_date","price","market_value")))
+            val old = defaults.copy(order=defaults.order - table.optional, hidden=setOf("shares"))
+            val restored = PnlTablePrefs.decode(PnlTablePrefs.encode(old),table)
+            assertEquals(setOf("shares") + table.optional, restored.hidden)
+            val visible = restored.toggle(PnlColumn.OPEN_DATE).toggle(PnlColumn.PRICE)
+            assertEquals(visible,PnlTablePrefs.decode(PnlTablePrefs.encode(visible),table))
+        }
+        val tax = PortfolioTable.TAXABLE.defaults().sort(PnlColumn.CITY_TAX)
+        assertEquals("total_tax",tax.forResidence(Residence.NewYork).sortColumn)
+        assertFalse("state_tax" in tax.forResidence(Residence.FederalOnly).order)
+        assertTrue("city_tax" in tax.forResidence(Residence.NewYorkCity).order)
     }
 
     @Test fun taxTableKeepsLotPriceAndUsesExactWeightedBasisForTotal() {
@@ -51,14 +67,14 @@ class PnlTableTest {
         val second = Lot("second","ABC",1.0,6.30,"2026-01-01")
         fun row(lots: List<Lot>) = holding(Ticker("ABC","ABC"), lots, Quote(5.0,4.0,emptyList(),1,currency="USD"),
             null, LocalDate.of(2026,12,18), null)
-        val total = PortfolioLine(row(listOf(first, second)).copy(tax=TaxShare(1.0,2.0,0.0,0.0)),0,true)
+        val total = PortfolioLine(row(listOf(first, second)).copy(tax=TaxShare(1.0,2.0,0.0,0.0,0.0,0.0)),0,true)
         val lot = PortfolioLine(row(listOf(first)),1,true)
         assertEquals(1.23, lot.value(PnlColumn.AVG_COST))
         assertEquals(2.50, total.value(PnlColumn.AVG_COST))
         assertEquals(4.0, total.value(PnlColumn.SHARES))
         assertEquals(100.0, total.value(PnlColumn.OPEN_PCT))
         assertEquals(3.0, total.value(PnlColumn.TOTAL_TAX))
-        val lower = total.holding.copy(tax=TaxShare(0.0,0.5,0.0,0.0))
+        val lower = total.holding.copy(tax=TaxShare(0.0,0.5,0.0,0.0,0.0,0.0))
         assertEquals(listOf(total.holding,lower,lot.holding),
             PortfolioTable.TAXABLE.defaults().sorted(listOf(lot.holding,lower,total.holding)))
     }
