@@ -231,12 +231,31 @@ class AccountPortfolioDeviceTest {
                 ui.onNodeWithTag("residence").performScrollTo().performClick()
                 click("residence_NewYork")
                 ui.onNodeWithTag("periodic").performScrollTo().performClick()
-                enter("priorPension","5000")
+                enter("iraAmount","8000")
+                enter("priorPension","4500")
                 click("saveAccount")
+                click("saveShared")
                 ui.waitUntil(5000) { state().accounts.active.type==AccountType.Traditional401k }
                 assertEquals(59.5,state().accounts.active.age!!,0.0)
                 assertTrue(state().accounts.active.pension.periodic)
                 assertEquals(Residence.NewYork,state().accounts.active.residence)
+                val linked = state().accounts.entries.single { it.id == ira }
+                assertEquals(Residence.NewYork,linked.residence)
+                assertEquals(4500.0,linked.pension.prior,0.0)
+                assertEquals(5000.0,linked.withdrawal!!,0.0)
+                assertEquals(48000.0,state().accounts.active.taxableIncome!!,0.0)
+                val employer = state().accounts.selected
+                runBlocking { app.store.addLot(Lot("plan","NVDA",100.0,99.0,"2026-05-06",accountId=employer)) }
+                ui.waitUntil(5000) { ui.onAllNodesWithTag("pnlHeader_ira_tax").fetchSemanticsNodes().isNotEmpty() }
+                click("editHoldings")
+                click("accountSettings")
+                ui.onNodeWithTag("combinedTax").performScrollTo().assertTextContains("Retirement accounts (2)",substring=true)
+                ui.onNodeWithText("$13,000.00").performScrollTo().assertIsDisplayed()
+                ui.onNodeWithText("$12,500.00").performScrollTo().assertIsDisplayed()
+                ui.onNodeWithText("$7,500.00").performScrollTo().assertIsDisplayed()
+                click("saveAccount")
+                click("finishHoldings")
+                runBlocking { app.store.deleteLot("plan") }
                 click("newAccount")
                 enter("accountName","Roth plan")
                 ui.onNodeWithText("Roth 401(k)").performScrollTo().performClick()

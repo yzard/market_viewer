@@ -70,12 +70,12 @@ private fun amount(input: String) = input.trim().toBigDecimalOrNull()?.takeIf {
 }?.toDouble()
 
 @Composable
-internal fun AccountEditor(store: MarketStore, book: AccountBook, creating: Boolean, rows: List<Holding>,
+internal fun AccountEditor(store: MarketStore, book: AccountBook, creating: Boolean, rowsByAccount: Map<String,List<Holding>>,
                            year: Int, close: () -> Unit) {
     val ctx = LocalContext.current
     val p = LocalPalette.current
     val scope = rememberCoroutineScope()
-    val old = remember { book.active.takeUnless { creating } }
+    val old = remember { book.active.takeUnless { creating }?.forYear(year) }
     val id = old?.id ?: rememberSaveable { UUID.randomUUID().toString() }
     var name by rememberSaveable { mutableStateOf(old?.title(ctx).orEmpty()) }
     var type by rememberSaveable { mutableStateOf(old?.type ?: AccountType.Taxable) }
@@ -100,6 +100,31 @@ internal fun AccountEditor(store: MarketStore, book: AccountBook, creating: Bool
     var confirm by rememberSaveable { mutableStateOf(false) }
     var saving by remember { mutableStateOf(false) }
     var error by remember { mutableIntStateOf(0) }
+    var taxpayer by rememberSaveable { mutableStateOf(old?.pension?.taxpayer ?: Taxpayer.Self) }
+    var confirmShared by rememberSaveable { mutableStateOf(false) }
+    fun selectTaxpayer(owner: Taxpayer) {
+        if (taxpayer != owner) {
+            prior = ""
+            other = ""
+            njEligible = false
+        }
+        taxpayer = owner
+        val peers = book.entries.filter { it.type.preTaxRetirement && it.id != id &&
+            owner != Taxpayer.Separate && it.pension.taxpayer == owner }
+        val source = (peers.firstOrNull { it.configured } ?: peers.firstOrNull())?.forYear(year) ?: return
+        joint = source.joint
+        income = source.taxableIncome?.let(::decimal).orEmpty()
+        residence = source.residence
+        residentIncome = source.residentIncome?.let(::decimal).orEmpty()
+        prior = source.pension.prior.takeIf { it > 0 }?.let(::decimal).orEmpty()
+        other = source.pension.njOther.takeIf { it > 0 }?.let(::decimal).orEmpty()
+        njEligible = source.pension.njEligible
+        if (old?.residence != source.residence) {
+            periodic = false
+            basis = ""
+            caException = false
+        }
+    }
     val retirement = type.preTaxRetirement
     val ny = retirement && (residence == Residence.NewYork || residence == Residence.NewYorkCity)
     val nj = retirement && residence == Residence.NewJersey
@@ -108,6 +133,7 @@ internal fun AccountEditor(store: MarketStore, book: AccountBook, creating: Bool
         residence=if (type.taxFree) Residence.FederalOnly else residence,
         residentIncome=amount(residentIncome).takeIf { !type.taxFree && residence.hasIncomeTax })
     val pension = PensionSettings(
+        taxpayer=taxpayer, externalYear=year,
         prior=if (ny || nj) amount(prior) ?: 0.0 else 0.0,
         periodic=ny && type.is401k && periodic,
         njBasis=if (nj) amount(basis) ?: 0.0 else 0.0,
@@ -135,7 +161,11 @@ internal fun AccountEditor(store: MarketStore, book: AccountBook, creating: Bool
         AccountType.Roth401k -> draft.age == null
         AccountType.Roth -> false
     }
-    val preview = remember(rows,draft,year) { if (creating) null else estimateTax(draft,rows,year) }
+    val linked = book.entries.filter { it.id != id && it.sameTaxpayer(draft) }
+    val sharedChanges = linked.any { !it.forYear(year).sameTaxInputs(draft) }
+    val preview = remember(rowsByAccount,book,draft,year) {
+        if (creating) null else book.save(draft)?.portfolioTax(rowsByAccount,year)
+    }
     fun dismiss() { if (!saving) { if (dirty) confirm = true else close() } }
     fun save() {
         if (saving) return
@@ -145,6 +175,11 @@ internal fun AccountEditor(store: MarketStore, book: AccountBook, creating: Bool
             else -> 0
         }
         if (error != 0) return
+        if (sharedChanges && !confirmShared) {
+            confirmShared = true
+            return
+        }
+        confirmShared = false
         saving = true
         scope.launch {
             try {
@@ -163,11 +198,26 @@ internal fun AccountEditor(store: MarketStore, book: AccountBook, creating: Bool
                     for (options in AccountType.entries.chunked(2)) {
                         ChoiceRow(options.map { it.labelId }, options.indexOf(type)) {
                             if (type != options[it]) exception = false
+                            if (!type.preTaxRetirement && options[it].preTaxRetirement) selectTaxpayer(taxpayer)
                             type = options[it]
                             dirty = true
                         }
                     }
                 } else Label(ctx.getString(type.labelId),14,p.text,weight=FontWeight.Bold)
+                if (retirement) {
+                    Row(verticalAlignment=Alignment.CenterVertically) {
+                        Label(ctx.getString(R.string.tax_owner),13,p.text,Modifier.weight(1f))
+                        HelpIcon("taxOwner",R.string.tax_owner,R.string.help_owner)
+                    }
+                    ChoiceRow(listOf(R.string.tax_self,R.string.tax_spouse,R.string.tax_separate),taxpayer.ordinal) {
+                        if (taxpayer.ordinal != it) {
+                            selectTaxpayer(Taxpayer.entries[it])
+                            dirty=true
+                        }
+                    }
+                    if (linked.isNotEmpty()) Label(ctx.getString(R.string.shared_accounts,linked.joinToString { it.title(ctx) }),
+                        12,p.secondary,lines=5)
+                }
                 if (!type.taxFree) {
                     Label(ctx.getString(R.string.tax_filing,year),12,p.secondary)
                     ChoiceRow(listOf(R.string.tax_single,R.string.tax_joint),if (joint) 1 else 0) { joint=it==1; dirty=true }
@@ -249,6 +299,7 @@ internal fun AccountEditor(store: MarketStore, book: AccountBook, creating: Bool
                     ResidentBreakdown(draft, preview, year)
                     Rule()
                     TaxPair(R.string.tax_estimate,preview.total)
+                    preview.combined?.let { CombinedBreakdown(it,year) }
                     if (ira && preview.withdrawal < requireNotNull(draft.withdrawal)) Label(ctx.getString(R.string.tax_cap),12,p.secondary,lines=3)
                 }
             }
@@ -260,6 +311,12 @@ internal fun AccountEditor(store: MarketStore, book: AccountBook, creating: Bool
             }
         },
         dismissButton = { TextButton(onClick=::dismiss) { Text(ctx.getString(R.string.action_cancel)) } })
+    if (confirmShared) AlertDialog(onDismissRequest={ confirmShared=false },properties=secure,
+        title={ Text(ctx.getString(R.string.shared_confirm)) },
+        text={ Text(ctx.getString(R.string.shared_warning,linked.joinToString { it.title(ctx) }),
+            Modifier.verticalScroll(rememberScrollState())) },
+        confirmButton={ TextButton(onClick=::save,modifier=Modifier.testTag("saveShared")) { Text(ctx.getString(R.string.account_save)) } },
+        dismissButton={ TextButton(onClick={ confirmShared=false }) { Text(ctx.getString(R.string.action_cancel)) } })
     if (confirm) AlertDialog(onDismissRequest={ confirm=false },properties=secure,
         title={ Text(ctx.getString(R.string.account_discard)) },
         confirmButton={ TextButton(onClick=close) { Text(ctx.getString(R.string.lot_discard_confirm)) } },
@@ -344,4 +401,21 @@ internal fun ResidentBreakdown(account: InvestmentAccount, estimate: TaxEstimate
     TaxPair(R.string.tax_state,estimate.stateTax)
     if (account.residence == Residence.NewYorkCity) TaxPair(R.string.tax_city,estimate.cityTax)
     if (year == 2027) Label(LocalContext.current.getString(R.string.state_projection),12,LocalPalette.current.secondary,lines=4)
+}
+
+@Composable
+internal fun CombinedBreakdown(summary: CombinedTax, year: Int) {
+    val ctx = LocalContext.current
+    val p = LocalPalette.current
+    Rule()
+    Label(ctx.getString(R.string.combined_title,year,summary.accounts),14,p.text,
+        Modifier.testTag("combinedTax"),weight=FontWeight.SemiBold,lines=2)
+    TaxPair(R.string.combined_withdrawal,summary.withdrawal)
+    TaxPair(R.string.combined_tax,summary.total)
+    summary.limit?.let { limit ->
+        TaxPair(R.string.combined_limit,limit)
+        TaxPair(R.string.combined_used,summary.used)
+        TaxPair(R.string.combined_left,(limit-summary.used).coerceAtLeast(0.0))
+    }
+    if (summary.partial) Label(ctx.getString(R.string.combined_partial),12,p.secondary,lines=5)
 }

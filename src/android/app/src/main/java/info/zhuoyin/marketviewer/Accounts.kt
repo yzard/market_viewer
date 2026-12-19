@@ -16,8 +16,12 @@ enum class AccountType { Taxable, IRA, Roth, Traditional401k, Roth401k;
     val preTaxRetirement get() = this == IRA || this == Traditional401k
 }
 
+enum class Taxpayer { Self, Spouse, Separate }
+
 @Serializable
 data class PensionSettings(
+    val taxpayer: Taxpayer = Taxpayer.Self,
+    val externalYear: Int? = null,
     val prior: Double = 0.0,
     val periodic: Boolean = false,
     val njBasis: Double = 0.0,
@@ -42,6 +46,24 @@ data class InvestmentAccount(
     val fiveYearsMet: Boolean = false,
     val pension: PensionSettings = PensionSettings(),
 ) {
+    internal fun sameTaxpayer(other: InvestmentAccount) =
+        type.preTaxRetirement && other.type.preTaxRetirement &&
+            (id == other.id || pension.taxpayer != Taxpayer.Separate && pension.taxpayer == other.pension.taxpayer)
+
+    internal fun withTaxInputs(source: InvestmentAccount) = copy(
+        joint=source.joint, taxableIncome=source.taxableIncome, residence=source.residence,
+        residentIncome=source.residentIncome, pension=pension.copy(
+            prior=source.pension.prior, externalYear=source.pension.externalYear,
+            njEligible=source.pension.njEligible, njOther=source.pension.njOther))
+
+    internal fun sameTaxInputs(source: InvestmentAccount): Boolean =
+        copy(pension=pension.copy(externalYear=source.pension.externalYear)) == withTaxInputs(source)
+
+    internal fun forYear(year: Int): InvestmentAccount {
+        if (pension.externalYear == null || pension.externalYear == year) return this
+        return copy(pension=pension.copy(prior=0.0, njOther=0.0, externalYear=year))
+    }
+
     val configured get() = when (type) {
         AccountType.Taxable -> agi != null
         AccountType.IRA, AccountType.Traditional401k -> age != null && withdrawal != null && taxableIncome != null
@@ -63,6 +85,8 @@ data class AccountBook(
         val index = entries.indexOfFirst { it.id == account.id }
         if (index >= 0 && entries[index].type != account.type) return null
         val next = if (index < 0) entries + account else entries.toMutableList().apply { set(index, account) }
-        return AccountBook(account.id, next)
+        return AccountBook(account.id, next.map {
+            if (account.sameTaxpayer(it)) it.withTaxInputs(account) else it
+        })
     }
 }

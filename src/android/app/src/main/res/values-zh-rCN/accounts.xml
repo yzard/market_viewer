@@ -20,7 +20,7 @@
     <string name="tax_agi">卖出前预计 AGI（美元）</string>
     <string name="tax_age">提款时年龄</string>
     <string name="tax_amount">计划提款（美元）</string>
-    <string name="tax_income">提款前应税收入（美元）</string>
+    <string name="tax_income">关联账户提款前应税收入（美元）</string>
     <string name="tax_exception">适用提前提款例外</string>
     <string name="tax_estimate">预计总税额</string>
     <string name="tax_sale">预计卖出税</string>
@@ -72,7 +72,7 @@
     <string name="help_agi">填写本次卖出前的预计全年联邦调整后总收入（AGI），单位为美元，尚未减去标准扣除额。夫妻合报请填双方合计金额。不要重复计入本页持仓的盈利。</string>
     <string name="help_age">填写预计提款时的年龄。59 岁半填 59.5。一般从这个年龄起免征联邦 10% 提前提款附加税。退休时间可自行安排，能否提款还取决于计划条款。</string>
     <string name="help_amount">填写今年计划从该账户提取的税前美元总额。估算以本账户有报价的美元持仓市值为上限。</string>
-    <string name="help_income">填写扣除后、本次提款前的全年应税收入（美元）。夫妻合报填写双方合计。没有应税收入请填 0。</string>
+    <string name="help_income">填写扣除后、所有关联账户提款前的全年应税收入。夫妻合报填双方合计，没有则填零。</string>
     <string name="help_exception">仅在全部提款均符合例外时勾选。适用 55 岁规则通常要求在年满 55 岁的日历年或之后离职，并从该雇主的合格计划提款。仅免除 10% 附加税，转入 IRA 后不适用此规则。</string>
     <string name="help_ira_exception">仅在整笔 IRA 提款符合 IRS 提前提款附加税例外时勾选。IRA 不适用 55 岁离职规则。</string>
     <string name="age_standard">59½ 岁 · 常规</string>
@@ -85,13 +85,13 @@
     <string name="state_income">州收入（选填）</string>
     <string name="help_state_income">留空沿用联邦 AGI。可填写本次卖出前的纽约州或加州调整后总收入，或新泽西州总收入。单位为美元，未减扣除额及免税额。切换居住地后此项会清空。</string>
     <string name="pension_income">提款前州收入（美元）</string>
-    <string name="help_pension_income">填提款前、标准扣除前的州收入。纽约填已减去此前免税额的州 AGI，新泽西填第 27 行免税前总收入，加州填州 AGI。留空时用联邦应税收入加基本标准扣除额估算，联邦应税收入为零时按零估算。接近收入门槛时请填实际金额。</string>
+    <string name="help_pension_income">填所有关联账户提款前、标准扣除前的州收入。纽约填已减去此前免税额的州 AGI，新泽西填第 27 行免税前总收入，加州填州 AGI。留空时用联邦应税收入加基本标准扣除额估算，联邦应税收入为零时按零估算。接近收入门槛时请填实际金额。</string>
     <string name="ny_periodic">符合条件的 401(k) 定期提款</string>
     <string name="help_ny_periodic">仅当年满 59½ 岁后定期领取、且款项来自退休前供款时勾选。一次性领取请勿勾选。免税额同时降低纽约州和纽约市的应税收入。</string>
-    <string name="ny_prior">纽约本年已用免税额（美元）</string>
-    <string name="help_ny_prior">填本人今年在各养老金及 IRA 已用的免税额，最多 20,000 美元。夫妻额度独立。假设供款来自退休前，满 59½ 岁后符合条件的 IRA 一次性提款也可享受。留空按零计算。</string>
-    <string name="nj_prior">新泽西其他合格退休收入（美元）</string>
-    <string name="help_nj_prior">填提款前收入中符合条件的其他应税养老金和 IRA 提款，按免税前金额填写。合报时计入符合条件的配偶。全年总收入不超过 10 万美元时，单身最多免 7.5 万、合报最多免 10 万。超过 10 万按比例减免，超过 15 万取消，可能减少已享额度。</string>
+    <string name="ny_prior">纽约外部已用免税额（美元）</string>
+    <string name="help_ny_prior">仅填本人本年在应用外已用的免税额，不要重复计入关联账户。满 59½ 岁后，符合条件的 IRA 提款和 401(k) 定期提款每人每年共用 2 万美元。没有则填零。</string>
+    <string name="nj_prior">新泽西外部合格养老金（美元）</string>
+    <string name="help_nj_prior">不计入应用内关联账户。填提款前收入中符合条件的其他应税养老金和 IRA 提款，按免税前金额填写。合报时计入符合条件的配偶。全年总收入不超过 10 万美元时，单身最多免 7.5 万、合报最多免 10 万。超过 10 万按比例减免，超过 15 万取消，可能减少已享额度。</string>
     <string name="nj_eligible">年底符合新泽西退休免税条件</string>
     <string name="help_nj_eligible">若在 12 月 31 日前或当天满 62 岁，或符合社保规定的失明或残障条件，请勾选。其他收入使用剩余额度仍需年满 62 岁。</string>
     <string name="nj_basis">本次已缴新泽西税的本金（美元）</string>
@@ -103,4 +103,20 @@
     <string name="invalid_local">请核对州税金额。纽约已用额度最多 2 万美元。新泽西已税本金不得超过提款额，其他收入合计不得超过州收入。</string>
     <string name="exclusion_change">退休收入免税额变化</string>
     <string name="help_roth_ira">支持地区的 Roth IRA 合格提款免联邦、州和纽约市所得税。通常需满 59½ 岁，且从首次向任一 Roth IRA 供款的纳税年度起已满五个纳税年度。提前取出普通供款、转换资金与收益的规则不同。本页仅估算合格提款。</string>
+    <string name="tax_owner">纳税人</string>
+    <string name="tax_self">本人</string>
+    <string name="tax_spouse">配偶</string>
+    <string name="tax_separate">单独计算</string>
+    <string name="help_owner">同一人的传统 IRA 和 401(k) 共用申报身份、所有计划提款前的收入、居住地及外部免税信息。提款金额和年龄按账户填写。即使夫妻合报，配偶也单独估算。「单独计算」只计算本账户。</string>
+    <string name="shared_accounts">共同估税账户包括 %1$s</string>
+    <string name="shared_conflict">退休账户税务设置不一致。请在账户设置核对纳税人并保存统一的税务资料。外部已用额度请剔除应用内提款。</string>
+    <string name="shared_confirm">更新共同估税设置？</string>
+    <string name="shared_warning">申报身份、提款前收入、居住地和外部免税信息也会同步到 %1$s。请确认外部金额不包含应用内已记录的提款。</string>
+    <string name="combined_title">%1$d 年 · %2$d 个退休账户合计</string>
+    <string name="combined_withdrawal">合计提款</string>
+    <string name="combined_tax">合计税额</string>
+    <string name="combined_limit">年度免税上限</string>
+    <string name="combined_used">预计已用（含外部）</string>
+    <string name="combined_left">当前收入下剩余额度</string>
+    <string name="combined_partial">部分账户或持仓缺少税务资料或美元报价。仅汇总资料完整且有报价的提款。</string>
 </resources>

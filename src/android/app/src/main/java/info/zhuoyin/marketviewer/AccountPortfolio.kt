@@ -37,19 +37,24 @@ internal fun AccountPortfolio(app: MarketApplication, state: MarketState, pane: 
     if (!hidden && visibleId != state.accounts.selected) visibleId = state.accounts.selected
     val tabs = state.accounts
     val clock = displayClock()
-    val lotsBySymbol = remember(state.lots) {
-        state.lots.groupBy(Lot::symbol)
+    val rowsByAccount = remember(state.allLots,state.tickers,state.snapshot,state.yearEnds,tabs,clock.millis()/60000) {
+        val included = tabs.entries.filter { it.type.preTaxRetirement || it.id == tabs.selected }.map { it.id }.toSet()
+        val tickers = state.portfolioTickers()
+        state.allLots.filter { it.accountId in included }.groupBy(Lot::accountId).mapValues { (_,lots) ->
+            val groups = lots.groupBy(Lot::symbol)
+            tickers.mapNotNull { ticker ->
+                val group = groups[ticker.symbol] ?: return@mapNotNull null
+                val quote = state.snapshot.quotes[ticker.symbol]
+                val info = quote?.venue ?: VenueInfo()
+                val market = marketSchedule(ticker, info, clock)
+                val date = market?.tradeDate ?: resolveVenue(ticker, info).tradeDate(clock.instant())
+                holding(ticker, group, quote, market, date, state.yearEnds[ticker.symbol])
+            }
+        }
     }
-    val rows = if (lotsBySymbol.isEmpty()) emptyList() else state.portfolioTickers().mapNotNull { ticker ->
-        val group = lotsBySymbol[ticker.symbol]?.takeIf { it.isNotEmpty() } ?: return@mapNotNull null
-        val quote = state.snapshot.quotes[ticker.symbol]
-        val info = quote?.venue ?: VenueInfo()
-        val market = marketSchedule(ticker, info, clock)
-        val date = market?.tradeDate ?: resolveVenue(ticker, info).tradeDate(clock.instant())
-        holding(ticker, group, quote, market, date, state.yearEnds[ticker.symbol])
-    }
-    val year = rows.firstOrNull { it.currency == "USD" }?.date?.year ?: java.time.LocalDate.now(clock.withZone(eastern)).year
-    val estimate = remember(tabs.active,rows,year) { estimateTax(tabs.active,rows,year) }
+    val rows = rowsByAccount[tabs.selected].orEmpty()
+    val year = java.time.LocalDate.now(clock.withZone(eastern)).year
+    val estimate = remember(tabs,rowsByAccount,year) { tabs.portfolioTax(rowsByAccount,year) }
     val scope = rememberCoroutineScope()
     val ctx = LocalContext.current
     val p = LocalPalette.current
@@ -109,9 +114,9 @@ internal fun AccountPortfolio(app: MarketApplication, state: MarketState, pane: 
     }
     // Creating an account changes the active ID. Keep this draft out of per-account saved state.
     if (!hidden && creating) {
-        AccountEditor(app.store,tabs,true,rows,year) { creating=false }
+        AccountEditor(app.store,tabs,true,rowsByAccount,year) { creating=false }
     }
-    if (editingLots) HoldingsEditor(app,state,rows,year,estimate) { editingLots=false }
+    if (editingLots) HoldingsEditor(app,state,rowsByAccount,year,estimate) { editingLots=false }
 }
 
 @Composable

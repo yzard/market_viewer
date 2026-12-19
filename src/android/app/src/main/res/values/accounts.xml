@@ -20,7 +20,7 @@
     <string name="tax_agi">Expected AGI before sale (USD)</string>
     <string name="tax_age">Age at withdrawal</string>
     <string name="tax_amount">Planned withdrawal (USD)</string>
-    <string name="tax_income">Taxable income before withdrawal (USD)</string>
+    <string name="tax_income">Income before linked withdrawals (USD)</string>
     <string name="tax_exception">Early withdrawal exception applies</string>
     <string name="tax_estimate">Estimated total tax</string>
     <string name="tax_sale">Estimated tax on sale</string>
@@ -72,7 +72,7 @@
     <string name="help_agi">Enter estimated annual federal adjusted gross income in USD before this sale and before the standard deduction. Include income for both spouses if filing jointly. Do not add gains from the lots shown here.</string>
     <string name="help_age">Enter your age when you plan to take the money out. Use 59.5 for 59½. This is the general threshold for avoiding the federal 10 percent additional tax, not a mandatory retirement age. Check your plan for withdrawal eligibility.</string>
     <string name="help_amount">Enter the gross pre-tax distribution planned for this year in USD. The estimate caps it at the priced USD holdings in this account.</string>
-    <string name="help_income">Enter annual taxable income after deductions, before this withdrawal. Use combined taxable income for a joint return. Enter 0 if none.</string>
+    <string name="help_income">Enter annual taxable income after deductions before all linked withdrawals. Include both spouses when filing jointly. Enter zero if none.</string>
     <string name="help_exception">Check only if the entire amount qualifies. For the age-55 exception, you must separate from service in or after the calendar year you turn 55 and withdraw from that employer’s eligible plan. This removes the 10 percent additional tax only. It does not apply to IRA rollovers.</string>
     <string name="help_ira_exception">Check only if all of this IRA withdrawal qualifies for an IRS exception to the 10 percent additional tax. The age-55 separation rule does not apply to IRAs.</string>
     <string name="age_standard">59½ · Standard</string>
@@ -85,13 +85,13 @@
     <string name="state_income">State income (optional)</string>
     <string name="help_state_income">Leave blank to use federal AGI. For a closer estimate enter pre-sale NY or California adjusted gross income, or NJ gross income, in USD before deductions and exemptions. Changing residence clears this override.</string>
     <string name="pension_income">State income before withdrawal (USD)</string>
-    <string name="help_pension_income">Enter state income before this withdrawal and before the standard deduction. For NY, use NY AGI after prior exclusions. For NJ, use total income on line 27 before exclusions. For CA, use state AGI. Blank estimates income from federal taxable income plus the basic standard deduction, or zero for zero taxable income. Enter an actual amount near income limits.</string>
+    <string name="help_pension_income">Enter state income before all linked withdrawals and before the standard deduction. For NY, use NY AGI after prior exclusions. For NJ, use total income on line 27 before exclusions. For CA, use state AGI. Blank estimates income from federal taxable income plus the basic standard deduction, or zero for zero taxable income. Enter an actual amount near income limits.</string>
     <string name="ny_periodic">Qualifying periodic 401(k) payments</string>
     <string name="help_ny_periodic">Check for qualifying periodic payments received at age 59½ or later from contributions made before retirement. Leave off for a lump sum. The exclusion reduces NY state and NYC taxable income.</string>
-    <string name="ny_prior">NY exclusion already used (USD)</string>
-    <string name="help_ny_prior">Enter your own exclusion already used this year across all eligible pensions and IRAs, from 0 to 20,000. Spouses have separate limits. Eligible IRA lump sums also qualify from age 59½. Assumes pre-retirement contributions. Blank means zero.</string>
-    <string name="nj_prior">Other eligible NJ pensions (USD)</string>
-    <string name="help_nj_prior">Enter other eligible taxable pensions and IRA withdrawals included in pre-withdrawal income, before exclusions. Include an eligible spouse when filing jointly. Annual total income up to $100,000 allows up to $75,000 single or $100,000 joint. Partial relief ends above $150,000. Crossing a threshold can reduce a prior exclusion.</string>
+    <string name="ny_prior">NY exclusion used outside this app (USD)</string>
+    <string name="help_ny_prior">Only enter this person’s exclusion already used outside the app this year. Do not count linked accounts. From age 59½, eligible IRA withdrawals and qualifying periodic 401(k) payments share $20,000 per person. Enter zero if none.</string>
+    <string name="nj_prior">NJ eligible pensions outside this app (USD)</string>
+    <string name="help_nj_prior">Exclude all linked accounts. Enter other eligible taxable pensions and IRA withdrawals included in pre-withdrawal income, before exclusions. Include an eligible spouse when filing jointly. Annual total income up to $100,000 allows up to $75,000 single or $100,000 joint. Partial relief ends above $150,000. Crossing a threshold can reduce a prior exclusion.</string>
     <string name="nj_eligible">NJ eligibility by year-end</string>
     <string name="help_nj_eligible">Check if you will be 62 by December 31 or qualify as blind or disabled under Social Security rules. Unused exclusion for other income requires age 62.</string>
     <string name="nj_basis">NJ already-taxed principal (USD)</string>
@@ -103,4 +103,20 @@
     <string name="invalid_local">Check state amounts. NY prior exclusion cannot exceed $20,000. NJ principal cannot exceed the withdrawal and other income must fit within state income.</string>
     <string name="exclusion_change">Change in retirement exclusion</string>
     <string name="help_roth_ira">A qualified Roth IRA withdrawal is free of federal, state and NYC income tax in supported locations. Generally you must be 59½ and five tax years must have passed since your first Roth IRA contribution year. Regular contributions, conversions and earnings follow different early withdrawal rules. Only qualified withdrawals are modeled.</string>
+    <string name="tax_owner">Taxpayer</string>
+    <string name="tax_self">Me</string>
+    <string name="tax_spouse">Spouse</string>
+    <string name="tax_separate">Separate</string>
+    <string name="help_owner">Traditional IRAs and 401(k)s for the same person share filing status, income before all planned withdrawals, residence and external exclusions. Enter each withdrawal and its age separately. Spouse uses a separate estimate even if filing jointly. Separate isolates just this account.</string>
+    <string name="shared_accounts">Shared tax settings with %1$s</string>
+    <string name="shared_conflict">Retirement accounts have different tax settings. In Account settings, check the taxpayer and save one set of shared inputs. Remove withdrawals already counted in the app from external amounts.</string>
+    <string name="shared_confirm">Update shared tax settings?</string>
+    <string name="shared_warning">Filing status, pre-withdrawal income, residence and external amounts will also change for %1$s. Check that external amounts exclude plans already in this app.</string>
+    <string name="combined_title">%1$d · Retirement accounts (%2$d)</string>
+    <string name="combined_withdrawal">Combined withdrawals</string>
+    <string name="combined_tax">Combined tax</string>
+    <string name="combined_limit">Annual exclusion ceiling</string>
+    <string name="combined_used">Used including external amounts</string>
+    <string name="combined_left">Unused ceiling at this income</string>
+    <string name="combined_partial">Some accounts or holdings lack tax inputs or USD quotes. Totals cover priced, configured withdrawals only.</string>
 </resources>

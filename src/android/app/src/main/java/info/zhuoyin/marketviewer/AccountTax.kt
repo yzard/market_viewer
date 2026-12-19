@@ -53,6 +53,7 @@ internal data class TaxEstimate(
     val stateTax: Double,
     val cityTax: Double,
     val exclusionChange: Double,
+    val combined: CombinedTax?,
 ) {
     val total get() = ordinaryTax + capitalTax + additionalTax + stateTax + cityTax
     fun forLots(lots: List<Lot>): TaxShare? {
@@ -84,26 +85,11 @@ internal fun estimateTax(account: InvestmentAccount, rows: List<Holding>, year: 
     val lots = eligible.flatMap { it.lots }
     if (lots.any { it.accountId != account.id }) return null
     if (account.type.taxFree) {
-        return TaxEstimate(lots.associate { it.id to TaxShare(0.0,0.0,0.0,0.0,0.0,0.0) },0.0,0.0,0.0,0.0,0.0,0.0,0.0)
+        return TaxEstimate(lots.associate { it.id to TaxShare(0.0,0.0,0.0,0.0,0.0,0.0) },0.0,0.0,0.0,0.0,0.0,0.0,0.0,null)
     }
     val schedule = schedules[year to account.joint] ?: return null
     if (account.type.preTaxRetirement) {
-        val values = eligible.flatMap { row ->
-            row.lots.map { it.id to it.shares * requireNotNull(row.mark.mark) }
-        }.toMap()
-        val amount = min(requireNotNull(account.withdrawal), values.values.sum().cents())
-        val base = requireNotNull(account.taxableIncome)
-        val incomeTax = (schedule.ordinary(base + amount) - schedule.ordinary(base)).cents()
-        val extra = if (requireNotNull(account.age) < 59.5 && !account.earlyException) (amount * .10).cents() else 0.0
-        val local = pensionTax(account, amount, year, schedule.deduction)
-        val state = allocate(local.state, values)
-        val city = allocate(local.city, values)
-        val withdrawn = allocate(amount, values)
-        val taxes = allocate(incomeTax + extra, values)
-        return TaxEstimate(values.keys.associateWith {
-            TaxShare(0.0,0.0,withdrawn[it] ?: 0.0,taxes[it] ?: 0.0,
-                state[it] ?: 0.0, city[it] ?: 0.0)
-        }, incomeTax, 0.0, extra, amount, local.state, local.city, local.exclusionChange)
+        return retirementTax(account, listOf(account), mapOf(account.id to rows), year)
     }
     val short = mutableMapOf<String, Double>()
     val long = mutableMapOf<String, Double>()
@@ -132,5 +118,88 @@ internal fun estimateTax(account: InvestmentAccount, rows: List<Holding>, year: 
         val id = lot.id
         id to TaxShare(stTax[id] ?: 0.0, ltTax[id] ?: 0.0, 0.0, 0.0, state[id] ?: 0.0, city[id] ?: 0.0)
     }
-    return TaxEstimate(shares, incomeTax, capitalTax, 0.0, 0.0, local.state, local.city, 0.0)
+    return TaxEstimate(shares, incomeTax, capitalTax, 0.0, 0.0, local.state, local.city, 0.0, null)
+}
+
+internal data class CombinedTax(
+    val accounts: Int, val withdrawal: Double, val total: Double,
+    val limit: Double?, val used: Double, val partial: Boolean,
+)
+
+internal fun AccountBook.taxConflict(year: Int): Boolean {
+    val plan = active.forYear(year)
+    return entries.any { entry ->
+        if (!plan.sameTaxpayer(entry) || entry.id == plan.id || !entry.configured) return@any false
+        // Build 12 stored prior withdrawals without distinguishing linked and external plans.
+        fun legacyAmount(settings: PensionSettings) = settings.externalYear == null &&
+            (settings.prior > 0.0 || settings.njOther > 0.0)
+        legacyAmount(plan.pension) || legacyAmount(entry.pension) || !entry.forYear(year).sameTaxInputs(plan)
+    }
+}
+
+internal fun AccountBook.portfolioTax(rows: Map<String,List<Holding>>, year: Int): TaxEstimate? {
+    if (!active.type.preTaxRetirement) return estimateTax(active,rows[selected].orEmpty(),year)
+    if (!active.configured || taxConflict(year)) return null
+    return retirementTax(active.forYear(year), entries.filter(active::sameTaxpayer), rows, year)
+}
+
+private data class Distribution(val account: InvestmentAccount, val values: Map<String,Double>, val amount: Double) {
+    val nyQualifies get() = requireNotNull(account.age) >= 59.5 &&
+        (account.type == AccountType.IRA || account.pension.periodic)
+    val early get() = requireNotNull(account.age) < 59.5
+    val federalExtra get() = if (early && !account.earlyException) (amount * .10).cents() else 0.0
+    val stateExtra get() = if (account.residence == Residence.California && early && !account.pension.caException)
+        (amount * .025).cents() else 0.0
+    val basis get() = minOf(amount, account.pension.njBasis)
+}
+
+private fun retirementTax(active: InvestmentAccount, plans: List<InvestmentAccount>,
+                          rows: Map<String,List<Holding>>, year: Int): TaxEstimate? {
+    val schedule = schedules[year to active.joint] ?: return null
+    var partial = false
+    val payouts = plans.sortedBy { it.id }.mapNotNull { plan ->
+        val holdings = rows[plan.id].orEmpty()
+        val eligible = holdings.filter { it.currency == "USD" && it.mark.mark != null }
+        if (eligible.size != holdings.size || !plan.configured && holdings.isNotEmpty() ||
+            holdings.isEmpty() && (plan.withdrawal ?: 0.0) > 0.0) partial = true
+        if (!plan.configured || eligible.isEmpty()) return@mapNotNull null
+        val values = buildMap {
+            for (row in eligible) for (lot in row.lots) {
+                if (lot.accountId != plan.id) return null
+                put(lot.id, lot.shares * requireNotNull(row.mark.mark))
+            }
+        }
+        Distribution(plan,values,min(requireNotNull(plan.withdrawal),values.values.sum().cents()))
+    }.associateBy { it.account.id }
+    val id = active.id
+    val payout = payouts[id] ?: return null
+    val amounts = payouts.mapValues { it.value.amount }
+    val amount = amounts.values.sum().cents()
+    val base = requireNotNull(active.taxableIncome)
+    val ordinary = (schedule.ordinary(base + amount) - schedule.ordinary(base)).cents()
+    val nyAmounts = payouts.filterValues { it.nyQualifies }.mapValues { it.value.amount }
+    val njAmounts = payouts.mapValues { it.value.amount - it.value.basis }
+    val latestAge = payouts.values.maxOf { requireNotNull(it.account.age) }
+    val local = pensionTax(active.copy(age=latestAge), amount, year, schedule.deduction,
+        nyAmounts.values.sum().cents(), payouts.values.sumOf { it.basis }.cents())
+    val ny = active.residence == Residence.NewYork || active.residence == Residence.NewYorkCity
+    val exclusion = allocate(local.exclusionChange, if (ny) nyAmounts else njAmounts)
+    val weights = when {
+        ny -> amounts.mapValues { (key, gross) -> (gross - (exclusion[key] ?: 0.0)).coerceAtLeast(0.0) }
+        active.residence == Residence.NewJersey -> njAmounts
+        else -> amounts
+    }
+    val federal = allocate(ordinary, amounts)[id] ?: 0.0
+    val state = (allocate(local.state, weights)[id] ?: 0.0) + payout.stateExtra
+    // NYC credits can change even if all local income is excluded.
+    val city = allocate(local.city, if (weights.values.sum() > 0.0) weights else amounts)[id] ?: 0.0
+    val total = ordinary + local.state + local.city + payouts.values.sumOf { it.federalExtra + it.stateExtra }
+    val combined = CombinedTax(payouts.size, amount, total.cents(), local.limit, local.used, partial)
+    val withdrawn = allocate(payout.amount, payout.values)
+    val taxes = allocate(federal + payout.federalExtra, payout.values)
+    val states = allocate(state, payout.values)
+    val cities = allocate(city, payout.values)
+    return TaxEstimate(payout.values.keys.associateWith {
+        TaxShare(0.0,0.0,withdrawn[it] ?: 0.0,taxes[it] ?: 0.0,states[it] ?: 0.0,cities[it] ?: 0.0)
+    }, federal, 0.0, payout.federalExtra, payout.amount, state, city, exclusion[id] ?: 0.0, combined)
 }

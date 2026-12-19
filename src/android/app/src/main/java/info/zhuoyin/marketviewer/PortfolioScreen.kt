@@ -141,7 +141,9 @@ internal fun PortfolioScreen(app: MarketApplication, state: MarketState, pane: B
                             GainTiles(total.today,total.ytd,total.open,"USD",state.settings.invert,busy && total.value == null,awaiting.isNotEmpty())
                         }
                         if (hidden) return@item
-                        TaxSummary(account,estimate,year,total.open?.amount)
+                        if (state.accounts.taxConflict(year)) {
+                            Label(ctx.getString(R.string.shared_conflict),13,p.secondary,lines=5)
+                        } else TaxSummary(account,estimate,year,total.open?.amount)
                         val date = rows.first().date
                         val locale = LocalAppLocale.current
                         val yearEnd = generateSequence(date.withDayOfYear(1).minusDays(1)) { it.minusDays(1) }
@@ -206,6 +208,7 @@ internal fun PortfolioScreen(app: MarketApplication, state: MarketState, pane: B
                         ResidentBreakdown(account, estimate, year)
                         Label(ctx.getString(R.string.tax_total)+" "+money(estimate.total,"USD"),
                             15,p.text,weight=FontWeight.Bold)
+                        estimate.combined?.let { CombinedBreakdown(it,year) }
                         Label(ctx.getString(if(ira) R.string.tax_ira_note else R.string.tax_note),12,p.secondary,lines=5)
                         if (rows.any { it.currency!="USD" || it.mark.value==null }) Label(ctx.getString(R.string.tax_partial),12,p.secondary)
                     }
@@ -251,7 +254,7 @@ internal fun PortfolioScreen(app: MarketApplication, state: MarketState, pane: B
 }
 
 @Composable
-internal fun HoldingsEditor(app: MarketApplication, state: MarketState, rows: List<Holding>, year: Int, estimate: TaxEstimate?, close: () -> Unit) {
+internal fun HoldingsEditor(app: MarketApplication, state: MarketState, rowsByAccount: Map<String,List<Holding>>, year: Int, estimate: TaxEstimate?, close: () -> Unit) {
     val ctx = LocalContext.current
     val p = LocalPalette.current
     val hidden = LocalPositionsHidden.current
@@ -293,7 +296,7 @@ internal fun HoldingsEditor(app: MarketApplication, state: MarketState, rows: Li
         )
     }
     if (!hidden && accountSheet) {
-        AccountEditor(app.store,state.accounts,false,rows,year) { accountSheet=false }
+        AccountEditor(app.store,state.accounts,false,rowsByAccount,year) { accountSheet=false }
     }
     if (showDiscardDialog) {
         AlertDialog(

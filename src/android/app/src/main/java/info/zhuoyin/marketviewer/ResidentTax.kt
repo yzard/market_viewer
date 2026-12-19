@@ -3,7 +3,8 @@ package info.zhuoyin.marketviewer
 import kotlin.math.ceil
 import kotlin.math.round
 
-internal data class ResidentTax(val state: Double, val city: Double, val exclusionChange: Double = 0.0)
+internal data class ResidentTax(val state: Double, val city: Double, val exclusionChange: Double = 0.0,
+    val limit: Double? = null, val used: Double = 0.0)
 
 // Full-year resident estimates. Use the same filing status and pre-sale income on both sides.
 internal fun residentTax(account: InvestmentAccount, gain: Double, year: Int): ResidentTax {
@@ -11,7 +12,8 @@ internal fun residentTax(account: InvestmentAccount, gain: Double, year: Int): R
 }
 
 // Compare annual tax before and after a withdrawal. The federal amount can differ from local income.
-internal fun pensionTax(account: InvestmentAccount, amount: Double, year: Int, deduction: Int): ResidentTax {
+internal fun pensionTax(account: InvestmentAccount, amount: Double, year: Int, deduction: Int,
+                        nyEligible: Double, njBasis: Double): ResidentTax {
     val taxable = requireNotNull(account.taxableIncome)
     val federal = if (taxable == 0.0) 0.0 else taxable + deduction
     val age = requireNotNull(account.age)
@@ -19,33 +21,34 @@ internal fun pensionTax(account: InvestmentAccount, amount: Double, year: Int, d
     val joint = account.joint
     val before = account.residentIncome ?: federal
     if (account.residence == Residence.NewJersey) {
-        val basis = minOf(amount, settings.njBasis)
+        val basis = njBasis
         val after = before + amount - basis
         val prior = minOf(before, settings.prior)
         val senior = age >= 65
-        fun exclusion(total: Double, pension: Double): Double {
+        fun limit(total: Double): Double {
             if (age < 62 && !settings.njEligible) return 0.0
-            val eligible = minOf(total, pension + settings.njOther)
             return when {
-                total <= 100000 -> minOf(eligible, if (joint) 100000.0 else 75000.0)
-                total <= 125000 -> eligible * if (joint) .50 else .375
-                total <= 150000 -> eligible * if (joint) .25 else .1875
+                total <= 100000 -> if (joint) 100000.0 else 75000.0
+                total <= 125000 -> total * if (joint) .50 else .375
+                total <= 150000 -> total * if (joint) .25 else .1875
                 else -> 0.0
             }
+        }
+        fun exclusion(total: Double, pension: Double): Double {
+            val eligible = minOf(total, pension + settings.njOther)
+            val cap = limit(total)
+            return if (total <= 100000) minOf(eligible, cap) else eligible * (cap / total)
         }
         val old = exclusion(before, prior)
         val updated = exclusion(after, prior + amount - basis)
         val delta = newJersey(after, joint, updated, senior) - newJersey(before, joint, old, senior)
-        return ResidentTax(delta.coerceAtLeast(0.0).cents(), 0.0, (updated - old).cents())
+        return ResidentTax(delta.coerceAtLeast(0.0).cents(), 0.0, (updated - old).cents(),
+            limit(after).cents(), updated.cents())
     }
     val ny = account.residence == Residence.NewYork || account.residence == Residence.NewYorkCity
-    val eligible = ny && age >= 59.5 && (account.type == AccountType.IRA || settings.periodic)
-    val excluded = if (eligible) minOf(amount, (20000.0 - settings.prior).coerceAtLeast(0.0)) else 0.0
+    val excluded = if (ny) minOf(nyEligible, (20000.0 - settings.prior).coerceAtLeast(0.0)).cents() else 0.0
     val result = incrementalTax(account, federal, amount, year, excluded)
-    if (account.residence == Residence.California && age < 59.5 && !settings.caException) {
-        return result.copy(state = (result.state + amount * .025).cents())
-    }
-    return result
+    return if (ny) result.copy(limit=20000.0, used=settings.prior + excluded) else result
 }
 
 private fun incrementalTax(account: InvestmentAccount, federal: Double, amount: Double, year: Int, excluded: Double): ResidentTax {

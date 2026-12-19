@@ -140,6 +140,90 @@ class AccountTest {
         assertEquals(0.0,estimateTax(account.copy(fiveYearsMet=true),rows,2026)!!.total,0.0)
     }
 
+    @Test fun combinedWithdrawalUsesOneExclusionAndOneFederalBracketSchedule() {
+        val plan = InvestmentAccount("plan","Plan",AccountType.Traditional401k,age=61.0,withdrawal=30000.0,
+            taxableIncome=48000.0,residence=Residence.NewYorkCity,residentIncome=170000.0,
+            pension=PensionSettings(periodic=true))
+        val ira = plan.copy(id="ira",name="IRA",type=AccountType.IRA,withdrawal=15000.0)
+        val plans = listOf(plan,ira)
+        val rows = plans.associate { it.id to listOf(row(Lot(it.id,"X",500.0,10.0,"2024-01-01",accountId=it.id))) }
+        val estimates = plans.map { requireNotNull(AccountBook(it.id,plans).portfolioTax(rows,2026)) }
+        assertEquals(20000.0,estimates.sumOf { it.exclusionChange },0.001)
+        assertEquals(9660.0,estimates.sumOf { it.ordinaryTax },0.001)
+        assertEquals(1475.0,estimates.sumOf { it.stateTax },0.001)
+        assertEquals(912.0,estimates.sumOf { it.cityTax },0.001)
+        estimates.forEach { assertEquals(it.total,it.shares.values.sumOf { share -> share.total },0.001) }
+    }
+
+    @Test fun externalAllowanceIsUsedOnceAndOnlyForItsTaxYear() {
+        val plan = InvestmentAccount("a","401k",AccountType.Traditional401k,age=60.0,withdrawal=30000.0,
+            taxableIncome=48000.0,residence=Residence.NewYorkCity,residentIncome=170000.0,
+            pension=PensionSettings(prior=5000.0,externalYear=2026))
+        val ira = plan.copy(id="b",name="IRA",type=AccountType.IRA,withdrawal=15000.0)
+        val book = AccountBook("a",listOf(plan,ira))
+        val rows = book.entries.associate { it.id to listOf(row(Lot(it.id,"X",500.0,20.0,"2022-01-01",accountId=it.id))) }
+        val legacy = book.copy(entries=book.entries.map { it.copy(pension=it.pension.copy(externalYear=null)) })
+        assertTrue(legacy.taxConflict(2026))
+        val first = book.portfolioTax(rows,2026)!!
+        val second = book.copy(selected="b").portfolioTax(rows,2026)!!
+        assertEquals(0.0,first.exclusionChange,0.0)
+        assertEquals(15000.0,second.exclusionChange,0.0)
+        assertEquals(0.0,second.stateTax,0.0)
+        assertEquals(0.0,second.cityTax,0.0)
+        assertEquals(20000.0,second.combined!!.used,0.0)
+        assertEquals(first.total+second.total,first.combined!!.total,0.001)
+        assertEquals(15000.0,book.portfolioTax(rows,2027)!!.combined!!.used,0.0)
+        val periodic = plan.copy(pension=plan.pension.copy(periodic=true))
+        val both = book.save(periodic)!!
+        assertEquals(10000.0,both.portfolioTax(rows,2026)!!.exclusionChange,0.0)
+        assertEquals(5000.0,both.copy(selected="b").portfolioTax(rows,2026)!!.exclusionChange,0.0)
+        assertEquals(both.portfolioTax(rows,2026),both.copy(entries=both.entries.reversed()).portfolioTax(rows,2026))
+        val unpriced = both.portfolioTax(rows - "b",2026)!!
+        assertTrue(unpriced.combined!!.partial)
+        assertEquals(30000.0,unpriced.combined!!.withdrawal,0.0)
+    }
+
+    @Test fun taxInputsSyncOnlyForLinkedAccountsAndConflictsRequireReview() {
+        val plan = InvestmentAccount("a","Plan",AccountType.Traditional401k,age=55.0,withdrawal=3000.0,
+            taxableIncome=48000.0,residence=Residence.California,earlyException=true)
+        val ira = plan.copy(id="b",name="IRA",type=AccountType.IRA,age=61.0,withdrawal=2000.0,
+            taxableIncome=60000.0,earlyException=false)
+        val spouse = ira.copy(id="c",name="Spouse",pension=PensionSettings(taxpayer=Taxpayer.Spouse))
+        val solo = ira.copy(id="d",name="Solo",pension=PensionSettings(taxpayer=Taxpayer.Separate))
+        val book = AccountBook("a",listOf(plan,ira,spouse,solo,taxable))
+        assertTrue(book.taxConflict(2026))
+        val rows = book.entries.associate { it.id to listOf(row(Lot(it.id,"X",100.0,20.0,"2022-01-01",accountId=it.id))) }
+        assertNull(book.portfolioTax(rows,2026))
+        val synced = book.save(plan)!!
+        assertFalse(synced.taxConflict(2026))
+        assertEquals(ira.copy(taxableIncome=48000.0),synced.entries[1])
+        assertEquals(listOf(spouse,solo,taxable),synced.entries.drop(2))
+        val first = synced.portfolioTax(rows,2026)!!
+        assertEquals(2,first.combined!!.accounts)
+        assertEquals(0.0,first.additionalTax,0.0)
+        assertEquals(5000.0,first.combined!!.withdrawal,0.0)
+        val second = synced.copy(selected="b").portfolioTax(rows,2026)!!
+        val exempt = synced.save(plan.copy(pension=plan.pension.copy(caException=true)))!!
+        assertEquals(75.0,first.stateTax-exempt.portfolioTax(rows,2026)!!.stateTax,0.001)
+        assertEquals(second.stateTax,exempt.copy(selected="b").portfolioTax(rows,2026)!!.stateTax,0.001)
+        assertEquals(2000.0,synced.copy(selected="c").portfolioTax(rows,2026)!!.combined!!.withdrawal,0.0)
+    }
+
+    @Test fun njCombinedIncomeCrossesThresholdAndCapsBasisPerPlan() {
+        val plan = InvestmentAccount("a","401k",AccountType.Traditional401k,age=62.0,withdrawal=20000.0,
+            taxableIncome=70000.0,residence=Residence.NewJersey,residentIncome=90000.0)
+        val ira = plan.copy(id="b",name="IRA",type=AccountType.IRA,pension=PensionSettings(njBasis=10000.0))
+        val book = AccountBook("a",listOf(plan,ira))
+        val rows = book.entries.associate { it.id to listOf(row(Lot(it.id,"X",200.0,20.0,"2022-01-01",accountId=it.id))) }
+        val first = book.portfolioTax(rows,2026)!!
+        val second = book.copy(selected="b").portfolioTax(rows,2026)!!
+        assertEquals(11250.0,first.combined!!.used,0.001)
+        assertEquals(7500.0,first.exclusionChange,0.001)
+        assertEquals(3750.0,second.exclusionChange,0.001)
+        assertEquals(first.stateTax,second.stateTax*2,0.011)
+        assertEquals(first.combined!!.total,first.total+second.total,0.001)
+    }
+
     @Test fun nyPensionExclusionIsSharedAnd401kRequiresPeriodicPayments() {
         val account = InvestmentAccount(DEFAULT_ACCOUNT,"Plan",AccountType.Traditional401k,age=60.0,
             withdrawal=30000.0,taxableIncome=150000.0,residence=Residence.NewYorkCity,residentIncome=170000.0)
@@ -164,7 +248,7 @@ class AccountTest {
     @Test fun njExclusionRecalculatesEarlierIncomeWhenCrossingThresholds() {
         val account = InvestmentAccount(DEFAULT_ACCOUNT,"Plan",AccountType.IRA,age=62.0,
             taxableIncome=50000.0,residence=Residence.NewJersey,residentIncome=90000.0)
-        fun local(plan: InvestmentAccount, amount: Double) = pensionTax(plan,amount,2026,16100)
+        fun local(plan: InvestmentAccount, amount: Double) = pensionTax(plan,amount,2026,16100,0.0,minOf(amount,plan.pension.njBasis))
         assertEquals(10000.0,local(account,10000.0).exclusionChange,0.001)
         assertEquals(0.0,local(account.copy(age=61.0),10000.0).exclusionChange,0.001)
         assertEquals(13125.0,local(account,35000.0).exclusionChange,0.001)
@@ -180,8 +264,11 @@ class AccountTest {
     @Test fun californiaEarlyTaxHasAnIndependentException() {
         val plan = InvestmentAccount(DEFAULT_ACCOUNT,"Plan",AccountType.Traditional401k,age=55.0,
             taxableIncome=100000.0,residence=Residence.California,earlyException=true)
-        assertEquals(1180.0,pensionTax(plan,10000.0,2026,16100).state,0.001)
-        assertEquals(930.0,pensionTax(plan.copy(pension=PensionSettings(caException=true)),10000.0,2026,16100).state,0.001)
+        val rows = listOf(row(Lot("a","X",100.0,80.0,"2022-01-01")))
+        fun state(exempt: Boolean) = estimateTax(plan.copy(withdrawal=10000.0,
+            pension=PensionSettings(caException=exempt)),rows,2026)!!.stateTax
+        assertEquals(1180.0,state(false),0.001)
+        assertEquals(930.0,state(true),0.001)
     }
 
     @Test fun iraTaxesDistributionsNotGainsAndHandlesExceptions() {
