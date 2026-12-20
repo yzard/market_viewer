@@ -52,4 +52,4 @@ Screenshots use Yahoo Finance data from December 15, 2026. Holdings are illustra
 
 ## License
 
-[MIT License](LICENSE)
+[MITNC-1.0 License](LICENSE)
