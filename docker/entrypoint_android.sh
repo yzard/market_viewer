@@ -7,6 +7,11 @@ cp -R /workspace/tests /build/work/tests
 cd /build/work/src/android
 gradle=(./gradlew --no-daemon --console=plain --max-workers=4 -PmarketBuildDir=/build/app --project-cache-dir /build/project)
 case "$1" in
+    release)
+        [[ ${GITHUB_RUN_NUMBER:-} =~ ^[1-9][0-9]*$ ]] || { echo "Missing release build number" >&2; exit 2; }
+        "${gradle[@]}" -PciVersionCode="$((10 + GITHUB_RUN_NUMBER))" \
+            :app:testReleaseUnitTest :app:lintRelease :app:assembleRelease
+        ;;
     verify) "${gradle[@]}" :app:assembleDebug :app:assembleDebugAndroidTest :app:testDebugUnitTest :app:lintDebug ;;
     assemble-debug)
         "${gradle[@]}" :app:assembleDebug

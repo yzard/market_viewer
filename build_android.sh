@@ -2,9 +2,9 @@
 set -euo pipefail
 cd "$(dirname "$(realpath "$0")")"
 case "${1:-}" in
-    verify|assemble-debug) target=android-builder; cached=1d33aeb70689a340edeafae8166ec85f29636a4d4d2cc58a8dd19e49803b981d ;;
+    verify|release|assemble-debug) target=android-builder; cached=1d33aeb70689a340edeafae8166ec85f29636a4d4d2cc58a8dd19e49803b981d ;;
     instrumented-test|screenshots|session-screenshots) target=android-emulator; cached=3a4b8ffd2f0f29935127e54792eaffd23164a8f77c76de8ade0ffdee913b4c3d ;;
-    *) echo "Usage: ./build_android.sh {verify|assemble-debug|instrumented-test|screenshots|session-screenshots}" >&2; exit 2 ;;
+    *) echo "Usage: ./build_android.sh {verify|release|assemble-debug|instrumented-test|screenshots|session-screenshots}" >&2; exit 2 ;;
 esac
 [[ $# == 1 ]]
 mkdir -p build/android/{cache,project} dist/android/debug
@@ -40,7 +40,7 @@ elif [[ $1 == screenshots ]]; then
     devices+=(-v "$PWD/docs/screenshots:/screenshots")
 fi
 docker run --rm --name "$container" --init "${devices[@]}" \
-    -u "$(id -u):$(id -g)" -e MARKET_CAPTURE_SUITES -e HOME=/state -e GRADLE_USER_HOME=/cache/gradle \
+    -u "$(id -u):$(id -g)" -e GITHUB_ACTIONS -e GITHUB_RUN_NUMBER -e MARKET_CAPTURE_SUITES -e HOME=/state -e GRADLE_USER_HOME=/cache/gradle \
     -e JAVA_TOOL_OPTIONS=-Duser.home=/state -e ANDROID_USER_HOME=/state/.android \
     -v "$PWD/docker:/workspace/docker:ro" -v "$PWD/src/android:/workspace/src/android:ro" -v "$PWD/tests:/workspace/tests:ro" -v "$PWD/build/android:/build" \
     -v "$PWD/build/android/cache:/cache" -v "$state:/state" -v "$PWD/dist/android:/dist" \
