@@ -1,6 +1,7 @@
 package info.zhuoyin.marketviewer
 
 import java.time.*
+import kotlinx.coroutines.*
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -52,6 +53,95 @@ class SessionQuotesTest {
         assertTrue(NasdaqSales.chart(body,"VOO",market).isEmpty())
     }
 
+    @Test fun priceIsPublishedBeforeSlowFallbackAndOverlappingPollDoesNotRefetch() = runBlocking {
+        val jar = SessionCookies()
+        var requests = 0
+        val session = YahooSession({ url ->
+            when (url.encodedPath) {
+                "/" -> {
+                    jar.saveFromResponse(url,listOf(okhttp3.Cookie.Builder().name("session").value("test").domain("yahoo.com").build()))
+                    ""
+                }
+                "/v1/test/getcrumb" -> "test"
+                else -> { requests++; fixture("yahoo.json") }
+            }
+        },jar,{ clock.millis() },{})
+        val waiting = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        val progress = CompletableDeferred<Quote>()
+        val client = Yahoo(session) {
+            waiting.complete(Unit)
+            release.await()
+            throw java.io.IOException("unavailable")
+        }
+        val ticker = Ticker("NVDA","")
+        val work = async {
+            client.quoteBatches(listOf(ticker,Ticker("AMD","")),clock,false) {
+                progress.complete(it.getValue("NVDA"))
+            }
+        }
+        withTimeout(5000) {
+            waiting.await()
+            assertEquals(138.81,progress.await().price,0.0)
+            assertFalse(work.isCompleted)
+            assertEquals(progress.await(),client.sessionQuotes(listOf(ticker),clock,true)["NVDA"])
+            assertEquals(1,requests)
+        }
+        release.complete(Unit)
+        assertEquals(setOf("NVDA"),work.await().keys)
+    }
+
+    @Test fun foregroundAndWidgetShareFreshRowsAndOnlyRequestMissingSymbols() = kotlinx.coroutines.runBlocking {
+        val jar = SessionCookies()
+        val requests = mutableListOf<String>()
+        val session = YahooSession({ url ->
+            when (url.encodedPath) {
+                "/" -> {
+                    jar.saveFromResponse(url,listOf(okhttp3.Cookie.Builder().name("session").value("test").domain("yahoo.com").build()))
+                    ""
+                }
+                "/v1/test/getcrumb" -> "test"
+                else -> {
+                    val symbols = requireNotNull(url.queryParameter("symbols"))
+                    requests += symbols
+                    fixture("yahoo.json").replace("NVDA",symbols.substringAfterLast(','))
+                }
+            }
+        },jar,{ clock.millis() },{})
+        val client = Yahoo(session) { throw java.io.IOException("offline") }
+        val ticker = Ticker("NVDA","")
+        val first = client.sessionQuotes(listOf(ticker,ticker),clock,true)
+        val next = client.sessionQuotes(listOf(ticker,Ticker("AMD","")),Clock.offset(clock,Duration.ofSeconds(1)),false)
+        assertEquals(first.getValue("NVDA").fetched,next.getValue("NVDA").fetched)
+        client.sessionQuotes(listOf(ticker),Clock.offset(clock,Duration.ofSeconds(10)),true)
+        assertEquals(listOf("NVDA","AMD","NVDA"),requests)
+    }
+
+    @Test fun missingRowsDoNotImmediatelyRepeatAtLaunchAndBatchesStopAtFifty() = runBlocking {
+        val jar = SessionCookies()
+        val sizes = mutableListOf<Int>()
+        val session = YahooSession({ url ->
+            when (url.encodedPath) {
+                "/" -> {
+                    jar.saveFromResponse(url,listOf(okhttp3.Cookie.Builder().name("session").value("test").domain("yahoo.com").build()))
+                    ""
+                }
+                "/v1/test/getcrumb" -> "test"
+                else -> {
+                    sizes += requireNotNull(url.queryParameter("symbols")).split(',').size
+                    """{"quoteResponse":{"result":[]}}"""
+                }
+            }
+        },jar,{ clock.millis() },{})
+        val client = Yahoo(session) { throw java.io.IOException("offline") }
+        val weekend = Clock.fixed(Instant.parse("2026-12-05T17:00:00Z"),eastern)
+        val symbols = (1..51).map { Ticker("TEST$it","") }
+        client.sessionQuotes(symbols,weekend,false)
+        client.sessionQuotes(symbols,weekend,true)
+        client.sessionQuotes(symbols.take(1),Clock.offset(weekend,Duration.ofSeconds(6)),true)
+        assertEquals(listOf(50,1,1),sizes)
+    }
+
     @Test fun batchFallsBackPerSymbolAndKeepsRegularFields() = kotlinx.coroutines.runBlocking {
         val jar = SessionCookies()
         var batches = 0
@@ -92,7 +182,7 @@ class SessionQuotesTest {
         assertEquals(138.81,refreshed.price,0.0)
         assertEquals(listOf("api.nasdaq.com","api.nasdaq.com","www.google.com"),urls)
         assertEquals(freshest, one().print) // Same result inside the fallback throttle.
-        assertEquals(3,batches)
+        assertEquals(2,batches)
     }
 
     @Test fun fridayCandlesStayOutsideMondayAndWeekLabelsUseTheTradeDate() {

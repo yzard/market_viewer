@@ -39,6 +39,34 @@ class SourcesTest {
         assertTrue(jar.loadForRequest("https://www.google.com/".toHttpUrl()).isEmpty())
     }
 
+    @Test fun retryAfterBlocksBothYahooHostsAndPublicChartsWithoutBlockingGoogle() = runBlocking {
+        val jar = SessionCookies()
+        var now = 1_000L
+        var attempts = 0
+        val session = YahooSession({ url ->
+            when {
+                url.host == "fc.yahoo.com" -> { cookie(jar,url); "" }
+                url.encodedPath.endsWith("getcrumb") -> "token"
+                else -> { attempts++; throw HttpFailure(503, 95_000) }
+            }
+        },jar,{ now },{})
+        var publicCharts = 0
+        val client = Yahoo(session) { url ->
+            if (url.host == "www.google.com") javaClass.getResource("/google.html")!!.readText()
+            else { publicCharts++; throw IOException("unexpected quote request") }
+        }
+        repeat(2) {
+            assertEquals("Google Finance",client.quote(defaults.first())!!.source)
+            now += 45_000
+        }
+        assertEquals(1,attempts)
+        assertEquals(0,publicCharts)
+        assertEquals(96_000L,client.quoteRetryAfter)
+        now = 96_000
+        client.quote(defaults.first())
+        assertEquals(2,attempts)
+    }
+
     @Test fun rejectedBootstrapSharesCooldownAcrossWatchlist() {
         val jar = SessionCookies()
         var opens = 0
@@ -47,10 +75,10 @@ class SourcesTest {
             if (url.host == "fc.yahoo.com") { opens++; cookie(jar, url); "" } else throw HttpFailure(429, 0)
         }, jar, { now }, {})
         repeat(11) { assertThrows(IOException::class.java) { runBlocking { session.fetch(chart) } } }
-        assertEquals(2, opens)
-        now += 300_001
+        assertEquals(1, opens)
+        now += 60_001
         assertThrows(IOException::class.java) { runBlocking { session.fetch(chart) } }
-        assertEquals(4, opens)
+        assertEquals(2, opens)
     }
 
     @Test fun failedSessionUsesGoogleAndRssWithoutRepeatingSetup() = runBlocking {
@@ -58,11 +86,11 @@ class SourcesTest {
         var opens = 0
         val session = YahooSession({ url ->
             if (url.host == "fc.yahoo.com") { opens++; cookie(jar, url); "" }
-            else throw HttpFailure(429, 60_000)
+            else throw IOException("No session")
         }, jar, { 0 }, { fail("Long Retry-After must defer refresh") })
         val client = Yahoo(session) { url ->
             when (url.host) {
-                "query1.finance.yahoo.com" -> throw HttpFailure(429,60_000)
+                "query1.finance.yahoo.com" -> throw IOException("Chart unavailable")
                 "www.google.com" -> javaClass.getResource("/google.html")!!.readText()
                 "feeds.finance.yahoo.com" -> "<rss><channel><item><title>Markets</title>" +
                     "<link>https://example.org/markets</link></item></channel></rss>"

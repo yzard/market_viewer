@@ -2,6 +2,10 @@
 
 To diagnose a missed refresh, record the symbol, session, last successful fetch and next due time. Check the foreground and widget schedules separately. Compare a second run with the same clock and quote fixture.
 
+The app displays saved quotes while refreshing. It deduplicates symbols and requests up to 50 per Yahoo batch. Each batch can take up to six seconds. The app publishes successful rows as they arrive, then allows three seconds total for alternative sources. The foreground and widgets reuse quotes fetched within five seconds in the same market session. A missing batch row also gets a five-second pause before another batch attempt.
+
+Launch leaves watchlist charts to the foreground loader. Manual and widget refreshes save batch prices before fetching missing or stale charts, with a six-second budget for that chart pass. Failed requests preserve the last saved prices and their timestamps.
+
 The widget interval defaults to 15 minutes. The visible app polls even when widgets use Manual only. Each foreground batch requests only symbols due for an update. It includes the visible detail symbol first.
 
 | Market session | Quote interval | Visible 1D chart reconciliation |

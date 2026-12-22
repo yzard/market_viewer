@@ -13,7 +13,9 @@ The app uses OkHttp with a browser user agent. One application process shares on
 
 The jar respects cookie expiration. The session ends when the process exits. DataStore saves prices and articles across app restarts. Session credentials stay in memory.
 
-A mutex serializes Yahoo requests. On HTTP 401 or 429, the app discards the session and retries once after at least 1.5 seconds. A longer server delay of up to five seconds takes precedence. If the server requests more time, the app defers the retry. Repeated rejection or failed setup starts a shared cooldown of at least five minutes. Watchlist rows can use their fallback during that time.
+The session locks cookie and token setup. HTTP 401 without a retry delay triggers one new session attempt after 1.5 seconds. Repeated rejection or failed setup without a server delay pauses session setup for five minutes.
+
+The app spaces request starts at least 250 ms apart and permits two in flight per source. These are local safeguards. All Yahoo hosts share one budget, including public charts and RSS. Google Finance and Nasdaq have separate budgets. An HTTP 429 pauses that source for the server's Retry-After interval or 60 seconds when no positive delay is supplied. Other failures with Retry-After also pause the source. The app saves deadlines across restarts and rechecks queued requests before sending.
 
 ## Endpoints and fields
 

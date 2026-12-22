@@ -6,6 +6,7 @@ import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.os.LocaleList
 import androidx.compose.ui.test.*
+import androidx.core.content.edit
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
@@ -16,6 +17,9 @@ import java.time.LocalDateTime
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.async
+import kotlinx.coroutines.withTimeout
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
@@ -104,6 +108,76 @@ class Round3cDeviceTest {
             }
         } finally {
             pending.cancel()
+        }
+    }
+
+    @Test fun retryDeadlineSurvivesRecreatingTheClient() {
+        val preferences = app.getSharedPreferences("test-quote-deadlines",0)
+        val url = "https://query1.finance.yahoo.com/".toHttpUrl()
+        var now = 10_000L
+        try {
+            val first = RequestLimits { now }
+            first.restore(preferences)
+            assertThrows(HttpFailure::class.java) {
+                runBlocking { first.request(url) { throw HttpFailure(429,95_000) } }
+            }
+            val second = RequestLimits { now }
+            second.restore(preferences)
+            now += 94_999
+            assertThrows(java.io.IOException::class.java) {
+                runBlocking { second.request(url) { error("Yahoo retried early") } }
+            }
+            now++
+            assertEquals("ok",runBlocking { second.request(url) { "ok" } })
+        } finally {
+            preferences.edit { clear() }
+        }
+    }
+
+    @Test fun cachedPriceUpdatesBeforeAChartCompletesAndLaunchSkipsChartRequests() = withSnapshot {
+        val waiting = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        var charts = 0
+        var batches = 0
+        val symbol = "AMD"
+        app.testSource = object : MarketData by app.yahoo {
+            override suspend fun sessionQuotes(tickers: List<Ticker>,clock: Clock,liveOnly: Boolean): Map<String,Quote> {
+                batches++
+                return mapOf(symbol to quote.copy(price=140.0+batches,fetched=clock.millis()))
+            }
+            override suspend fun quote(ticker: Ticker): Quote {
+                charts++
+                waiting.complete(Unit)
+                release.await()
+                return quote.copy(closes=listOf(138.81))
+            }
+        }
+        runBlocking {
+            app.store.editList { listOf(Ticker(symbol,"AMD")) }
+            app.store.saveSnapshot { Snapshot(quotes=mapOf(symbol to quote.copy(fetched=sunday.millis()-60_000))) }
+            app.refresh(trigger=RefreshTrigger.Launch)
+            assertEquals(0,charts)
+            assertEquals(141.0,app.screenState.first().snapshot.quotes.getValue(symbol).price,0.0)
+            app.clock = Clock.offset(sunday,Duration.ofSeconds(10))
+            val job = async { app.refresh() }
+            withTimeout(5000) { waiting.await() }
+            assertFalse(job.isCompleted)
+            assertEquals(142.0,app.store.state.first().snapshot.quotes.getValue(symbol).price,0.0)
+            release.complete(Unit)
+            job.await()
+            val updated = app.store.state.first().snapshot.quotes.getValue(symbol)
+            assertEquals(142.0,updated.price,0.0)
+            assertEquals(listOf(138.81),updated.closes)
+
+            app.testSource = object : MarketData by app.yahoo {
+                override suspend fun sessionQuotes(tickers: List<Ticker>,clock: Clock,liveOnly: Boolean) = emptyMap<String,Quote>()
+                override suspend fun quote(ticker: Ticker): Quote? = null
+            }
+            app.clock = Clock.offset(sunday,Duration.ofMinutes(2))
+            app.refresh()
+            val offline = app.store.state.first().snapshot
+            assertTrue(symbol in offline.failed)
+            assertEquals(updated,offline.quotes[symbol])
         }
     }
 

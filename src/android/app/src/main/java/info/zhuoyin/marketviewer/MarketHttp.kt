@@ -1,6 +1,7 @@
 package info.zhuoyin.marketviewer
 
 import android.util.Log
+import androidx.core.content.edit
 import java.io.IOException
 import java.net.UnknownHostException
 import javax.net.ssl.SSLException
@@ -10,6 +11,8 @@ import java.time.format.DateTimeParseException
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.sync.withLock
 import okhttp3.Cookie
 import okhttp3.CookieJar
@@ -73,12 +76,69 @@ internal suspend fun OkHttpClient.get(url: HttpUrl): String = kotlinx.coroutines
 private fun readBody(response: okhttp3.Response): String {
     if (!response.isSuccessful) {
         val header = response.header("Retry-After").orEmpty()
-        val seconds = header.toLongOrNull() ?: try {
+        val seconds = header.trim().toLongOrNull() ?: try {
             ZonedDateTime.parse(header, DateTimeFormatter.RFC_1123_DATE_TIME).toEpochSecond() - System.currentTimeMillis() / 1000
         } catch (_: DateTimeParseException) { 0L }
-        throw HttpFailure(response.code, seconds.coerceIn(0, 86400) * 1000)
+        throw HttpFailure(response.code, seconds.coerceIn(0, Long.MAX_VALUE / 1000) * 1000)
     }
     return response.body?.string() ?: throw IOException("Empty finance response")
+}
+
+// All callers, including anonymous charts and both Yahoo query hosts, share the same budget.
+internal class RequestLimits(private val clock: () -> Long) {
+    private class Source {
+        val permits = Semaphore(2)
+        val starts = Mutex()
+        var previousStart: Long? = null
+        @Volatile var until = 0L
+    }
+
+    private val sources = java.util.concurrent.ConcurrentHashMap<String,Source>()
+    private var persisted: android.content.SharedPreferences? = null
+
+    fun restore(preferences: android.content.SharedPreferences) {
+        persisted = preferences
+        for ((name,deadline) in preferences.all) {
+            if (deadline is Long && deadline > clock()) sources[name] = Source().apply { until = deadline }
+        }
+    }
+
+    val yahooUntil get() = sources["yahoo.com"]?.until ?: 0L
+
+    suspend fun request(url: HttpUrl, get: suspend (HttpUrl) -> String): String {
+        val name = if (url.host.endsWith(".yahoo.com")) "yahoo.com" else url.host
+        val source = sources.computeIfAbsent(name) { Source() }
+        fun checkDeadline() {
+            if (source.until > clock()) throw IOException("Waiting for $name retry deadline")
+        }
+        checkDeadline()
+        return source.permits.withPermit {
+            source.starts.withLock {
+                checkDeadline()
+                source.previousStart?.let { last ->
+                    val elapsed = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - last)
+                    if (elapsed < 250) delay(250 - elapsed)
+                }
+                checkDeadline()
+                source.previousStart = System.nanoTime()
+            }
+            try {
+                get(url)
+            } catch (error: HttpFailure) {
+                if (error.status == 429 || error.retryMillis > 0) {
+                    val wait = error.retryMillis.takeIf { it > 0 } ?: 60_000L
+                    val until = clock().coerceAtMost(Long.MAX_VALUE - wait) + wait
+                    synchronized(source) {
+                        if (until > source.until) {
+                            source.until = until
+                            persisted?.edit { putLong(name,until) }
+                        }
+                    }
+                }
+                throw error
+            }
+        }
+    }
 }
 
 internal class YahooSession(
@@ -88,48 +148,66 @@ internal class YahooSession(
     private val pause: suspend (Long) -> Unit,
 ) {
     private val lock = Mutex()
-    private var crumb: String? = null
-    @Volatile var nextAttempt = 0L
-        private set
+    private class Token(val value: String)
+    private class SessionChanged : IOException()
+    @Volatile private var token: Token? = null
+    val limits = RequestLimits(clock)
+    @Volatile private var retrySession = 0L
+    val nextAttempt get() = maxOf(retrySession,limits.yahooUntil)
+    private suspend fun request(url: HttpUrl) = limits.request(url,get)
     private val query = "https://query1.finance.yahoo.com/".toHttpUrl()
 
     private suspend fun open(): String {
         // fc.yahoo.com commonly sets its domain cookie on an HTTP 404.
-        try { get("https://fc.yahoo.com/".toHttpUrl()) }
+        try { request("https://fc.yahoo.com/".toHttpUrl()) }
         catch (error: HttpFailure) { if (error.status != 404) throw error }
         catch (_: UnknownHostException) { /* Try the landing page with the same jar. */ }
         catch (_: SSLException) { /* The landing page uses a separate TLS endpoint. */ }
-        if (cookies.loadForRequest(query).isEmpty()) get("https://finance.yahoo.com/".toHttpUrl())
+        if (cookies.loadForRequest(query).isEmpty()) request("https://finance.yahoo.com/".toHttpUrl())
         if (cookies.loadForRequest(query).isEmpty()) throw IOException("Yahoo session cookie unavailable")
-        val value = get(query.resolve("v1/test/getcrumb")!!).trim()
+        val value = request(query.resolve("v1/test/getcrumb")!!).trim()
         if (value.isEmpty() || value.length > 128 || value.any { it !in '!'..'~' || it == '<' || it == '>' })
             throw IOException("Invalid Yahoo session response")
         return value
     }
 
-    // Serialize access so an entire watchlist shares one refresh and one rejection cooldown.
-    suspend fun fetch(url: HttpUrl): String = lock.withLock {
+    // Serialize credentials only. A slow chart must not hold the session lock during network I/O.
+    private suspend fun credentials(): Token = lock.withLock {
         if (clock() < nextAttempt) throw YahooSessionUnavailable()
+        if (cookies.loadForRequest(query).isEmpty()) token = null
+        token?.let { return it }
+        try {
+            Token(open()).also { token = it }
+        } catch (error: IOException) {
+            cookies.clear()
+            if (limits.yahooUntil <= clock()) retrySession = clock() + 300_000L
+            throw YahooSessionUnavailable()
+        }
+    }
+
+    suspend fun fetch(url: HttpUrl): String {
         for (attempt in 0..1) {
+            val current = credentials()
             try {
-                if (cookies.loadForRequest(query).isEmpty()) crumb = null
-                if (crumb == null) crumb = open()
-                return get(url.newBuilder().addQueryParameter("crumb", crumb).build())
-            } catch (error: IOException) {
-                val rejected = error is HttpFailure && error.status in setOf(401, 429)
-                if (crumb != null && !rejected) throw error
-                crumb = null
-                cookies.clear()
-                val backoff = (error as? HttpFailure)?.retryMillis ?: 0
-                if (rejected && attempt == 0 && backoff <= 5000) {
-                    pause(maxOf(1500, backoff))
-                } else {
-                    nextAttempt = clock() + maxOf(5 * 60_000, backoff)
-                    throw YahooSessionUnavailable()
+                return limits.request(url) {
+                    if (current !== token) throw SessionChanged()
+                    get(it.newBuilder().addQueryParameter("crumb",current.value).build())
+                }
+            } catch (_: SessionChanged) {
+                continue
+            } catch (error: HttpFailure) {
+                if (error.status == 429 || error.retryMillis > 0) throw YahooSessionUnavailable()
+                if (error.status != 401) throw error
+                lock.withLock {
+                    if (token === current) {
+                        token = null
+                        cookies.clear()
+                        if (attempt == 0) pause(1500) else retrySession = clock() + 300_000L
+                    }
                 }
             }
         }
-        throw IOException("Yahoo session unavailable")
+        throw YahooSessionUnavailable()
     }
 }
 

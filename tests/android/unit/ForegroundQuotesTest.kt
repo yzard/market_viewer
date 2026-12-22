@@ -16,6 +16,19 @@ class ForegroundQuotesTest {
         assertEquals(15_000L,marketSchedule(Ticker("BTC-USD",""),VenueInfo(),clock("20:15"))!!.quoteCadence())
         assertEquals(listOf(30000L,60000L,120000L,300000L,300000L),(1..5).map { retryDelay(it,1.0) })
     }
+    @Test fun batchPriceReusesSparkAndCannotBeOverwrittenByAnOlderTrade() {
+        val now = clock("10:00")
+        val cached = Quote(90.0,85.0,listOf(88.0,90.0),now.millis()-10000,marketTime=now.instant().epochSecond-10)
+        val tick = cached.copy(price=92.0,closes=emptyList(),fetched=now.millis(),marketTime=now.instant().epochSecond)
+        val merged = receivedQuote(ticker,cached,tick,now)
+        assertEquals(listOf(88.0,90.0,92.0),merged.closes)
+        assertEquals(92.0,merged.price,0.0)
+        assertFalse(needsChart(cached,schedule("10:00"),null,now.millis()))
+        assertTrue(needsChart(null,schedule("10:00"),null,now.millis()))
+        assertEquals(merged,receivedQuote(ticker,merged,cached.copy(fetched=now.millis()+10),now))
+        assertEquals(merged,receivedQuote(ticker,merged,cached,now))
+    }
+
     @Test fun stoppedPollDoesNotFetchAgain() = runBlocking {
         var calls = 0
         val job = launch(start = CoroutineStart.UNDISPATCHED) {

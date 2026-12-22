@@ -119,7 +119,7 @@ private fun MarketScreen(app: MarketApplication, model: MarketState, fold: Foldi
             try {
                 val now = app.clock.millis()
                 if (app.lastLaunchRefresh == Long.MIN_VALUE || now - app.lastLaunchRefresh !in 0 until 10_000) {
-                    app.refresh()
+                    app.refresh(trigger=RefreshTrigger.Launch)
                     app.lastLaunchRefresh = app.clock.millis()
                 }
                 poller.reset()

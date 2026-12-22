@@ -27,6 +27,34 @@ internal fun Quote.retainPrint(old: Quote?, market: MarketSchedule?): Quote {
     return if (latest == print) this else copy(print = latest)
 }
 
+internal fun newest(live: Quote?, saved: Quote?): Quote? = when {
+    live == null -> saved
+    saved == null || live.fetched > saved.fetched -> live
+    live.fetched == saved.fetched && live.closes.isNotEmpty() && saved.closes.isEmpty() -> live
+    else -> saved
+}
+
+internal fun needsChart(cached: Quote?, market: MarketSchedule?, lastChart: Long?, now: Long): Boolean {
+    if (lastChart != null && now - lastChart in 0 until 300_000L) return false
+    if (cached == null || cached.closes.isEmpty()) return true
+    if (market?.session != Session.REGULAR) return false
+    return lastChart != null || now - cached.fetched !in 0 until 300_000L
+}
+
+internal fun Quote.withChart(chart: Quote) = copy(
+    closes = chart.closes.ifEmpty { closes }, previous = previous ?: chart.previous,
+    yearHigh = yearHigh ?: chart.yearHigh, yearLow = yearLow ?: chart.yearLow,
+    venue = venue.copy(periods = chart.venue.periods.ifEmpty { venue.periods }))
+
+internal fun receivedQuote(ticker: Ticker, old: Quote?, incoming: Quote, clock: Clock): Quote {
+    if (old != null && incoming.fetched < old.fetched) return old
+    val market = marketSchedule(ticker,incoming.venue,clock)
+    val merged = mergeQuote(old,incoming,market)
+    if (old?.marketTime != null && incoming.marketTime != null && incoming.marketTime < old.marketTime) return merged
+    val row = if (incoming.closes.isEmpty()) merged else merged.withChart(incoming)
+    return if (row.fetched < incoming.fetched) row.copy(fetched=incoming.fetched) else row
+}
+
 internal fun mergeQuote(old: Quote?, incoming: Quote, market: MarketSchedule?): Quote {
     val row = incoming.retainPrint(old, market)
     if (old == null) return row
@@ -43,6 +71,7 @@ internal fun mergeQuote(old: Quote?, incoming: Quote, market: MarketSchedule?): 
             java.time.Instant.ofEpochSecond(incoming.marketTime).atZone(zone).toLocalDate()
     } else false
     val merged = old.copy(
+        source = incoming.source,
         regularOpen = if (newDay) incoming.regularOpen else old.regularOpen ?: incoming.regularOpen,
         yearHigh = if (newDay) incoming.yearHigh ?: old.yearHigh else old.yearHigh ?: incoming.yearHigh,
         yearLow = if (newDay) incoming.yearLow ?: old.yearLow else old.yearLow ?: incoming.yearLow,
@@ -50,7 +79,7 @@ internal fun mergeQuote(old: Quote?, incoming: Quote, market: MarketSchedule?): 
         venue = if (old.venue.exchange.isBlank() && incoming.venue.exchange.isNotBlank())
             incoming.venue.copy(periods = old.venue.periods.ifEmpty { incoming.venue.periods }) else old.venue,
         price = incoming.price, previous = incoming.previous ?: old.previous,
-        print = row.print, marketTime = incoming.marketTime ?: old.marketTime, closes = closes,
+        print = row.print, marketTime = incoming.marketTime ?: old.marketTime, closes = if (newDay) incoming.closes else closes,
         regularHigh = incoming.regularHigh ?: old.regularHigh, regularLow = incoming.regularLow ?: old.regularLow,
         regularVolume = incoming.regularVolume ?: old.regularVolume)
     return if (merged == old) old else merged.copy(fetched = incoming.fetched)
