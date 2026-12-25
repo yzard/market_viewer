@@ -77,7 +77,7 @@ open class MarketApplication : Application() {
                     val quote = snapshot.quotes[ticker.symbol]
                     val market = marketSchedule(ticker,quote?.venue ?: VenueInfo(),clock)
                     val last = sparkSync[ticker.symbol]
-                    if (quote != null && last == null && quote.closes.isNotEmpty())
+                    if (market?.session == Session.REGULAR && quote != null && last == null && quote.closes.isNotEmpty())
                         sparkSync.putIfAbsent(ticker.symbol,quote.fetched)
                     val missed = ticker.symbol in snapshot.failed && (last ?: 0L) < snapshot.attempted &&
                         (quote?.fetched ?: 0L) < snapshot.attempted
@@ -196,7 +196,9 @@ open class MarketApplication : Application() {
             // New price timestamps must not keep an old sparkline fresh indefinitely.
             for (ticker in listings) {
                 val cached = current.snapshot.quotes[ticker.symbol] ?: continue
-                if (cached.closes.isNotEmpty()) sparkSync.putIfAbsent(ticker.symbol,cached.fetched)
+                if (cached.closes.isNotEmpty() && !sparkSync.containsKey(ticker.symbol) &&
+                    marketSchedule(ticker,cached.venue,clock)?.session == Session.REGULAR)
+                    sparkSync.putIfAbsent(ticker.symbol,cached.fetched)
             }
             val bySymbol = listings.associateBy(Ticker::symbol)
             val published = mutableMapOf<String,Quote>()
@@ -221,12 +223,13 @@ open class MarketApplication : Application() {
             publish(batch)
             // Launch continues straight into the foreground chart loader. No second chart pass here.
             if (trigger != RefreshTrigger.Launch) {
+                val publishedSnapshot = store.state.first().snapshot
                 val pending = tickers.filter { ticker ->
                     val row = batch[ticker.symbol] ?: return@filter true
-                    val cached = current.snapshot.quotes[ticker.symbol]
-                    val market = marketSchedule(ticker,row.venue,clock)
+                    val cached = publishedSnapshot.quotes[ticker.symbol]
+                    val market = marketSchedule(ticker,cached?.venue ?: row.venue,clock)
                     val manual = trigger == RefreshTrigger.Manual || trigger == RefreshTrigger.ManualWidget
-                    val retryMissing = manual && cached?.closes.isNullOrEmpty()
+                    val retryMissing = manual && current.snapshot.quotes[ticker.symbol]?.closes.isNullOrEmpty()
                     row.closes.isEmpty() && (retryMissing || needsChart(cached,market,sparkSync[ticker.symbol],clock.millis()))
                 }
                 val charts = java.util.concurrent.ConcurrentHashMap<String,Quote>()

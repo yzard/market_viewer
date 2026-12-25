@@ -316,7 +316,7 @@ private fun StockRow(ticker: Ticker, position: Position?, quote: Quote?, schedul
             if (width > 0.dp) {
                 val spark = Modifier.size(width, if (sidebar > 0) 30.dp else 34.dp).testTag("rowSpark_$s")
                 if (loading) LoadingBar(spark) else Canvas(spark) {
-                    Sparkline.draw(drawContext.canvas.nativeCanvas, size.width, size.height, density, quote, p, invert, false, true)
+                    Sparkline.draw(drawContext.canvas.nativeCanvas, size.width, size.height, density, quote, schedule, p, invert, false, true)
                 }
             }
             Column(Modifier.width(geometry?.right?.dp ?: if (narrow) 72.dp else 88.dp).testTag("rowRight_$s"), horizontalAlignment = Alignment.End) {

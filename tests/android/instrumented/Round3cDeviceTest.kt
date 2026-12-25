@@ -39,6 +39,15 @@ class Round3cDeviceTest {
         val clock = app.clock
         try {
             app.clock = sunday
+            // All scenarios share one process. Keep live prices out of the fixed-date cache.
+            app.testSource = object : MarketData by app.yahoo {
+                override suspend fun sessionQuotes(tickers: List<Ticker>,clock: Clock,liveOnly: Boolean) =
+                    mapOf(ticker.symbol to quote)
+                override suspend fun quote(ticker: Ticker): Quote? = null
+                override suspend fun history(symbol: String,range: ChartRange): ChartHistory? = null
+                override fun lastSales(ticker: Ticker,info: VenueInfo,schedule: MarketSchedule) =
+                    kotlinx.coroutines.flow.flowOf(emptyList<LastSale>())
+            }
             runBlocking {
                 app.store.changeSettings { it.copy(interval = Interval.Manual) }
                 app.store.editList { listOf(ticker) }
@@ -178,6 +187,70 @@ class Round3cDeviceTest {
             val offline = app.store.state.first().snapshot
             assertTrue(symbol in offline.failed)
             assertEquals(updated,offline.quotes[symbol])
+        }
+    }
+
+    @Test fun morningSparklineLeavesFuturePixelsClearInAppAndWidget() {
+        val now = Clock.fixed(java.time.Instant.parse("2026-12-24T16:15:00Z"),eastern)
+        val market = marketSchedule(ticker,quote.venue,now)!!
+        val row = quote.copy(closes=listOf(138.0,139.0,138.81),marketTime=now.instant().epochSecond)
+        val widget = Sparkline.bitmap(28,16,3f,row,market,Palette(true),false)
+        val appLine = android.graphics.Bitmap.createBitmap(228,102,android.graphics.Bitmap.Config.ARGB_8888)
+        Sparkline.draw(android.graphics.Canvas(appLine),228f,102f,3f,row,market,Palette(true),false,false,true)
+        for (bitmap in listOf(appLine,widget)) {
+            val last = (0 until bitmap.width).last { x ->
+                (0 until bitmap.height).any { y -> bitmap.getPixel(x,y) != 0 }
+            }
+            assertTrue("Last painted pixel $last / ${bitmap.width}",last in bitmap.width/2..bitmap.width/2+3)
+        }
+    }
+
+    @Test fun closedWidgetReplacesSparseSpyLineEvenWithFreshPrice() = withSnapshot {
+        val spy = Ticker("SPY","SPDR S&P 500 ETF")
+        val now = Clock.fixed(java.time.Instant.parse("2026-12-25T01:42:00Z"),eastern)
+        app.clock = now
+        // Dec 24, 2026 Yahoo v8 5m bars, rounded to cents. Retain the two missing intervals.
+        val points = listOf(
+            737.38,738.27,738.62,738.43,738.84,738.78,739.29,739.4,739.86,739.56,
+            739.49,739.77,740.04,739.79,740.04,739.94,739.98,739.9,739.67,739.57,
+            740.08,740.0,740.27,740.25,740.23,739.51,739.34,739.38,739.74,739.84,
+            740.29,740.26,739.73,740.02,740.17,740.23,739.78,739.52,739.11,739.3,
+            null,null,739.8)
+        val price = Quote(740.23,734.44,emptyList(),now.millis(),venue=VenueInfo("PCX","ETF"),marketTime=1798135200L)
+        val sparse = price.copy(closes=listOf(738.62,738.43,738.84))
+        var charts = 0
+        app.testSource = object : MarketData by app.yahoo {
+            override suspend fun sessionQuotes(tickers: List<Ticker>,clock: Clock,liveOnly: Boolean) = mapOf("SPY" to price)
+            override suspend fun quote(ticker: Ticker): Quote {
+                charts++
+                return price.copy(closes=points)
+            }
+        }
+        val host = AppWidgetHost(app,643)
+        val device = UiDevice.getInstance(instrumentation)
+        try {
+            device.executeShellCommand("appwidget grantbind --package ${app.packageName}")
+            assertTrue(AppWidgetManager.getInstance(app).bindAppWidgetIdIfAllowed(
+                host.allocateAppWidgetId(),ComponentName(app,SmallWidget::class.java)))
+            runBlocking {
+                app.store.editList { listOf(spy) }
+                app.store.changeSettings { it.copy(interval=Interval.Fifteen) }
+                app.store.saveSnapshot { Snapshot(quotes=mapOf("SPY" to sparse)) }
+                app.refreshWidget(15)
+                val updated = app.store.state.first().snapshot.quotes.getValue("SPY")
+                assertEquals(points,updated.closes)
+                assertEquals(price.price,updated.price,0.0)
+                val schedule = marketSchedule(spy,price.venue,now)
+                val before = Sparkline.bitmap(28,16,3f,sparse,schedule,Palette(true),false)
+                val after = Sparkline.bitmap(28,16,3f,updated,schedule,Palette(true),false)
+                assertFalse(before.sameAs(after))
+                app.clock = Clock.offset(now,Duration.ofMinutes(15))
+                app.refreshWidget(15)
+                assertEquals(1,charts)
+            }
+        } finally {
+            host.deleteHost()
+            device.executeShellCommand("appwidget revokebind --package ${app.packageName}")
         }
     }
 

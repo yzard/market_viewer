@@ -6,6 +6,10 @@ The app displays saved quotes while refreshing. It deduplicates symbols and requ
 
 Launch leaves watchlist charts to the foreground loader. Manual and widget refreshes save batch prices before fetching missing or stale charts, with a six-second budget for that chart pass. Failed requests preserve the last saved prices and their timestamps.
 
+The watchlist and widget sparklines share a fixed horizontal axis from the scheduled regular open to the scheduled close. Timestamped samples keep their time positions, including gaps. For older snapshots without sample timestamps, prices are spaced within the observed part of the session. The untraded portion remains empty. Before the regular open, a completed prior session can still use the full width.
+
+For US stocks, the app and widgets check the saved sparkline after the scheduled regular close. A normal day has 78 five-minute intervals and a 1 PM close has 42. A closing print may add one more point. A shorter series or fewer than half the expected observations triggers a chart request even when the price is fresh. The app keeps gaps in the source series and reuses complete charts. During regular trading, repeated prices in the same five-minute bucket update the last point.
+
 The widget interval defaults to 15 minutes. The visible app polls even when widgets use Manual only. Each foreground batch requests only symbols due for an update. It includes the visible detail symbol first.
 
 | Market session | Quote interval | Visible 1D chart reconciliation |

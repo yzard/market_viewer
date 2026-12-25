@@ -29,6 +29,64 @@ class ForegroundQuotesTest {
         assertEquals(merged,receivedQuote(ticker,merged,cached,now))
     }
 
+    @Test fun christmasEveCloseRepairsSparseLinesAndReusesCompleteHalfDay() {
+        val now = Clock.fixed(Instant.parse("2026-12-25T01:42:00Z"),eastern)
+        val spy = Ticker("SPY","")
+        val venue = VenueInfo("PCX","ETF","America/New_York")
+        val market = marketSchedule(spy,venue,now)!!
+        assertEquals(1798135200L,market.window.close)
+        val cached = Quote(740.23,734.44,listOf(738.62,738.43,738.84),now.millis(),
+            venue=venue,marketTime=market.window.close)
+        assertTrue(needsChart(cached,market,null,now.millis()))
+        assertFalse(needsChart(cached,market,now.millis()-1000,now.millis()))
+        val complete = cached.copy(closes=List(43) { if (it in 40..41) null else 739.80 })
+        assertFalse(needsChart(complete,market,null,now.millis()))
+        assertTrue(needsChart(complete.copy(closes=List(43) { if (it < 2) 740.0 else null }),market,null,now.millis()))
+        assertEquals(complete,newest(complete,cached))
+    }
+
+    @Test fun pollingDoesNotStretchOneFiveMinuteBarAcrossTheSparkline() {
+        val now = clock("10:02")
+        val start = clock("10:00").instant().epochSecond
+        val initial = Quote(90.0,85.0,List(7) { 90.0 },now.millis(),marketTime=start)
+        val latest = (1..12).fold(initial) { old,step ->
+            mergeQuote(old,initial.copy(price=90.0+step,closes=emptyList(),marketTime=start+10*step),schedule("10:02"))
+        }
+        assertEquals(7,latest.closes.size)
+        assertEquals(102.0,latest.closes.last()!!,0.0)
+    }
+
+    @Test fun timestampsPinBarsToTheSessionEvenWithGapsAndDelayedPrices() {
+        val market = schedule("12:00")
+        val start = market.window.regular
+        val body = """{"chart":{"result":[{"meta":{"regularMarketPrice":92,"regularMarketTime":${start+1800}},
+            "timestamp":[$start,${start+300},${start+1800}],
+            "indicators":{"quote":[{"close":[89,90,92]}]}}]}}"""
+        val row = YahooParser.chart(body,clock("10:00").millis())!!
+        assertArrayEquals(floatArrayOf(0f,5f/390,30f/390),row.sparkPositions(market),.00001f)
+        val tick = row.copy(price=93.0,marketTime=start+1810,closes=emptyList(),sparkTimes=emptyList())
+        val updated = mergeQuote(row,tick,market)
+        assertEquals(listOf(start,start+300,start+1810),updated.sparkTimes)
+        val next = mergeQuote(updated,tick.copy(price=94.0,marketTime=start+2100),market)
+        assertArrayEquals(floatArrayOf(0f,5f/390,1810f/23400,35f/390),next.sparkPositions(market),.00001f)
+        assertEquals(30f/390,row.copy(sparkTimes=emptyList()).sparkPositions(market).last(),.00001f)
+    }
+
+    @Test fun earlyCloseUsesItsOwnWidthAndPremarketKeepsThePriorDay() {
+        val now = Clock.fixed(Instant.parse("2026-12-24T16:15:00Z"),eastern)
+        val half = marketSchedule(ticker,VenueInfo("NMS"),now)!!
+        val start = half.window.regular
+        val row = Quote(92.0,89.0,listOf(90.0,92.0),now.millis(),marketTime=start+6300)
+        assertEquals(.5f,row.sparkPositions(half).last(),.00001f)
+        assertEquals(0f,row.copy(marketTime=start).sparkPositions(half).last(),.00001f)
+        val close = row.copy(marketTime=half.window.close)
+        assertEquals(.5f,close.sparkPositions(half).last(),.00001f)
+        val closed = marketSchedule(ticker,VenueInfo("NMS"),Clock.offset(now,Duration.ofHours(2)))
+        assertEquals(1f,close.sparkPositions(closed).last(),.00001f)
+        val pre = marketSchedule(ticker,VenueInfo("NMS"),Clock.offset(now,Duration.ofDays(4).minusHours(3)))
+        assertEquals(1f,close.sparkPositions(pre).last(),.00001f)
+    }
+
     @Test fun stoppedPollDoesNotFetchAgain() = runBlocking {
         var calls = 0
         val job = launch(start = CoroutineStart.UNDISPATCHED) {

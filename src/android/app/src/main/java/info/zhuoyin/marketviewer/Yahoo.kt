@@ -41,8 +41,10 @@ object YahooParser {
         val meta = result["meta"].obj() ?: return null
         val closes = result["indicators"].obj()?.get("quote").array()?.firstOrNull().obj()
             ?.get("close").array()?.map { it.number() }.orEmpty()
+        val times = result["timestamp"].array().orEmpty().mapNotNull { it.string().toLongOrNull() }
         val price = meta["regularMarketPrice"].number() ?: return null
         return Quote(price, meta["chartPreviousClose"].number() ?: meta["previousClose"].number(), closes, fetched,
+            sparkTimes = times.takeIf { it.size == closes.size }.orEmpty(),
             venue = venueInfo(meta), currency = meta.str("currency"), marketTime = meta.str("regularMarketTime").toLongOrNull(),
             regularOpen = meta["regularMarketOpen"].number(), regularHigh = meta["regularMarketDayHigh"].number(),
             regularLow = meta["regularMarketDayLow"].number(), regularVolume = meta.str("regularMarketVolume").toLongOrNull(),

@@ -19,7 +19,9 @@ val defaults = listOf(
 data class Quote(val price: Double, val previous: Double?, val closes: List<Double?>, val fetched: Long, val source: String = "Yahoo Finance",
     val venue: VenueInfo = VenueInfo(), val print: SessionPrint? = null, val marketTime: Long? = null,
     val regularOpen: Double? = null, val regularHigh: Double? = null, val regularLow: Double? = null, val regularVolume: Long? = null,
-    val yearHigh: Double? = null, val yearLow: Double? = null, val currency: String = "") {
+    val yearHigh: Double? = null, val yearLow: Double? = null, val currency: String = "",
+    // Older snapshots and alternative feeds may have prices without per-bar timestamps.
+    val sparkTimes: List<Long> = emptyList()) {
     val change get() = previous?.let { price - it }
     val percent get() = previous?.takeIf { it > 0 }?.let { (price - it) / it * 100 }
 }

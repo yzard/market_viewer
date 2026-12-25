@@ -409,7 +409,7 @@ internal class WidgetRowSet(base: Context, bounds: Cell, private val state: Mark
                 R.id.price to style.price, R.id.change to style.change)
                 .forEach { (id, size) -> setTextViewTextSize(id, TypedValue.COMPLEX_UNIT_DIP, size) }
             setImageViewBitmap(R.id.chart, Sparkline.bitmap(style.sparkWidth, style.sparkHeight,
-                density, quote, p, state.settings.invert))
+                density, quote, schedule, p, state.settings.invert))
             setOnClickFillInIntent(R.id.item, Intent().putExtra("symbol", ticker.symbol))
         }
     }

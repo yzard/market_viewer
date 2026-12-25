@@ -30,11 +30,19 @@ internal fun Quote.retainPrint(old: Quote?, market: MarketSchedule?): Quote {
 internal fun newest(live: Quote?, saved: Quote?): Quote? = when {
     live == null -> saved
     saved == null || live.fetched > saved.fetched -> live
-    live.fetched == saved.fetched && live.closes.isNotEmpty() && saved.closes.isEmpty() -> live
+    live.fetched == saved.fetched && live.closes.count { it != null } > saved.closes.count { it != null } -> live
     else -> saved
 }
 
 internal fun needsChart(cached: Quote?, market: MarketSchedule?, lastChart: Long?, now: Long): Boolean {
+    // A recent batch price says nothing about the coverage of its cached 5-minute line.
+    if (market != null && market.venue.kind == CalendarKind.US && now >= market.window.close * 1000) {
+        val close = market.window.close
+        if (lastChart != null && lastChart >= close * 1000 && now - lastChart in 0 until 300_000L) return false
+        val expected = ((close - market.window.regular) / 300).toInt()
+        val series = cached?.closes.orEmpty()
+        return series.size < expected || series.count { it != null } < expected / 2
+    }
     if (lastChart != null && now - lastChart in 0 until 300_000L) return false
     if (cached == null || cached.closes.isEmpty()) return true
     if (market?.session != Session.REGULAR) return false
@@ -42,6 +50,7 @@ internal fun needsChart(cached: Quote?, market: MarketSchedule?, lastChart: Long
 }
 
 internal fun Quote.withChart(chart: Quote) = copy(
+    sparkTimes = if (chart.closes.isEmpty()) sparkTimes else chart.sparkTimes,
     closes = chart.closes.ifEmpty { closes }, previous = previous ?: chart.previous,
     yearHigh = yearHigh ?: chart.yearHigh, yearLow = yearLow ?: chart.yearLow,
     venue = venue.copy(periods = chart.venue.periods.ifEmpty { venue.periods }))
@@ -60,9 +69,22 @@ internal fun mergeQuote(old: Quote?, incoming: Quote, market: MarketSchedule?): 
     if (old == null) return row
     if (row.marketTime != null && old.marketTime != null && row.marketTime < old.marketTime)
         return if (old.print == row.print) old else old.copy(print = row.print, fetched = maxOf(old.fetched, row.fetched))
+    var times = old.sparkTimes
     val closes = when {
-        old.closes.isEmpty() -> incoming.closes
-        market?.session == Session.REGULAR && incoming.price != old.price -> (old.closes + incoming.price).takeLast(390)
+        old.closes.isEmpty() -> {
+            times = incoming.sparkTimes
+            incoming.closes
+        }
+        market?.session == Session.REGULAR && incoming.price != old.price -> {
+            // A quote poll is not a new history bar. Update the current bucket in place.
+            val previous = times.lastOrNull() ?: old.marketTime
+            val stamp = incoming.marketTime
+            val replace = previous != null && stamp != null && previous / 300 == stamp / 300
+            val keep = if (replace) old.closes.size - 1 else old.closes.size
+            times = if (times.size == old.closes.size && stamp != null)
+                (times.take(keep) + stamp).takeLast(390) else emptyList()
+            (old.closes.take(keep) + incoming.price).takeLast(390)
+        }
         else -> old.closes
     }
     val newDay = if (old.marketTime != null && incoming.marketTime != null && old.marketTime != incoming.marketTime) {
@@ -71,7 +93,7 @@ internal fun mergeQuote(old: Quote?, incoming: Quote, market: MarketSchedule?): 
             java.time.Instant.ofEpochSecond(incoming.marketTime).atZone(zone).toLocalDate()
     } else false
     val merged = old.copy(
-        source = incoming.source,
+        source = incoming.source, sparkTimes = if (newDay) incoming.sparkTimes else times,
         regularOpen = if (newDay) incoming.regularOpen else old.regularOpen ?: incoming.regularOpen,
         yearHigh = if (newDay) incoming.yearHigh ?: old.yearHigh else old.yearHigh ?: incoming.yearHigh,
         yearLow = if (newDay) incoming.yearLow ?: old.yearLow else old.yearLow ?: incoming.yearLow,

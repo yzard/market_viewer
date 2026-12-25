@@ -35,8 +35,32 @@ class Palette(val dark: Boolean) {
 }
 data class MarketColor(val stroke: Int, val fill: Int, val text: Int, val family: String)
 
+// Prices and their fill share the regular-session axis. A cached quote stops at its
+// last observation even when the user opens the app much later.
+internal fun Quote.sparkPositions(schedule: MarketSchedule?): FloatArray {
+    val size = closes.size
+    val times = sparkTimes.takeIf { it.size == size }
+    val window = schedule?.window
+    val duration = if (window == null) 0 else window.close - window.regular
+    val last = marketTime ?: times?.lastOrNull() ?: fetched / 1000
+    if (window == null || duration <= 0 || last < window.regular) {
+        // Pre-market rows can still show the preceding completed session.
+        return FloatArray(size) { it.toFloat() / (size - 1).coerceAtLeast(1) }
+    }
+    val end = minOf(last,schedule.now.toEpochSecond(),window.close)
+    val elapsed = (end - window.regular).coerceAtLeast(0)
+    return FloatArray(size) { index ->
+        val offset = when {
+            times != null -> (times[index] - window.regular).coerceIn(0L,elapsed)
+            size <= 1 -> 0L
+            else -> elapsed * index / (size - 1)
+        }
+        offset.toFloat() / duration
+    }
+}
+
 object Sparkline {
-    fun draw(canvas: Canvas, width: Float, height: Float, density: Float, quote: Quote?, palette: Palette,
+    fun draw(canvas: Canvas, width: Float, height: Float, density: Float, quote: Quote?, schedule: MarketSchedule?, palette: Palette,
              invert: Boolean, widget: Boolean, baseline: Boolean) {
         if (width <= 0 || height <= 0) return
         val series = quote?.closes.orEmpty()
@@ -64,13 +88,14 @@ object Sparkline {
         val pad = (if (small) 2 else 3) * density
         fun y(value: Double) = if (high == low) height / 2 else pad + ((high - value) / (high - low)).toFloat() * (height - 2 * pad)
         if (baseline) quote?.previous?.takeIf { it in low..high }?.let { dashed(y(it), palette.baseline, 1.5f, 2.5f) }
+        val positions = requireNotNull(quote).sparkPositions(schedule)
         val line = Path()
         var firstX = 0f
         var lastX = 0f
         var started = false
         series.forEachIndexed { index, value ->
             if (value != null) {
-                val x = density + index.toFloat() / (series.size - 1).coerceAtLeast(1) * (width - 2 * density)
+                val x = density + positions[index] * (width - 2 * density)
                 if (started) line.lineTo(x, y(value)) else {
                     line.moveTo(x, y(value))
                     firstX = x
@@ -91,10 +116,10 @@ object Sparkline {
         if (values.size == 1) canvas.drawPoint(firstX, y(values.first()), paint) else canvas.drawPath(line, paint)
     }
 
-    fun bitmap(width: Int, height: Int, density: Float, quote: Quote?, colors: Palette, invert: Boolean): Bitmap {
+    fun bitmap(width: Int, height: Int, density: Float, quote: Quote?, schedule: MarketSchedule?, colors: Palette, invert: Boolean): Bitmap {
         val bitmap = Bitmap.createBitmap((width * density).roundToInt(), (height * density).roundToInt(), Bitmap.Config.ARGB_8888)
         bitmap.density = (160 * density).roundToInt()
-        draw(Canvas(bitmap), bitmap.width.toFloat(), bitmap.height.toFloat(), density, quote, colors, invert, true, width > 34)
+        draw(Canvas(bitmap), bitmap.width.toFloat(), bitmap.height.toFloat(), density, quote, schedule, colors, invert, true, width > 34)
         return bitmap
     }
 }
